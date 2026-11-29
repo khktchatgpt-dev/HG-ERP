@@ -9,6 +9,7 @@ import { DonScreen } from './DonScreen'
 import { ALL_VIEW, DEFAULT_VIEW, PARAM_KEYS, decodeView } from './views'
 import { canAction } from '@/modules/core/rbac/rbac.service'
 import { defaultScope, parseScope } from '@/lib/supply-scope'
+import { poReviewService } from '@/modules/dept/supply/po-review.service'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Mua hàng · Đơn mua' }
@@ -46,7 +47,20 @@ export default async function Page({
     productionRepo.listActive(),
     usersRepo.list(),
   ])
-  const rows = await enrichPoList(pos)
+  const manageAny =
+    user.role === 'admin' || (await canAction(user, 'supply.po.manage_any'))
+  /*
+    THANH CHỌN NHIỀU ĐƠN (bản vẽ 5VRuDBQE…, 30/11/2026): bước trưởng phòng xem
+    — cùng nguồn trang đơn dùng (`truongPhongCho`). Admin đi đường cũ, không áp.
+  */
+  const [rows, tp] = await Promise.all([
+    enrichPoList(pos),
+    canEdit && user.role !== 'admin'
+      ? poReviewService.truongPhongCho(
+          pos.filter((p) => p.status === 'pending_approval').map((p) => p.id),
+        )
+      : Promise.resolve(null),
+  ])
   // Người CẦM đơn (phụ trách, chưa giao ai thì người lập) — cho hàng chip
   // "Người phụ trách". Chỉ người đang cầm ít nhất một đơn trong sổ.
   const ownerIds = new Set(
@@ -111,6 +125,16 @@ export default async function Page({
       openId={openId}
       defaultScope={defaultScope({ canApprove })}
       urlScope={urlScope}
+      chonPerm={
+        canEdit
+          ? {
+              manageAny,
+              approve: canApprove,
+              tpToi: tp ? tp.ids.includes(user.id) : undefined,
+              daXem: tp ? [...tp.marks.keys()] : [],
+            }
+          : undefined
+      }
     />
   )
 }

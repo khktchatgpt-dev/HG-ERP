@@ -309,10 +309,64 @@ describe('bulkActionsFor — bày đủ việc, khoá kèm lý do đếm đượ
     expect(submit!.blocked).toBeUndefined()
   })
 
-  it('có một đơn của người khác → khoá kèm lý do, nút vẫn có mặt', () => {
-    const r = bulkActionsFor([{ status: 'draft', own: true }, { status: 'draft', own: false }], { approve: false }) // prettier-ignore
+  it('có một đơn của người khác → BỎ QUA đơn đó, kể tên + lý do; đơn kia vẫn chạy (Q3)', () => {
+    const r = bulkActionsFor([{ id: 'a', status: 'draft', own: true }, { id: 'b', status: 'draft', own: false }], { approve: false }) // prettier-ignore
     const submit = r.find((x) => x.action.id === 'submit')!
-    expect(submit.blocked).toMatch(/người khác phụ trách/)
+    expect(submit.blocked).toBeUndefined()
+    expect(submit.run.map((x) => x.id)).toEqual(['a'])
+    expect(submit.skip).toEqual([
+      { id: 'b', why: expect.stringMatching(/người khác phụ trách/) },
+    ])
+  })
+
+  it('mọi đơn đều của người khác → nút xám, nói đúng lý do', () => {
+    const r = bulkActionsFor([{ status: 'draft', own: false }, { status: 'draft', own: false }], { approve: false }) // prettier-ignore
+    expect(r.find((x) => x.action.id === 'submit')!.blocked).toMatch(
+      /người khác phụ trách/,
+    )
+  })
+
+  it('nháp chưa hẹn giao → trình GĐ bỏ qua nó, không chạy rồi hỏng', () => {
+    const r = bulkActionsFor(
+      [
+        { id: 'a', status: 'draft', own: true },
+        { id: 'b', status: 'draft', own: true, noEta: true },
+      ],
+      { approve: false, tpToi: true },
+    )
+    const review = r.find((x) => x.action.id === 'review')!
+    expect(review.run.map((x) => x.id)).toEqual(['a'])
+    expect(review.skip[0]).toMatchObject({
+      id: 'b',
+      why: expect.stringMatching(/hẹn giao/),
+    })
+  })
+
+  it('trưởng phòng: nháp + chờ duyệt chưa xem cùng trình GĐ, mỗi đơn mang `tu` của nó', () => {
+    const r = bulkActionsFor(
+      [
+        { id: 'a', status: 'draft', own: true },
+        { id: 'b', status: 'pending_approval', own: true },
+      ],
+      { approve: false, tpToi: true },
+    )
+    const review = r.find((x) => x.action.id === 'review')!
+    expect(review.blocked).toBeUndefined()
+    const tu = review.run.map((x) => (x.action.build!({ id: x.id, reason: '', date: '' })[0].body as { tu: string }).tu) // prettier-ignore
+    expect(tu).toEqual(['draft', 'pending_approval'])
+  })
+
+  it('NV (không phải trưởng phòng): trình GĐ vẫn BÀY nhưng xám, nói ai làm được (Q7)', () => {
+    const r = bulkActionsFor([{ status: 'draft', own: true }], { approve: false, tpToi: false }) // prettier-ignore
+    const review = r.find((x) => x.action.id === 'review')!
+    expect(review.blocked).toMatch(/trưởng phòng/)
+    expect(r.find((x) => x.action.id === 'submit')).toBeUndefined()
+  })
+
+  it('lẫn bước: `lack` kể đúng đơn ở bước không có việc này', () => {
+    const r = bulkActionsFor([{ id: 'a', status: 'draft', own: true }, { id: 'b', status: 'approved', own: true }], boss2) // prettier-ignore
+    expect(r.find((x) => x.action.id === 'submit')!.lack).toEqual(['b'])
+    expect(r.find((x) => x.action.id === 'send')!.lack).toEqual(['a'])
   })
 
   it('lẫn bước: việc riêng của một bước bị khoá, lý do ĐẾM được và kể tên bước', () => {
