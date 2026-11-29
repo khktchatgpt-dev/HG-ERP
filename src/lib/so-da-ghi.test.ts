@@ -29,6 +29,7 @@ const line = (p: Partial<SdgLine>): SdgLine => ({
   available: null,
   qty: 0,
   defect: 0,
+  rework: 0,
   kg: null,
   worker: '',
   note: '',

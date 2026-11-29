@@ -60,6 +60,10 @@ vi.mock('./entry-docs.repo', () => ({
     delete: vi.fn(),
   },
 }))
+// Biên bản lỗi (0307): xoá phiếu kiểm phiếu có biên bản còn hiệu lực không.
+vi.mock('./ncr.repo', () => ({
+  ncrRepo: { findActiveByDoc: vi.fn(async () => null), listByDocs: vi.fn(async () => []) },
+}))
 vi.mock('@/modules/dept/sales/orders.repo', () => ({
   ordersRepo: {
     listLines: vi.fn(),

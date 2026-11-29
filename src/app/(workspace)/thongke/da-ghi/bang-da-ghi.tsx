@@ -6,6 +6,7 @@ import { isDraftStatus, parseSo, scaleKg, type SdgLine } from '@/lib/so-da-ghi'
 import { productivity } from '@/lib/gio-cong'
 import { oId, type NhomMa, type NhomPhieu, type SoDaGhiCtx } from './useSoDaGhi'
 import { cx, fmt, fmtIn, gio, kgTxt } from './so-da-ghi.shared'
+import { DongNcr, NcrDauPhieu } from './bien-ban-loi'
 
 /**
  * LƯỚI SỔ ĐÃ GHI — hàng NGÀY (chỉ ở xem 7 ngày) → hàng PHIẾU → hàng MÃ HÀNG →
@@ -77,6 +78,7 @@ export function BangDaGhi({ d }: { d: SoDaGhiCtx }) {
             g.phieu.map((ph) => (
               <Fragment key={ph.key}>
                 <HangPhieu d={d} ph={ph} />
+                <DongNcr d={d} ph={ph} cols={COLS} />
                 {d.moPhieu(ph) &&
                   ph.ma.map((m) => (
                     <Fragment key={m.code ?? '—'}>
@@ -237,6 +239,7 @@ function HangPhieu({ d, ph }: { d: SoDaGhiCtx; ph: NhomPhieu }) {
             )}
             {x.lsx_closed && <span className="mut"> · lệnh đã đóng — sổ khoá</span>}
             <span className="l2">{gioTxt}</span>
+            <NcrDauPhieu d={d} ph={ph} />
           </>
         )}
       </td>

@@ -129,3 +129,46 @@ describe('Excel hai bảng mới của Báo cáo sản xuất (Đợt 1, 06/11/2
     expect(cells(ws, 4)[0]).toBe('0 dòng còn treo')
   })
 })
+
+describe('Excel tab Biên bản lỗi (bản vẽ 3vDLL5jp… Q6)', () => {
+  const row = (over: object) => ({
+    kind: 'ncr',
+    key: 'n1',
+    ncr_id: 'n1',
+    code: 'NCR-2026-0001',
+    doc_no: 'PBS-2026-0303',
+    entry_date: '2026-11-21',
+    lsx_code: '02/26-27 - ROSCO',
+    product_codes: '2722239',
+    stage_label: 'Phôi',
+    team_name: 'Tổ Phôi',
+    defect: 12,
+    rework: 8,
+    ty_le: 0.0164,
+    severity: 'minor',
+    detector: 'Tâm',
+    trang_thai: 'doi',
+    doi: { truoc: 20, sau: 14 },
+    cancel_reason: null,
+    ...over,
+  })
+  it('một dòng mỗi biên bản + phiếu chưa lập, đúng cột, chân không cộng dọc', async () => {
+    const p = {
+      ...P,
+      bien_ban: [
+        row({}),
+        row({ kind: 'chua', key: 'd9', ncr_id: null, code: null, doc_no: 'PBS-2026-0300', trang_thai: 'chua', doi: null, severity: null, detector: null }),
+      ],
+    } as unknown as BaoCaoPayload
+    const { buildBienBanExcel } = await import('./bao-cao-excel')
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load((await buildBienBanExcel(p)) as never)
+    const ws = wb.worksheets[0]
+    expect(ws.getRow(3).getCell(1).value).toBe('Mã NCR')
+    expect(ws.getRow(4).getCell(1).value).toBe('NCR-2026-0001')
+    expect(ws.getRow(4).getCell(11).value).toBe('Nhẹ')
+    expect(ws.getRow(4).getCell(13).value).toBe('sổ đã đổi (20 → 14)')
+    expect(ws.getRow(5).getCell(13).value).toBe('chưa lập biên bản')
+    expect(String(ws.getRow(6).getCell(1).value)).toContain('1 biên bản · 1 phiếu lỗi chưa lập')
+  })
+})

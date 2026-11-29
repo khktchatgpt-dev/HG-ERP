@@ -9,6 +9,8 @@
  * mở khoá ở Sổ ngày (bắt lý do, 0295). Lệnh đã đóng thì sổ khoá hẳn.
  */
 
+import type { NcrLine } from './bien-ban-loi'
+
 export type SdgDocStatus = 'nhap' | 'cho_xac_nhan' | 'da_xac_nhan' | 'tu_choi'
 
 export type SdgDoc = {
@@ -59,6 +61,8 @@ export type SdgLine = {
   available: number | null
   qty: number
   defect: number
+  /** Sửa lại (hỏng cứu được) — biên bản lỗi NCR đếm cả phế lẫn sửa lại (0307). */
+  rework: number
   kg: number | null
   worker: string
   note: string
@@ -69,6 +73,16 @@ export type SdgLine = {
 }
 
 export type SdgLock = { team_id: string; date: string; by: string | null; at: string }
+
+/** Biên bản lỗi (NCR, 0307) của một phiếu — mới nhất trước; số chụp để so với sổ. */
+export type SdgNcr = {
+  id: string
+  code: string
+  doc_id: string
+  cancelled_at: string | null
+  cancel_reason: string | null
+  lines: NcrLine[]
+}
 
 export type SdgFlagKind = 'vuot_phai_lam' | 'trung' | 'loi_chua_ly_do' | 'vuot_kha_dung'
 export type SdgFlag = { kind: SdgFlagKind; text: string }

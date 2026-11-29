@@ -16,6 +16,7 @@ import { registerKhoHangVeNotificationHandlers } from './handlers/kho-hang-ve.no
 import { registerLuongNotificationHandlers } from './handlers/luong.notifications'
 import { registerAssetNotificationHandlers } from './handlers/asset.notifications'
 import { registerLenhDoiNotificationHandlers } from './handlers/lenh-doi.notifications'
+import { registerKetCauLechHandlers } from './handlers/ket-cau-lech.tasks'
 
 let registered = false
 
@@ -44,6 +45,7 @@ export function registerEventHandlers(): void {
   registerLuongNotificationHandlers()
   registerAssetNotificationHandlers()
   registerLenhDoiNotificationHandlers()
+  registerKetCauLechHandlers()
 }
 
 // Auto-register khi module import lần đầu — Next.js server sẽ chạy dòng này

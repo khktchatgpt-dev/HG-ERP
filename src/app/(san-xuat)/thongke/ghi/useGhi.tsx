@@ -104,6 +104,11 @@ export function useGhi(p: GhiProps) {
   const [thongBao, setThongBao] = useState<string | null>(null)
   /** Lối sang Sổ đã ghi sau một lượt ghi (Q7 bản vẽ 13/11/2026). */
   const [vuaGhi, setVuaGhi] = useState<string | null>(null)
+  /**
+   * Phiếu CHÍNH THỨC vừa ghi có Lỗi / Sửa lại → lối tắt Lập biên bản (bản vẽ
+   * 3vDLL5jp… artboard 4, học SAP tạo QM notification từ phiếu xác nhận).
+   */
+  const [vuaGhiLoi, setVuaGhiLoi] = useState<{ doc_no: string; defect: number; rework: number }[]>([])
   const [busy, setBusy] = useState(false)
   // Lượt tải lại sau Lưu / Ghi sổ mất 5–8 s (thử lệnh TEST 14/11): trong lúc đó
   // màn còn số cũ cạnh câu "Đã lưu" — giữ cờ chờ tới khi số mới về, khoá nút.
@@ -449,6 +454,7 @@ export function useGhi(p: GhiProps) {
       }
       const docNos: string[] = []
       const all: string[] = []
+      const loiPhieu: { doc_no: string; defect: number; rework: number }[] = []
       for (const [lsxId, rowsOf] of byLsx) {
         const res = await api<{ warnings: string[]; doc_no: string }>(
           `/api/dept/production/lsx/${lsxId}/entries`,
@@ -469,8 +475,15 @@ export function useGhi(p: GhiProps) {
         )
         docNos.push(res.doc_no)
         all.push(...res.warnings)
+        if (submit) {
+          const ps = rowsOf.flatMap(toPayload)
+          const defect = ps.reduce((a, x) => a + (Number(x.defect_qty) || 0), 0)
+          const rework = ps.reduce((a, x) => a + (Number(x.rework_qty) || 0), 0)
+          if (defect + rework > 0) loiPhieu.push({ doc_no: res.doc_no, defect, rework })
+        }
       }
       setWarnings(all)
+      setVuaGhiLoi(loiPhieu)
       setDaBam(false)
       setDrafts({})
       setDocNote('')
@@ -666,6 +679,7 @@ export function useGhi(p: GhiProps) {
     loi,
     thongBao,
     vuaGhi,
+    vuaGhiLoi,
     /** Tổ đang chọn đã ghi gì ở ngày đang chọn (Q6) — null = chưa có dòng nào. */
     daGhiNay: teamId ? (p.daGhi?.[`${teamId}|${date}`] ?? null) : null,
     /** Bảng chi tiết của lệnh, mở đúng mã hàng đang xem (15/11/2026). */

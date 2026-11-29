@@ -190,7 +190,7 @@ export type ReportsQuery = z.infer<typeof reportsQuerySchema>
 
 /** Excel hai bảng mới của Báo cáo sản xuất (B6): sửa lại còn treo · tồn công đoạn. */
 export const baoCaoExcelQuerySchema = z.object({
-  bang: z.enum(['treo', 'ton']),
+  bang: z.enum(['treo', 'ton', 'ncr']),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   team: z.preprocess(emptyToUndef, z.string().uuid().optional()),

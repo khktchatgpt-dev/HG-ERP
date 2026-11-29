@@ -100,10 +100,7 @@ export function GhiScreen(p: GhiProps) {
                   <ApNut href={d.bangChiTietHref}>
                     Bảng chi tiết
                     {p.bangChiTiet?.khoa && (
-                      <span className="mut">
-                        {' '}
-                        · khoá, {p.bangChiTiet.nPhieu} phiếu
-                      </span>
+                      <span className="mut"> · khoá, {p.bangChiTiet.nPhieu} phiếu</span>
                     )}
                   </ApNut>
                 )}
@@ -321,6 +318,28 @@ export function GhiScreen(p: GhiProps) {
                 Xem dòng vừa ghi ›
               </Link>
             )}
+            {/* Lối tắt biên bản lỗi (bản vẽ 3vDLL5jp… artboard 4, Q8): sang Sổ theo
+                ngày đúng phiếu, dòng lập mở sẵn — không dựng hộp lập thứ hai ở đây. */}
+            {d.vuaGhiLoi.map((x) => (
+              <span key={x.doc_no} className="sx-ncr-tat">
+                {d.vuaGhiLoi.length > 1 && <b className="ma">{x.doc_no}: </b>}
+                <span className="sx-ncr-loi" style={{ marginLeft: 0 }}>
+                  {[
+                    x.defect ? `${fmt(x.defect)} lỗi` : null,
+                    x.rework ? `${fmt(x.rework)} sửa` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>{' '}
+                —{' '}
+                <Link
+                  href={`/thongke/da-ghi?phieu=${encodeURIComponent(x.doc_no)}&lap=1`}
+                  className="lnk"
+                >
+                  <b>Lập biên bản ›</b>
+                </Link>
+              </span>
+            ))}
             <button type="button" className="lnk mut" onClick={() => d.setThongBao(null)}>
               Đóng
             </button>

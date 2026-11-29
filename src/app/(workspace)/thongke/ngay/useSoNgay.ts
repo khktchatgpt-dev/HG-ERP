@@ -17,7 +17,11 @@ import type { DayTeam } from '@/modules/dept/production/entries.service'
 export type Matrix = {
   days: string[]
   teams: { id: string; name: string | null }[]
-  cells: Record<string, { qty: number; defect: number; drafts: number; locked: boolean }>
+  /** thieu_bb: phiếu chính thức có lỗi chưa lập biên bản (△, 0307). */
+  cells: Record<
+    string,
+    { qty: number; defect: number; drafts: number; locked: boolean; thieu_bb?: number }
+  >
 }
 
 export type SoNgayInput = {

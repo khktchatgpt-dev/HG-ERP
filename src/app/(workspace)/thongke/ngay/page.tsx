@@ -2,6 +2,7 @@ import { authService } from '@/modules/core/auth/auth.service'
 import { entriesService } from '@/modules/dept/production/entries.service'
 import { isProductionStaff } from '@/modules/dept/production/perms'
 import { departmentsRepo } from '@/modules/core/departments/departments.repo'
+import { ncrRepo } from '@/modules/dept/production/ncr.repo'
 import { vnTodayIso } from '@/lib/local-date'
 import { SoNgayScreen } from './SoNgayScreen'
 import type { DocRow } from './so-ngay.shared'
@@ -29,6 +30,12 @@ export default async function NgayPage({
     isProductionStaff(user),
   ])
   const teamName = new Map(depts.map((d) => [d.id, d.name]))
+  // Biên bản lỗi còn hiệu lực của từng phiếu trong ngày (0307) — cột Biên bản.
+  const ncrOf = new Map(
+    (await ncrRepo.listByDocs(data.docs.map((x) => x.id)))
+      .filter((n) => !n.cancelled_at && n.doc_id)
+      .map((n) => [n.doc_id as string, n.code]),
+  )
 
   // Σ đạt / phế / sửa per phiếu từ dòng sổ của ngày.
   const sums = new Map<
@@ -60,6 +67,7 @@ export default async function NgayPage({
       total_defect: Math.round((s?.defect ?? 0) * 100) / 100,
       total_rework: Math.round((s?.rework ?? 0) * 100) / 100,
       line_count: s?.lines ?? 0,
+      ncr_code: ncrOf.get(x.id) ?? null,
     }
   })
 

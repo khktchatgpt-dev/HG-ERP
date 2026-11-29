@@ -203,15 +203,16 @@ export const entryDocsRepo = {
     fromDate: string,
     toDate: string,
   ): Promise<
-    { entry_date: string; team_department_id: string | null; status: EntryDocStatus }[]
+    { id: string; entry_date: string; team_department_id: string | null; status: EntryDocStatus }[]
   > {
     const { data } = await db()
       .from('production_entry_docs')
-      .select('entry_date, team_department_id, status')
+      .select('id, entry_date, team_department_id, status')
       .gte('entry_date', fromDate)
       .lte('entry_date', toDate)
       .limit(5000)
     return (data ?? []) as {
+      id: string
       entry_date: string
       team_department_id: string | null
       status: EntryDocStatus

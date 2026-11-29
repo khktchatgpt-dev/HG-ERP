@@ -15,9 +15,10 @@ import {
   type SdgFlag,
   type SdgLine,
 } from '@/lib/so-da-ghi'
+import { coLoi, soDaDoi, type NcrSeverity } from '@/lib/bien-ban-loi'
 import type { SoDaGhiPayload } from '@/modules/dept/production/so-da-ghi.service'
 
-export type TabSdg = 'all' | 'soat' | 'nhap' | 'chinh'
+export type TabSdg = 'all' | 'soat' | 'nhap' | 'chinh' | 'loi'
 export type CotSua = 'qty' | 'defect' | 'worker' | 'text'
 
 /** id ô — id dòng là uuid từ máy chủ nên server/client ra cùng một chuỗi. */
@@ -108,12 +109,21 @@ export function useSoDaGhi(p: SoDaGhiPayload) {
   const counts = useMemo(() => {
     let soat = 0
     let nhap = 0
+    let loi = 0
     for (const l of p.lines) {
       if (flags.has(l.id)) soat++
+      if (coLoi(l)) loi++
       if (l.doc_id && isDraftStatus(docById.get(l.doc_id)?.status)) nhap++
     }
-    return { all: p.lines.length, soat, nhap, chinh: p.lines.length - nhap }
+    return { all: p.lines.length, soat, nhap, chinh: p.lines.length - nhap, loi }
   }, [p.lines, flags, docById])
+
+  /** Biên bản lỗi mới nhất của mỗi phiếu (p.ncr đã xếp mới trước). */
+  const ncrMoiNhat = useMemo(() => {
+    const m = new Map<string, SoDaGhiPayload['ncr'][number]>()
+    for (const n of p.ncr) if (!m.has(n.doc_id)) m.set(n.doc_id, n)
+    return m
+  }, [p.ncr])
 
   const stageIdx = useMemo(() => new Map(p.stages.map((s, i) => [s.code, i])), [p.stages])
 
@@ -127,13 +137,23 @@ export function useSoDaGhi(p: SoDaGhiPayload) {
         if (tab === 'soat' && !flags.has(l.id)) return false
         if (tab === 'nhap' && !draft) return false
         if (tab === 'chinh' && draft) return false
+        if (tab === 'loi' && !coLoi(l)) return false
         if (!q) return true
         const d = l.doc_id ? docById.get(l.doc_id) : undefined
-        return [l.product_code, l.product_name, l.name, l.cluster, d?.doc_no, d?.lsx_code]
+        const ncr = l.doc_id ? ncrMoiNhat.get(l.doc_id)?.code : undefined
+        return [
+          l.product_code,
+          l.product_name,
+          l.name,
+          l.cluster,
+          d?.doc_no,
+          d?.lsx_code,
+          ncr,
+        ]
           .filter(Boolean)
           .some((s) => (s as string).toLowerCase().includes(q))
       }),
-    [p.lines, tab, flags, docById, q],
+    [p.lines, tab, flags, docById, q, ncrMoiNhat],
   )
 
   // Sổ theo ngày chỉ một ngày (bản vẽ 14/11 CpB5jKcS… Q5): nhiều ngày thì Sổ công đoạn.
@@ -279,6 +299,7 @@ export function useSoDaGhi(p: SoDaGhiPayload) {
     tongPhieu === 1 ||
     !!p.phieu ||
     tab === 'soat' ||
+    tab === 'loi' ||
     !!q ||
     ph.lines.some((l) => flags.has(l.id))
   const moPhieu = (ph: NhomPhieu) => moTay.get(ph.key) ?? macDinhMo(ph)
@@ -494,6 +515,112 @@ export function useSoDaGhi(p: SoDaGhiPayload) {
     }
   }
 
+  // ── Biên bản lỗi (NCR, 0307 — bản vẽ 61sckCd7… Q1–Q7) ─────────────────────
+  /** Dòng lập đang mở dưới một phiếu (Q2: ba ô không bắt buộc). */
+  const [lap, setLap] = useState<{
+    docId: string
+    detector: string
+    description: string
+    severity: NcrSeverity | null
+  } | null>(() => {
+    // `?phieu=…&lap=1` (lối tắt từ Ghi sản lượng / Sổ ngày, bản vẽ 3vDLL5jp… Q8): mở
+    // sẵn dòng lập — chỉ khi phiếu chính thức, có lỗi và chưa có biên bản còn hiệu lực.
+    const docId = p.lap_san ? p.phieu?.id : undefined
+    if (!docId) return null
+    const doc = p.docs.find((x) => x.id === docId)
+    const coLoiDong = p.lines.some((l) => l.doc_id === docId && coLoi(l))
+    const daCo = p.ncr.some((n) => n.doc_id === docId && !n.cancelled_at)
+    if (!doc || isDraftStatus(doc.status) || !coLoiDong || daCo) return null
+    return { docId, detector: '', description: '', severity: null }
+  })
+  /** Dòng huỷ đang mở (Q3: huỷ có lý do, không xoá). */
+  const [huy, setHuy] = useState<{ id: string; reason: string } | null>(null)
+
+  /** Biên bản còn hiệu lực / đã huỷ mới nhất + sổ có đổi sau khi lập (Q4). */
+  const ncrOf = (docId: string) => {
+    const n = ncrMoiNhat.get(docId)
+    if (!n) return null
+    const doi = n.cancelled_at
+      ? null
+      : soDaDoi(
+          n.lines,
+          p.lines
+            .filter((l) => l.doc_id === docId)
+            .map((l) => ({ id: l.id, defect: l.defect, rework: l.rework })),
+        )
+    return { ...n, doi }
+  }
+
+  const moLap = (docId: string) => {
+    setHuy(null)
+    setLap((x) =>
+      x?.docId === docId
+        ? null
+        : { docId, detector: '', description: '', severity: null },
+    )
+  }
+
+  const lapNcr = async () => {
+    if (!lap || busy) return
+    // Mở thẻ in NGAY trong cú bấm — đợi API xong mới mở thì trình duyệt chặn popup.
+    const w = window.open('', '_blank')
+    setBusy(true)
+    setLoi(null)
+    try {
+      const res = await api<{ id: string; code: string }>('/api/dept/production/ncr', {
+        method: 'POST',
+        body: {
+          doc_id: lap.docId,
+          detector: lap.detector.trim() || null,
+          description: lap.description.trim() || null,
+          severity: lap.severity,
+        },
+      })
+      if (w) w.location.href = `/print/ncr/${res.id}`
+      setLap(null)
+      // Trình duyệt chặn thẻ mới thì nói thật + chỉ chỗ in (link In biên bản trên phiếu).
+      setThongBao(
+        w
+          ? `Đã lập biên bản ${res.code} — trang in mở ở thẻ mới`
+          : `Đã lập biên bản ${res.code} — trình duyệt chặn thẻ mới, bấm "In biên bản" trên phiếu để in`,
+      )
+      startTaiLai(() => router.refresh())
+    } catch (e) {
+      w?.close()
+      setLoi(apiErrorText(e, 'Không lập được biên bản'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const moHuy = (id: string) => {
+    setLap(null)
+    setHuy((x) => (x?.id === id ? null : { id, reason: '' }))
+  }
+
+  const huyNcr = async () => {
+    if (!huy || busy) return
+    if (huy.reason.trim().length < 3) {
+      setLoi('Ghi lý do huỷ (ít nhất 3 ký tự)')
+      return
+    }
+    setBusy(true)
+    setLoi(null)
+    try {
+      await api(`/api/dept/production/ncr/${huy.id}/huy`, {
+        method: 'POST',
+        body: { reason: huy.reason.trim() },
+      })
+      setHuy(null)
+      setThongBao('Đã huỷ biên bản — lập lại thì cấp mã mới')
+      startTaiLai(() => router.refresh())
+    } catch (e) {
+      setLoi(apiErrorText(e, 'Không huỷ được biên bản'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const doiPhieu = (ph: NhomPhieu) =>
     setMoTay((m) => new Map(m).set(ph.key, !moPhieu(ph)))
   /** "Mở hết / Gập hết" — chỉ phiếu đang bày (ngày đang mở, chip đang chọn). */
@@ -543,6 +670,15 @@ export function useSoDaGhi(p: SoDaGhiPayload) {
     xinXoa,
     phieuXoaCho,
     xoaPhieu,
+    ncrOf,
+    lap,
+    setLap,
+    moLap,
+    lapNcr,
+    huy,
+    setHuy,
+    moHuy,
+    huyNcr,
     boSua,
     luu,
     busy,

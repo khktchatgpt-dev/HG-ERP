@@ -15,6 +15,9 @@ import { countsAsOfficial, type EntryDocStatus } from '@/lib/entry-doc-flow'
 import { totalKey, transferTotals, wipNumbers } from '@/lib/wip-numbers'
 import { shiftIso, vnTodayIso } from '@/lib/local-date'
 import { BadRequest } from '@/server/http'
+import { entryDocsRepo } from './entry-docs.repo'
+import { ncrRepo } from './ncr.repo'
+import { soDaDoi, tongNcr, xepBaoCao, type NcrBaoCaoRow } from '@/lib/bien-ban-loi'
 import type { User } from '@/modules/core/users/users.repo'
 
 /**
@@ -106,6 +109,8 @@ export type BaoCaoPayload = {
   loi_tong: { defect: number; rework: number; free_text: number; codes_total: number }
   sua_lai_treo: SuaLaiTreoRow[]
   ton_cong_doan: TonCongDoanRow[]
+  /** Tab Biên bản lỗi: biên bản trong kỳ + phiếu lỗi chưa lập (đã xếp). */
+  bien_ban: NcrBaoCaoRow[]
 }
 
 export const baoCaoService = {
@@ -410,6 +415,18 @@ export const baoCaoService = {
     // Bảng "Năng suất theo tổ" cũ GỠ 12/11/2026 — chủ dự án chọn màn riêng
     // /thongke/nang-suat (kg / giờ công đầu phiếu, lib/nang-suat).
 
+    // ── 6 · Biên bản lỗi (NCR 0307, bản vẽ 3vDLL5jp… Q4–Q7) ──────────────────
+    // Theo NGÀY PHÁT HIỆN (ngày phiếu sổ) trong kỳ, lọc tổ của phiếu. Số = số
+    // CHỤP lúc lập (như trên giấy); "sổ đã đổi" so với dòng sổ hiện tại.
+    const bien_ban = await bienBanTrongKy({
+      from,
+      to,
+      team: opts.team,
+      entries,
+      stageLabel,
+      teamName,
+    })
+
     return {
       from,
       to,
@@ -436,6 +453,134 @@ export const baoCaoService = {
       },
       sua_lai_treo,
       ton_cong_doan,
+      bien_ban,
     }
   },
+}
+
+/**
+ * Dòng tab Biên bản lỗi (bản vẽ 3vDLL5jp…): biên bản có ngày phát hiện trong kỳ +
+ * phiếu CHÍNH THỨC có Lỗi / Sửa lại trong kỳ mà chưa có biên bản còn hiệu lực (Q5).
+ * `entries` = dòng sổ của kỳ ĐÃ lọc tổ (cùng tập các bảng khác của Báo cáo).
+ */
+async function bienBanTrongKy(a: {
+  from: string
+  to: string
+  team?: string
+  entries: Awaited<ReturnType<typeof entriesRepo.listRange>>
+  stageLabel: (s: string) => string
+  teamName: (id: string | null) => string
+}): Promise<NcrBaoCaoRow[]> {
+  const ncrs = (await ncrRepo.listRange(a.from, a.to)).filter(
+    (n) => !a.team || n.team_department_id === a.team,
+  )
+  const dongCuaPhieu = new Map<string, { id: string; defect: number; rework: number }[]>()
+  for (const e of a.entries) {
+    if (!e.doc_id) continue
+    const ds = dongCuaPhieu.get(e.doc_id) ?? []
+    ds.push({ id: e.id, defect: Number(e.defect_qty), rework: Number(e.rework_qty ?? 0) })
+    dongCuaPhieu.set(e.doc_id, ds)
+  }
+  const coBb = new Set(
+    ncrs.filter((n) => !n.cancelled_at && n.doc_id).map((n) => n.doc_id as string),
+  )
+  const loiIds = [...dongCuaPhieu.entries()]
+    .filter(([id, ds]) => !coBb.has(id) && ds.some((x) => x.defect + x.rework > 0))
+    .map(([id]) => id)
+  const docs = (await entryDocsRepo.listByIds(loiIds)).filter((d) =>
+    countsAsOfficial(d.status as EntryDocStatus),
+  )
+  const lsxCode = await productionRepo.listCodesByIds([
+    ...new Set([
+      ...ncrs.map((n) => n.production_order_id).filter((x): x is string => !!x),
+      ...docs.map((d) => d.production_order_id),
+    ]),
+  ])
+
+  const rows: NcrBaoCaoRow[] = ncrs.map((n) => {
+    const t = tongNcr(n.lines)
+    const doi =
+      n.cancelled_at || !n.doc_id
+        ? null
+        : soDaDoi(n.lines, dongCuaPhieu.get(n.doc_id) ?? [])
+    return {
+      kind: 'ncr',
+      key: n.id,
+      ncr_id: n.id,
+      code: n.code,
+      doc_no: n.doc_no,
+      entry_date: n.entry_date,
+      lsx_code: (n.production_order_id && lsxCode.get(n.production_order_id)) || '—',
+      product_codes: [
+        ...new Set(n.lines.map((l) => l.product_code).filter(Boolean)),
+      ].join(', '),
+      stage_label: a.stageLabel(n.stage),
+      team_name: a.teamName(n.team_department_id),
+      defect: t.defect,
+      rework: t.rework,
+      ty_le: t.tyLe,
+      severity: n.severity,
+      detector: n.detector,
+      trang_thai: n.cancelled_at ? 'huy' : doi ? 'doi' : 'hieu_luc',
+      doi,
+      cancel_reason: n.cancel_reason,
+    }
+  })
+
+  // Phiếu chưa lập: mã hàng tra qua dòng lệnh (vài phiếu mỗi kỳ — đọc từng phiếu được).
+  const lineCache = new Map<string, Map<string, string>>()
+  for (const d of docs.slice(0, 300)) {
+    const ds = await entriesRepo.listByDoc(d.id)
+    if (!lineCache.has(d.production_order_id))
+      lineCache.set(
+        d.production_order_id,
+        new Map(
+          (await lsxLinesRepo.listLines(d.production_order_id)).map((l) => [
+            l.id,
+            l.product_code,
+          ]),
+        ),
+      )
+    const ma = lineCache.get(d.production_order_id)!
+    const t = tongNcr(
+      ds.map((e) => ({
+        entry_id: e.id,
+        product_code: null,
+        product_name: null,
+        name: '',
+        cluster: null,
+        qty: Number(e.qty),
+        defect: Number(e.defect_qty),
+        rework: Number(e.rework_qty ?? 0),
+        reason: '',
+      })),
+    )
+    rows.push({
+      kind: 'chua',
+      key: d.id,
+      ncr_id: null,
+      code: null,
+      doc_no: d.doc_no,
+      entry_date: d.entry_date,
+      lsx_code: lsxCode.get(d.production_order_id) ?? '—',
+      product_codes: [
+        ...new Set(
+          ds
+            .map((e) => (e.component_line_id ? ma.get(e.component_line_id) : null))
+            .filter(Boolean),
+        ),
+      ].join(', '),
+      stage_label: a.stageLabel(d.stage),
+      team_name: a.teamName(d.team_department_id),
+      defect: t.defect,
+      rework: t.rework,
+      ty_le: t.tyLe,
+      severity: null,
+      detector: null,
+      trang_thai: 'chua',
+      doi: null,
+      cancel_reason: null,
+    })
+  }
+  return xepBaoCao(rows)
 }

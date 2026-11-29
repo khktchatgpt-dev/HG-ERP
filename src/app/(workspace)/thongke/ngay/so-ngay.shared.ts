@@ -40,6 +40,8 @@ export type DocRow = {
   total_defect: number
   total_rework: number
   line_count: number
+  /** Mã biên bản lỗi CÒN HIỆU LỰC của phiếu (0307) — null = chưa lập / đã huỷ. */
+  ncr_code: string | null
 }
 
 export type LockRow = {
@@ -74,6 +76,12 @@ export type ToRow = {
   lock: { by: string | null; at: string } | null
   /** Lần mở khoá gần nhất của ngày — bày "đã mở lại: lý do". */
   unlock: UnlockRow | null
+  /** Phiếu CHÍNH THỨC có Lỗi hoặc Sửa lại (bản vẽ 3vDLL5jp… Q1) — mẫu số cột Biên bản. */
+  loi_docs: number
+  /** Mã biên bản còn hiệu lực của các phiếu đó. */
+  bb_codes: string[]
+  /** Phiếu chính thức có lỗi mà CHƯA có biên bản còn hiệu lực. */
+  thieu_bb: DocRow[]
 }
 
 export type TrangThaiSo = 'chua_so' | 'dang_mo' | 'da_chot'
@@ -114,6 +122,9 @@ export function buildRows(
     writers: [],
     lock: null,
     unlock: null,
+    loi_docs: 0,
+    bb_codes: [],
+    thieu_bb: [],
   })
   for (const t of teams) byTeam.set(t.id, mk(t))
   const extra = (id: string, name: string | null) => {
@@ -139,6 +150,11 @@ export function buildRows(
       r.qty = r2(r.qty + d.total_qty)
       r.defect = r2(r.defect + d.total_defect)
       r.rework = r2(r.rework + d.total_rework)
+      if (d.total_defect + d.total_rework > 0) {
+        r.loi_docs++
+        if (d.ncr_code) r.bb_codes.push(d.ncr_code)
+        else r.thieu_bb.push(d)
+      }
     }
     if (d.created_by_name && !r.writers.includes(d.created_by_name))
       r.writers.push(d.created_by_name)
@@ -219,12 +235,13 @@ export function nutHang(
 export function cauChot(
   r: ToRow,
   date: string,
-): { text: string; warn: string | null; empty: boolean } {
+): { text: string; warn: string | null; empty: boolean; nhacBb: string | null } {
   if (r.docs.length === 0)
     return {
       text: `${r.name} · ${dm(date)} chưa có sổ — chốt sổ TRỐNG là ghi nhận "tổ không ghi hôm nay", Báo cáo đếm ngày đã chốt.`,
       warn: null,
       empty: true,
+      nhacBb: null,
     }
   const parts = [
     `${fmt(r.officials)} phiếu chính thức`,
@@ -240,7 +257,26 @@ export function cauChot(
         ? `${drafts.map((d) => d.doc_no).join(', ')} còn NHÁP (${fmt(drafts.reduce((a, d) => a + d.total_qty, 0))} ${r.unit}) — chốt xong không ghi chính thức được nữa.`
         : null,
     empty: false,
+    // Q2 bản vẽ 3vDLL5jp…: NHẮC, không chặn — không phải lỗi lặt vặt nào cũng cần biên bản.
+    nhacBb:
+      r.thieu_bb.length > 0
+        ? `Còn ${fmt(r.thieu_bb.length)} phiếu có lỗi chưa lập biên bản (${r.thieu_bb.map((d) => d.doc_no).join(", ")})`
+        : null,
   }
+}
+
+/**
+ * Ô cột BIÊN BẢN (bản vẽ 3vDLL5jp… Q1): biên bản còn hiệu lực / phiếu chính thức có
+ * lỗi. Không lỗi thì "—" (số 0 không tô); đủ thì xanh + mã; thiếu thì cam.
+ */
+export function oBienBan(r: Pick<ToRow, "loi_docs" | "bb_codes" | "thieu_bb">):
+  | { kind: "none" }
+  | { kind: "du"; text: string; codes: string[] }
+  | { kind: "thieu"; text: string } {
+  if (r.loi_docs === 0) return { kind: "none" }
+  if (r.thieu_bb.length === 0)
+    return { kind: "du", text: `đủ ${fmt(r.bb_codes.length)}`, codes: r.bb_codes }
+  return { kind: "thieu", text: `${fmt(r.bb_codes.length)}/${fmt(r.loi_docs)}` }
 }
 
 /** Ô ma trận 7 ngày: dấu ✓ đã chốt · ● còn nháp · ! có sổ mà quên chốt (ngày đã qua). */
@@ -255,3 +291,10 @@ export function dauO(
   if (date < today && c.qty > 0) return '!'
   return null
 }
+
+/** Ô ma trận 7 ngày có phiếu lỗi chưa lập biên bản → △ (bản vẽ 3vDLL5jp… Q3). Đã chốt vẫn có thể △. */
+export const tamGiac = (c: { thieu_bb?: number } | undefined) => !!c && (c.thieu_bb ?? 0) > 0
+
+/** Mở Sổ theo ngày đúng phiếu, dòng lập biên bản mở sẵn (bản vẽ 3vDLL5jp… Q8). */
+export const lapHref = (docNo: string) =>
+  `/thongke/da-ghi?phieu=${encodeURIComponent(docNo)}&lap=1`

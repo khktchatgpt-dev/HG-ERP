@@ -43,6 +43,7 @@ import { fieldsForStage, stageFieldsRepo, type StageField } from './stage-fields
 import { transfersRepo } from './transfers.repo'
 import { outsourceRepo } from './outsource.repo'
 import { entryDocsRepo, type EntryDocJoined } from './entry-docs.repo'
+import { ncrRepo } from './ncr.repo'
 import { shiftIso, vnTodayIso } from '@/lib/local-date'
 import { crewProblem, laborHours } from '@/lib/gio-cong'
 import { CREW_REQUIRED_MSG } from './entries.schema'
@@ -1307,7 +1308,7 @@ export const entriesService = {
     teams: { id: string; name: string | null }[]
     cells: Record<
       string,
-      { qty: number; defect: number; drafts: number; locked: boolean }
+      { qty: number; defect: number; drafts: number; locked: boolean; thieu_bb: number }
     >
   }> {
     const from = shiftIso(endDate, -(days - 1))
@@ -1321,11 +1322,11 @@ export const entriesService = {
 
     const cells: Record<
       string,
-      { qty: number; defect: number; drafts: number; locked: boolean }
+      { qty: number; defect: number; drafts: number; locked: boolean; thieu_bb: number }
     > = {}
     const cell = (team: string, date: string) => {
       const k = `${team}|${date}`
-      return (cells[k] ??= { qty: 0, defect: 0, drafts: 0, locked: false })
+      return (cells[k] ??= { qty: 0, defect: 0, drafts: 0, locked: false, thieu_bb: 0 })
     }
     const teamIds = new Set<string>()
     for (const e of entries) {
@@ -1342,6 +1343,24 @@ export const entriesService = {
         cell(d.team_department_id, d.entry_date).drafts++
       }
     }
+    // △ (bản vẽ 3vDLL5jp… Q3): phiếu CHÍNH THỨC có Lỗi / Sửa lại mà chưa có biên
+    // bản còn hiệu lực — cùng luật cột Biên bản của tab Ngày.
+    const loiPhieu = new Map<string, number>()
+    for (const e of entries) {
+      if (!e.doc_id) continue
+      const v = Number(e.defect_qty) + Number(e.rework_qty ?? 0)
+      if (v > 0) loiPhieu.set(e.doc_id, (loiPhieu.get(e.doc_id) ?? 0) + v)
+    }
+    const phieuLoi = docs.filter(
+      (d) => d.team_department_id && d.status !== 'nhap' && d.status !== 'tu_choi' && loiPhieu.has(d.id),
+    )
+    const coBb = new Set(
+      (await ncrRepo.listByDocs(phieuLoi.map((d) => d.id)))
+        .filter((n) => !n.cancelled_at && n.doc_id)
+        .map((n) => n.doc_id as string),
+    )
+    for (const d of phieuLoi)
+      if (!coBb.has(d.id)) cell(d.team_department_id as string, d.entry_date).thieu_bb++
     const lockName = new Map<string, string | null>()
     for (const l of locks) {
       teamIds.add(l.team_department_id)
@@ -1376,6 +1395,14 @@ export const entriesService = {
     const lsx = await productionRepo.findById(doc.production_order_id)
     if (lsx && (lsx.status === 'completed' || lsx.status === 'cancelled')) {
       throw BadRequest('LSX đã kết thúc — sổ khoá')
+    }
+    // Biên bản lỗi (0307) là chứng từ không xoá — phiếu đang mang biên bản còn
+    // hiệu lực thì phải huỷ biên bản trước (bản vẽ 61sckCd7… Q3).
+    const ncr = await ncrRepo.findActiveByDoc(docId)
+    if (ncr) {
+      throw BadRequest(
+        `Phiếu có biên bản lỗi ${ncr.code} — huỷ biên bản trước rồi mới xoá phiếu`,
+      )
     }
     await entriesRepo.deleteByDoc(docId)
     await entryDocsRepo.delete(docId)

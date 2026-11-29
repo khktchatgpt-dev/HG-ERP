@@ -14,6 +14,9 @@ import { STATUS_LABEL } from '@/lib/entry-doc-flow'
 import { useSoNgay, type SoNgayCtx, type SoNgayInput } from './useSoNgay'
 import {
   cauChot,
+  lapHref,
+  oBienBan,
+  tamGiac,
   cauSo,
   CHIPS,
   cx,
@@ -206,17 +209,18 @@ function TabNgay({ d }: { d: SoNgayCtx }) {
         />
       ) : (
         <div className="sx-grid">
-          <table className="sx-tb sx-sn" style={{ minWidth: 1100 }}>
+          <table className="sx-tb sx-sn" style={{ minWidth: 1066 }}>
             <colgroup>
-              <col style={{ width: 170 }} />
-              <col style={{ width: 184 }} />
-              <col style={{ width: 92 }} />
-              <col style={{ width: 100 }} />
+              <col style={{ width: 140 }} />
+              <col style={{ width: 140 }} />
+              <col style={{ width: 80 }} />
+              <col style={{ width: 84 }} />
               <col style={{ width: 64 }} />
               <col style={{ width: 70 }} />
-              <col style={{ width: 124 }} />
+              <col style={{ width: 112 }} />
+              <col style={{ width: 100 }} />
               <col />
-              <col style={{ width: 150 }} />
+              <col style={{ width: 146 }} />
             </colgroup>
             <thead>
               <tr>
@@ -226,6 +230,9 @@ function TabNgay({ d }: { d: SoNgayCtx }) {
                 <th className="r">Σ đạt</th>
                 <th className="r">Phế</th>
                 <th className="r">Sửa lại</th>
+                <th title="Biên bản lỗi còn hiệu lực / phiếu chính thức có Lỗi hoặc Sửa lại">
+                  Biên bản
+                </th>
                 <th>Người ghi</th>
                 <th>Sổ ngày</th>
                 <th></th>
@@ -239,7 +246,7 @@ function TabNgay({ d }: { d: SoNgayCtx }) {
             <tfoot>
               <tr>
                 <td className="pin">{fmt(d.shown.length)} tổ</td>
-                <td colSpan={8} className="mut" style={{ fontWeight: 400 }}>
+                <td colSpan={9} className="mut" style={{ fontWeight: 400 }}>
                   {fmt(tongPhieu)} phiếu · {fmt(tongPhieu - tongNhap)} chính thức ·{' '}
                   {fmt(tongNhap)} nháp · không cộng Σ đạt toàn xưởng — chi tiết, cụm, bộ
                   là ba đơn vị
@@ -296,6 +303,7 @@ function HangTo({ d, r }: { d: SoNgayCtx; r: ToRow }) {
         <td className={cx('r num', r.rework > 0 ? 'warn' : 'empty')}>
           {r.rework > 0 ? fmt(r.rework) : '—'}
         </td>
+        <OBienBan d={d} r={r} />
         <td
           className={cx(r.writers.length === 0 && 'empty')}
           title={r.writers.join(', ')}
@@ -369,6 +377,19 @@ function HangTo({ d, r }: { d: SoNgayCtx; r: ToRow }) {
             <td className={cx('r num', x.total_rework > 0 ? 'warn' : 'empty')}>
               {x.total_rework > 0 ? fmt(x.total_rework) : '—'}
             </td>
+            <td>
+              {x.ncr_code ? (
+                <span className="sx-ncr" style={{ marginLeft: 0 }}>
+                  {x.ncr_code}
+                </span>
+              ) : !isDraft(x.status) && x.total_defect + x.total_rework > 0 ? (
+                <Link href={lapHref(x.doc_no)} className="lnk warn">
+                  chưa lập ›
+                </Link>
+              ) : (
+                <span className="empty">—</span>
+              )}
+            </td>
             <td className="mut">
               {x.created_by_name ?? '—'} · {gio(x.created_at)}
             </td>
@@ -420,7 +441,7 @@ function HangXacNhan({
     const c = cauChot(r, d.date)
     return (
       <tr className="cf">
-        <td colSpan={9}>
+        <td colSpan={10}>
           <div className="sx-cf">
             <span>{c.text}</span>
             {c.warn && (
@@ -429,6 +450,21 @@ function HangXacNhan({
                 <button type="button" className="lnk" onClick={() => d.toggle(r.id)}>
                   Xem phiếu ›
                 </button>
+              </span>
+            )}
+            {c.nhacBb && (
+              <span className="w">
+                {c.nhacBb} —{' '}
+                <Link
+                  href={
+                    r.thieu_bb.length === 1
+                      ? lapHref(r.thieu_bb[0].doc_no)
+                      : `/thongke/da-ghi?date=${d.date}&to=${r.id}`
+                  }
+                  className="lnk"
+                >
+                  Lập ở Sổ theo ngày ›
+                </Link>
               </span>
             )}
             <span className="sp">
@@ -452,7 +488,7 @@ function HangXacNhan({
   const du = d.lyDo.trim().length >= 5
   return (
     <tr className="cf">
-      <td colSpan={9}>
+      <td colSpan={10}>
         <div className="sx-cf">
           <span>
             Mở khoá sổ{' '}
@@ -537,7 +573,7 @@ function TabTuan({ d }: { d: SoNgayCtx }) {
                       className="sx-wk"
                       title={
                         c
-                          ? `${t.name} — ${dmy(x)}: đạt ${fmt(c.qty)}${c.defect ? ` · phế ${fmt(c.defect)}` : ''}${c.drafts ? ` · ${fmt(c.drafts)} nháp` : ''}${c.locked ? ' · đã chốt' : x < today && c.qty > 0 ? ' · QUÊN CHỐT' : ''}`
+                          ? `${t.name} — ${dmy(x)}: đạt ${fmt(c.qty)}${c.defect ? ` · phế ${fmt(c.defect)}` : ''}${c.drafts ? ` · ${fmt(c.drafts)} nháp` : ''}${c.locked ? ' · đã chốt' : x < today && c.qty > 0 ? ' · QUÊN CHỐT' : ''}${tamGiac(c) ? ` · ${fmt(c.thieu_bb ?? 0)} phiếu lỗi chưa lập biên bản` : ''}`
                           : `${t.name} — ${dmy(x)}: chưa có sổ`
                       }
                     >
@@ -557,6 +593,7 @@ function TabTuan({ d }: { d: SoNgayCtx }) {
                           {dau}
                         </span>
                       )}
+                      {tamGiac(c) && <span className="dau warn"> △</span>}
                     </Link>
                   </td>
                 )
@@ -573,11 +610,47 @@ function TabTuan({ d }: { d: SoNgayCtx }) {
               style={{ fontWeight: 400 }}
             >
               số = Σ đạt chính thức của tổ (một đơn vị) · ✓ đã chốt · ● còn nháp · ! có sổ
-              mà quên chốt · bấm ô là mở ngày đó — không có hàng Toàn xưởng
+              mà quên chốt · △ có phiếu lỗi chưa lập biên bản · bấm ô là mở ngày đó — không có hàng Toàn xưởng
             </td>
           </tr>
         </tfoot>
       </table>
     </div>
+  )
+}
+
+/** Ô cột Biên bản của hàng tổ (bản vẽ 3vDLL5jp… Q1). */
+function OBienBan({ d, r }: { d: SoNgayCtx; r: ToRow }) {
+  const o = oBienBan(r)
+  if (o.kind === 'none') return <td className="empty">—</td>
+  if (o.kind === 'du')
+    return (
+      <td className="ok" title={`Đủ biên bản: ${o.codes.join(', ')}`}>
+        {o.codes.length === 1 ? (
+          <span className="sx-ncr" style={{ marginLeft: 0 }}>
+            {o.codes[0]}
+          </span>
+        ) : (
+          o.text
+        )}
+      </td>
+    )
+  return (
+    <td
+      className="warn"
+      title={`Chưa lập: ${r.thieu_bb.map((x) => x.doc_no).join(', ')}`}
+    >
+      {o.text} ·{' '}
+      <Link
+        href={
+          r.thieu_bb.length === 1
+            ? lapHref(r.thieu_bb[0].doc_no)
+            : `/thongke/da-ghi?date=${d.date}&to=${r.id}`
+        }
+        className="lnk"
+      >
+        lập ›
+      </Link>
+    </td>
   )
 }

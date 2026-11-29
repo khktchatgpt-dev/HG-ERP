@@ -1,3 +1,5 @@
+import '@/events/register' // handler báo lệch kết cấu (bus không tự nạp handler)
+import { emit } from '@/events/bus'
 import { componentsRepo, type ComponentInput, type ComponentRow } from './components.repo'
 import { entriesRepo } from './entries.repo'
 import { transfersRepo } from './transfers.repo'
@@ -484,6 +486,10 @@ export const componentsService = {
         }
       }
     }
+    // Lệch định mức hồ sơ SP → việc cho Kỹ thuật (27/11/2026). Handler nuốt lỗi:
+    // báo lệch hỏng không được làm lượt lưu bảng thất bại.
+    await emit({ name: 'production.components.saved', lsx_id: lsxId, saved_by: user.id })
+
     return {
       seeded,
       seed_skipped: seedSkipped,

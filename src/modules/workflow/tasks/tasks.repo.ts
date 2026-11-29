@@ -226,6 +226,22 @@ export const tasksRepo = {
     return data as Task
   },
 
+  /**
+   * Việc CÒN MỞ (chưa xong / chưa huỷ) mới nhất mang `tag` — cho việc do hệ thống
+   * tạo cần "mỗi đối tượng một việc" (báo lệch kết cấu: tag `lsx:<id>`).
+   */
+  async findOpenByTag(tag: string): Promise<Task | null> {
+    const { data, error } = await db()
+      .from('tasks')
+      .select(BASE_COLS)
+      .contains('tags', [tag])
+      .not('status', 'in', '(done,cancelled)')
+      .order('created_at', { ascending: false })
+      .limit(1)
+    if (error) throw new Error(error.message)
+    return ((data ?? [])[0] ?? null) as Task | null
+  },
+
   async patch(id: string, patch: TaskPatch): Promise<Task> {
     const { data, error } = await db()
       .from('tasks')

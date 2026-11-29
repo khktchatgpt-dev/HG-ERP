@@ -9,6 +9,8 @@ import {
   ThanhTT,
 } from '@/app/(workspace)/production/_erp/khung'
 import { dmy, TAB_LABEL, TABS, type Payload, type TabKey } from './bao-cao.shared'
+import { BangBienBan } from './bang-bien-ban'
+import { soTabBienBan } from '@/lib/bien-ban-loi'
 import {
   BangDinhMuc,
   BangLoi,
@@ -42,13 +44,15 @@ export function BaoCaoScreen({
       ? 'san-luong'
       : d.tab === 'loi'
         ? 'phe'
-        : d.tab === 'treo' || d.tab === 'ton'
+        : d.tab === 'treo' || d.tab === 'ton' || d.tab === 'ncr'
           ? d.tab
           : null
   const n: Partial<Record<TabKey, number>> = {
     loi: p.loi.length,
     treo: p.sua_lai_treo.length,
     ton: p.ton_cong_doan.length,
+    // Q7 bản vẽ 3vDLL5jp…: biên bản còn hiệu lực (kể cả sổ đã đổi).
+    ncr: soTabBienBan(p.bien_ban),
   }
 
   return (
@@ -147,6 +151,7 @@ export function BaoCaoScreen({
         {d.tab === 'treo' && <BangSuaLaiTreo d={d} />}
         {d.tab === 'ton' && <BangTonCongDoan d={d} />}
         {d.tab === 'dinh_muc' && <BangDinhMuc d={d} />}
+        {d.tab === 'ncr' && <BangBienBan d={d} />}
 
         <ThanhTT
           left="Sản lượng tính mọi phiếu trong kỳ · tồn công đoạn chỉ đếm phiếu chính thức"

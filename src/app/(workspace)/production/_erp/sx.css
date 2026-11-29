@@ -3144,3 +3144,70 @@
   display: grid;
   gap: 2px;
 }
+
+/* ── Biên bản lỗi NCR trên Sổ theo ngày (0307, bản vẽ 61sckCd7… 28/11/2026) ──
+   Nhãn số lỗi là CHỮ màu viền mảnh (không nền đặc — nền đặc dành cho thứ bấm
+   được); mã NCR là chữ mono viền xám; dòng lập/huỷ dùng lại .sx-cf của Chốt sổ. */
+.sx.sx .sx-tb.sx-sdg > tbody > tr.cf > td {
+  padding: 0;
+  border-bottom: 1px solid var(--sx-act);
+}
+.sx.sx .sx-ncr-loi {
+  margin-left: 10px;
+  padding: 0 5px;
+  border: 1px solid var(--sx-stop);
+  color: var(--sx-stop);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.sx.sx .sx-ncr {
+  margin-left: 8px;
+  padding: 0 5px;
+  border: 1px solid var(--sx-ink3);
+  font-family: var(--sx-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sx-ink);
+}
+.sx.sx .sx-tb.sx-sdg > tbody > tr.grp > td .lnk.on {
+  text-decoration: none;
+  border-bottom: 2px solid var(--sx-act);
+}
+.sx.sx .sx-cf .sx-cf-f {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sx.sx .sx-cf .sx-cf-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  font-weight: 400;
+}
+.sx.sx .sx-cf .mut {
+  color: var(--sx-ink3);
+}
+.sx.sx .sx-tb.sx-sdg > tbody > tr.grp.ph > td.rt .sx-ncr-l3 {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.sx.sx .sx-tb.sx-sdg > tbody > tr.grp.ph > td.rt .sx-ncr-l3 > :first-child {
+  margin-left: 0;
+}
+/* Lối tắt Lập biên bản trên dải "đã ghi" của Ghi sản lượng (bản vẽ 3vDLL5jp… artboard 4). */
+.sx.sx .sx-note .sx-ncr-tat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 12px;
+  padding: 1px 8px;
+  border: 1px solid var(--sx-act);
+  background: var(--sx-card);
+}
+/* Tab Biên bản lỗi của Báo cáo: dòng "phiếu lỗi chưa lập" chữ xám (bản vẽ 3vDLL5jp… Q5). */
+.sx.sx .sx-tb.sx-bb > tbody > tr.chua > td {
+  color: var(--sx-ink3);
+}

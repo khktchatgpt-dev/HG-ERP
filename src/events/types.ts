@@ -589,6 +589,13 @@ export type DomainEvent =
       /** GĐ/Ban quản lý (quản đốc) — trừ người thao tác. */
       coordinator_ids: string[]
     }
+  | {
+      // Thống kê vừa lưu bảng chi tiết của lệnh (27/11/2026). Handler so với
+      // định mức hồ sơ SP; lệch thì giao / cập nhật việc cho Kỹ thuật.
+      name: 'production.components.saved'
+      lsx_id: string
+      saved_by: string
+    }
 
   // ── RBAC — IT tự phục vụ ở /admin/permissions (Phase 3, audit 0075) ──────
   | {

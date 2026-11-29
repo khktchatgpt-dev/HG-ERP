@@ -97,6 +97,7 @@ export function SoDaGhiScreen({ p }: { p: SoDaGhiPayload }) {
               ['soat', 'Cần soát'],
               ['nhap', 'Nháp'],
               ['chinh', 'Chính thức'],
+              ['loi', 'Có lỗi'],
             ] as [TabSdg, string][]
           ).map(([k, label]) => ({
             key: k,
@@ -183,6 +184,19 @@ export function SoDaGhiScreen({ p }: { p: SoDaGhiPayload }) {
  */
 function LuoiDong({ d }: { d: SoDaGhiCtx }) {
   if (d.shown.length > 0) return <BangDaGhi d={d} />
+  // Tab Có lỗi rỗng (bản vẽ 61sckCd7… artboard 2): nói lỗi ghi ở đâu.
+  if (d.tab === 'loi' && !d.tim.trim())
+    return (
+      <Rong
+        tieuDe={`Ngày ${dmy(d.p.date)} không dòng nào có Lỗi / Sửa lại`}
+        lyDo="Biên bản lỗi lập từ phiếu có lỗi. Lỗi ghi ở cột Lỗi, Sửa lại trên Ghi sản lượng (hoặc sửa ô Lỗi ngay trong sổ này)."
+        tiep={
+          <Link href="/thongke/ghi" className="sx-btn">
+            Ghi sản lượng
+          </Link>
+        }
+      />
+    )
   return (
     <Rong
       tieuDe="Không dòng nào khớp"
@@ -310,8 +324,8 @@ function TimO({ d }: { d: SoDaGhiCtx }) {
         className="sx-in"
         value={d.tim}
         onChange={(e) => d.setTim(e.target.value)}
-        placeholder="Tìm mã hàng, chi tiết, phiếu"
-        aria-label="Tìm mã hàng, chi tiết, phiếu"
+        placeholder="Tìm mã hàng, chi tiết, phiếu, NCR"
+        aria-label="Tìm mã hàng, chi tiết, phiếu, NCR"
         style={{ width: 220 }}
       />
     </>

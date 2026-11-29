@@ -123,3 +123,57 @@ export async function buildTonExcel(p: BaoCaoPayload): Promise<Buffer> {
   f.font = { bold: true }
   return toBuffer(wb)
 }
+
+/**
+ * Tab "Biên bản lỗi" (bản vẽ 3vDLL5jp… Q6) — nộp hồ sơ ISO. Đúng các cột màn bày,
+ * đổ từ `p.bien_ban` (cùng payload); số = số chụp lúc lập biên bản.
+ */
+export async function buildBienBanExcel(p: BaoCaoPayload): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook()
+  const ws = wb.addWorksheet('Bien ban loi')
+  ;[16, 11, 18, 18, 18, 12, 14, 9, 9, 9, 13, 20, 26].forEach(
+    (w, i) => (ws.getColumn(i + 1).width = w),
+  )
+  header(
+    ws,
+    `BIÊN BẢN XỬ LÝ SẢN PHẨM LỖI (HG-QT-01/M01) — kỳ ${fmtD(p.from)} – ${fmtD(p.to)}`,
+    'theo ngày phát hiện (ngày phiếu sổ) · Phế / Sửa / Tỷ lệ = số chụp lúc lập · cuối bảng: phiếu lỗi chưa lập biên bản',
+    ['Mã NCR', 'Ngày', 'Phiếu sổ', 'Lệnh', 'Mã hàng', 'Công đoạn', 'Tổ', 'Phế', 'Sửa lại', 'Tỷ lệ', 'Mức độ', 'Người phát hiện', 'Trạng thái'],
+  )
+  ws.views = [{ state: 'frozen', ySplit: 3 }]
+  const MUC: Record<string, string> = { critical: 'Nghiêm trọng', major: 'Nặng', minor: 'Nhẹ' }
+  for (const r of p.bien_ban) {
+    const tt =
+      r.trang_thai === 'hieu_luc'
+        ? 'còn hiệu lực'
+        : r.trang_thai === 'doi'
+          ? `sổ đã đổi (${r.doi?.truoc} → ${r.doi?.sau})`
+          : r.trang_thai === 'huy'
+            ? `đã huỷ: ${r.cancel_reason ?? ''}`
+            : 'chưa lập biên bản'
+    const row = ws.addRow([
+      r.code ?? '',
+      fmtD(r.entry_date),
+      r.doc_no,
+      r.lsx_code,
+      r.product_codes,
+      r.stage_label,
+      r.team_name,
+      r.defect || null,
+      r.rework || null,
+      r.ty_le,
+      r.severity ? MUC[r.severity] : '',
+      r.detector ?? '',
+      tt,
+    ])
+    numCols(row, 8, 9)
+    row.getCell(10).numFmt = '0.0%'
+    row.getCell(10).alignment = { horizontal: 'right' }
+  }
+  const nBb = p.bien_ban.filter((r) => r.kind === 'ncr').length
+  const f = ws.addRow([
+    `${nBb} biên bản · ${p.bien_ban.length - nBb} phiếu lỗi chưa lập · không cộng dọc Phế / Sửa: chi tiết, cụm, bộ là ba đơn vị`,
+  ])
+  f.font = { bold: true }
+  return toBuffer(wb)
+}

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  oBienBan,
+  tamGiac,
   buildRows,
   cauChot,
   cauSo,
@@ -57,6 +59,7 @@ const doc = (
   total_defect: 0,
   total_rework: 0,
   line_count: 1,
+  ncr_code: null,
   ...over,
 })
 const DOCS = [
@@ -141,5 +144,44 @@ describe('câu chốt + ma trận', () => {
   it('thứ trong tuần', () => {
     expect(thu('2026-11-11')).toBe('T4')
     expect(thu('2026-11-15')).toBe('CN')
+  })
+})
+
+describe('biên bản lỗi trên Sổ ngày (bản vẽ 3vDLL5jp…, Q1–Q3)', () => {
+  const ds = [
+    doc('a', 'tp', 'da_xac_nhan', 100, { total_defect: 6, ncr_code: 'NCR-2026-0001' }),
+    doc('b', 'tp', 'da_xac_nhan', 100, { total_rework: 4 }),
+    doc('c', 'tp', 'nhap', 50, { total_defect: 9 }), // nháp không đếm
+    doc('d', 'tp', 'da_xac_nhan', 80), // không lỗi
+    doc('e', 'th', 'da_xac_nhan', 30, { total_defect: 1, ncr_code: 'NCR-2026-0002' }),
+  ]
+  const rows = buildRows(TEAMS, ds, [], [], null)
+  const tp = rows.find((r) => r.id === 'tp')!
+  const th = rows.find((r) => r.id === 'th')!
+  const tn = rows.find((r) => r.id === 'tn')!
+
+  it('đếm biên bản / phiếu CHÍNH THỨC có lỗi; nháp và phiếu không lỗi không tính', () => {
+    expect(tp.loi_docs).toBe(2)
+    expect(tp.bb_codes).toEqual(['NCR-2026-0001'])
+    expect(tp.thieu_bb.map((x) => x.doc_no)).toEqual(['PBS-b'])
+  })
+
+  it('ô cột Biên bản: thiếu / đủ / không lỗi', () => {
+    expect(oBienBan(tp)).toEqual({ kind: 'thieu', text: '1/2' })
+    expect(oBienBan(th)).toEqual({ kind: 'du', text: 'đủ 1', codes: ['NCR-2026-0002'] })
+    expect(oBienBan(tn)).toEqual({ kind: 'none' })
+  })
+
+  it('chốt sổ nhắc phiếu lỗi chưa lập (không chặn); đủ thì không nhắc', () => {
+    expect(cauChot(tp, '2026-11-28').nhacBb).toBe(
+      'Còn 1 phiếu có lỗi chưa lập biên bản (PBS-b)',
+    )
+    expect(cauChot(th, '2026-11-28').nhacBb).toBeNull()
+  })
+
+  it('△ ở ô 7 ngày khi còn phiếu lỗi chưa lập', () => {
+    expect(tamGiac({ thieu_bb: 1 })).toBe(true)
+    expect(tamGiac({ thieu_bb: 0 })).toBe(false)
+    expect(tamGiac(undefined)).toBe(false)
   })
 })

@@ -4447,6 +4447,102 @@ export type Database = {
           },
         ]
       }
+      production_ncr: {
+        Row: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          code: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          detector: string | null
+          doc_id: string | null
+          doc_no: string
+          entry_date: string
+          id: string
+          lines: Json
+          production_order_id: string | null
+          severity: string | null
+          stage: string
+          team_department_id: string | null
+        }
+        Insert: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          code: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          detector?: string | null
+          doc_id?: string | null
+          doc_no: string
+          entry_date: string
+          id?: string
+          lines?: Json
+          production_order_id?: string | null
+          severity?: string | null
+          stage: string
+          team_department_id?: string | null
+        }
+        Update: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          detector?: string | null
+          doc_id?: string | null
+          doc_no?: string
+          entry_date?: string
+          id?: string
+          lines?: Json
+          production_order_id?: string | null
+          severity?: string | null
+          stage?: string
+          team_department_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_ncr_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "production_entry_docs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_ncr_production_order_id_fkey"
+            columns: ["production_order_id"]
+            isOneToOne: false
+            referencedRelation: "production_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_ncr_team_department_id_fkey"
+            columns: ["team_department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_ncr_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_ncr_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       production_order_lines: {
         Row: {
           barcode: string | null

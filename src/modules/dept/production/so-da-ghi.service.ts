@@ -4,6 +4,7 @@ import { entryDocsRepo } from './entry-docs.repo'
 import { dayLocksRepo } from './day-locks.repo'
 import { productionRepo } from './production.repo'
 import { defectCodesRepo } from './defect-codes.repo'
+import { ncrRepo } from './ncr.repo'
 import { lsxDossierService, type DossierRow } from './lsx-dossier.service'
 import type { soDaGhiSaveSchema } from './entries.schema'
 import { departmentsRepo } from '@/modules/core/departments/departments.repo'
@@ -16,6 +17,7 @@ import {
   type SdgDocStatus,
   type SdgLine,
   type SdgLock,
+  type SdgNcr,
 } from '@/lib/so-da-ghi'
 import { BadRequest, Forbidden, NotFound } from '@/server/http'
 
@@ -49,6 +51,10 @@ export type SoDaGhiPayload = {
   lines: SdgLine[]
   locks: SdgLock[]
   defect_labels: Record<string, string>
+  /** Biên bản lỗi (NCR, 0307) của các phiếu đang bày — mới nhất trước. */
+  ncr: SdgNcr[]
+  /** `?lap=1` cùng `?phieu=`: mở sẵn dòng lập biên bản cho phiếu đó (bản vẽ 3vDLL5jp… Q8). */
+  lap_san: boolean
   me_id: string
   /** Quản đốc / admin sửa được dòng người khác ghi (như deleteEntry). */
   can_all: boolean
@@ -61,7 +67,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/
 export const soDaGhiService = {
   async load(
     user: User,
-    q: { date?: string; to?: string; phieu?: string; cd?: string },
+    q: { date?: string; to?: string; phieu?: string; cd?: string; lap?: string },
   ): Promise<SoDaGhiPayload> {
     const today = vnTodayIso()
     let date = q.date && ISO.test(q.date) && q.date <= today ? q.date : today
@@ -114,9 +120,10 @@ export const soDaGhiService = {
       ...new Set(entries.map((e) => e.doc_id).filter((x): x is string => !!x)),
     ]
     const lsxIds = [...new Set(entries.map((e) => e.production_order_id))]
-    const [docsRaw, dossiers] = await Promise.all([
+    const [docsRaw, dossiers, ncrs] = await Promise.all([
       entryDocsRepo.listByIds(docIds),
       Promise.all(lsxIds.map((id) => lsxDossierService.get(user, id).catch(() => null))),
+      ncrRepo.listByDocs(docIds),
     ])
 
     // Ô Hồ sơ lệnh theo id chi tiết (dòng ảo đã vật chất hoá lúc ghi → id thật).
@@ -184,6 +191,7 @@ export const soDaGhiService = {
         available: cell ? cell.available : null,
         qty: e.qty,
         defect: e.defect_qty,
+        rework: e.rework_qty ?? 0,
         kg: e.kg,
         worker: e.worker_name ?? '',
         note: e.note ?? '',
@@ -213,8 +221,19 @@ export const soDaGhiService = {
           at: l.locked_at,
         })),
       defect_labels: Object.fromEntries(codes.map((c) => [c.code, c.label])),
+      ncr: ncrs
+        .filter((n) => n.doc_id)
+        .map((n) => ({
+          id: n.id,
+          code: n.code,
+          doc_id: n.doc_id!,
+          cancelled_at: n.cancelled_at,
+          cancel_reason: n.cancel_reason,
+          lines: n.lines,
+        })),
       me_id: user.id,
       can_all: canAll(user),
+      lap_san: q.lap === '1' && !!phieu,
     }
   },
 
@@ -262,6 +281,23 @@ export const soDaGhiService = {
         )
       if (CLOSED.has(lsxCache.get(r.production_order_id) ?? ''))
         throw BadRequest('Lệnh đã đóng — sổ khoá, không sửa / xoá được')
+    }
+
+    // Xoá HẾT dòng của một phiếu = xoá luôn đầu phiếu (cuối hàm). Phiếu đang có
+    // biên bản lỗi còn hiệu lực thì chặn như nút Xoá phiếu (0307, bản vẽ 61sckCd7… Q3)
+    // — gác ở đây, trước mọi lượt ghi.
+    const xoaTheoPhieu = new Map<string, number>()
+    for (const id of input.deletes) {
+      const docId = byId.get(id)?.doc_id
+      if (docId) xoaTheoPhieu.set(docId, (xoaTheoPhieu.get(docId) ?? 0) + 1)
+    }
+    for (const [docId, n] of xoaTheoPhieu) {
+      const ncr = await ncrRepo.findActiveByDoc(docId)
+      if (!ncr) continue
+      if ((await entriesRepo.listByDoc(docId)).length <= n)
+        throw BadRequest(
+          `Xoá hết dòng sẽ xoá phiếu ${ncr.doc_no} đang có biên bản lỗi ${ncr.code} — huỷ biên bản trước, hoặc giữ lại ít nhất một dòng`,
+        )
     }
 
     const codes = await defectCodesRepo.listActive()

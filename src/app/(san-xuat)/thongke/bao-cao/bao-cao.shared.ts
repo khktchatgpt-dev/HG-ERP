@@ -5,7 +5,7 @@ export type Payload = BaoCaoPayload
 export type DinhMuc = DinhMucReport
 
 // Tab "Năng suất" gỡ 12/11/2026 — sang màn riêng /thongke/nang-suat.
-export const TABS = ['to', 'loi', 'treo', 'ton', 'dinh_muc'] as const
+export const TABS = ['to', 'loi', 'treo', 'ton', 'dinh_muc', 'ncr'] as const
 export type TabKey = (typeof TABS)[number]
 export const TAB_LABEL: Record<TabKey, string> = {
   to: 'Sản lượng theo tổ',
@@ -13,6 +13,7 @@ export const TAB_LABEL: Record<TabKey, string> = {
   treo: 'Sửa lại còn treo',
   ton: 'Tồn công đoạn',
   dinh_muc: 'Định mức vs thực dùng',
+  ncr: 'Biên bản lỗi',
 }
 
 export const fmt = (n: number) => n.toLocaleString('vi-VN')

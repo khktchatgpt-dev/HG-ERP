@@ -69,9 +69,9 @@ export function useBaoCao(p: Payload, initialTab: TabKey | null) {
 
   // Bốn bảng cũ đi `reports` (reports.service); hai bảng mới đi `bao-cao`
   // (cùng payload màn đang bày). Cùng kỳ + tổ với URL.
-  const excelHref = (type: 'san-luong' | 'phe' | 'treo' | 'ton') => {
+  const excelHref = (type: 'san-luong' | 'phe' | 'treo' | 'ton' | 'ncr') => {
     const ky = `from=${p.from}&to=${p.to}${team ? `&team=${team}` : ''}`
-    return type === 'treo' || type === 'ton'
+    return type === 'treo' || type === 'ton' || type === 'ncr'
       ? `/api/dept/production/bao-cao?bang=${type}&${ky}`
       : `/api/dept/production/reports?type=${type}&${ky}&format=xlsx`
   }

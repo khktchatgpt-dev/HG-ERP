@@ -76,6 +76,7 @@ const line = (p: Partial<SdgLine>): SdgLine => ({
   available: null,
   qty: 0,
   defect: 0,
+  rework: 0,
   kg: null,
   worker: '',
   note: '',
@@ -151,6 +152,8 @@ function payload(over: Partial<SoDaGhiPayload> = {}): SoDaGhiPayload {
     ],
     locks: [],
     defect_labels: { cong: 'Cong vênh' },
+    ncr: [],
+    lap_san: false,
     me_id: ME,
     can_all: false,
     ...over,
@@ -454,5 +457,118 @@ describe('Sổ đã ghi', () => {
   it('không lỗi a11y', async () => {
     const { container } = render(<SoDaGhiScreen p={payload()} />)
     expect(await a11yViolations(container)).toEqual([])
+  })
+})
+
+/**
+ * BIÊN BẢN LỖI (bản vẽ 61sckCd7…, Q1–Q7 28/11/2026). DB chưa có dòng lỗi nào
+ * (27/11: 0/2.861) — kiểm bằng phiếu dựng: Chân 1.080 đạt + 12 lỗi.
+ */
+describe('Sổ theo ngày — biên bản lỗi', () => {
+  const coLoi = () =>
+    payload({
+      lines: [
+        line({ id: UUID(2), component_id: 'chan', qty: 1080, defect: 12, defect_code: 'cong', done: 1080 }),
+        line({ id: UUID(3), component_id: 'giang', name: 'Giằng chân', qty: 54, rework: 3, done: 54 }),
+      ],
+      docs: [doc({})],
+    })
+
+  it('tab Có lỗi đếm dòng có Lỗi hoặc Sửa lại; đầu phiếu nói tổng lỗi + Lập biên bản lỗi', () => {
+    render(<SoDaGhiScreen p={coLoi()} />)
+    expect(screen.getByRole('tab', { name: /Có lỗi/ }).textContent).toContain('2')
+    const dau = screen.getByRole('button', { name: /PBS-2026-0016/ }).closest('tr')!
+    expect(dau.textContent).toContain("12 lỗi · 3 sửa")
+    expect(within(dau).getByRole('button', { name: 'Lập biên bản lỗi' })).toBeTruthy()
+  })
+
+  it('bấm Lập biên bản lỗi mở dòng lập ngay dưới phiếu; Lập & in gửi đúng phiếu + ô đã gõ', async () => {
+    api.mockResolvedValue({ id: 'n1', code: 'NCR-2026-0001' })
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    render(<SoDaGhiScreen p={coLoi()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Lập biên bản lỗi' }))
+    const nhom = screen.getByRole('group', { name: 'Lập biên bản lỗi cho PBS-2026-0016' })
+    expect(nhom.textContent).toContain('Biên bản gồm 2 dòng có lỗi')
+    fireEvent.change(within(nhom).getByPlaceholderText('tổ trưởng, QC…'), { target: { value: 'Tâm' } })
+    fireEvent.click(within(nhom).getByRole('checkbox', { name: 'Nặng' }))
+    fireEvent.click(within(nhom).getByRole('button', { name: 'Lập & in' }))
+    await waitFor(() => expect(api).toHaveBeenCalledTimes(1))
+    expect(api.mock.calls[0][0]).toBe('/api/dept/production/ncr')
+    expect(api.mock.calls[0][1].body).toEqual({
+      doc_id: 'd16',
+      detector: 'Tâm',
+      description: null,
+      severity: 'major',
+    })
+    expect(open).toHaveBeenCalled()
+    open.mockRestore()
+  })
+
+  it('đã lập: bày mã NCR + In biên bản; sổ sửa sau khi lập thì nói số trước → sau', () => {
+    const p = coLoi()
+    p.ncr = [
+      {
+        id: 'n1',
+        code: 'NCR-2026-0003',
+        doc_id: 'd16',
+        cancelled_at: null,
+        cancel_reason: null,
+        lines: [
+          { entry_id: UUID(2), product_code: 'TB0299HG-AL', product_name: null, name: 'Chân', cluster: null, qty: 1080, defect: 20, rework: 0, reason: 'Cong vênh' },
+          { entry_id: UUID(3), product_code: 'TB0299HG-AL', product_name: null, name: 'Giằng chân', cluster: null, qty: 54, defect: 0, rework: 3, reason: '' },
+        ],
+      },
+    ]
+    render(<SoDaGhiScreen p={p} />)
+    expect(screen.getByText('NCR-2026-0003')).toBeTruthy()
+    const inBb = screen.getByRole('link', { name: 'In biên bản' }) as HTMLAnchorElement
+    expect(inBb.getAttribute('href')).toBe('/print/ncr/n1')
+    expect(screen.getByText(/sổ đã đổi sau khi lập \(lỗi 23 → 15\)/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Lập biên bản lỗi' })).toBeNull()
+  })
+
+  it('phiếu nháp có lỗi: không cho lập, nói phải ghi chính thức trước', () => {
+    const p = coLoi()
+    p.docs = [doc({ status: 'nhap' })]
+    render(<SoDaGhiScreen p={p} />)
+    expect(screen.queryByRole('button', { name: 'Lập biên bản lỗi' })).toBeNull()
+    expect(screen.getByText(/ghi chính thức phiếu trước rồi mới lập biên bản/)).toBeTruthy()
+  })
+
+  it('tab Có lỗi rỗng nói lỗi ghi ở đâu', () => {
+    render(<SoDaGhiScreen p={payload()} />)
+    fireEvent.click(screen.getByRole('tab', { name: /Có lỗi/ }))
+    expect(screen.getByText(/không dòng nào có Lỗi \/ Sửa lại/)).toBeTruthy()
+  })
+
+  it('dòng lập không có lỗi a11y', async () => {
+    const { container } = render(<SoDaGhiScreen p={coLoi()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Lập biên bản lỗi' }))
+    expect(await a11yViolations(container)).toEqual([])
+  })
+})
+
+describe('Sổ theo ngày — ?lap=1 mở sẵn dòng lập (bản vẽ 3vDLL5jp… Q8)', () => {
+  const p = (over: Partial<SoDaGhiPayload> = {}) =>
+    payload({
+      lines: [line({ id: UUID(2), component_id: 'chan', qty: 100, defect: 6, defect_code: 'cong' })],
+      docs: [doc({})],
+      phieu: { id: 'd16', doc_no: 'PBS-2026-0016' },
+      lap_san: true,
+      ...over,
+    })
+  it('phiếu chính thức có lỗi, chưa có biên bản → dòng lập mở sẵn', () => {
+    render(<SoDaGhiScreen p={p()} />)
+    expect(screen.getByRole('group', { name: 'Lập biên bản lỗi cho PBS-2026-0016' })).toBeTruthy()
+  })
+  it('đã có biên bản còn hiệu lực → không mở', () => {
+    render(
+      <SoDaGhiScreen
+        p={p({
+          ncr: [{ id: 'n1', code: 'NCR-2026-0001', doc_id: 'd16', cancelled_at: null, cancel_reason: null, lines: [] }],
+        })}
+      />,
+    )
+    expect(screen.queryByRole('group', { name: /Lập biên bản lỗi/ })).toBeNull()
   })
 })
