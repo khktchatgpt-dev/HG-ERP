@@ -169,6 +169,9 @@ const REVIEW = (tu: 'draft' | 'pending_approval'): Action => ({
     'Đơn vẫn Chờ duyệt. Giám đốc nhận thông báo và thấy dấu "trưởng phòng đã xem" kèm ghi chú.',
   confirmLabel: 'Đã xem — trình GĐ',
   done: 'Đã trình GĐ',
+  /* Hàng loạt (30/11/2026, bản vẽ 5VRuDBQE… Q2): trưởng phòng trình GĐ cả mẻ nháp
+     — mỗi đơn vẫn đi đúng route `review` của nó, hàng rào gửi duyệt áp từng đơn. */
+  bulk: true,
   build: ({ id, reason }) => [
     { path: `/api/dept/supply/pos/${id}/review`, method: 'POST', body: { note: reason || null, tu } }, // prettier-ignore
   ],
@@ -709,49 +712,148 @@ function reschedule(status: PoStatus, notOwn?: string): Action {
  *  · Lý do khoá ĐẾM ĐƯỢC: "3/5 đơn không ở bước Nháp" chỉ thẳng phải bỏ bao
  *    nhiêu dòng, thay vì một câu chung chung.
  */
+export type BulkRow = {
+  /** Id đơn — để thanh chọn kể tên đơn bị bỏ qua. Thiếu thì dùng số thứ tự. */
+  id?: string
+  status: PoStatus
+  own: boolean
+  /** Đơn chưa có hẹn giao — gửi duyệt / trình GĐ / NCC xác nhận bỏ qua nó. */
+  noEta?: boolean
+  /** Đơn do chính người xem phụ trách (bước trưởng phòng xem, `Perm.tp.minh`). */
+  tpMinh?: boolean
+  /** Đơn chờ duyệt đã có dấu "trưởng phòng đã xem" (`Perm.tp.daXem`). */
+  daXem?: boolean
+}
+
+export type BulkAction = {
+  action: Action
+  /** Có = nút xám: KHÔNG đơn nào làm được, hoặc tập lẫn bước. */
+  blocked?: string
+  /** Đơn sẽ chạy, mỗi đơn kèm hành động CỦA NÓ (cùng id, `build` theo bước của đơn). */
+  run: { id: string; action: Action }[]
+  /** Đơn biết trước là không làm được — bỏ qua, kể tên + lý do (Q3). */
+  skip: { id: string; why: string }[]
+  /** Đơn không có việc này ở bước của nó — lý do của nút xám khi tập lẫn bước. */
+  lack: string[]
+}
+
+/** Lý do biết trước một đơn sẽ bị server chặn — để bỏ qua nó thay vì chạy rồi hỏng. */
+function biChanTruoc(a: Action, r: BulkRow): string | undefined {
+  if (a.blocked) return a.blocked
+  if (r.status === 'draft' && r.noEta && (a.id === 'submit' || a.id === 'review'))
+    return 'chưa có hẹn giao — điền "Thời gian giao hàng" ở trang đơn rồi mới trình được'
+  return undefined
+}
+
+/**
+ * MỌI hành động hàng loạt của một tập đơn — mỗi việc nói đơn nào chạy, đơn nào
+ * bỏ qua và vì sao.
+ *
+ * Lịch sử: trước 16/09/2026 trả ĐÚNG MỘT hành động khi mọi đơn cùng bước; từ
+ * 16/09 trả đủ danh sách kèm lý do khoá đếm được; 30/11/2026 (bản vẽ chọn nhiều
+ * đơn, Q3) thêm `run`/`skip`: một đơn trong mẻ biết trước là hỏng (chưa hẹn giao,
+ * của người khác) thì BỎ QUA nó và kể tên, không khoá cả nút. Nút chỉ xám khi
+ * không đơn nào làm được, hoặc tập lẫn bước (`lack` = đơn ở bước không có việc này).
+ *
+ * Bàn giao áp cho mọi bước nên là việc duy nhất chạy được khi tập lẫn bước.
+ */
 export function bulkActionsFor(
-  rows: { status: PoStatus; own: boolean }[],
-  perm: { approve: boolean; reassign?: boolean },
-): { action: Action; blocked?: string }[] {
+  rows: BulkRow[],
+  perm: {
+    approve: boolean
+    reassign?: boolean
+    /**
+     * Người xem có phải trưởng phòng CƯ không. Thiếu = bước trưởng phòng xem
+     * không áp (admin / GĐ / chưa ai giữ vai) — như `Perm.tp` thiếu.
+     */
+    tpToi?: boolean
+  },
+): BulkAction[] {
   if (rows.length === 0) return []
-  const own = rows.every((r) => r.own)
-  const p = { own, approve: perm.approve, reassign: perm.reassign }
+  const id = (r: BulkRow, i: number) => r.id ?? String(i)
+
+  const order: ActionId[] = []
+  const per = new Map<ActionId, { id: string; row: BulkRow; action: Action }[]>()
+  rows.forEach((r, i) => {
+    const acts = actionsFor(r.status, {
+      own: r.own,
+      approve: perm.approve,
+      reassign: perm.reassign,
+      noEta: r.noEta,
+      tp:
+        perm.tpToi === undefined
+          ? undefined
+          : { toi: perm.tpToi, minh: !!r.tpMinh, daXem: !!r.daXem },
+    })
+    for (const a of acts) {
+      if (!a.bulk) continue
+      if (!per.has(a.id)) {
+        per.set(a.id, [])
+        order.push(a.id)
+      }
+      per.get(a.id)!.push({ id: id(r, i), row: r, action: a })
+    }
+  })
 
   /*
-    Gom hành động bulk của MỌI bước đang có mặt trong tập chọn, giữ thứ tự xuất
-    hiện và không trùng id. Một hành động chỉ chạy được nếu MỌI dòng đều có nó.
+    NV KHÔNG TRÌNH GĐ (Q7): với NV, bước nháp chỉ có "Gửi thẳng Giám đốc" (không
+    chạy hàng loạt). Nút "Đã xem — trình GĐ" vẫn bày, xám, nói ai làm được — nút
+    biến mất thì NV không biết việc đó có tồn tại.
   */
-  const seen = new Map<ActionId, Action>()
-  const countBy = new Map<ActionId, number>()
-  for (const r of rows) {
-    for (const a of actionsFor(r.status, { ...p, own: r.own })) {
-      if (!a.bulk) continue
-      /*
-        BI QUAN khi gộp: giữ bản CÓ lý do khoá. `own` khác nhau giữa các dòng
-        nên cùng một hành động có thể mở ở dòng này và khoá ở dòng kia — giữ
-        bản mở là bày một cái nút bấm vào sẽ hỏng ở giữa chừng.
-      */
-      const cu = seen.get(a.id)
-      if (!cu || (!cu.blocked && a.blocked)) seen.set(a.id, a)
-      countBy.set(a.id, (countBy.get(a.id) ?? 0) + 1)
-    }
+  const nvNhap = perm.tpToi === false && rows.some((r) => r.status === 'draft')
+  const out: BulkAction[] = []
+  if (nvNhap && !per.has('review')) {
+    out.push({
+      action: REVIEW('draft'),
+      blocked:
+        'Chỉ trưởng phòng Cung ứng trình GĐ cả mẻ — mở từng đơn để "Gửi thẳng Giám đốc"',
+      run: [],
+      skip: [],
+      lack: [],
+    })
   }
 
   const steps = [...new Set(rows.map((r) => PO_STATUS_LABEL[r.status] ?? r.status))]
-  return [...seen.values()].map((a) => {
-    const n = countBy.get(a.id) ?? 0
-    if (n < rows.length) {
-      const thieu = rows.length - n
-      return {
-        action: a,
+  for (const aid of order) {
+    const list = per.get(aid)!
+    const action = list[0].action
+    if (list.length < rows.length) {
+      const co = new Set(list.map((x) => x.id))
+      const lack = rows.map(id).filter((x) => !co.has(x))
+      out.push({
+        action,
         blocked:
           steps.length > 1
-            ? `${thieu}/${rows.length} đơn đang chọn không làm được việc này — tập đang lẫn ${steps.length} bước (${steps.join(' · ')})`
-            : `${thieu}/${rows.length} đơn đang chọn không làm được việc này`,
-      }
+            ? `${lack.length}/${rows.length} đơn đang chọn không làm được việc này — tập đang lẫn ${steps.length} bước (${steps.join(' · ')})`
+            : `${lack.length}/${rows.length} đơn đang chọn không làm được việc này`,
+        run: [],
+        skip: [],
+        lack,
+      })
+      continue
     }
-    return { action: a, blocked: a.blocked }
-  })
+    const run: BulkAction['run'] = []
+    const skip: BulkAction['skip'] = []
+    for (const x of list) {
+      const why = biChanTruoc(x.action, x.row)
+      if (why) skip.push({ id: x.id, why })
+      else run.push({ id: x.id, action: x.action })
+    }
+    const whys = [...new Set(skip.map((s) => s.why))]
+    out.push({
+      action,
+      blocked:
+        run.length > 0
+          ? undefined
+          : whys.length === 1
+            ? whys[0]
+            : `Không đơn nào làm được: ${whys.join(' · ')}`,
+      run,
+      skip,
+      lack: [],
+    })
+  }
+  return out
 }
 
 /** `Perm.san` của một đơn: có khi NCC của đơn là sàn (0279). */

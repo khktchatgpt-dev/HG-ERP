@@ -30,8 +30,14 @@ export const GET = handle(async (req: Request) => {
   const today = todayVn()
   const PAGE_CAP = 1000
   const { rows: pos } = await posService.list(user, { page: 1, page_size: PAGE_CAP })
+  /*
+    `?ids=` (30/11/2026, thanh chọn nhiều đơn): xuất ĐÚNG các đơn đã tích, bỏ qua
+    bộ lọc — chọn đã nằm trong tập màn đang hiện. Vẫn lấy từ `posService.list`
+    nên ai không thấy đơn thì cũng không xuất được nó.
+  */
+  const ids = sp.ids ? new Set(sp.ids.split(',').filter(Boolean)) : null
   const shown = (await enrichPoList(pos)).filter((p) =>
-    poMatches(p, view.filter, { meId: user.id, today }),
+    ids ? ids.has(p.id) : poMatches(p, view.filter, { meId: user.id, today }),
   )
 
   const buf = await buildPoListExcel({
