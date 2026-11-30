@@ -30,10 +30,13 @@ export default async function VatTuKhoPage({
 }) {
   const user = await authService.requirePageUser()
   const sp = await searchParams
+  const q = sp.q?.trim() || undefined
+  // Đang tìm thì mặc định "Tất cả" (30/11/2026): tab đầu "Chưa có kệ" làm mã đã
+  // có kệ tìm không ra. Tab người dùng tự bấm (có trên URL) vẫn giữ.
+  const roMacDinh: RoVatTu = q ? 'all' : 'no_shelf'
   const ro: RoVatTu = (RO_VT as readonly string[]).includes(sp.ro ?? '')
     ? (sp.ro as RoVatTu)
-    : 'no_shelf'
-  const q = sp.q?.trim() || undefined
+    : roMacDinh
   const nhom = sp.nhom?.trim() || undefined
   const trang = Math.max(1, Number(sp.trang) || 1)
 
@@ -70,12 +73,14 @@ export default async function VatTuKhoPage({
   ])
 
   const ids = res.rows.map((m) => m.id)
-  const [ngungBy, tonRows] = await Promise.all([
+  const [ngungBy, tonRows, giaBy] = await Promise.all([
     // Ngày · người · lý do ngừng — chỉ cần khi đang xem rổ Ngừng dùng.
     ro === 'off' ? materialsService.lastRetire(user, ids) : null,
     // Tồn của trang này (≤ 50 mã) — cùng view với màn Tồn kho. Hỏng thì cột để
     // trống, danh mục vẫn sửa được.
     stockService.tonCuaMa(user, ids).catch(() => null),
+    // Giá nhập gần nhất (30/11/2026) — hỏng thì cột để "—", danh mục vẫn dùng được.
+    stockService.giaNhapGanNhat(user, ids).catch(() => null),
   ])
   const ton = tonRows ? new Map(tonRows.map((t) => [t.material_id, t])) : null
 
@@ -93,6 +98,7 @@ export default async function VatTuKhoPage({
         is_active: m.is_active,
         ngung: ngungBy?.get(m.id) ?? null,
         // View có đủ mọi mã (chưa có dòng sổ = 0); thiếu nghĩa là đọc hỏng → null.
+        gia: giaBy?.get(m.id) ?? null,
         ton: ton ? { ok: ton.get(m.id)?.qty_ok ?? 0, on_hand: ton.get(m.id)?.on_hand ?? 0 } : null, // prettier-ignore
       }))}
       counts={{
@@ -105,6 +111,7 @@ export default async function VatTuKhoPage({
       trang={trang}
       soTrang={Math.max(1, Math.ceil(res.total / PAGE_SIZE))}
       ro={ro}
+      roMacDinh={roMacDinh}
       q={sp.q ?? ''}
       nhom={nhom ?? ''}
       nhomOptions={taxonomy.groups.map((g) => g.name)}

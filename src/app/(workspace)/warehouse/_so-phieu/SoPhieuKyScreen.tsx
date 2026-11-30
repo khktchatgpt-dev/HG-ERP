@@ -2,7 +2,7 @@
 
 import './so-phieu.css'
 import { useMemo, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { ArrowDownToLine, ArrowUpFromLine, FileText, Printer } from 'lucide-react'
 import { useBeRong } from '@/lib/use-be-rong'
 import { isoToVn } from '@/lib/date-vn'
@@ -71,7 +71,7 @@ export function SoPhieuKyScreen({
   /** Người xem — lọc "Của tôi" theo nhóm vật tư (0305, bước 3). */
   meId?: string
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
   const nhap = loai === 'receipt'
   const tenLoai = nhap ? 'phiếu nhập' : 'phiếu xuất'
   const base = nhap ? '/warehouse/phieu-nhap' : '/warehouse/phieu-xuat'

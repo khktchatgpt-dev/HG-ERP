@@ -98,10 +98,17 @@ export default async function TonKhoPage({
     return <TonLenhScreen lenh={lenh} chiTiet={chiTiet} ro={ro} mo={mo} today={today} />
   }
 
+  const q = sp.q?.trim() || undefined
+  /*
+    ĐANG TÌM THÌ TÌM CẢ DANH MỤC (30/11/2026, chủ dự án: "tra tìm là ra thì bị dính
+    phần lọc"): mặc định "Đang có tồn" + "Nhóm của tôi" làm mã tồn 0 hay mã nhóm
+    khác tìm không ra. Chỉ MẶC ĐỊNH nới ra — lọc người dùng tự chọn (có trên URL)
+    vẫn giữ.
+  */
+  const roMacDinh: RoTon = q ? 'all' : 'has'
   const ro: RoTon = (RO_TON as readonly string[]).includes(sp.ro ?? '')
     ? (sp.ro as RoTon)
-    : 'has'
-  const q = sp.q?.trim() || undefined
+    : roMacDinh
   /*
     NHÓM CỦA TÔI (bước 2 phụ trách nhóm, 24/11/2026): `nhom=toi` = nhóm được gán cho
     người xem; `nhom=tat-ca` = mọi nhóm; không có tham số → nhân viên đã được gán mở
@@ -109,7 +116,8 @@ export default async function TonKhoPage({
   */
   const pv = await phamViCuaToi(user)
   const nhomUrl = sp.nhom?.trim() || ''
-  const nhomHieuLuc = nhomUrl || (pv.macDinh ? 'toi' : '')
+  const nhomMacDinh = pv.macDinh && !q ? 'toi' : ''
+  const nhomHieuLuc = nhomUrl || nhomMacDinh
   const nhom =
     nhomHieuLuc === 'toi'
       ? (pv.nhom ?? undefined)
@@ -171,7 +179,8 @@ export default async function TonKhoPage({
       ro={ro}
       q={sp.q ?? ''}
       nhom={nhomHieuLuc === 'tat-ca' ? '' : nhomHieuLuc}
-      nhomMacDinh={pv.macDinh ? 'toi' : ''}
+      nhomMacDinh={nhomMacDinh}
+      roMacDinh={roMacDinh}
       soNhomToi={pv.nhom ? (pv.nhom.in?.length ?? null) : undefined}
       nhomOptions={taxonomy.groups.map((g) => g.name)}
       laTruong={laTruong}

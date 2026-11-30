@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { ApiError, api, apiErrorText } from '@/lib/api'
 import { HopThoai } from '../../_erp/o-nhap'
 
@@ -25,7 +25,7 @@ export function DaoSheet({
   canhBao?: string | null
   onClose: () => void
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
   const [lyDo, setLyDo] = useState('')
   const [dangChay, setDangChay] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)

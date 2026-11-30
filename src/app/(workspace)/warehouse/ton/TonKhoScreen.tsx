@@ -3,7 +3,9 @@
 import './ton-ma.css'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
+import { useTimUrl } from '../_erp/useTimUrl'
 import { ArrowUpFromLine, NotebookPen } from 'lucide-react'
 import { useBeRong } from '@/lib/use-be-rong'
 import {
@@ -69,6 +71,7 @@ export function TonKhoScreen({
   laTruong,
   canEdit,
   nhomMacDinh = '',
+  roMacDinh = 'has',
   soNhomToi,
 }: {
   rows: TonRow[]
@@ -84,16 +87,18 @@ export function TonKhoScreen({
   nhomOptions: string[]
   /** 'toi' = mở màn là "Nhóm của tôi" (nhân viên Kho đã được gán, 0305). */
   nhomMacDinh?: 'toi' | ''
+  /** Rổ khi URL không ghi `ro`: "Đang có tồn", hoặc "Cả danh mục" khi đang tìm (30/11). */
+  roMacDinh?: RoTon
   /** Có mục "Nhóm của tôi": số nhóm (nhân viên) · null (thủ kho: mọi nhóm chưa giao người khác) · undefined = không có. */
   soNhomToi?: number | null
   /** Trưởng kho — cập nhật số thực tế trong khung mã đổi tồn ngay. */
   laTruong: boolean
   canEdit: boolean
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
   const pathname = usePathname()
   const params = useSearchParams()
-  const [q, setQ] = useState(qUrl)
+  const { q, setQ, dangTim, timNgay } = useTimUrl(qUrl)
   const [chon, setChonId] = useState<string | null>(null)
   /** Khối Cập nhật số thực tế trong khung mã — đổi mã là đóng. */
   const [moCapNhat, setMoCapNhat] = useState(false)
@@ -125,7 +130,7 @@ export function TonKhoScreen({
 
   // "Nhóm của tôi" / "Mọi nhóm" là phạm vi xem, không phải bộ lọc để Bỏ — chỉ một nhóm cụ thể mới là lọc.
   const locNhom = nhom !== '' && nhom !== 'toi'
-  const dangLoc = ro !== 'has' || qUrl.trim() !== '' || locNhom
+  const dangLoc = ro !== roMacDinh || qUrl.trim() !== '' || locNhom
   // Một kết quả tìm duy nhất thì chọn sẵn — tra một mã là việc hay gặp nhất.
   const sel =
     rows.find((r) => r.material_id === chon) ?? (rows.length === 1 ? rows[0] : null)
@@ -208,7 +213,7 @@ export function TonKhoScreen({
           style={{ display: 'contents' }}
           onSubmit={(e) => {
             e.preventDefault()
-            dat({ q: q.trim() || null })
+            timNgay()
           }}
         >
           <input
@@ -216,17 +221,21 @@ export function TonKhoScreen({
             className="tm-tim"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Gõ mã hoặc tên vật tư rồi Enter"
+            placeholder="Gõ mã hoặc tên vật tư — tìm trong cả danh mục"
             aria-label="Tìm mã hoặc tên vật tư"
+            aria-busy={dangTim || undefined}
           />
         </form>
+        <span className="kh-mut" role="status" style={{ minWidth: 70 }}>
+          {dangTim ? 'Đang tìm…' : qUrl.trim() ? `${fmt(total)} mã khớp` : ''}
+        </span>
         <label className="tm-loc">
           <span>Lọc</span>
           <select
             value={ro}
-            className={ro !== 'has' ? 'on' : undefined}
+            className={ro !== roMacDinh ? 'on' : undefined}
             onChange={(e) =>
-              dat({ ro: e.target.value === 'has' ? null : e.target.value })
+              dat({ ro: e.target.value === roMacDinh ? null : e.target.value })
             }
             aria-label="Lọc tồn kho"
           >
@@ -250,7 +259,9 @@ export function TonKhoScreen({
           <option value="">Mọi nhóm vật tư</option>
           {soNhomToi !== undefined && (
             <option value="toi">
-              {soNhomToi === null ? 'Nhóm của tôi (chưa giao người khác)' : `Nhóm của tôi (${soNhomToi} nhóm)`}
+              {soNhomToi === null
+                ? 'Nhóm của tôi (chưa giao người khác)'
+                : `Nhóm của tôi (${soNhomToi} nhóm)`}
             </option>
           )}
           {nhomOptions.map((g) => (
@@ -267,7 +278,12 @@ export function TonKhoScreen({
       </ThanhLoc>
 
       <div ref={khung} style={{ height: 0, width: '100%' }} aria-hidden />
-      <div className={hep ? 'tm-than hep' : 'tm-than'}>
+      <div
+        className={hep ? 'tm-than hep' : 'tm-than'}
+        // Đang tìm: mờ kết quả cũ — nhìn là biết số trên màn chưa phải của chữ vừa gõ.
+        style={dangTim ? { opacity: 0.55, transition: 'opacity 0.15s' } : undefined}
+        aria-busy={dangTim || undefined}
+      >
         {rows.length === 0 ? (
           <Rong
             tieuDe={dangLoc ? `"${RO_NHAN[ro]}" không có mã nào khớp` : 'Kho chưa có mã nào còn tồn'} // prettier-ignore

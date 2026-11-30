@@ -2,7 +2,7 @@
 
 import { useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { FileText, Plus } from 'lucide-react'
 import { isoToVn, todayVn } from '@/lib/date-vn'
 import { DE_NGHI_NHAN, DE_NGHI_TONE, dangO } from '@/lib/de-nghi'
@@ -68,7 +68,7 @@ export function DeNghiSoScreen({
   rows: DeNghiSoRow[]
   canManage: boolean
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
   const coViec = rows.some((r) => thuoc(r, 'viec'))
   const [ro, setRo] = useState<Ro>(coViec ? 'viec' : rows.some((r) => thuoc(r, 'cho')) ? 'cho' : 'all') // prettier-ignore
   const [q, setQ] = useState('')

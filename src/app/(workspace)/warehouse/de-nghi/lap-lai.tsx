@@ -1,6 +1,6 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { isoToVn, todayVn } from '@/lib/date-vn'
 import { DE_NGHI_NHAN } from '@/lib/de-nghi'
 import { HopThoai } from '../_erp/o-nhap'
@@ -23,7 +23,7 @@ export function LapLaiSheet({
   coDong: boolean
   onClose: () => void
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
   return (
     <HopThoai
       title="Lập lại từ phiếu cũ"

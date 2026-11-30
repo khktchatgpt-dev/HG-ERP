@@ -1,7 +1,7 @@
 'use client'
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { isoToVn } from '@/lib/date-vn'
 import { lichDot, nhanDot, type DotGiao } from '@/lib/kho-dot-giao'
 import { dotCuaPhieu } from '@/lib/phieu-nhap-cho'
@@ -100,7 +100,7 @@ export function PhieuNhapScreen({
   suaLai?: { id: string; code: string; daoBoi: string; docDate: string; supplierDocNo: string; counterparty: string } | null // prettier-ignore
 }) {
   const duong = DUONG[noi]
-  const router = useRouter()
+  const router = useRouterBao()
   /* Lỗi ghi sổ hiện ngay trên thanh chốt (không toast — toast tắt trước khi đọc xong). */
   const [loiGhi, setLoiGhi] = useState<string | null>(null)
   const [rows, setRows] = useState(initialRows)

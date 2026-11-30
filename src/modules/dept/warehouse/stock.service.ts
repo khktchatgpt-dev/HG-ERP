@@ -524,6 +524,12 @@ export const stockService = {
     return stockRepo.byIds(materialIds)
   },
 
+  /** Giá nhập gần nhất chưa VAT của từng mã (cột Danh mục vật tư, ô giá tự điền). */
+  async giaNhapGanNhat(user: User, materialIds: string[]) {
+    if (!(await canViewWarehouse(user))) throw Forbidden()
+    return stockRepo.giaNhapGanNhat(materialIds)
+  },
+
   // ── Phiếu kho nhiều dòng (0017) ──
 
   /**

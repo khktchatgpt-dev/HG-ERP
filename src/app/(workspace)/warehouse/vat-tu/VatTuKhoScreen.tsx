@@ -2,7 +2,9 @@
 
 import { useId, useRef, useState } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
+import { useTimUrl } from '../_erp/useTimUrl'
 import { Ban, Boxes, Pencil, Plus, RotateCcw } from 'lucide-react'
 import { api, apiErrorText } from '@/lib/api'
 import { useBeRong } from '@/lib/use-be-rong'
@@ -40,6 +42,11 @@ export type VatTuRow = {
    * `on_hand` = cả kho kể chờ kiểm / khoá. null = đọc tồn hỏng → cột để trống.
    */
   ton?: { ok: number; on_hand: number } | null
+  /**
+   * Giá nhập gần nhất chưa VAT (30/11/2026) — cùng nguồn ô đơn giá tự điền ở phiếu
+   * nhận ngoài đơn (`stockRepo.giaNhapGanNhat`). null = chưa lần nhập nào có giá.
+   */
+  gia?: { gia: number; ngay: string } | null
 }
 
 /** Dưới ngưỡng — đúng luật cột `is_low` của view (0160): min > 0 và on_hand < min. */
@@ -84,6 +91,7 @@ export function VatTuKhoScreen({
   trang,
   soTrang,
   ro,
+  roMacDinh = 'no_shelf',
   q: qUrl,
   nhom,
   nhomOptions,
@@ -99,6 +107,8 @@ export function VatTuKhoScreen({
   trang: number
   soTrang: number
   ro: RoVatTu
+  /** Tab khi URL không ghi `ro`: "Chưa có kệ", hoặc "Tất cả" khi đang tìm (30/11). */
+  roMacDinh?: RoVatTu
   q: string
   nhom: string
   nhomOptions: string[]
@@ -111,12 +121,12 @@ export function VatTuKhoScreen({
   /** Quyền `warehouse.material.retire` — Ngừng dùng / Xoá / Dùng lại (B7c). */
   canRetire?: boolean
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
   const pathname = usePathname()
   const params = useSearchParams()
   const dsDvt = useId()
   const dsKe = useId()
-  const [q, setQ] = useState(qUrl)
+  const { q, setQ, dangTim, timNgay } = useTimUrl(qUrl)
   const khung = useRef<HTMLDivElement>(null)
   const beRong = useBeRong(khung)
   const hep = beRong > 0 && beRong < 900
@@ -226,7 +236,7 @@ export function VatTuKhoScreen({
     key: id,
     label: RO_VT_NHAN[id],
     on: ro === id,
-    onClick: () => dat({ ro: id === 'no_shelf' ? null : id }),
+    onClick: () => dat({ ro: id === roMacDinh ? null : id }),
     n: counts[id],
     tone: counts[id] > 0 ? TAB_MAU[id].tone : undefined,
     mau: TAB_MAU[id].mau,
@@ -321,17 +331,23 @@ export function VatTuKhoScreen({
           style={{ display: 'contents' }}
           onSubmit={(e) => {
             e.preventDefault()
-            dat({ q: q.trim() || null })
+            timNgay()
           }}
         >
           <input
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Tìm mã hoặc tên vật tư… (Enter)"
+            placeholder="Gõ mã hoặc tên vật tư — tìm trong cả danh mục"
             aria-label="Tìm mã hoặc tên vật tư"
+            aria-busy={dangTim || undefined}
           />
         </form>
+        {dangTim && (
+          <span className="kh-mut" role="status">
+            Đang tìm…
+          </span>
+        )}
         <select
           value={nhom}
           className={nhom ? 'on' : undefined}
@@ -413,7 +429,11 @@ export function VatTuKhoScreen({
           }
         />
       ) : (
-        <div className="kh-grid">
+        <div
+          className="kh-grid"
+          style={dangTim ? { opacity: 0.55, transition: 'opacity 0.15s' } : undefined}
+          aria-busy={dangTim || undefined}
+        >
           <table className="kh-tb" aria-label="Danh mục vật tư">
             <colgroup>
               <col style={{ width: 32 }} />
@@ -424,6 +444,7 @@ export function VatTuKhoScreen({
               <col style={{ width: 108 }} />
               <col style={{ width: 134 }} />
               {!hep && <col style={{ width: 92 }} />}
+              <col style={{ width: 118 }} />
             </colgroup>
             <thead>
               <tr>
@@ -442,6 +463,12 @@ export function VatTuKhoScreen({
                     Tồn
                   </th>
                 )}
+                <th
+                  className="r"
+                  title="Giá nhập GẦN NHẤT, chưa VAT — lần nhập kho gần nhất có giá (đơn mua, ngoài đơn, tồn đầu kỳ)"
+                >
+                  Giá nhập
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -603,13 +630,23 @@ export function VatTuKhoScreen({
                         </Link>
                       </td>
                     )}
+                    <td
+                      className={r.gia ? 'r kh-num' : 'r kh-mut'}
+                      title={
+                        r.gia
+                          ? `Nhập ngày ${r.gia.ngay.split('-').reverse().join('/')} · chưa VAT`
+                          : 'Chưa lần nhập kho nào có giá'
+                      }
+                    >
+                      {r.gia ? fmt(r.gia.gia) : '—'}
+                    </td>
                   </tr>
                 )
               })}
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={hep ? 6 : 8}>
+                <td colSpan={hep ? 7 : 9}>
                   {rows.length} mã trang này{motMa ? ` · đang chọn ${motMa.code}` : ''} ·
                   bấm dòng để sửa ĐVT · kệ · ngưỡng, rời ô là lưu, mọi lượt sửa vào sổ vết
                 </td>

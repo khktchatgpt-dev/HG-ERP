@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { api, apiErrorText } from '@/lib/api'
 import {
   WarehouseDocPrintSheet,
@@ -64,7 +64,7 @@ export function NhapNgoaiDonScreen({
   company: PrintCompany
   tpl: DocTemplate
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
 
   const [head, setHead] = useState<DauPhieuNgoai>({
     nguoi_giao: '',
