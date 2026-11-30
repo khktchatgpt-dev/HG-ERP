@@ -1,11 +1,7 @@
 'use client'
 
 import { isoToVn } from '@/lib/date-vn'
-import {
-  LY_DO_NGOAI_DON,
-  timLyDoNgoaiDon,
-  type DauPhieuNgoai,
-} from '@/lib/kho-nhap-ngoai-don'
+import { LY_DO_NGOAI_DON, lyDoTuGo, type DauPhieuNgoai } from '@/lib/kho-nhap-ngoai-don'
 import { GoiY, OChu, ONgay } from '../../_erp/o-nhap'
 
 /**
@@ -13,6 +9,7 @@ import { GoiY, OChu, ONgay } from '../../_erp/o-nhap'
  * nhận theo đơn (thủ kho đi lại giữa hai màn suốt). Ô "Người giao" gõ tự do,
  * gợi ý tên NCC trong danh mục qua `datalist` — một ô thay cho hai ô cũ
  * (gõ tay + chọn từ danh mục). Ô bắt buộc chỉ đỏ SAU KHI đã bấm Ghi sổ.
+ * 30/11/2026: "Vì sao không có đơn" đứng ĐẦU — lý do quyết định có bắt giá không.
  */
 export function DauNgoai({
   head,
@@ -31,20 +28,52 @@ export function DauNgoai({
   thieu: (o: 'nguoi_giao' | 'ly_do' | 'ghi_chu') => boolean
   busy: boolean
 }) {
-  const lyDo = timLyDoNgoaiDon(head.ly_do)
+  const lyDo = lyDoTuGo(head.ly_do)
   const k = (need: boolean) => (need ? 'k need' : 'k')
 
   return (
     <div className="kh-hc" role="group" aria-label="Đầu phiếu nhập ngoài đơn">
+      <div>
+        <span className={k(thieu('ly_do'))}>
+          <i className="kh-buoc">1</i>Vì sao không có đơn
+        </span>
+        {/* Gõ tự do (30/11/2026) — năm lý do sẵn chỉ là GỢI Ý, chọn hay gõ câu khác đều được. */}
+        <input
+          id="head-ly_do"
+          type="text"
+          className={thieu('ly_do') ? 'kh-o need' : 'kh-o'}
+          value={head.ly_do}
+          onChange={(e) => dat({ ly_do: e.target.value })}
+          list="ngoai-ly-do"
+          autoComplete="off"
+          placeholder="chọn gợi ý hoặc tự gõ"
+          aria-label="Vì sao không có đơn"
+          style={{ width: 240 }}
+          disabled={busy}
+        />
+        <datalist id="ngoai-ly-do">
+          {LY_DO_NGOAI_DON.map((x) => (
+            <option key={x.ma} value={x.nhan} />
+          ))}
+        </datalist>
+        {lyDo && (
+          <GoiY tone="mut">
+            {lyDo.batGia
+              ? 'bắt đơn giá từng dòng'
+              : 'giá không bắt buộc — trống thì theo bình quân'}
+          </GoiY>
+        )}
+      </div>
+
       <div style={{ flex: '1 1 260px' }}>
         <span className={k(thieu('nguoi_giao'))}>
-          <i className="kh-buoc">1</i>Người giao
+          <i className="kh-buoc">2</i>Người giao · nếu có
         </span>
         <OChu
           id="head-nguoi_giao"
           value={head.nguoi_giao}
           onCommit={(v) => dat({ nguoi_giao: v })}
-          placeholder={`tên NCC / nơi mua / người mang tới · gợi ý ${ncc.length} NCC`}
+          placeholder={`tên NCC / shop / người mang tới — để trống nếu không có · gợi ý ${ncc.length} NCC`}
           label="Người giao"
           list="ngoai-ncc"
           tone={thieu('nguoi_giao') ? 'need' : undefined}
@@ -57,28 +86,6 @@ export function DauNgoai({
             </option>
           ))}
         </datalist>
-      </div>
-
-      <div>
-        <span className={k(thieu('ly_do'))}>
-          <i className="kh-buoc">2</i>Vì sao không có đơn
-        </span>
-        <select
-          id="head-ly_do"
-          className={thieu('ly_do') ? 'kh-o need' : 'kh-o'}
-          value={head.ly_do}
-          onChange={(e) => dat({ ly_do: e.target.value })}
-          aria-label="Vì sao không có đơn"
-          style={{ width: 240 }}
-          disabled={busy}
-        >
-          <option value="">— chưa chọn —</option>
-          {LY_DO_NGOAI_DON.map((x) => (
-            <option key={x.ma} value={x.ma}>
-              {x.nhan}
-            </option>
-          ))}
-        </select>
       </div>
 
       <div style={{ width: 140 }}>

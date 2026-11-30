@@ -41,7 +41,7 @@ type ChungO = {
   label: string
   title?: string
   /** `need` = bắt buộc mà còn trống (viền đỏ); `nen` = nên ghi (nền vàng nhạt). */
-  tone?: 'need' | 'nen'
+  tone?: 'need' | 'nen' | 'tu'
   className?: string
 }
 

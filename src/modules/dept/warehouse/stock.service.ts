@@ -1,3 +1,4 @@
+import { batGiaTheoNhan } from '@/lib/kho-nhap-ngoai-don'
 import {
   stockRepo,
   movementsRepo,
@@ -777,6 +778,22 @@ export const stockService = {
       )
     }
     /*
+     * NHẬN NGOÀI ĐƠN PHẢI CÓ GIÁ (30/11/2026, chủ dự án: "phiếu nhập kho cũng phải có
+     * điền giá … để biết giá trị tồn của từng vật tư"). Lý do có trả tiền (mua lẻ,
+     * khác — `batGia`) thì MỌI dòng phải có đơn giá > 0; chặn cả ở đây vì gọi thẳng
+     * API bỏ qua được form. Phiếu lập lại (`fix_of_doc_id`) và nhập theo đề nghị có
+     * đường giá riêng nên không xét. Dòng theo đơn mua thì giá lấy từ đơn (dưới).
+     */
+    const ngoaiDon =
+      !input.po_id && !input.production_order_id && !input.purchase_request_id
+    if (ngoaiDon && !input.fix_of_doc_id && batGiaTheoNhan(input.reason)) {
+      const i = input.lines.findIndex((l) => !(Number(l.unit_cost) > 0))
+      if (i >= 0)
+        throw BadRequest(
+          `Dòng ${i + 1}: lý do "${input.reason}" phải có đơn giá — điền giá rồi ghi sổ`,
+        )
+    }
+    /*
      * LẬP LẠI PHIẾU ĐỂ SỬA (05/10/2026): schema miễn giới hạn lùi ngày khi có
      * `fix_of_doc_id` — cửa đó chỉ mở cho đúng ca phiếu cũ CÓ THẬT, ĐÃ ĐẢO;
      * giữ ĐÚNG ngày của nó thì miễn giới hạn, đổi ngày thì luật thường. Không thì ai cũng gắn một id bất kỳ để
@@ -1007,7 +1024,10 @@ export const stockService = {
             ? (costByLine.get(l.po_line_id) ?? null)
             : l.purchase_request_line_id
               ? (l.unit_cost ?? null)
-              : null,
+              : // Ngoài đơn (30/11/2026): giá Kho ghi theo hoá đơn lẻ; hoàn kho LSX không giá.
+                ngoaiDon && l.unit_cost != null && l.unit_cost > 0
+                ? l.unit_cost
+                : null,
           purchase_request_line_id: l.purchase_request_line_id ?? null,
           qty_rejected: l.qty_rejected ?? 0,
           qc_status: l.qc_status ?? null,
