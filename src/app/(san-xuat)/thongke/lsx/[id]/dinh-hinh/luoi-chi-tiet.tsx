@@ -241,6 +241,7 @@ function Dong({ d, r, route }: { d: DinhHinhCtx; r: Draft; route: string | null 
   const rIdx = d.rowIdx.get(r.key) ?? 0
   const frameNoKg = r.group_code === 'FRAME' && !r.dm_kg.trim()
   const hoi = d.xoaCho === r.key
+  const coSo = d.coSo(r)
   return (
     <tr className={cx('d', hoi && 'xoa')}>
       {cols.map((c, cIdx) => {
@@ -298,7 +299,20 @@ function Dong({ d, r, route }: { d: DinhHinhCtx; r: Draft; route: string | null 
       >
         {route ?? 'hàng mua'}
       </td>
-      {editable && (
+      {editable && coSo && (
+        <td className="xo">
+          <button
+            type="button"
+            className="sx-xo"
+            disabled
+            aria-label={`Dòng ${r.name || rIdx + 1} đã có số — không bỏ được`}
+            title="Đã có số (sổ sản lượng, gia công hoặc phiếu giao) — sửa được, không bỏ được. Muốn bỏ thì gỡ số đó trước."
+          >
+            có sổ
+          </button>
+        </td>
+      )}
+      {editable && !coSo && (
         <td className="xo">
           <button
             type="button"

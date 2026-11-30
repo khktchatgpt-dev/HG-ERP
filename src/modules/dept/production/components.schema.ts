@@ -2,9 +2,12 @@ import { z } from 'zod'
 
 /**
  * Bảng chi tiết (component) theo LSX — NHẬP TAY bởi Kế hoạch, BOM chỉ tham
- * khảo (plan-lsx-components, SRS FR-MD-02/03). PUT ghi đè trọn bộ như BOM editor.
+ * khảo (plan-lsx-components, SRS FR-MD-02/03). PUT gửi trọn bảng; server ghép THEO DÒNG (lib/ghep-bang-chi-tiet) — dòng đã có sổ
+ * sửa được, chỉ không bỏ được.
  */
 export const componentLineSchema = z.object({
+  // id dòng đang có (30/11/2026): lưu theo dòng giữ được sổ đã gắn vào dòng đó.
+  id: z.string().uuid().optional().nullable(),
   production_order_line_id: z.string().uuid(), // chi tiết thuộc dòng SP nào trong lệnh
   // 'part' = chi tiết (đếm ở phôi); 'assembly' = cụm (đếm từ hàn — 0088).
   kind: z.enum(['part', 'assembly']).default('part'),

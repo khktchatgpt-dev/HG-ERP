@@ -42,6 +42,8 @@ export type ComponentRow = {
 }
 
 export type ComponentInput = {
+  /** id dòng đang có (lưu theo dòng, 30/11/2026) — trống = dòng mới. */
+  id?: string | null
   production_order_line_id: string
   kind?: 'part' | 'assembly'
   cluster?: string | null
@@ -184,6 +186,92 @@ export const componentsRepo = {
       .eq('production_order_id', productionOrderId)
       .in('production_order_line_id', orderLineIds)
     if (error) throw new Error(error.message)
+  },
+
+  /**
+   * id các dòng chi tiết ĐÃ ĐƯỢC DÙNG — có sổ sản lượng, sổ gia công ngoài hoặc dòng
+   * giao nhận. Ba bảng đó gắn theo chi tiết `on delete cascade`: xoá dòng là mất số.
+   */
+  async usedIds(productionOrderId: string): Promise<Set<string>> {
+    const out = new Set<string>()
+    for (const t of [
+      'production_entries',
+      'production_outsource_entries',
+      'production_transfers',
+    ] as const) {
+      const rows = await docHet<{ component_id: string | null }>((from, to) =>
+        db()
+          .from(t)
+          .select('component_id')
+          .eq('production_order_id', productionOrderId)
+          .order('id')
+          .range(from, to),
+      )
+      for (const r of rows) if (r.component_id) out.add(r.component_id)
+    }
+    return out
+  },
+
+  /**
+   * LƯU THEO DÒNG (30/11/2026) — thay `replaceAll` cho màn Định hình: cập nhật tại
+   * chỗ dòng giữ lại (sổ gắn theo id không mất), thêm dòng mới, xoá dòng bỏ đi (người
+   * gọi đã loại dòng có sổ — xem lib/ghep-bang-chi-tiet). Thứ tự = thứ tự bảng gửi lên.
+   */
+  async saveMerged(
+    productionOrderId: string,
+    plan: {
+      sua: { id: string; row: ComponentInput; thuTu: number }[]
+      them: { row: ComponentInput; thuTu: number }[]
+      xoa: string[]
+    },
+  ): Promise<void> {
+    const cot = (l: ComponentInput, i: number) => ({
+      production_order_id: productionOrderId,
+      production_order_line_id: l.production_order_line_id,
+      kind: l.kind ?? 'part',
+      cluster: l.cluster ?? null,
+      name: l.name,
+      group_code: l.group_code ?? null,
+      material_id: l.material_id ?? null,
+      material_type: l.material_type ?? null,
+      spec_thickness_mm: l.spec_thickness_mm ?? null,
+      spec_width_mm: l.spec_width_mm ?? null,
+      spec_length_mm: l.spec_length_mm ?? null,
+      wall_thickness_mm: l.wall_thickness_mm ?? null,
+      unit: l.unit ?? null,
+      qty_per_unit: l.qty_per_unit,
+      dm_kg: l.dm_kg ?? null,
+      pcs_per_bar: l.pcs_per_bar ?? null,
+      qty_per_assembly: l.qty_per_assembly ?? null,
+      first_stage: l.first_stage ?? null,
+      final_stage: l.final_stage ?? null,
+      stages: l.stages ?? null,
+      note: l.note ?? null,
+      sort_order: i,
+    })
+    // Xoá trước: dòng bỏ đi chưa có sổ nên không kéo theo gì.
+    for (let i = 0; i < plan.xoa.length; i += 200) {
+      const { error } = await db()
+        .from('production_components')
+        .delete()
+        .eq('production_order_id', productionOrderId)
+        .in('id', plan.xoa.slice(i, i + 200))
+      if (error) throw new Error(error.message)
+    }
+    const sua = plan.sua.map((s) => ({ id: s.id, ...cot(s.row, s.thuTu) }))
+    for (let i = 0; i < sua.length; i += 200) {
+      const { error } = await db()
+        .from('production_components')
+        .upsert(sua.slice(i, i + 200), { onConflict: 'id' })
+      if (error) throw new Error(error.message)
+    }
+    const them = plan.them.map((t) => cot(t.row, t.thuTu))
+    for (let i = 0; i < them.length; i += 200) {
+      const { error } = await db()
+        .from('production_components')
+        .insert(them.slice(i, i + 200))
+      if (error) throw new Error(error.message)
+    }
   },
 
   /** Ghi đè trọn bộ bảng chi tiết của 1 LSX (pattern BOM editor). */

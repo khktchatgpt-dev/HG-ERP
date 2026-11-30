@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('./components.repo', () => ({
-  componentsRepo: { listByLsx: vi.fn(), replaceAll: vi.fn() },
+  componentsRepo: {
+    listByLsx: vi.fn(),
+    replaceAll: vi.fn(),
+    usedIds: vi.fn(async () => new Set<string>()),
+    saveMerged: vi.fn(),
+  },
 }))
 vi.mock('./entries.repo', () => ({
   entriesRepo: { existsForLsx: vi.fn() },
@@ -78,6 +83,8 @@ const LINE = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(componentsRepo.listByLsx).mockResolvedValue([])
+  vi.mocked(componentsRepo.usedIds).mockResolvedValue(new Set())
   vi.mocked(transfersRepo.phieuKhoaBang).mockResolvedValue([])
   vi.mocked(productionRepo.findById).mockResolvedValue(LSX as never)
   vi.mocked(lsxLinesRepo.listLines).mockResolvedValue([LINE] as never)
@@ -509,14 +516,36 @@ describe('khoá bảng khi lệnh có phiếu giao nhận (15/11/2026)', () => {
     expect(r.locked_by_entries).toBe(false)
   })
 
-  it('save: có phiếu giao → chặn, KHÔNG ghi đè bảng', async () => {
-    vi.mocked(entriesRepo.existsForLsx).mockResolvedValue(false)
+  it('save: lệnh có sổ / phiếu giao vẫn THÊM được chi tiết, dòng cũ cập nhật tại chỗ (30/11/2026)', async () => {
+    vi.mocked(entriesRepo.existsForLsx).mockResolvedValue(true)
     vi.mocked(transfersRepo.phieuKhoaBang).mockResolvedValue(['PGT-2026-0003'])
+    vi.mocked(componentsRepo.listByLsx).mockResolvedValue([
+      { id: 'c1', production_order_line_id: 'line1', kind: 'part', cluster: null, name: 'Chân' },
+    ] as never)
+    vi.mocked(componentsRepo.usedIds).mockResolvedValue(new Set(['c1']))
+    await componentsService.save(thongKe, 'lsx1', [
+      { id: 'c1', production_order_line_id: 'line1', name: 'Chân trước', qty_per_unit: 4 },
+      { production_order_line_id: 'line1', name: 'Giằng', qty_per_unit: 2 },
+    ] as never)
+    const ke = vi.mocked(componentsRepo.saveMerged).mock.calls.at(-1)![1]
+    expect(ke.sua).toEqual([expect.objectContaining({ id: 'c1', row: expect.objectContaining({ name: 'Chân trước' }) })])
+    expect(ke.them.map((t) => t.row.name)).toEqual(['Giằng'])
+    expect(ke.xoa).toEqual([])
+    expect(componentsRepo.replaceAll).not.toHaveBeenCalled()
+  })
+
+  it('save: bỏ dòng đã có sổ → chặn, nói tên, KHÔNG ghi gì', async () => {
+    vi.mocked(componentsRepo.saveMerged).mockClear()
+    vi.mocked(componentsRepo.listByLsx).mockResolvedValue([
+      { id: 'c1', production_order_line_id: 'line1', kind: 'part', cluster: null, name: 'Chân' },
+      { id: 'c2', production_order_line_id: 'line1', kind: 'part', cluster: null, name: 'Pát' },
+    ] as never)
+    vi.mocked(componentsRepo.usedIds).mockResolvedValue(new Set(['c1']))
     await expect(
       componentsService.save(thongKe, 'lsx1', [
-        { production_order_line_id: 'line1', name: 'Chân', qty_per_unit: 4 },
+        { id: 'c2', production_order_line_id: 'line1', name: 'Pát', qty_per_unit: 2 },
       ] as never),
-    ).rejects.toThrow('phiếu giao nhận (PGT-2026-0003)')
-    expect(componentsRepo.replaceAll).not.toHaveBeenCalled()
+    ).rejects.toThrow('"Chân" đã có số')
+    expect(componentsRepo.saveMerged).not.toHaveBeenCalled()
   })
 })

@@ -29,7 +29,7 @@ export type TabKey = 'chi_tiet' | 'lo_trinh'
 
 /**
  * State + xử lý màn Định hình. Một bản nháp cho cả hai tab (chi tiết + lộ trình
- * theo cụm), một nút Lưu ghi đè trọn bộ như trước. Ô chốt giá trị lúc rời ô.
+ * theo cụm), một nút Lưu (ghép theo dòng từ 30/11/2026). Ô chốt giá trị lúc rời ô.
  */
 export function useDinhHinh(p: DinhHinhProps) {
   const router = useRouter()
@@ -63,7 +63,8 @@ export function useDinhHinh(p: DinhHinhProps) {
   const toggleMore = () => writeMore(!more)
   const cols = useMemo(() => visibleCols(more), [more])
 
-  const editable = p.canEdit && !p.lockedByEntries && !p.lsxClosed
+  // 30/11/2026: lệnh có sổ vẫn sửa được — Lưu ghép theo dòng, chỉ dòng có số không bỏ được.
+  const editable = p.canEdit && !p.lsxClosed
 
   // ── GOM ĐỢT THEO MÃ (bản vẽ 15/11/2026 SNZSog1E…, Q2) ───────────────────
   // Quyết MỘT LẦN theo bảng lúc mở màn (gõ dở không làm nhóm tự tách / nhập).
@@ -94,8 +95,48 @@ export function useDinhHinh(p: DinhHinhProps) {
     () => rows.filter((r) => !diTheo.has(r.production_order_line_id)),
     [rows, diTheo],
   )
-  /** Bộ dòng đem lưu — đại diện nhân ra mọi đợt của mã. */
-  const rowsLuu = useMemo(() => nhanTheoDot(rowsHien, gom), [rowsHien, gom])
+  /**
+   * Bộ dòng đem lưu — đại diện nhân ra mọi đợt của mã. Dòng chép sang đợt đi theo
+   * mang id của ĐÚNG dòng tương ứng ở đợt đó (cùng vị trí lúc mở màn — gom chỉ khi
+   * hai bộ giống hệt theo thứ tự), để Lưu cập nhật tại chỗ cả đợt đi theo, sổ của
+   * đợt đó không bị coi là dòng bỏ đi (30/11/2026).
+   */
+  const idTheoDot = useMemo(() => {
+    const idTheoDot = new Map<string, string>()
+    const by = new Map<string, InitialRow[]>()
+    for (const r of p.initialRows)
+      by.set(r.production_order_line_id, [
+        ...(by.get(r.production_order_line_id) ?? []),
+        r,
+      ])
+    for (const [daiDien, cacDot] of gom) {
+      const goc = by.get(daiDien) ?? []
+      for (const dot of cacDot)
+        (by.get(dot) ?? []).forEach((r, i) => {
+          const g = goc[i]?.id
+          if (g && r.id) idTheoDot.set(`${g}|${dot}`, r.id)
+        })
+    }
+    return idTheoDot
+  }, [gom, p.initialRows])
+  const rowsLuu = useMemo(() => {
+    return nhanTheoDot(rowsHien, gom).map((r) =>
+      r.id && idTheoDot.has(`${r.id}|${r.production_order_line_id}`)
+        ? { ...r, id: idTheoDot.get(`${r.id}|${r.production_order_line_id}`)! }
+        : r,
+    )
+  }, [rowsHien, gom, idTheoDot])
+  /**
+   * Dòng đã có số — không bỏ được (server cũng chặn). Dòng đại diện khi gom theo mã
+   * tính cả số của dòng tương ứng ở các đợt đi theo.
+   */
+  const coSoIds = useMemo(() => {
+    const used = new Set(p.usedIds)
+    const out = new Set(p.usedIds)
+    for (const [k, id] of idTheoDot) if (used.has(id)) out.add(k.split('|')[0])
+    return out
+  }, [p.usedIds, idTheoDot])
+  const coSo = (r: Draft) => !!r.id && coSoIds.has(r.id)
 
   useEffect(() => {
     if (!editable) return
@@ -137,6 +178,8 @@ export function useDinhHinh(p: DinhHinhProps) {
     return () => clearTimeout(t)
   }, [xoaCho])
   const xinXoa = (k: string) => {
+    const r0 = rows.find((r) => r.key === k)
+    if (r0 && coSo(r0)) return
     if (xoaCho !== k) {
       setXoaCho(k)
       return
@@ -199,7 +242,9 @@ export function useDinhHinh(p: DinhHinhProps) {
     const lineId = src[0]?.production_order_line_id
     const ma = p.orderLines.find((l) => l.id === lineId)?.product_code
     const khac = new Set(
-      p.orderLines.filter((l) => l.id !== lineId && l.product_code === ma).map((l) => l.id),
+      p.orderLines
+        .filter((l) => l.id !== lineId && l.product_code === ma)
+        .map((l) => l.id),
     )
     const theoKhoa = new Map(src.map((r) => [khoaChiTiet(r.name, r.group_code), r]))
     const cap: [Draft, Draft][] = []
@@ -218,7 +263,12 @@ export function useDinhHinh(p: DinhHinhProps) {
       rs.map((r) => {
         const s = nguon.get(r.key)
         return s
-          ? { ...r, stages: s.stages, first_stage: s.first_stage, final_stage: s.final_stage }
+          ? {
+              ...r,
+              stages: s.stages,
+              first_stage: s.first_stage,
+              final_stage: s.final_stage,
+            }
           : r
       }),
     )
@@ -304,11 +354,7 @@ export function useDinhHinh(p: DinhHinhProps) {
     ? 'Bạn không có quyền định hình'
     : p.lsxClosed
       ? 'Lệnh đã kết thúc — bảng chỉ để tra cứu'
-      : p.lockedByEntries
-        ? p.pbsCount > 0
-          ? `lệnh đã có ${p.pbsCount} phiếu sản lượng — xoá phiếu ở Sổ theo ngày rồi mới sửa được`
-          : `lệnh đã có phiếu giao nhận — huỷ phiếu chưa nhận ở Giao nhận rồi mới sửa được`
-        : rowsLuu.length === 0
+      : rowsLuu.length === 0
           ? 'chưa có dòng nào'
           : first
             ? `dòng ${first.line}${first.name ? ` (${first.name})` : ''} ${first.msg}`
@@ -407,6 +453,8 @@ export function useDinhHinh(p: DinhHinhProps) {
               qty: num(r.qty_per_unit)!,
             })),
           lines: rowsLuu.map((r) => ({
+            // id dòng cũ: server cập nhật tại chỗ (đợt chép theo gom mang id đại diện → server bỏ).
+            id: r.id ?? null,
             production_order_line_id: r.production_order_line_id,
             kind: r.kind,
             cluster: r.cluster.trim() || null,
@@ -593,6 +641,7 @@ export function useDinhHinh(p: DinhHinhProps) {
     removeRow,
     xoaCho,
     xinXoa,
+    coSo,
     boVua,
     hoanTac,
     lineThem,

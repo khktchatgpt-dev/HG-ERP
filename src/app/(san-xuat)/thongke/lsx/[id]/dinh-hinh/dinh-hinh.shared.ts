@@ -7,6 +7,8 @@ import type { StageConfig } from '@/lib/stage-config'
  */
 
 export type InitialRow = {
+  /** id dòng đang có trên lệnh — Lưu cập nhật tại chỗ, sổ gắn vào dòng không mất (30/11/2026). */
+  id?: string | null
   production_order_line_id: string
   kind: 'part' | 'assembly'
   cluster: string | null
@@ -34,6 +36,8 @@ export type InitialRow = {
 /** Một dòng đang gõ. Ô số giữ CHUỖI để gõ "0,53" không bị nhảy. */
 export type Draft = {
   key: string
+  /** Xem `InitialRow.id`; dòng thêm mới / nạp gợi ý = trống. */
+  id?: string | null
   production_order_line_id: string
   kind: 'part' | 'assembly'
   cluster: string
@@ -75,7 +79,10 @@ export type DinhHinhProps = {
   initialRows: InitialRow[]
   groups: { code: string; label: string }[]
   stageCfg: StageConfig[]
+  /** Lệnh đã có số (sổ / phiếu giao) — chỉ để BÁO; từ 30/11/2026 bảng vẫn sửa được. */
   lockedByEntries: boolean
+  /** id dòng đã có số — dòng đó không bỏ được (lưu theo dòng, lib/ghep-bang-chi-tiet). */
+  usedIds: string[]
   /** Số phiếu PBS đang khoá bảng — để câu chặn nói đúng số. */
   pbsCount: number
   /** Mã các phiếu đó — câu chặn bày link tới từng phiếu ở Sổ theo ngày (15/11/2026). */
@@ -158,6 +165,7 @@ export const cx = (...xs: (string | false | null | undefined | 0)[]) =>
 export function toDraft(r: InitialRow): Draft {
   return {
     key: newKey(),
+    id: r.id ?? null,
     production_order_line_id: r.production_order_line_id,
     kind: r.kind ?? 'part',
     cluster: r.cluster ?? '',

@@ -79,6 +79,7 @@ export async function loadDinhHinhProps(
         !!l.product_id && (coDinhMuc.has(l.product_id) || bomDone.has(l.product_id)),
     })),
     initialRows: data.lines.map((r) => ({
+      id: r.id,
       production_order_line_id: r.production_order_line_id,
       kind: r.kind,
       cluster: r.cluster,
@@ -109,6 +110,7 @@ export async function loadDinhHinhProps(
     groups: partGroups.map((g) => ({ code: g.code, label: g.label })),
     stageCfg: resolveStageConfigs(catalog.filter((s) => s.is_active)),
     lockedByEntries: data.locked_by_entries,
+    usedIds: data.used_ids,
     pbsCount: pbs.length,
     pbsNos: pbs.map((x) => x.doc_no),
     pgtNos: data.locked_pgt,

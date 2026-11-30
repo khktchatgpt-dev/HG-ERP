@@ -8,14 +8,14 @@ import {
   ThanhTT,
 } from '@/app/(workspace)/production/_erp/khung'
 import type { DinhHinhProps } from './dinh-hinh.shared'
-import { KhoaGiao, nhanKhoa, PhieuKhoa } from './phieu-khoa'
+import { nhanKhoa } from './phieu-khoa'
 import { LuoiChiTiet } from './luoi-chi-tiet'
 import { useDinhHinh } from './useDinhHinh'
 
 /**
  * BẢNG CHI TIẾT CỦA LỆNH — dựng lại không kit theo bản vẽ duyệt 03/11/2026
  * (https://claude.ai/artifact/DUtMtTWekhhBUUzh54XM9L). Khuôn F: lưới là nhân
- * vật chính; một nút Lưu ghi đè trọn bộ; thanh chốt đáy nói đúng dòng nào hỏng
+ * vật chính; một nút Lưu (ghép theo dòng từ 30/11/2026 — lib/ghep-bang-chi-tiet); thanh chốt đáy nói đúng dòng nào hỏng
  * và bấm tới. 04/11/2026: tab Lộ trình theo cụm RỜI sang màn gộp
  * `/thongke/lo-trinh?lsx=` (việc của Kế hoạch) — màn này là của thống kê, chỉ
  * còn lưới chi tiết (định mức Kỹ thuật chụp sang lệnh, tự nạp lúc duyệt).
@@ -57,9 +57,7 @@ export function DinhHinhScreen(props: DinhHinhProps) {
               {p.lsxClosed ? (
                 <span className="pill m">lệnh đã kết thúc</span>
               ) : p.lockedByEntries ? (
-                <span className="pill r">
-                  khoá — đã có {nhanKhoa(p.pbsCount, p.pgtNos?.length ?? 0)}
-                </span>
+                <>đã có {nhanKhoa(p.pbsCount, p.pgtNos?.length ?? 0)} — vẫn thêm / sửa được</>
               ) : (
                 'chưa có sổ — sửa được'
               )}
@@ -153,24 +151,6 @@ export function DinhHinhScreen(props: DinhHinhProps) {
             </button>
           </div>
         )}
-        {p.lockedByEntries && !p.lsxClosed && (
-          <div className="sx-note stop">
-            {/* MỘT span: .sx-note là flex, mỗi mảnh chữ / link thành một ô riêng. */}
-            <span>
-              <b>Bảng chỉ để tra cứu.</b>{' '}
-              {p.pbsCount > 0 && (
-                <>
-                  Lệnh đã có {p.pbsCount} phiếu sản lượng
-                  <PhieuKhoa nos={p.pbsNos ?? []} /> — xoá các phiếu đó ở Sổ theo ngày
-                  (bấm mã phiếu; sổ ngày đã chốt thì mở chốt ở Sổ ngày trước) rồi mới sửa
-                  được.{' '}
-                </>
-              )}
-              <KhoaGiao nos={p.pgtNos ?? []} />
-              Cố ý không đi tắt: sửa bảng khi đã có số là sổ mất chỗ bám.
-            </span>
-          </div>
-        )}
         {p.lsxClosed && (
           <div className="sx-note">
             <b>Lệnh đã kết thúc</b> — bảng chỉ để tra cứu.
@@ -221,12 +201,12 @@ export function DinhHinhScreen(props: DinhHinhProps) {
                   → <b>{d.rowsLuu.length}</b> dòng vào lệnh (nhân theo đợt)
                 </>
               )}{' '}
-              · ghi đè trọn bảng cũ của lệnh
-              {/* Q6: nói trước — ghi số xong bảng khoá, định mức Kỹ thuật sau dùng cho lệnh sau. */}
+              · cập nhật theo dòng (dòng có sổ giữ nguyên số)
+              {/* Q6: nói trước — định mức Kỹ thuật khai sau dùng cho lệnh sau. */}
               {nChuaDm > 0 && (
                 <span className="mut">
                   {' '}
-                  · ghi số xong bảng khoá; định mức Kỹ thuật khai sau dùng cho lệnh sau
+                  · định mức Kỹ thuật khai sau dùng cho lệnh sau
                 </span>
               )}
               {khaiRieng > 0 && (
@@ -300,10 +280,10 @@ export function DinhHinhScreen(props: DinhHinhProps) {
             p.lsxClosed
               ? 'Lệnh đã kết thúc'
               : p.lockedByEntries
-                ? `Khoá vì đã có ${nhanKhoa(p.pbsCount, p.pgtNos?.length ?? 0)}`
-                : 'Lệnh chưa có sổ — còn sửa được; có phiếu PBS đầu tiên là bảng khoá'
+                ? `Đã có ${nhanKhoa(p.pbsCount, p.pgtNos?.length ?? 0)} — dòng "có sổ" sửa được, không bỏ được`
+                : 'Lệnh chưa có sổ'
           }
-          right="Lưu là ghi đè trọn bảng · lộ trình công đoạn khai ở màn Lộ trình công đoạn"
+          right="Lưu cập nhật theo dòng · lộ trình công đoạn khai ở màn Lộ trình công đoạn"
         />
       </div>
     </SxKhung>

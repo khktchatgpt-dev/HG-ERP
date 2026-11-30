@@ -16,6 +16,7 @@ import {
   type MaterialNeed,
 } from '@/lib/component-needs'
 import { routeForGroup } from '@/lib/stage-route'
+import { ghepBangChiTiet } from '@/lib/ghep-bang-chi-tiet'
 import { isUnshaped, needsRoute, type ShapingRow } from '@/lib/shaping-status'
 import { countingOf, resolveStageConfigs, splitClusterRoute } from '@/lib/stage-config'
 import type { MaterialAllocation } from '@/lib/po-allocation'
@@ -292,12 +293,13 @@ export const componentsService = {
   /** Đọc: mọi NV đã đăng nhập (xưởng xem việc phải làm, kho/GĐ tra cứu). */
   async list(_user: User, lsxId: string) {
     const { lsx, orderLines } = await lsxWithLines(lsxId)
-    const [lines, coSo, pgt] = await Promise.all([
+    const [lines, coSo, pgt, daDung] = await Promise.all([
       componentsRepo.listByLsx(lsxId),
       // Báo TRƯỚC cho UI khoá bảng (banner) thay vì để người nhập bấm Lưu rồi
       // mới ăn 400 — save vẫn chặn ở dưới làm lớp cuối.
       entriesRepo.existsForLsx(lsxId),
       transfersRepo.phieuKhoaBang(lsxId),
+      componentsRepo.usedIds(lsxId),
     ])
     return {
       lsx_status: lsx.status,
@@ -306,6 +308,11 @@ export const componentsService = {
        * (15/11/2026 — dòng giao cascade theo chi tiết, ghi đè bảng là mất dòng giao).
        */
       locked_by_entries: coSo || pgt.length > 0,
+      /**
+       * id dòng đã có số (sổ / gia công / giao nhận) — từ 30/11/2026 bảng KHÔNG còn
+       * khoá cả bảng; màn chỉ khoá nút bỏ của đúng những dòng này (lưu theo dòng).
+       */
+      used_ids: [...daDung],
       /** Mã phiếu giao đang khoá bảng — câu khoá nói đúng phiếu. */
       locked_pgt: pgt,
       order_lines: orderLines,
@@ -345,21 +352,6 @@ export const componentsService = {
     if (lsx.status === 'completed' || lsx.status === 'cancelled') {
       throw BadRequest('LSX đã kết thúc — bảng định hình chỉ còn để tra cứu')
     }
-    // Đã có sổ số liệu → ghi đè bảng sẽ cascade mất sổ. Chốt bảng trước khi
-    // nhập sổ; sai thì xoá hết bản ghi sổ trước.
-    if (await entriesRepo.existsForLsx(lsxId)) {
-      throw BadRequest(
-        'LSX đã có sổ số liệu — không ghi đè bảng định hình được (xoá phiếu ở Sổ theo ngày trước nếu thật sự cần sửa)',
-      )
-    }
-    // Phiếu giao nhận còn hiệu lực: dòng giao cascade theo chi tiết — ghi đè bảng
-    // là xoá sạch dòng giao, chỉ còn vỏ phiếu (đo 15/11/2026 trên lệnh TEST).
-    const pgt = await transfersRepo.phieuKhoaBang(lsxId)
-    if (pgt.length > 0) {
-      throw BadRequest(
-        `Lệnh đã có phiếu giao nhận (${pgt.slice(0, 3).join(', ')}${pgt.length > 3 ? '…' : ''}) — ghi đè bảng sẽ xoá mất dòng giao. Huỷ phiếu chưa nhận ở Giao nhận trước nếu thật sự cần sửa`,
-      )
-    }
     const validLineIds = new Set(orderLines.map((l) => l.id))
     for (const l of input) {
       if (!validLineIds.has(l.production_order_line_id)) {
@@ -370,7 +362,24 @@ export const componentsService = {
     // trình là của cụm (tab Lộ trình theo cụm ở chính màn này); kế hoạch tổ &
     // hạn chỉ gắn tổ/hạn lên công đoạn có mặt, không được chặn cụm khai thêm
     // bước (lib/stage-route.resolveComponentRoute: khai thắng kế hoạch).
-    await componentsRepo.replaceAll(lsxId, input)
+    //
+    // 30/11/2026: LƯU THEO DÒNG thay cho ghi đè trọn bảng. Trước đây lệnh có sổ
+    // (hoặc phiếu giao) là khoá cả bảng vì xoá-ghi lại sẽ cascade mất số; thống
+    // kê muốn thêm một chi tiết / cụm phải xoá phiếu. Nay dòng giữ lại cập nhật
+    // tại chỗ, dòng mới thêm vào, chỉ CHẶN bỏ dòng đã có sổ / gia công / giao nhận
+    // (và đổi loại chi tiết ↔ cụm trên dòng đó) — lib/ghep-bang-chi-tiet.
+    const [cu, daDung] = await Promise.all([
+      componentsRepo.listByLsx(lsxId),
+      componentsRepo.usedIds(lsxId),
+    ])
+    const ke = ghepBangChiTiet(cu, input, daDung)
+    if (ke.chan.length) {
+      const dau = ke.chan.slice(0, 3).map((c) => `"${c.name}" ${c.ly_do}`)
+      throw BadRequest(
+        `${ke.chan.length} dòng không sửa được: ${dau.join('; ')}${ke.chan.length > 3 ? '…' : ''}`,
+      )
+    }
+    await componentsRepo.saveMerged(lsxId, ke)
 
     // ── Ghi ngược LỘ TRÌNH CỤM lên hồ sơ SP (chủ dự án chốt 04/11/2026) ──────
     // Người làm kế hoạch định hình trên LỆNH là đường chính; hồ sơ SP đi theo
