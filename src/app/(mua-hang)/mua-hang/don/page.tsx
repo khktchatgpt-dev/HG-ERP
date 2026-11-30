@@ -10,6 +10,7 @@ import { ALL_VIEW, DEFAULT_VIEW, PARAM_KEYS, decodeView } from './views'
 import { canAction } from '@/modules/core/rbac/rbac.service'
 import { defaultScope, parseScope } from '@/lib/supply-scope'
 import { poReviewService } from '@/modules/dept/supply/po-review.service'
+import { rbacRepo } from '@/modules/core/rbac/rbac.repo'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Mua hàng · Đơn mua' }
@@ -53,13 +54,18 @@ export default async function Page({
     THANH CHỌN NHIỀU ĐƠN (bản vẽ 5VRuDBQE…, 30/11/2026): bước trưởng phòng xem
     — cùng nguồn trang đơn dùng (`truongPhongCho`). Admin đi đường cũ, không áp.
   */
-  const [rows, tp] = await Promise.all([
+  const canReassign = manageAny || canApprove
+  const [rows, tp, nhanIds] = await Promise.all([
     enrichPoList(pos),
     canEdit && user.role !== 'admin'
       ? poReviewService.truongPhongCho(
           pos.filter((p) => p.status === 'pending_approval').map((p) => p.id),
         )
       : Promise.resolve(null),
+    // Người NHẬN bàn giao: nhân sự có quyền làm đơn mua (cùng hàng rào server).
+    canReassign
+      ? rbacRepo.userIdsWithPermission('supply.member') // action supply.po.manage = perm này
+      : Promise.resolve([] as string[]),
   ])
   // Người CẦM đơn (phụ trách, chưa giao ai thì người lập) — cho hàng chip
   // "Người phụ trách". Chỉ người đang cầm ít nhất một đơn trong sổ.
@@ -132,6 +138,12 @@ export default async function Page({
               approve: canApprove,
               tpToi: tp ? tp.ids.includes(user.id) : undefined,
               daXem: tp ? [...tp.marks.keys()] : [],
+              reassign: canReassign,
+              nhan: users
+                .filter(
+                  (u) => u.is_active && u.role !== 'admin' && nhanIds.includes(u.id),
+                )
+                .map((u) => ({ id: u.id, name: u.name ?? u.email })),
             }
           : undefined
       }

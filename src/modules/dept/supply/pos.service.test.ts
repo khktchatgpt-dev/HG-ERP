@@ -71,7 +71,11 @@ vi.mock('@/modules/dept/production/production.repo', () => ({
   productionRepo: { findById: vi.fn() },
 }))
 vi.mock('@/modules/core/users/users.repo', () => ({
-  usersRepo: { list: vi.fn(), findById: vi.fn() },
+  usersRepo: {
+    list: vi.fn(),
+    findById: vi.fn(),
+    displayNamesByIds: vi.fn(async () => new Map([['u-sup', 'NV Cung Ứng']])),
+  },
 }))
 // on: pos.service nay import '@/events/register' → registerEventHandlers gọi on().
 vi.mock('@/events/bus', () => ({ emit: vi.fn(), on: vi.fn() }))
@@ -1030,6 +1034,28 @@ describe('posService.reassign — 0128: bàn giao người phụ trách', () => 
     await expect(posService.reassign(lead, 'po1', 'u-sup2')).rejects.toMatchObject({
       status: 400,
     })
+  })
+})
+
+describe('posService.reassignMany — bàn giao nhiều đơn, MỘT chuông (30/11/2026)', () => {
+  const sup2 = { id: 'u-sup2', role: 'employee', department_id: 'd-sup', is_active: true }
+
+  it('đơn xong + đơn hỏng tách riêng; mỗi đơn emit gop, cuối lượt MỘT po.reassigned_batch', async () => {
+    vi.mocked(usersRepo.findById).mockResolvedValue(sup2 as never)
+    vi.mocked(posRepo.findById).mockImplementation((async (id: string) =>
+      id === 'po-xong' ? { ...PO, id } : { ...PO, id, status: 'received' }) as never)
+    vi.mocked(posRepo.patch).mockImplementation((async (id: string) => ({ ...PO, id, code: 'PO-X', assigned_to: 'u-sup2' })) as never) // prettier-ignore
+    const r = await posService.reassignMany(lead, ['po-xong', 'po-ve-du'], 'u-sup2')
+    expect(r.ok).toEqual([{ id: 'po-xong', code: 'PO-X' }])
+    expect(r.loi).toEqual([{ id: 'po-ve-du', why: expect.stringMatching(/về đủ/) }])
+    const evs = vi.mocked(emit).mock.calls.map((c) => c[0] as { name: string; gop?: boolean; codes?: string[]; from_names?: string[] }) // prettier-ignore
+    expect(evs.filter((e) => e.name === 'po.reassigned')).toEqual([expect.objectContaining({ gop: true })]) // prettier-ignore
+    expect(evs.filter((e) => e.name === 'po.reassigned_batch')).toEqual([expect.objectContaining({ codes: ['PO-X'], from_names: ['NV Cung Ứng'] })]) // prettier-ignore
+  })
+
+  it('NV thường bị chặn ngay, không đụng đơn nào', async () => {
+    await expect(posService.reassignMany(staff, ['po1'], 'u-sup2')).rejects.toMatchObject({ status: 403 }) // prettier-ignore
+    expect(posRepo.patch).not.toHaveBeenCalled()
   })
 })
 

@@ -2060,34 +2060,103 @@ export const posService = {
    * Đơn đã kết thúc (về đủ / huỷ) thì thôi — không còn gì để phụ trách.
    */
   async reassign(user: User, id: string, toUserId: string): Promise<Po> {
-    if (
-      user.role !== 'admin' &&
-      !(await canAction(user, 'supply.po.manage_any')) &&
-      !(await canAction(user, 'supply.po.approve'))
-    ) {
-      throw Forbidden('Chỉ trưởng phòng Cung ứng / Giám đốc bàn giao được đơn')
-    }
-    const before = await posRepo.findById(id)
-    if (!before) throw NotFound('Đơn đặt không tồn tại')
-    if (before.status === 'received' || before.status === 'cancelled') {
-      throw BadRequest('Đơn đã về đủ / đã huỷ — không cần bàn giao')
-    }
-    const target = await usersRepo.findById(toUserId)
-    if (!target || !target.is_active) throw NotFound('Người nhận không tồn tại')
-    if (!(await canAction(target, 'supply.po.manage'))) {
-      throw BadRequest('Người nhận phải là nhân sự Cung ứng')
-    }
-    const po = await posRepo.patch(id, { assigned_to: toUserId })
-    await emit({
-      name: 'po.reassigned',
-      po_id: po.id,
-      code: po.code,
-      from_user_id: before.assigned_to ?? before.created_by,
-      to_user_id: toUserId,
-      reassigned_by: user.id,
-    })
-    return po
+    await assertCanReassign(user)
+    await assertReassignTarget(toUserId)
+    return reassignOne(user, id, toUserId, false)
   },
+
+  /**
+   * BÀN GIAO NHIỀU ĐƠN một lượt (bản vẽ chọn nhiều đơn 5VRuDBQE…, Q6, 30/11/2026).
+   * Đo 29/11: một người giữ tới 23 đơn — bàn giao từng đơn là 23 trang và 23 chuông
+   * cho người nhận. Ở đây quyền + người nhận kiểm MỘT lần, từng đơn vẫn qua đúng
+   * hàng rào của `reassign` và vẫn ghi vết bàn giao riêng; người nhận được MỘT chuông
+   * gộp. Đơn hỏng không làm hỏng cả lượt — trả về để màn giữ tích kèm lý do (Q4).
+   */
+  async reassignMany(
+    user: User,
+    ids: string[],
+    toUserId: string,
+  ): Promise<{ ok: { id: string; code: string }[]; loi: { id: string; why: string }[] }> {
+    await assertCanReassign(user)
+    await assertReassignTarget(toUserId)
+    const ok: { id: string; code: string; from: string | null }[] = []
+    const loi: { id: string; why: string }[] = []
+    for (const id of [...new Set(ids)]) {
+      try {
+        const before = await posRepo.findById(id)
+        const po = await reassignOne(user, id, toUserId, true)
+        ok.push({
+          id,
+          code: po.code,
+          from: before?.assigned_to ?? before?.created_by ?? null,
+        })
+      } catch (e) {
+        loi.push({ id, why: e instanceof Error ? e.message : 'Không bàn giao được' })
+      }
+    }
+    if (ok.length > 0) {
+      const fromIds = [
+        ...new Set(
+          ok.map((x) => x.from).filter((x): x is string => !!x && x !== toUserId),
+        ),
+      ]
+      const names = await usersRepo.displayNamesByIds(fromIds)
+      await emit({
+        name: 'po.reassigned_batch',
+        codes: ok.map((x) => x.code),
+        from_names: fromIds.map((x) => names.get(x) ?? '').filter(Boolean),
+        to_user_id: toUserId,
+        reassigned_by: user.id,
+      })
+    }
+    return { ok: ok.map(({ id, code }) => ({ id, code })), loi }
+  },
+}
+
+async function assertCanReassign(user: User): Promise<void> {
+  if (
+    user.role !== 'admin' &&
+    !(await canAction(user, 'supply.po.manage_any')) &&
+    !(await canAction(user, 'supply.po.approve'))
+  ) {
+    throw Forbidden('Chỉ trưởng phòng Cung ứng / Giám đốc bàn giao được đơn')
+  }
+}
+
+async function assertReassignTarget(toUserId: string): Promise<void> {
+  const target = await usersRepo.findById(toUserId)
+  if (!target || !target.is_active) throw NotFound('Người nhận không tồn tại')
+  if (!(await canAction(target, 'supply.po.manage'))) {
+    throw BadRequest('Người nhận phải là nhân sự Cung ứng')
+  }
+}
+
+/** Một đơn — quyền và người nhận đã kiểm ở chỗ gọi. `gop` = chuông gửi gộp sau. */
+async function reassignOne(
+  user: User,
+  id: string,
+  toUserId: string,
+  gop: boolean,
+): Promise<Po> {
+  const before = await posRepo.findById(id)
+  if (!before) throw NotFound('Đơn đặt không tồn tại')
+  if (before.status === 'received' || before.status === 'cancelled') {
+    throw BadRequest('Đơn đã về đủ / đã huỷ — không cần bàn giao')
+  }
+  if ((before.assigned_to ?? before.created_by) === toUserId) {
+    throw BadRequest('Đơn đã do chính người này phụ trách')
+  }
+  const po = await posRepo.patch(id, { assigned_to: toUserId })
+  await emit({
+    name: 'po.reassigned',
+    po_id: po.id,
+    code: po.code,
+    from_user_id: before.assigned_to ?? before.created_by,
+    to_user_id: toUserId,
+    reassigned_by: user.id,
+    gop,
+  })
+  return po
 }
 
 /**

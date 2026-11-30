@@ -19,6 +19,7 @@ import { isMyPo } from '@/lib/supply-scope'
 import { useRouterBao } from '@/lib/tai-trang'
 import type { Po } from '@/app/(mua-hang)/mua-hang/don/_lib/po-types'
 import { bulkActionsFor, type BulkAction } from './actions'
+import { BanGiaoSheet } from './ban-giao-sheet'
 
 /**
  * CHỌN NHIỀU ĐƠN trên màn Đơn mua — bản vẽ `5VRuDBQEeHpNJYefViZZXc`, duyệt Q1–Q7
@@ -29,11 +30,8 @@ import { bulkActionsFor, type BulkAction } from './actions'
  * KHÔNG MỞ ĐƯỜNG GHI MỚI: mỗi việc gọi đúng route từng đơn mà trang đơn gọi
  * (`actions.ts`), tuần tự, đơn nào hỏng thì giữ tích kèm lý do (Q4).
  *
- * Bước 1 chưa có Bàn giao — bước 2 thêm kèm một chuông gộp cho người nhận (Q6).
+ * Bàn giao (bước 2) đi MỘT route gộp (`pos/reassign`) để người nhận được MỘT chuông (Q6).
  */
-
-/** Chưa dựng ở bước này — lọc khỏi thanh. */
-const CHUA_LAM = new Set(['reassign'])
 
 export type ChonPerm = {
   /** Admin / `supply.po.manage_any` — thao tác mọi đơn như người phụ trách. */
@@ -43,19 +41,32 @@ export type ChonPerm = {
   tpToi?: boolean
   /** Đơn chờ duyệt đã có dấu "trưởng phòng đã xem". */
   daXem: string[]
+  /** Bàn giao được (trưởng phòng CƯ / GĐ / admin) — cùng hàng rào `posService.reassign`. */
+  reassign?: boolean
+  /** Người nhận bàn giao: nhân sự có quyền làm đơn mua, đang hoạt động. */
+  nhan?: { id: string; name: string }[]
 }
+
+const NO_PERM: ChonPerm = { manageAny: false, approve: false, daXem: [] }
 
 type KetQua = { label: string; ok: string[]; loi: { id: string; why: string }[] }
 
 export function useChonNhieu({
   shown,
+  pos,
+  people,
   meId,
-  perm,
+  perm: permIn,
 }: {
   shown: Po[]
+  /** Cả sổ — đếm số đơn còn mở mỗi người nhận đang giữ. */
+  pos: Po[]
+  people: { id: string; name: string }[]
   meId: string
-  perm: ChonPerm
+  /** Thiếu = người xem không thao tác được đơn (không có ô tích). */
+  perm?: ChonPerm
 }) {
+  const perm = permIn ?? NO_PERM
   const router = useRouterBao()
   const toast = useToast()
   const [tich, setTich] = useState<Set<string>>(() => new Set())
@@ -63,6 +74,8 @@ export function useChonNhieu({
   const [reason, setReason] = useState('')
   const [date, setDate] = useState('')
   const [busy, setBusy] = useState(false)
+  /** Người nhận đang chọn trong hộp Bàn giao. */
+  const [nguoi, setNguoi] = useState('')
   const [ketQua, setKetQua] = useState<KetQua | null>(null)
   /** Nút xám vừa bấm — hiện lý do tại chỗ (Q3). */
   const [xam, setXam] = useState<BulkAction | null>(null)
@@ -89,12 +102,26 @@ export function useChonNhieu({
             daXem: daXem.has(p.id),
           }
         }),
-        { approve: perm.approve, tpToi: perm.tpToi },
-      ).filter((v) => !CHUA_LAM.has(v.action.id)),
-    [chon, meId, perm.manageAny, perm.approve, perm.tpToi, daXem],
+        { approve: perm.approve, reassign: perm.reassign, tpToi: perm.tpToi },
+      ),
+    [chon, meId, perm.manageAny, perm.approve, perm.reassign, perm.tpToi, daXem],
   )
 
   const code = (id: string) => byId.get(id)?.code ?? id
+  const ownerOf = (id: string) => {
+    const p = byId.get(id)
+    return p ? (p.assigned_to ?? p.created_by ?? null) : null
+  }
+  /** Số đơn CÒN MỞ mỗi người đang giữ — để chọn người nhận còn rảnh. */
+  const giu = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const p of pos) {
+      if (p.status === 'received' || p.status === 'cancelled') continue
+      const o = p.assigned_to ?? p.created_by
+      if (o) m.set(o, (m.get(o) ?? 0) + 1)
+    }
+    return m
+  }, [pos])
   const set = (id: string, v: boolean) => {
     setKetQua(null)
     setXam(null)
@@ -125,35 +152,56 @@ export function useChonNhieu({
     setXam(null)
     setReason('')
     setDate('')
+    setNguoi('')
     setSheet(v)
   }
 
   const sheetInvalid =
     sheet != null &&
     ((sheet.action.needReason && reason.trim().length < (sheet.action.minReason ?? 1)) ||
-      (sheet.action.needDate && !date))
+      (sheet.action.needDate && !date) ||
+      (sheet.action.needPerson && !nguoi))
 
   async function chay() {
     if (!sheet) return
     setBusy(true)
     const ok: string[] = []
     const loi: KetQua['loi'] = sheet.skip.map((s) => ({ id: s.id, why: s.why }))
-    // TUẦN TỰ, không song song: hàng rào server đọc rồi ghi từng đơn; bắn 20 lượt
-    // cùng lúc thì lỗi 409 / quá tải lẫn vào lỗi nghiệp vụ, người dùng không gỡ được.
-    for (const r of sheet.run) {
+    if (sheet.action.id === 'reassign') {
+      // MỘT lượt gọi → MỘT chuông cho người nhận. Đơn đã của chính người đó thì bỏ qua.
+      const da = sheet.run.filter((r) => ownerOf(r.id) === nguoi).map((r) => r.id)
+      for (const id of da) loi.push({ id, why: 'đã do chính người này phụ trách' })
+      const ids = sheet.run.map((r) => r.id).filter((id) => !da.includes(id))
       try {
-        for (const c of r.action.build!({ id: r.id, reason: reason.trim(), date }))
-          await api(c.path, { method: c.method, body: c.body })
-        ok.push(r.id)
+        if (ids.length > 0) {
+          const r = await api<{ ok: { id: string }[]; loi: { id: string; why: string }[] }>('/api/dept/supply/pos/reassign', { method: 'POST', body: { ids, user_id: nguoi } }) // prettier-ignore
+          ok.push(...r.ok.map((x) => x.id))
+          loi.push(...r.loi)
+        }
       } catch (e) {
-        loi.push({ id: r.id, why: apiErrorText(e) })
+        for (const id of ids) loi.push({ id, why: apiErrorText(e) })
       }
-    }
+    } else
+      // TUẦN TỰ, không song song: hàng rào server đọc rồi ghi từng đơn; bắn 20 lượt
+      // cùng lúc thì lỗi 409 / quá tải lẫn vào lỗi nghiệp vụ, người dùng không gỡ được.
+      for (const r of sheet.run) {
+        try {
+          for (const c of r.action.build!({ id: r.id, reason: reason.trim(), date }))
+            await api(c.path, { method: c.method, body: c.body })
+          ok.push(r.id)
+        } catch (e) {
+          loi.push({ id: r.id, why: apiErrorText(e) })
+        }
+      }
     boChon(ok) // Q4: xong thì bỏ tích, hỏng / bỏ qua thì giữ tích
     setKetQua({ label: sheet.action.done ?? sheet.action.label, ok, loi })
     setBusy(false)
     setSheet(null)
-    if (ok.length > 0) toast.success(`${sheet.action.done} ${ok.length} đơn`)
+    const ten =
+      sheet.action.id === 'reassign'
+        ? ` cho ${perm.nhan?.find((u) => u.id === nguoi)?.name ?? ''}`
+        : ''
+    if (ok.length > 0) toast.success(`${sheet.action.done} ${ok.length} đơn${ten}`)
     if (ok.length === 0) toast.error(`Không đơn nào làm được: ${sheet.action.label}`)
     router.refresh()
   }
@@ -185,6 +233,12 @@ export function useChonNhieu({
     setKetQua,
     code,
     po: (id: string) => byId.get(id),
+    nguoi,
+    setNguoi,
+    ownerOf,
+    giu,
+    tenNguoi: (id: string | null) => (id ? (people.find((u) => u.id === id)?.name ?? perm.nhan?.find((u) => u.id === id)?.name ?? 'người khác') : 'chưa giao ai'), // prettier-ignore
+    nhan: perm.nhan ?? [],
   } as const
 }
 
@@ -379,6 +433,7 @@ export function ThanhChon({ d }: { d: ChonCtx }) {
 export function ChonSheet({ d }: { d: ChonCtx }) {
   const s = d.sheet
   if (!s) return null
+  if (s.action.id === 'reassign') return <BanGiaoSheet d={d} />
   const a = s.action
   const n = s.run.length
   return (

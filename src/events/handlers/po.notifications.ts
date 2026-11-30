@@ -184,11 +184,32 @@ export function registerPoNotificationHandlers(): void {
 
   // Bàn giao đơn (0128): báo người NHẬN phụ trách.
   on('po.reassigned', async (e) => {
+    if (e.gop) return // lượt nhiều đơn: một chuông gộp ở `po.reassigned_batch`
     await notificationsService.notify({
       recipientId: e.to_user_id,
       actorId: e.reassigned_by,
       type: 'po_reassigned',
       payload: { title: e.code },
+    })
+  })
+
+  /*
+    BÀN GIAO NHIỀU ĐƠN (Q6 bản vẽ chọn nhiều đơn, 30/11/2026): MỘT chuông — 23 đơn
+    của người nghỉ việc mà 23 chuông thì người nhận không đọc được cái nào. Bấm
+    chuông mở đúng danh sách đơn của họ.
+  */
+  on('po.reassigned_batch', async (e) => {
+    if (e.codes.length === 0) return
+    const tu = e.from_names.length > 0 ? ` từ ${e.from_names.join(', ')}` : ''
+    const ma = e.codes.slice(0, 5).join(' · ') + (e.codes.length > 5 ? ` · +${e.codes.length - 5}` : '') // prettier-ignore
+    await notificationsService.notify({
+      recipientId: e.to_user_id,
+      actorId: e.reassigned_by,
+      type: 'po_reassigned',
+      payload: {
+        title: `${e.codes.length} đơn${tu}: ${ma}`,
+        href: '/mua-hang/don?pham_vi=toi',
+      },
     })
   })
 

@@ -422,6 +422,17 @@ export type DomainEvent =
       from_user_id: string | null
       to_user_id: string
       reassigned_by: string
+      /** Thuộc một lượt bàn giao NHIỀU đơn — chuông gửi gộp bằng `po.reassigned_batch`. */
+      gop?: boolean
+    }
+  // Bàn giao nhiều đơn một lượt (30/11/2026): MỘT chuông cho người nhận.
+  | {
+      name: 'po.reassigned_batch'
+      codes: string[]
+      /** Tên người đang giữ đơn trước khi giao (thường một người — NV nghỉ). */
+      from_names: string[]
+      to_user_id: string
+      reassigned_by: string
     }
   // (po.lines_saved đã GỠ 13/08/2026 — user chốt: mô tả về danh mục phải qua
   //  hộp XÁC NHẬN sau khi lưu đơn, không tự ghi ngầm. Xem posService.

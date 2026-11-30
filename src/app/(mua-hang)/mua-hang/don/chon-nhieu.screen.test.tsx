@@ -56,7 +56,14 @@ const POS = [
   po('d', 'PO-GIA-04', { status: 'approved' }),
 ]
 
-function view(perm = { manageAny: true, approve: false, tpToi: true, daXem: [] }) {
+function view(
+  perm: Parameters<typeof DonScreen>[0]['chonPerm'] = {
+    manageAny: true,
+    approve: false,
+    tpToi: true,
+    daXem: [],
+  },
+) {
   return render(
     <UiToastProvider>
       <ToastProvider>
@@ -139,6 +146,39 @@ describe('Đơn mua — chọn nhiều đơn', () => {
     expect((screen.getByRole('checkbox', { name: 'Chọn PO-GIA-01' }) as HTMLInputElement).checked).toBe(false) // prettier-ignore
     expect((screen.getByRole('checkbox', { name: 'Chọn PO-GIA-03' }) as HTMLInputElement).checked).toBe(true) // prettier-ignore
     expect(screen.getByText(/NCC đang khoá đặt hàng/)).toBeTruthy()
+  })
+
+  it('BÀN GIAO: lẫn bước vẫn làm được; MỘT lượt gọi route gộp; đơn xong bỏ tích (Q6)', async () => {
+    apiMock.mockResolvedValue({ ok: [{ id: 'a' }, { id: 'd' }], loi: [] })
+    view({
+      manageAny: true,
+      approve: false,
+      tpToi: true,
+      daXem: [],
+      reassign: true,
+      nhan: [{ id: 'u-thi', name: 'Thi Giả' }, { id: 'u-nv', name: 'Nhân Viên Giả' }], // prettier-ignore
+    })
+    await tick('PO-GIA-01')
+    await tick('PO-GIA-04') // khác bước — Bàn giao vẫn mở
+    await userEvent.click(screen.getByRole('button', { name: 'Bàn giao' }))
+    expect(screen.getByText(/Đang phụ trách: Nhân Viên Giả/)).toBeTruthy()
+    // NV giả đang giữ CẢ tập → không nằm trong danh sách nhận; Thi chưa giữ đơn nào.
+    expect(screen.queryByRole('radio', { name: /Nhân Viên Giả/ })).toBeNull()
+    expect(screen.getByText(/đang giữ 0/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('radio', { name: /Thi Giả/ }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Bàn giao 2 đơn cho Thi Giả' }),
+    )
+    await waitFor(() => expect(screen.getByText(/Xong 2\/2/)).toBeTruthy())
+    expect(apiMock).toHaveBeenCalledTimes(1)
+    expect(apiMock).toHaveBeenCalledWith('/api/dept/supply/pos/reassign', { method: 'POST', body: { ids: ['a', 'd'], user_id: 'u-thi' } }) // prettier-ignore
+  })
+
+  it('không có quyền bàn giao → nút xám, bấm ra lý do', async () => {
+    view()
+    await tick('PO-GIA-01')
+    await userEvent.click(screen.getByRole('button', { name: 'Bàn giao' }))
+    expect(screen.getByRole('status', { name: 'Vì sao nút xám' }).textContent).toMatch(/trưởng phòng Cung ứng/) // prettier-ignore
   })
 
   it('ô tích ở tiêu đề chọn mọi đơn ĐANG HIỆN (Q5)', async () => {
