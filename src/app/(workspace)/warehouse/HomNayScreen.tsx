@@ -3,7 +3,7 @@
 import './hom-nay.css'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { nhanHen, type KhoiViec, type ViecDo } from '@/lib/kho-ban-lam-viec'
 import { DauTrang, KhoKhung, ThanhTT } from './_erp/khung'
 
@@ -56,7 +56,7 @@ export function HomNayScreen({
   lenh: DongLenh[]
   dangDo: ViecDo[]
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
   const [q, setQ] = useState('')
   // Ẩn sẵn tới khi đọc được localStorage — người đã ẩn không thấy dải nháy lên.
   const [huongDan, setHuongDan] = useState(false)

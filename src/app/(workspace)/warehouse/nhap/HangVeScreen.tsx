@@ -2,7 +2,8 @@
 
 import { Fragment, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { ArrowDownToLine } from 'lucide-react'
 import type { IncomingBucket } from '@/lib/supply-watch'
 import {
@@ -112,7 +113,7 @@ export function HangVeScreen({
   nguoiKho?: NguoiKho[]
   meId?: string
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
   const pathname = usePathname()
   const params = useSearchParams()
   const thayUrl = (sua: (p: URLSearchParams) => void) => {

@@ -2,7 +2,8 @@
 
 import './kiem-ke.css'
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import Link from 'next/link'
 import { ClipboardCheck, ListChecks, XCircle } from 'lucide-react'
 import { isoToVn, todayVn } from '@/lib/date-vn'
@@ -67,7 +68,7 @@ export function KiemKeScreen({
   laAdmin: boolean
   userId: string
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
   const pathname = usePathname()
   const macDinh: RoDot = rows.some((r) => thuocRo(r, 'lam'))
     ? 'lam'

@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { ArrowUpFromLine, Printer, X } from 'lucide-react'
 import { api, apiErrorText } from '@/lib/api'
 import { isoToVn } from '@/lib/date-vn'
@@ -71,7 +71,7 @@ export function HoanKhoScreen({
   company: PrintCompany
   tpl: DocTemplate
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
   const khung = useRef<HTMLDivElement>(null)
   const rong = useBeRong(khung)
   const dienThoai = rong > 0 && rong < 600

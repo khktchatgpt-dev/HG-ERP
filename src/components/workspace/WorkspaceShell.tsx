@@ -9,6 +9,7 @@ import type { WorkspaceConfig, WorkspaceId } from '@/workspaces/workspaces.confi
 const KHU_LOP_CHO: ReadonlySet<WorkspaceId> = new Set<WorkspaceId>([
   'planning',
   'thongke',
+  'warehouse',
 ])
 
 /**

@@ -3,7 +3,7 @@
 import '../theo-lenh.css'
 import { useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { ArrowDownToLine, FileText, Package } from 'lucide-react'
 import { isoToVn } from '@/lib/date-vn'
 import { ngay } from '@/lib/kho-hang-ve'
@@ -67,7 +67,7 @@ export function LenhScreen({
   today: string
   canEdit: boolean
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
   const theoNgan = (n: KdNgan) => rows.filter((r) => nganCua(r.tinh) === n).sort(xepDon)
   const phieu = phieuCuaLenh(rows)
   const dem: Record<LenhTab, number> = {
@@ -357,7 +357,12 @@ export function LenhScreen({
                 return (
                   <tr
                     key={r.key}
-                    className={['d', on && 'on', r.tinh === 'huy' && 'kd-huy', giu?.[r.po_id]?.khac && 'kd-khac']
+                    className={[
+                      'd',
+                      on && 'on',
+                      r.tinh === 'huy' && 'kd-huy',
+                      giu?.[r.po_id]?.khac && 'kd-khac',
+                    ]
                       .filter(Boolean)
                       .join(' ')}
                     tabIndex={0}

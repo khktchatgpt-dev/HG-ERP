@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { api, apiErrorText } from '@/lib/api'
 import {
   conPhaiNhap,
@@ -87,7 +87,7 @@ export function NhapDeNghiScreen({
   today: string
   nguoiMua: string
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
   const [bao, setBao] = useState<string | null>(null)
   const [head, setHead] = useState({
     noi_mua: '',

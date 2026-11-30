@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useMemo, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import {
   ArrowDownToLine,
   BookOpen,
@@ -65,7 +65,7 @@ export function DeNghiScreen({
   /** Mã phiếu nguồn khi màn đang là bản lập lại (`?tu=`). */
   lapLaiTu?: string | null
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
   const dsMucDich = useId()
   const sua = canManage && phieu.status === 'draft'
   const [head, setHead] = useState<DauPhieuState>({

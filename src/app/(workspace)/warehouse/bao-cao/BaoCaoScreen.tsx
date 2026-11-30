@@ -10,7 +10,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { BookOpen, Download, Lock } from 'lucide-react'
 import { api } from '@/lib/api'
 import { ngayGioVn } from '@/lib/date-vn'
@@ -58,7 +59,7 @@ const KHONG_NHOM = '(chưa phân nhóm)'
  * Dòng NHÓM chỉ cộng TIỀN: mỗi mã một ĐVT, cộng số lượng là vô nghĩa.
  */
 export function BaoCaoScreen({ bc }: { bc: NxtBaoCao }) {
-  const router = useRouter()
+  const router = useRouterBao()
   // Đổi kỳ = server tính lại cả sổ (~1–1,5 s đo 19/10) — phải báo đang tính, không thì người dùng bấm lại.
   const [dangTinh, batDau] = useTransition()
   const pathname = usePathname()

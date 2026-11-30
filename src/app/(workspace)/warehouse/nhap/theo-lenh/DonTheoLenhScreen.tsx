@@ -3,7 +3,7 @@
 import './theo-lenh.css'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { BookOpen, FolderOpen } from 'lucide-react'
 import { isoToVn } from '@/lib/date-vn'
 import {
@@ -63,7 +63,7 @@ export function DonTheoLenhScreen({
   /** Ngày VN (YYYY-MM-DD) từ server — client không đọc đồng hồ. */
   today: string
 }) {
-  const router = useRouter()
+  const router = useRouterBao()
   const [ro, setRo] = useState<KdRo>(roDau)
   const [q, setQ] = useState('')
   const [chon, setChon] = useState<string | null>(chonDau)
