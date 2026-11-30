@@ -4,7 +4,7 @@ vi.mock('./components.repo', () => ({
   componentsRepo: {
     listByLsx: vi.fn(),
     replaceAll: vi.fn(),
-    usedIds: vi.fn(async () => new Set<string>()),
+    usedStages: vi.fn(async () => new Map<string, Set<string>>()),
     saveMerged: vi.fn(),
   },
 }))
@@ -84,7 +84,7 @@ const LINE = {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(componentsRepo.listByLsx).mockResolvedValue([])
-  vi.mocked(componentsRepo.usedIds).mockResolvedValue(new Set())
+  vi.mocked(componentsRepo.usedStages).mockResolvedValue(new Map())
   vi.mocked(transfersRepo.phieuKhoaBang).mockResolvedValue([])
   vi.mocked(productionRepo.findById).mockResolvedValue(LSX as never)
   vi.mocked(lsxLinesRepo.listLines).mockResolvedValue([LINE] as never)
@@ -522,7 +522,7 @@ describe('khoá bảng khi lệnh có phiếu giao nhận (15/11/2026)', () => {
     vi.mocked(componentsRepo.listByLsx).mockResolvedValue([
       { id: 'c1', production_order_line_id: 'line1', kind: 'part', cluster: null, name: 'Chân' },
     ] as never)
-    vi.mocked(componentsRepo.usedIds).mockResolvedValue(new Set(['c1']))
+    vi.mocked(componentsRepo.usedStages).mockResolvedValue(new Map([['c1', new Set(['phoi'])]]))
     await componentsService.save(thongKe, 'lsx1', [
       { id: 'c1', production_order_line_id: 'line1', name: 'Chân trước', qty_per_unit: 4 },
       { production_order_line_id: 'line1', name: 'Giằng', qty_per_unit: 2 },
@@ -540,7 +540,7 @@ describe('khoá bảng khi lệnh có phiếu giao nhận (15/11/2026)', () => {
       { id: 'c1', production_order_line_id: 'line1', kind: 'part', cluster: null, name: 'Chân' },
       { id: 'c2', production_order_line_id: 'line1', kind: 'part', cluster: null, name: 'Pát' },
     ] as never)
-    vi.mocked(componentsRepo.usedIds).mockResolvedValue(new Set(['c1']))
+    vi.mocked(componentsRepo.usedStages).mockResolvedValue(new Map([['c1', new Set(['phoi'])]]))
     await expect(
       componentsService.save(thongKe, 'lsx1', [
         { id: 'c2', production_order_line_id: 'line1', name: 'Pát', qty_per_unit: 2 },

@@ -20,6 +20,11 @@ export type DongCu = {
   kind: 'part' | 'assembly'
   cluster: string | null
   name: string
+  /** Lộ trình chụp trên dòng (0288); null = theo nhóm vật tư / hồ sơ. */
+  stages?: string[] | null
+  group_code?: string | null
+  first_stage?: string | null
+  final_stage?: string | null
 }
 
 export type DongMoi = {
@@ -28,7 +33,14 @@ export type DongMoi = {
   kind?: 'part' | 'assembly'
   cluster?: string | null
   name: string
+  stages?: string[] | null
+  group_code?: string | null
+  first_stage?: string | null
+  final_stage?: string | null
 }
+
+/** Lộ trình HIỆU LỰC của một dòng (null = không suy được → không xét). */
+export type TuyenCua = (r: DongMoi) => readonly string[] | null
 
 export type KeHoachGhep<R> = {
   /** Cập nhật tại chỗ: id dòng cũ + dòng mới (đã bỏ id) + thứ tự trong bảng gửi lên. */
@@ -58,8 +70,16 @@ const khoa = (r: {
 export function ghepBangChiTiet<R extends DongMoi>(
   cu: readonly DongCu[],
   moi: readonly R[],
-  /** id dòng đã có sổ / gia công / giao nhận. */
-  daDung: ReadonlySet<string>,
+  /** id dòng đã có sổ / gia công / giao nhận → các công đoạn đã có số. */
+  daDung: ReadonlyMap<string, ReadonlySet<string>>,
+  /** Tên công đoạn cho câu chặn (mặc định: mã). */
+  nhan: (stage: string) => string = (s) => s,
+  /**
+   * Lộ trình hiệu lực — service truyền lib/stage-route.componentRoute (cùng hàm màn
+   * Lộ trình bày), để cả "theo mặc định → khai riêng thiếu công đoạn" cũng bị bắt.
+   * Mặc định: chỉ xét lộ trình khai rõ trên dòng.
+   */
+  tuyen: TuyenCua = (r) => r.stages ?? null,
 ): KeHoachGhep<Omit<R, 'id'>> {
   const byId = new Map(cu.map((c) => [c.id, c]))
   const lay = new Set<string>()
@@ -109,6 +129,20 @@ export function ghepBangChiTiet<R extends DongMoi>(
         name: c.name,
         ly_do: `đã có số ghi theo ${c.kind === 'assembly' ? 'cụm' : 'chi tiết'} — không đổi loại được`,
       })
+    // Bỏ khỏi lộ trình một công đoạn ĐÃ CÓ SỐ (01/12/2026): số vẫn nằm trong sổ nhưng
+    // không còn được đếm. Chỉ xét công đoạn có trong lộ trình CŨ (số ở công đoạn ngoài
+    // lộ trình — chặng thành phẩm — vốn không theo lộ trình dòng).
+    const coSo = daDung.get(id)
+    const tuCu = coSo ? tuyen(c) : null
+    const tuMoi = tuCu ? tuyen(r) : null
+    if (coSo && tuCu && tuMoi) {
+      const bo = tuCu.filter((s) => coSo.has(s) && !tuMoi.includes(s))
+      if (bo.length)
+        ketQua.chan.push({
+          name: c.name,
+          ly_do: `đã có số ở ${bo.map(nhan).join(', ')} — không bỏ công đoạn đó khỏi lộ trình được`,
+        })
+    }
     ketQua.sua.push({ id, row: boId(r), thuTu: i })
   })
   for (const c of cu) {

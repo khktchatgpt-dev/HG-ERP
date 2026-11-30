@@ -83,6 +83,8 @@ export type DinhHinhProps = {
   lockedByEntries: boolean
   /** id dòng đã có số — dòng đó không bỏ được (lưu theo dòng, lib/ghep-bang-chi-tiet). */
   usedIds: string[]
+  /** id dòng → công đoạn đã có số — màn Lộ trình khoá ô ✓ đó (01/12/2026). */
+  usedStages: Record<string, string[]>
   /** Số phiếu PBS đang khoá bảng — để câu chặn nói đúng số. */
   pbsCount: number
   /** Mã các phiếu đó — câu chặn bày link tới từng phiếu ở Sổ theo ngày (15/11/2026). */

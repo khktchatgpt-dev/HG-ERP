@@ -15,7 +15,7 @@ import {
   calcComponent,
   type MaterialNeed,
 } from '@/lib/component-needs'
-import { routeForGroup } from '@/lib/stage-route'
+import { componentRoute, routeForGroup } from '@/lib/stage-route'
 import { ghepBangChiTiet } from '@/lib/ghep-bang-chi-tiet'
 import { isUnshaped, needsRoute, type ShapingRow } from '@/lib/shaping-status'
 import { countingOf, resolveStageConfigs, splitClusterRoute } from '@/lib/stage-config'
@@ -299,7 +299,7 @@ export const componentsService = {
       // mới ăn 400 — save vẫn chặn ở dưới làm lớp cuối.
       entriesRepo.existsForLsx(lsxId),
       transfersRepo.phieuKhoaBang(lsxId),
-      componentsRepo.usedIds(lsxId),
+      componentsRepo.usedStages(lsxId),
     ])
     return {
       lsx_status: lsx.status,
@@ -312,7 +312,9 @@ export const componentsService = {
        * id dòng đã có số (sổ / gia công / giao nhận) — từ 30/11/2026 bảng KHÔNG còn
        * khoá cả bảng; màn chỉ khoá nút bỏ của đúng những dòng này (lưu theo dòng).
        */
-      used_ids: [...daDung],
+      used_ids: [...daDung.keys()],
+      /** id dòng → công đoạn đã có số — màn Lộ trình khoá đúng ô đó (01/12/2026). */
+      used_stages: Object.fromEntries([...daDung].map(([id, s]) => [id, [...s]])),
       /** Mã phiếu giao đang khoá bảng — câu khoá nói đúng phiếu. */
       locked_pgt: pgt,
       order_lines: orderLines,
@@ -368,11 +370,22 @@ export const componentsService = {
     // kê muốn thêm một chi tiết / cụm phải xoá phiếu. Nay dòng giữ lại cập nhật
     // tại chỗ, dòng mới thêm vào, chỉ CHẶN bỏ dòng đã có sổ / gia công / giao nhận
     // (và đổi loại chi tiết ↔ cụm trên dòng đó) — lib/ghep-bang-chi-tiet.
-    const [cu, daDung] = await Promise.all([
+    // 01/12/2026: cả bỏ công đoạn ĐÃ CÓ SỐ khỏi lộ trình dòng (số còn trong sổ
+    // nhưng không còn được đếm).
+    const [cu, daDung, catalog] = await Promise.all([
       componentsRepo.listByLsx(lsxId),
-      componentsRepo.usedIds(lsxId),
+      componentsRepo.usedStages(lsxId),
+      productionRepo.listStages(),
     ])
-    const ke = ghepBangChiTiet(cu, input, daDung)
+    const nhan = (s: string) => (catalog ?? []).find((x) => x.code === s)?.label ?? s
+    const ke = ghepBangChiTiet(cu, input, daDung, nhan, (r) =>
+      componentRoute(undefined, {
+        group_code: r.group_code ?? null,
+        stages: r.stages ?? null,
+        first_stage: r.first_stage ?? null,
+        final_stage: r.final_stage ?? null,
+      }),
+    )
     if (ke.chan.length) {
       const dau = ke.chan.slice(0, 3).map((c) => `"${c.name}" ${c.ly_do}`)
       throw BadRequest(

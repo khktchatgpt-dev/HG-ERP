@@ -111,6 +111,7 @@ export async function loadDinhHinhProps(
     stageCfg: resolveStageConfigs(catalog.filter((s) => s.is_active)),
     lockedByEntries: data.locked_by_entries,
     usedIds: data.used_ids,
+    usedStages: data.used_stages,
     pbsCount: pbs.length,
     pbsNos: pbs.map((x) => x.doc_no),
     pgtNos: data.locked_pgt,

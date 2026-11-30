@@ -33,11 +33,13 @@ const cu: DongCu[] = [
     name: 'Chân',
   },
 ]
+/** id → công đoạn đã có số (mặc định: có số ở phôi). */
+const dd = (...ids: string[]) => new Map(ids.map((i) => [i, new Set(['phoi'])]))
 const nguyen = () => cu.map((c) => ({ ...c }))
 
 describe('ghepBangChiTiet', () => {
   it('bảng không đổi → chỉ cập nhật tại chỗ, không thêm không xoá', () => {
-    const k = ghepBangChiTiet(cu, nguyen(), new Set(['a', 'c', 'd']))
+    const k = ghepBangChiTiet(cu, nguyen(), dd('a', 'c', 'd'))
     expect(k.sua.map((s) => s.id)).toEqual(['a', 'b', 'c', 'd'])
     expect(k.them).toEqual([])
     expect(k.xoa).toEqual([])
@@ -60,14 +62,14 @@ describe('ghepBangChiTiet', () => {
         name: 'CỤM TỰA',
       },
     ]
-    const k = ghepBangChiTiet(cu, moi, new Set(['a', 'b', 'c', 'd']))
+    const k = ghepBangChiTiet(cu, moi, dd('a', 'b', 'c', 'd'))
     expect(k.them.map((t) => t.row.name)).toEqual(['Dọc tựa', 'CỤM TỰA'])
     expect(k.chan).toEqual([])
   })
 
   it('đổi tên dòng có sổ theo id → giữ id (sổ không mất)', () => {
     const moi = nguyen().map((r) => (r.id === 'a' ? { ...r, name: 'Chân trước' } : r))
-    const k = ghepBangChiTiet(cu, moi, new Set(['a']))
+    const k = ghepBangChiTiet(cu, moi, dd('a'))
     expect(k.sua.find((s) => s.id === 'a')?.row.name).toBe('Chân trước')
     expect(k.xoa).toEqual([])
     expect(k.chan).toEqual([])
@@ -77,7 +79,7 @@ describe('ghepBangChiTiet', () => {
     const moi = nguyen()
       .map((c) => ({ ...c, id: null }))
       .map((r) => (r.name === 'Giằng' ? { ...r, name: ' giằng ' } : r))
-    const k = ghepBangChiTiet(cu, moi, new Set())
+    const k = ghepBangChiTiet(cu, moi, dd())
     expect(k.sua.map((s) => s.id)).toEqual(['a', 'b', 'c', 'd'])
     expect(k.them).toEqual([])
   })
@@ -95,7 +97,7 @@ describe('ghepBangChiTiet', () => {
     const k = ghepBangChiTiet(
       cu.filter((c) => c.production_order_line_id === L2),
       moi,
-      new Set(),
+      dd(),
     )
     expect(k.sua).toEqual([
       { id: 'd', row: expect.objectContaining({ name: 'Chân' }), thuTu: 0 },
@@ -104,7 +106,7 @@ describe('ghepBangChiTiet', () => {
 
   it('bỏ dòng chưa có sổ → xoá; bỏ dòng đã có sổ → chặn, nói tên', () => {
     const moi = nguyen().filter((r) => r.id !== 'b' && r.id !== 'a')
-    const k = ghepBangChiTiet(cu, moi, new Set(['a']))
+    const k = ghepBangChiTiet(cu, moi, dd('a'))
     expect(k.xoa).toEqual(['b'])
     expect(k.chan).toEqual([{ name: 'Chân', ly_do: expect.stringContaining('đã có số') }])
   })
@@ -113,7 +115,7 @@ describe('ghepBangChiTiet', () => {
     const moi = nguyen().map((r) =>
       r.id === 'a' || r.id === 'b' ? { ...r, kind: 'assembly' as const } : r,
     )
-    const k = ghepBangChiTiet(cu, moi, new Set(['a']))
+    const k = ghepBangChiTiet(cu, moi, dd('a'))
     expect(k.chan.map((c) => c.name)).toEqual(['Chân'])
   })
 
@@ -127,8 +129,38 @@ describe('ghepBangChiTiet', () => {
       { production_order_line_id: L1, name: 'Pát', cluster: null },
       { production_order_line_id: L1, name: 'Pát', cluster: null },
     ]
-    const k = ghepBangChiTiet(cu2, moi, new Set(['x', 'y']))
+    const k = ghepBangChiTiet(cu2, moi, dd('x', 'y'))
     expect(k.sua.map((s) => s.id)).toEqual(['x', 'y'])
     expect(k.them).toHaveLength(1)
+  })
+
+  it('bỏ khỏi lộ trình công đoạn đã có số → chặn, nói công đoạn; công đoạn chưa có số thì bỏ được', () => {
+    const cu2: DongCu[] = [
+      { id: 'k', production_order_line_id: L1, kind: 'assembly', cluster: 'CỤM CHÂN', name: 'CỤM CHÂN', stages: ['han', 'nguoi', 'son'] },
+    ]
+    const so = new Map([['k', new Set(['han', 'nguoi'])]])
+    const nhan = (s: string) => ({ han: 'Hàn', nguoi: 'Nguội', son: 'Sơn' })[s] ?? s
+    const boNguoi = ghepBangChiTiet(cu2, [{ ...cu2[0], stages: ['han', 'son'] }], so, nhan)
+    expect(boNguoi.chan).toEqual([{ name: 'CỤM CHÂN', ly_do: expect.stringContaining('đã có số ở Nguội') }])
+    const boSon = ghepBangChiTiet(cu2, [{ ...cu2[0], stages: ['han', 'nguoi'] }], so, nhan)
+    expect(boSon.chan).toEqual([])
+    const themMai = ghepBangChiTiet(cu2, [{ ...cu2[0], stages: ['han', 'nguoi', 'mai', 'son'] }], so, nhan)
+    expect(themMai.chan).toEqual([])
+    // Về "theo hồ sơ" (null): không suy được lộ trình → không chặn.
+    const veNull = ghepBangChiTiet(cu2, [{ ...cu2[0], stages: null }], so, nhan)
+    expect(veNull.chan).toEqual([])
+  })
+
+  it('lộ trình theo mặc định (null) → khai riêng thiếu công đoạn có số: chặn khi truyền hàm lộ trình hiệu lực', () => {
+    const cu3: DongCu[] = [
+      { id: 'm', production_order_line_id: L1, kind: 'assembly', cluster: 'CỤM MÊ', name: 'CỤM MÊ', stages: null },
+    ]
+    const so = new Map([['m', new Set(['han'])]])
+    const macDinh = (r: { stages?: string[] | null }) => r.stages ?? ['han', 'nguoi', 'son']
+    const k = ghepBangChiTiet(cu3, [{ ...cu3[0], stages: ['nguoi', 'son'] }], so, undefined, macDinh)
+    expect(k.chan.map((c) => c.ly_do)).toEqual([expect.stringContaining('đã có số ở han')])
+    // Số ở công đoạn NGOÀI lộ trình cũ (chặng thành phẩm) không chặn.
+    const so2 = new Map([['m', new Set(['lap_rap'])]])
+    expect(ghepBangChiTiet(cu3, [{ ...cu3[0], stages: ['han'] }], so2, undefined, macDinh).chan).toEqual([])
   })
 })

@@ -189,25 +189,31 @@ export const componentsRepo = {
   },
 
   /**
-   * id các dòng chi tiết ĐÃ ĐƯỢC DÙNG — có sổ sản lượng, sổ gia công ngoài hoặc dòng
-   * giao nhận. Ba bảng đó gắn theo chi tiết `on delete cascade`: xoá dòng là mất số.
+   * Dòng chi tiết ĐÃ ĐƯỢC DÙNG → các công đoạn đã có số — sổ sản lượng, sổ gia công
+   * ngoài hoặc dòng giao nhận. Ba bảng gắn theo chi tiết `on delete cascade`: xoá dòng
+   * là mất số; bỏ công đoạn có số khỏi lộ trình là số đó không còn được đếm.
    */
-  async usedIds(productionOrderId: string): Promise<Set<string>> {
-    const out = new Set<string>()
+  async usedStages(productionOrderId: string): Promise<Map<string, Set<string>>> {
+    const out = new Map<string, Set<string>>()
     for (const t of [
       'production_entries',
       'production_outsource_entries',
       'production_transfers',
     ] as const) {
-      const rows = await docHet<{ component_id: string | null }>((from, to) =>
+      const rows = await docHet<{ component_id: string | null; stage: string | null }>((from, to) =>
         db()
           .from(t)
-          .select('component_id')
+          .select('component_id, stage')
           .eq('production_order_id', productionOrderId)
           .order('id')
           .range(from, to),
       )
-      for (const r of rows) if (r.component_id) out.add(r.component_id)
+      for (const r of rows) {
+        if (!r.component_id) continue
+        const s = out.get(r.component_id) ?? new Set<string>()
+        if (r.stage) s.add(r.stage)
+        out.set(r.component_id, s)
+      }
     }
     return out
   },

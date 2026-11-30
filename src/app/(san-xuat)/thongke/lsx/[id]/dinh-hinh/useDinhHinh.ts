@@ -137,6 +137,22 @@ export function useDinhHinh(p: DinhHinhProps) {
     return out
   }, [p.usedIds, idTheoDot])
   const coSo = (r: Draft) => !!r.id && coSoIds.has(r.id)
+  /** Công đoạn đã có số của dòng (gom theo mã: cả các đợt đi theo) — không bỏ khỏi lộ trình được. */
+  const soCongDoan = useMemo(() => {
+    const out = new Map<string, Set<string>>()
+    const them = (id: string, st: readonly string[]) => {
+      const s = out.get(id) ?? new Set<string>()
+      for (const x of st) s.add(x)
+      out.set(id, s)
+    }
+    for (const [id, st] of Object.entries(p.usedStages)) them(id, st)
+    for (const [k, id] of idTheoDot) {
+      const st = p.usedStages[id]
+      if (st) them(k.split('|')[0], st)
+    }
+    return out
+  }, [p.usedStages, idTheoDot])
+  const soO = (r: Draft, stage: string) => !!r.id && !!soCongDoan.get(r.id)?.has(stage)
 
   useEffect(() => {
     if (!editable) return
@@ -642,6 +658,7 @@ export function useDinhHinh(p: DinhHinhProps) {
     xoaCho,
     xinXoa,
     coSo,
+    soO,
     boVua,
     hoanTac,
     lineThem,

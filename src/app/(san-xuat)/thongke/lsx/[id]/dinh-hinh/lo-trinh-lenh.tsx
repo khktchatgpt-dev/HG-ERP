@@ -143,7 +143,7 @@ export function LoTrinhLenh({ d }: { d: DinhHinhCtx }) {
                   className={cx('tg', 'sym', cls)}
                   aria-label={`${tieuDe} · ${s.label}: ${qua}/${ds.length} chi tiết đi qua — bấm để ${qua === ds.length ? 'bỏ' : 'thêm'} cho cả nhóm`}
                   title={`Bấm để ${qua === ds.length ? 'bỏ' : 'thêm'} ${s.label} cho cả ${ds.length} chi tiết`}
-                  onClick={() => d.setStagesMany(bamCaNhom(dongs, s.code, sortStages))}
+                  onClick={() => d.setStagesMany(giuSo(bamCaNhom(dongs, s.code, sortStages)))}
                 >
                   {txt}
                 </button>
@@ -187,6 +187,7 @@ export function LoTrinhLenh({ d }: { d: DinhHinhCtx }) {
                     editable={editable}
                     label={`${r.name} · ${s.label}`}
                     onToggle={() => toggle(r, s.code)}
+                    coSo={d.soO(r, s.code)}
                   />
                 ))}
               </tr>
@@ -219,8 +220,25 @@ export function LoTrinhLenh({ d }: { d: DinhHinhCtx }) {
     )
   }
 
+  /**
+   * Bấm cả nhóm không được bỏ công đoạn ĐÃ CÓ SỐ của dòng nào (01/12/2026) — trả lại
+   * công đoạn đó vào lộ trình mới của đúng dòng ấy; server cũng chặn làm lớp cuối.
+   */
+  const giuSo = (m: ReadonlyMap<string, string[] | null>) => {
+    const out = new Map(m)
+    for (const [k, st] of m) {
+      const r = d.rows.find((x) => x.key === k)
+      if (!r) continue
+      const cu = routeOf(r)
+      const moi = st ?? routeOf({ ...r, stages: null })
+      const giu = cu.filter((s) => d.soO(r, s) && !moi.includes(s))
+      if (giu.length) out.set(k, sortStages([...moi, ...giu]))
+    }
+    return out
+  }
   const toggle = (r: Draft, code: string) => {
     const st = routeOf(r)
+    if (st.includes(code) && d.soO(r, code)) return
     d.setStages(
       r.key,
       sortStages(st.includes(code) ? st.filter((x) => x !== code) : [...st, code]),
@@ -360,6 +378,7 @@ export function LoTrinhLenh({ d }: { d: DinhHinhCtx }) {
                               editable={editable}
                               label={`${r.cluster || r.name} · ${s.label}`}
                               onToggle={() => toggle(r, s.code)}
+                              coSo={d.soO(r, s.code)}
                             />
                           )
                         })}
@@ -437,6 +456,7 @@ function O({
   editable,
   label,
   onToggle,
+  coSo = false,
 }: {
   on: boolean
   khai: boolean
@@ -444,10 +464,17 @@ function O({
   editable: boolean
   label: string
   onToggle: () => void
+  /** Đã có số ở công đoạn này — đang đi qua thì không bỏ được. */
+  coSo?: boolean
 }) {
-  if (!editable) {
+  if (!editable || (on && coSo)) {
+    const khoa = editable && on && coSo
     return (
-      <td className="c">
+      <td
+        className="c"
+        title={khoa ? 'Đã có số ở công đoạn này — không bỏ khỏi lộ trình được' : undefined}
+        aria-label={khoa ? `${label}: đã có số — không bỏ được` : undefined}
+      >
         {on && <span className={cx('sym-ro', !khai && 'xs')}>✓</span>}
       </td>
     )
