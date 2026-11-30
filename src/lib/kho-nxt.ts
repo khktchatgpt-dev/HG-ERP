@@ -152,8 +152,16 @@ const r3Ban = <T extends string>(o: Record<T, number>) =>
   >
 const thangCua = (ngay: string) => ngay.slice(0, 7)
 
-/** Dòng mua (N1/N2, kể cả dòng đảo của chúng) — dòng duy nhất mang giá vào bình quân. */
+/** Dòng mua (N1/N2, kể cả dòng đảo của chúng) — đếm "lần mua" / "thiếu giá". */
 const laMua = (c: ChieuDong) => c.cot === 'mua'
+/**
+ * Dòng mang giá vào bình quân: dòng mua, và dòng KIỂM KÊ THỪA có ghi đơn giá — tồn
+ * đầu kỳ nạp từ sổ Kho kèm cột Đơn giá (KK-2026-0008, 30/11/2026: chủ dự án cần
+ * giá trị tồn từng mã). Kiểm kê thừa KHÔNG ghi giá (đợt đếm thường) vẫn theo bình
+ * quân như cũ — dòng chỉ mang giá vào khi có người đặt giá cho nó.
+ */
+const coGiaVao = (c: ChieuDong, gia: number | null) =>
+  gia != null && (c.cot === 'mua' || c.cot === 'kkThua')
 
 type KyTinh = {
   qOpen: number
@@ -193,7 +201,7 @@ export function tinhGia(k: KyTinh): KetQuaKy {
     if (!c.cot) continue
     if (laCotNhap(c.cot)) {
       qIn += c.sl
-      if (laMua(c) && gia != null) {
+      if (coGiaVao(c, gia)) {
         qGia += c.sl
         vGia += c.sl * gia
         if (c.sl > 0) {

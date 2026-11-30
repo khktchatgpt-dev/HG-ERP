@@ -1,6 +1,7 @@
 import { db } from '@/server/db'
 import { isPoTemplate, type PoTemplate } from '@/lib/po-template'
 import { searchTokens } from '@/lib/search-text'
+import { soMaLonNhat } from '@/lib/material-key'
 import type { MaterialUsage } from '@/lib/material-usage'
 import { supplierIdsIn, withSupplierNames } from '@/lib/material-change-display'
 
@@ -318,21 +319,27 @@ export const materialsRepo = {
   /**
    * Số lớn nhất đang dùng của một tiền tố, để cấp mã kế tiếp.
    *
-   * Mã đệm 0 đủ 4 chữ số nên sắp theo CHUỖI giảm dần cũng chính là sắp theo số —
-   * chỉ cần một dòng, không phải kéo cả danh mục về đếm. (Vượt 9999 thì thứ tự
-   * chuỗi vỡ; lúc đó `NK-10000` vẫn lớn hơn `NK-9999` theo chuỗi nên vẫn đúng.)
+   * Trước 29/11/2026 hàm lấy MỘT mã cuối theo thứ tự chuỗi — sai khi danh mục có
+   * mã cũ lệch khuôn cùng tiền tố (`VT-SON-001` đứng sau `VT-0001`), nên nay đọc
+   * hết mã của tiền tố và lấy số lớn nhất bằng `soMaLonNhat` (có test).
    */
   async maxCodeNo(prefix: string): Promise<number> {
-    const { data, error } = await db()
-      .from('warehouse_materials')
-      .select('code')
-      .like('code', `${prefix}-%`)
-      .order('code', { ascending: false })
-      .limit(1)
-    if (error) throw new Error(error.message)
-    const code = (data as { code: string }[] | null)?.[0]?.code
-    const hit = code?.match(/^[A-Z]{2,3}-(\d+)$/)
-    return hit ? Number(hit[1]) : 0
+    // Đọc HẾT mã mang tiền tố (xem `soMaLonNhat`): mã cuối theo thứ tự chữ có thể
+    // là mã cũ sai khuôn như `VT-SON-001`. Lặp trang vì PostgREST trả tối đa 1.000 dòng.
+    const codes: string[] = []
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db()
+        .from('warehouse_materials')
+        .select('code')
+        .like('code', `${prefix}-%`)
+        .order('code')
+        .range(from, from + 999)
+      if (error) throw new Error(error.message)
+      const page = (data as { code: string }[] | null) ?? []
+      codes.push(...page.map((r) => r.code))
+      if (page.length < 1000) break
+    }
+    return soMaLonNhat(codes, prefix)
   },
 
   async insert(
