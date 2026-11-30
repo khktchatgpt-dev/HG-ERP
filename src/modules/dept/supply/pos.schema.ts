@@ -424,6 +424,12 @@ export const poReassignSchema = z.object({
   user_id: z.string().uuid(),
 })
 
+/** Bàn giao NHIỀU đơn một lượt (30/11/2026). Trần 300 — sổ chỉ ~100 đơn còn mở. */
+export const poReassignManySchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(300),
+  user_id: z.string().uuid(),
+})
+
 /**
  * Chốt / mở lại PHẦN THIẾU (0154): `close` trên một dòng (line_id) hoặc mọi
  * dòng còn thiếu (bỏ trống) — bắt lý do; `reopen` từng dòng, không cần lý do

@@ -506,12 +506,7 @@ export function DonScreen({
   )
   const colCount = shownCols.length + 1
   const has = (k: ColKey) => shownCols.includes(k)
-  // Ô tích chỉ có khi được thao tác đơn (người mua / trưởng phòng / admin).
-  const chonD = useChonNhieu({
-    shown,
-    meId,
-    perm: chonPerm ?? { manageAny: false, approve: false, daXem: [] },
-  })
+  const chonD = useChonNhieu({ shown, pos, people, meId, perm: chonPerm })
   const rowCtx: DonRowCtx = {
     today,
     openId,
