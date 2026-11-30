@@ -160,7 +160,7 @@ const laMua = (c: ChieuDong) => c.cot === 'mua'
  * giá trị tồn từng mã). Kiểm kê thừa KHÔNG ghi giá (đợt đếm thường) vẫn theo bình
  * quân như cũ — dòng chỉ mang giá vào khi có người đặt giá cho nó.
  */
-const coGiaVao = (c: ChieuDong, gia: number | null) =>
+const coGiaVao = (c: ChieuDong, gia: number | null): gia is number =>
   gia != null && (c.cot === 'mua' || c.cot === 'kkThua')
 
 type KyTinh = {

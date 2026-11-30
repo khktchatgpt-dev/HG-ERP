@@ -2148,3 +2148,58 @@ describe('dieuChinhPhieuNhap — điều chỉnh chênh lệch khi hàng đã d�
     })
   })
 })
+
+/**
+ * GIÁ PHIẾU NHẬP NGOÀI ĐƠN (30/11/2026, việc 1 — Q1). Lý do "mua lẻ" / "khác"
+ * bắt đơn giá ở MÁY CHỦ, không chỉ ở màn: gọi API thẳng mà thiếu giá thì tồn
+ * vào kho không có giá trị, Báo cáo tháng hụt im lặng. Giao kèm / mượn thì
+ * không bắt — trống là theo bình quân, KHÔNG ghi 0.
+ */
+describe('giá phiếu nhập ngoài đơn (Q1 30/11)', () => {
+  const costs = (call = 0) =>
+    vi.mocked(insertMovements).mock.calls[call][0].map((r) => r.unit_cost)
+
+  it('mua lẻ thiếu đơn giá → 400, không ghi dòng nào', async () => {
+    vi.mocked(docsRepo.nextCode).mockResolvedValue('PNK-2026-0200')
+    await expect(
+      stockService.createReceiptDoc(admin, {
+        reason: 'Mua lẻ tiền mặt',
+        lines: [
+          { material_id: 'm1', qty: 10, unit_cost: 5000 },
+          { material_id: 'm2', qty: 3 },
+        ],
+      }),
+    ).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Dòng 2') })
+    expect(insertMovements).not.toHaveBeenCalled()
+  })
+
+  it('mua lẻ đủ giá → đơn giá lên dòng sổ', async () => {
+    vi.mocked(docsRepo.nextCode).mockResolvedValue('PNK-2026-0201')
+    await stockService.createReceiptDoc(admin, {
+      reason: 'Mua lẻ tiền mặt',
+      lines: [{ material_id: 'm1', qty: 10, unit_cost: 5000 }],
+    })
+    expect(costs()).toEqual([5000])
+  })
+
+  it('giao kèm không giá → ghi được, unit_cost null (không phải 0)', async () => {
+    vi.mocked(docsRepo.nextCode).mockResolvedValue('PNK-2026-0202')
+    await stockService.createReceiptDoc(admin, {
+      reason: 'NCC giao kèm, không tính tiền',
+      lines: [{ material_id: 'm1', qty: 10, unit_cost: 0 }],
+    })
+    expect(costs()).toEqual([null])
+  })
+})
+
+describe('lý do tự gõ trên phiếu ngoài đơn (30/11)', () => {
+  it('câu tự gõ (vd. đặt sàn) thiếu giá → 400', async () => {
+    vi.mocked(docsRepo.nextCode).mockResolvedValue('PNK-2026-0210')
+    await expect(
+      stockService.createReceiptDoc(admin, {
+        reason: 'Đặt Shopee giao tận xưởng',
+        lines: [{ material_id: 'm1', qty: 2 }],
+      }),
+    ).rejects.toMatchObject({ status: 400 })
+  })
+})

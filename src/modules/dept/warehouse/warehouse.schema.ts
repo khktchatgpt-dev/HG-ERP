@@ -286,6 +286,11 @@ export const receiptDocLineSchema = z
      * Ghi vào `warehouse_movements.qty2_actual` (cột có từ trước, nay mới ghi).
      */
     qty2_actual: z.coerce.number().positive().max(10_000_000).optional().nullable(),
+    /**
+     * ĐƠN GIÁ chưa VAT của dòng NGOÀI ĐƠN (30/11/2026). Dòng theo đơn mua bỏ qua
+     * trường này — giá lấy từ dòng đơn. Lý do mua lẻ / khác bắt buộc (service kiểm).
+     */
+    unit_cost: z.coerce.number().min(0).max(1_000_000_000_000).optional().nullable(),
   })
   // Lý do đi theo lô suốt đời nó — Cung ứng đọc đúng câu này để quyết trả NCC
   // hay nhận giá giảm. Chặn ở schema LẪN service: form có thể bỏ qua, API thì không.

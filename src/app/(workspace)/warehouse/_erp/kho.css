@@ -1026,6 +1026,11 @@
   border-color: #e8cf9f;
   background: var(--kh-warn-wash);
 }
+/* Ô TỰ TÍNH (thành tiền từ đơn giá, hoặc ngược lại) — nền xám, vẫn gõ đè được. */
+.kh.kh .kh-o.tu {
+  background: var(--kh-raised);
+  color: var(--kh-ink2);
+}
 .kh.kh select.kh-o {
   padding: 0 4px;
 }
@@ -1868,4 +1873,13 @@
 .kh.kh .kh-hoi-lenh .bu input {
   width: 76px;
   height: 26px;
+}
+
+/* Lưới nhận ngoài đơn (30/11/2026): dòng lệch xa giá lần trước tô vàng, dòng
+   thiếu giá (sau khi bấm Ghi sổ) tô đỏ — tô Ô vì ô tự mang nền vằn. */
+.kh.kh .kh-tb.kh-tb > tbody > tr.d.lech-gia > td {
+  background: var(--kh-warn-wash);
+}
+.kh.kh .kh-tb.kh-tb > tbody > tr.d.thieu-gia > td {
+  background: var(--kh-stop-wash);
 }

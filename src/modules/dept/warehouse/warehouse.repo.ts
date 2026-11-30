@@ -242,6 +242,29 @@ export const materialsRepo = {
     return data ? toMaterial(data) : null
   },
 
+  /** Tra nhiều mã một lượt (form "Dán từ Excel") — chỉ mã đang dùng; so mã KHÔNG phân biệt hoa thường. */
+  async findByCodes(codes: string[]): Promise<Material[]> {
+    const ks = [...new Set(codes.map((c) => c.trim()).filter(Boolean))].slice(0, 500)
+    if (ks.length === 0) return []
+    const out: Material[] = []
+    for (let i = 0; i < ks.length; i += 100) {
+      const { data, error } = await db()
+        .from('warehouse_materials')
+        .select(COLS)
+        .eq('is_active', true)
+        // Bỏ ký tự đặc biệt của bộ lọc PostgREST (`,()`) và ký tự đại diện của ILIKE (`*%_\`).
+        .or(
+          ks
+            .slice(i, i + 100)
+            .map((c) => `code.ilike.${c.replace(/[,()*%_\\]/g, '')}`)
+            .join(','),
+        )
+      if (error) throw new Error(error.message)
+      out.push(...((data ?? []) as never[]).map(toMaterial))
+    }
+    return out
+  },
+
   async findByCode(code: string): Promise<Material | null> {
     const { data } = await db()
       .from('warehouse_materials')

@@ -12,20 +12,22 @@ import type { PrintCompany } from '@/app/print/PrintSheet'
 import type { DocTemplate } from '@/lib/doc-templates'
 import {
   donMoCuaNcc,
+  giaDong,
   kiemTruocGhiSoNgoai,
   themDongNhan,
-  timLyDoNgoaiDon,
+  lyDoTuGo,
   tinhTongNhan,
   type DauPhieuNgoai,
   type DongNhanNgoai,
   type VatTuNhan,
 } from '@/lib/kho-nhap-ngoai-don'
 import { CHO_GHI_HANG_KHOA } from '@/lib/kho-phieu-nhap'
-import { ArrowDownToLine, Printer, X } from 'lucide-react'
+import { ArrowDownToLine, ClipboardPaste, Printer, X } from 'lucide-react'
 import { ApNhom, ApNut, DauTrang, KhoKhung, ThanhTT } from '../../_erp/khung'
 import { HopThoai } from '../../_erp/o-nhap'
 import { OTim } from '../../_erp/o-tim'
 import { useCtrlEnter } from '../../_erp/useCtrlEnter'
+import { DanExcel } from './dan-excel'
 import { DauNgoai } from './dau-ngoai'
 import { LuoiNgoai } from './luoi-ngoai'
 
@@ -73,6 +75,7 @@ export function NhapNgoaiDonScreen({
   })
   const [rows, setRows] = useState<DongNhanNgoai[]>([])
   const [xemIn, setXemIn] = useState(false)
+  const [danMo, setDanMo] = useState(false)
   const [busy, setBusy] = useState(false)
   const [dangTra, setDangTra] = useState(false)
   const [daThu, setDaThu] = useState(false)
@@ -85,13 +88,18 @@ export function NhapNgoaiDonScreen({
 
   const tong = useMemo(() => tinhTongNhan(rows), [rows])
   const kiem = useMemo(() => kiemTruocGhiSoNgoai(head, rows), [head, rows])
-  const lyDo = timLyDoNgoaiDon(head.ly_do)
+  const lyDo = lyDoTuGo(head.ly_do)
   const donMo = useMemo(
     () => donMoCuaNcc(head.nguoi_giao, openPos),
     [head.nguoi_giao, openPos],
   )
   const thieu = (o: 'nguoi_giao' | 'ly_do' | 'ghi_chu') =>
     daThu && !kiem.ok && kiem.focus === o
+  /** Dòng đang thiếu giá (lý do bắt giá) — chỉ tô đỏ sau lần bấm Ghi sổ đầu. */
+  const thieuGia = (i: number) => {
+    const r = rows[i]
+    return daThu && !!lyDo?.batGia && !!r && r.qty > 0 && !((giaDong(r).don_gia ?? 0) > 0)
+  }
 
   async function timVatTu(q: string): Promise<VatTuNhan[]> {
     const res = await api<{ rows: VatTuNhan[] }>(
@@ -102,24 +110,27 @@ export function NhapNgoaiDonScreen({
 
   async function chonVatTu(vt: VatTuNhan) {
     // Tồn hiện tại chỉ để ĐỐI CHIẾU BẰNG MẮT — nhập không có trần như xuất.
-    // Tra được thì tốt, không tra được vẫn thêm dòng: đây không phải hàng rào.
+    // Giá lần trước tự điền vào ô đơn giá (Q3, 30/11/2026). Tra được thì tốt,
+    // không tra được vẫn thêm dòng (ô giá trống): đây không phải hàng rào.
     setDangTra(true)
     let ton: number | null = null
+    let giaTruoc: number | null = null
     try {
-      const res = await api<{ rows: { material_id: string; on_hand: number }[] }>(
-        `/api/dept/warehouse/stock/ton?ids=${vt.id}`,
-      )
+      const res = await api<{
+        rows: { material_id: string; on_hand: number; gia_truoc: number | null }[]
+      }>(`/api/dept/warehouse/nhap/tra-gia?ids=${vt.id}`)
       ton = res.rows[0]?.on_hand ?? 0
+      giaTruoc = res.rows[0]?.gia_truoc ?? null
     } catch (e) {
       ton = null
       setBao({
         tone: 'warn',
-        text: `Không tra được tồn ${vt.code}: ${apiErrorText(e)} — vẫn thêm dòng.`,
+        text: `Không tra được tồn / giá ${vt.code}: ${apiErrorText(e)} — vẫn thêm dòng.`,
       })
     } finally {
       setDangTra(false)
     }
-    const r = themDongNhan(rows, vt, ton)
+    const r = themDongNhan(rows, vt, ton, giaTruoc)
     if (r.trung)
       setBao({
         tone: 'warn',
@@ -143,7 +154,12 @@ export function NhapNgoaiDonScreen({
         document.getElementById('ngoai-tim')?.focus()
         return
       }
-      const id = kiem.reason === 'khoa_thieu_ly_do' ? 'nhan-note' : 'nhan-qty'
+      const id =
+        kiem.reason === 'khoa_thieu_ly_do'
+          ? 'nhan-note'
+          : kiem.reason === 'thieu_gia' || kiem.reason === 'gia_khong_hop_le'
+            ? 'nhan-gia'
+            : 'nhan-qty'
       const el = document.getElementById(`${id}-${kiem.focus}`) as HTMLInputElement | null
       el?.focus()
       el?.select()
@@ -182,7 +198,7 @@ export function NhapNgoaiDonScreen({
             // po_id null = mua ngoài. Service tự gắn mã lý do N2 cho mọi dòng
             // không có po_line_id, và chặn nếu lỡ gửi kèm dòng đơn.
             po_id: null,
-            counterparty: head.nguoi_giao.trim(),
+            counterparty: head.nguoi_giao.trim() || null,
             supplier_doc_no: head.supplier_doc_no.trim() || null,
             doc_date: head.doc_date || null,
             // Lý do đi vào ô `reason` dưới dạng NHÃN ĐÃ CHỌN, nên sổ phiếu đọc
@@ -196,6 +212,8 @@ export function NhapNgoaiDonScreen({
                 material_id: r.id,
                 qty: r.qty,
                 stock_status: r.tinh_trang,
+                // Đơn giá chưa VAT; trống = theo bình quân (giao kèm, mượn).
+                unit_cost: giaDong(r).don_gia,
                 note: r.note.trim() || null,
               })),
           },
@@ -204,7 +222,7 @@ export function NhapNgoaiDonScreen({
       const q = new URLSearchParams({
         vua_ghi: res.id,
         ma: res.code,
-        chi_tiet: `${tong.so_dong} dòng · ${fmt(tong.tong)} đơn vị${
+        chi_tiet: `${tong.so_dong} dòng · ${fmt(tong.tong)} đơn vị · ${fmt(tong.tien)} đ${
           tong.vao_khoa > 0 ? ` · ${fmt(tong.vao_khoa)} vào khoá` : ''
         }`,
       })
@@ -303,13 +321,21 @@ export function NhapNgoaiDonScreen({
             </span>
           )}
           placeholder={
-            dangTra ? 'Đang tra tồn…' : 'Gõ mã hoặc tên vật tư · Enter để thêm dòng'
+            dangTra ? 'Đang tra tồn & giá…' : 'Gõ mã hoặc tên vật tư · Enter để thêm dòng'
           }
           label="Tìm vật tư để thêm dòng"
           disabled={dangTra || busy}
           width={420}
           rong="Không có vật tư nào khớp"
         />
+        <button
+          type="button"
+          className="kh-btn"
+          onClick={() => setDanMo(true)}
+          disabled={busy}
+        >
+          <ClipboardPaste size={15} aria-hidden /> Dán từ Excel
+        </button>
         {bao && (
           <span
             className={`bao ${bao.tone === 'ok' ? 'kh-ok' : bao.tone === 'warn' ? 'kh-warn' : 'kh-stop'}`}
@@ -319,7 +345,7 @@ export function NhapNgoaiDonScreen({
           </span>
         )}
         <span className="kh-mut" style={{ marginLeft: 'auto' }}>
-          Không có cột Đặt — không có đơn để so · Ctrl+Enter ghi sổ
+          Enter xuống dòng · Tab sang ô bên · Ctrl+Enter ghi sổ
         </span>
       </div>
 
@@ -329,6 +355,8 @@ export function NhapNgoaiDonScreen({
         xoa={(i) => setRows((rs) => rs.filter((_, j) => j !== i))}
         tong={tong}
         busy={busy}
+        batGia={!!lyDo?.batGia}
+        thieuGia={thieuGia}
       />
 
       {/* THANH CHỐT ĐÁY — nói vì sao chưa ghi sổ được bằng câu BẤM ĐƯỢC. */}
@@ -348,6 +376,10 @@ export function NhapNgoaiDonScreen({
         <span className="m">
           <span className="k">Dùng được</span>
           <span className="v">{fmt(tong.dung_duoc)}</span>
+        </span>
+        <span className="m">
+          <span className="k">Tổng tiền chưa VAT</span>
+          <span className="v">{fmt(tong.tien)}</span>
         </span>
         {loiGhi ? (
           <span className="why" role="alert">
@@ -378,6 +410,17 @@ export function NhapNgoaiDonScreen({
         left={`Mọi dòng mang mã N2 · hàng đạt vào khu tiếp nhận · ${CHO_GHI_HANG_KHOA ? 'sai quy cách vào kệ khoá' : 'hàng sai quy cách không nhập'} · cất vào kệ thật là bước riêng`} // prettier-ignore
         right={<b>Không gắn đơn mua — Cung ứng KHÔNG đối chiếu công nợ tờ này</b>}
       />
+
+      {danMo && (
+        <DanExcel
+          rows={rows}
+          setRows={setRows}
+          onClose={(kq) => {
+            setDanMo(false)
+            if (kq) setBao({ tone: 'ok', text: kq })
+          }}
+        />
+      )}
 
       {xemIn && (
         <HopThoai
