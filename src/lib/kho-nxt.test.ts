@@ -186,6 +186,29 @@ describe('dungNxt — Q1 bình quân gia quyền cả kỳ', () => {
     expect([r.thieu_gia, r.lan_mua]).toEqual([1, 2])
   })
 
+  it('kiểm kê thừa CÓ đơn giá (tồn đầu nạp từ sổ Kho) mang giá vào bình quân', () => {
+    const kk = (qty: number, gia: number | null) =>
+      d({
+        qty,
+        unit_cost: gia,
+        reason_code: 'N4',
+        doc_kind: 'stocktake',
+        ref_type: 'adjust',
+      })
+    // Mã chưa từng mua: chỉ có dòng nạp tồn có giá → có giá trị.
+    const [a] = dungNxt([kk(300, 1500)], '2026-11-01', '2026-11-30')
+    expect(a.don_gia).toBe(1500)
+    expect(a.gt_cuoi).toBe(450_000)
+    expect([a.thieu_gia, a.lan_mua]).toEqual([0, 0]) // không phải "lần mua"
+    // Có cả mua lẫn nạp tồn có giá → bình quân gia quyền cả hai.
+    const [b] = dungNxt([mua(100, 10), kk(100, 20)], '2026-11-01', '2026-11-30')
+    expect(b.don_gia).toBe(15)
+    // Kiểm kê thừa KHÔNG giá vẫn theo bình quân, không kéo giá xuống.
+    const [c] = dungNxt([mua(100, 10), kk(100, null)], '2026-11-01', '2026-11-30')
+    expect(c.don_gia).toBe(10)
+    expect(c.gt_cuoi).toBe(2000)
+  })
+
   it('chưa lần nào có giá → null, không phải 0', () => {
     const [r] = dungNxt([mua(180, null)], '2026-10-01', '2026-10-31')
     expect(r.don_gia).toBeNull()

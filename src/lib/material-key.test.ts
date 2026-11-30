@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   namesAlike,
   prefixForGroup,
+  soMaLonNhat,
   scopedSureKey,
   softKey,
   sureKey,
@@ -159,5 +160,22 @@ describe('prefixForGroup — chỉ dùng khi nhóm chưa có mã nào để suy'
   it('nhóm lạ / bỏ trống → null, nơi gọi tự quyết', () => {
     expect(prefixForGroup('Vật tư linh tinh')).toBeNull()
     expect(prefixForGroup(null)).toBeNull()
+  })
+})
+
+describe('soMaLonNhat', () => {
+  it('bỏ qua mã cũ sai khuôn đứng cuối theo thứ tự chữ (VT-SON-001 sau VT-0001)', () => {
+    // Ca thật 29/11/2026: lấy mã cuối thì ra 0 → cấp lại VT-0001 mãi.
+    expect(soMaLonNhat(['VT-0001', 'VT-GO-001', 'VT-NK-002', 'VT-SON-001'], 'VT')).toBe(1)
+  })
+  it('lấy số lớn nhất, không phải mã cuối', () => {
+    expect(soMaLonNhat(['NK-0009', 'NK-0240', 'NK-0100'], 'NK')).toBe(240)
+  })
+  it('không nhận tiền tố dài hơn chung đầu', () => {
+    expect(soMaLonNhat(['NKX-0500', 'NK-0003'], 'NK')).toBe(3)
+  })
+  it('chưa có mã nào đúng khuôn → 0', () => {
+    expect(soMaLonNhat(['VT-SON-001'], 'VT')).toBe(0)
+    expect(soMaLonNhat([], 'VT')).toBe(0)
   })
 })

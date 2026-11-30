@@ -178,6 +178,25 @@ const PREFIX_BY_GROUP: [RegExp, string][] = [
   [/kinh/, 'KI'],
 ]
 
+/**
+ * SỐ LỚN NHẤT đã dùng của tiền tố `XX` trong các mã dạng `XX-0000`.
+ *
+ * Phải xét MỌI mã mang tiền tố, không lấy một mã đứng cuối theo thứ tự chữ:
+ * danh mục có mã cũ sai khuôn chung tiền tố (`VT-SON-001`, `VT-NK-002`…) và
+ * chúng đứng SAU `VT-0001` theo thứ tự chữ. Trước 29/11/2026 repo lấy mã cuối,
+ * thấy sai khuôn → coi như 0 → cấp lại `VT-0001` mãi, nhóm không có tiền tố
+ * riêng (Điện, Hàn) không thêm được vật tư thứ hai.
+ */
+export function soMaLonNhat(codes: readonly string[], prefix: string): number {
+  const re = new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d+)$`)
+  let max = 0
+  for (const c of codes) {
+    const hit = re.exec(c)
+    if (hit) max = Math.max(max, Number(hit[1]))
+  }
+  return max
+}
+
 export function prefixForGroup(groupName: string | null | undefined): string | null {
   const g = nod(groupName).trim()
   if (!g) return null
