@@ -62,13 +62,9 @@ export function TongQuanScreen({ p }: { p: SoCongDoanTongPayload }) {
   const anCot = tatCaCot.length - coSoCot.length
   const rong = W.lenh + W.ma + cot.length * W.cd + 190
 
-  const thangHref = (l: TqLenh, cd: string) =>
-    `/thongke/so-cong-doan/thang?${new URLSearchParams({
-      ...(l.ghi_cuoi ? { thang: l.ghi_cuoi.slice(0, 7) } : {}),
-      cd,
-      ca: '1',
-      tim: l.code,
-    }).toString()}`
+  // Bấm ô → trang một lệnh, đúng công đoạn (tháng mặc định = tháng ghi gần nhất của lệnh).
+  const lenhHref = (l: TqLenh, cd?: string) =>
+    `/thongke/so-cong-doan/${l.id}${cd ? `?cd=${cd}` : ''}`
 
   return (
     <SxKhung label="Sổ công đoạn">
@@ -198,7 +194,7 @@ export function TongQuanScreen({ p }: { p: SoCongDoanTongPayload }) {
                   return (
                     <tr key={l.id} className="d">
                       <td title={l.customer ?? undefined}>
-                        <Link className="lnk" href={`/thongke/lsx/${l.id}`}>
+                        <Link className="lnk" href={lenhHref(l)} title="Mở lưới tháng của lệnh">
                           {l.code}
                         </Link>
                         {l.status === 'approved' && (
@@ -210,9 +206,9 @@ export function TongQuanScreen({ p }: { p: SoCongDoanTongPayload }) {
                         l.o[c] ? (
                           <td key={c} className="o">
                             <Link
-                              href={thangHref(l, c)}
+                              href={lenhHref(l, c)}
                               className="sx-tq-o"
-                              title={`${l.code} · ${nhan(c)} — mở theo ngày`}
+                              title={`${l.code} · ${nhan(c)} — mở lưới tháng của lệnh`}
                             >
                               {l.o[c].map((u) => (
                                 <O key={`${u.level}|${u.unit}`} u={u} />
@@ -264,7 +260,7 @@ export function TongQuanScreen({ p }: { p: SoCongDoanTongPayload }) {
         )}
 
         <ThanhTT
-          left="Ô = đã làm lũy kế / cần · bấm ô mở theo ngày đúng lệnh + công đoạn"
+          left="Ô = đã làm lũy kế / cần · bấm ô mở lưới tháng của lệnh đúng công đoạn"
           right="Cần · đã làm cùng hàm Hồ sơ lệnh (Khối lượng theo công đoạn)"
         />
       </div>

@@ -3263,3 +3263,140 @@
   color: var(--sx-warn);
   font-weight: 600;
 }
+
+/* ── Sổ công đoạn · một lệnh (bản vẽ 01/12/2026 GDwpPjrf…, artboard B bản 2 + C) ──
+   Dùng lại khung sx-scd (cột trái dính, cột ngày, chân dính); cột trái 230 + 3×64
+   (+76 "Phôi đủ" ở tab bậc cụm). Ô ngày là NÚT mở ngăn sửa bên phải. */
+.sx.sx .sx-scl-wrap {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.sx.sx .sx-scl-wrap > .sx-grid {
+  flex: 1;
+  min-width: 0;
+}
+.sx.sx .sx-tb.sx-scl .c2 {
+  left: 230px;
+}
+.sx.sx .sx-tb.sx-scl .c3 {
+  left: 294px;
+}
+.sx.sx .sx-tb.sx-scl .c4 {
+  left: 358px;
+}
+.sx.sx .sx-tb.sx-scl .c5 {
+  position: sticky;
+  z-index: 1;
+  left: 422px;
+  background: var(--sx-card);
+  box-shadow: inset -2px 0 0 var(--sx-line);
+}
+.sx.sx .sx-tb.sx-scl.du .c4 {
+  box-shadow: none;
+}
+.sx.sx .sx-tb.sx-scl > thead > tr > th.c5 {
+  z-index: 3;
+  background: var(--sx-head);
+}
+.sx.sx .sx-tb.sx-scl > tfoot > tr > td.c5 {
+  z-index: 3;
+  background: var(--sx-raised);
+}
+.sx.sx .sx-tb.sx-scl > tbody > tr.mh > td.c5 {
+  background: var(--sx-raised);
+}
+.sx.sx .sx-tb.sx-scl td.cl button {
+  display: block;
+  width: 100%;
+  height: 25px;
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: right;
+  color: var(--sx-ink);
+  cursor: pointer;
+}
+.sx.sx .sx-tb.sx-scl td.cl button:hover {
+  background: var(--sx-act-wash);
+  color: var(--sx-act);
+}
+.sx.sx .sx-tb.sx-scl td.cl button:focus-visible {
+  outline: 2px solid var(--sx-act);
+  outline-offset: -2px;
+}
+.sx.sx .sx-tb.sx-scl > tbody > tr > td.cl.sel {
+  background: var(--sx-act-wash);
+  box-shadow: inset 0 0 0 1px var(--sx-act);
+}
+.sx.sx .sx-tb.sx-scl > tbody > tr.con > td {
+  color: var(--sx-ink2);
+  font-size: 12px;
+}
+.sx.sx .sx-tb.sx-scl > tbody > tr.con > td.c1 {
+  padding-left: 42px;
+}
+.sx.sx .sx-tb.sx-scl > tbody > tr.canh > td.c1,
+.sx.sx .sx-tb.sx-scl > tbody > tr.canh > td.c5 {
+  background: var(--sx-warn-wash);
+}
+.sx.sx .sx-tb.sx-scl > tbody > tr.nh > td {
+  border-top: 1px solid var(--sx-hair);
+  background: var(--sx-zebra);
+  font-weight: 600;
+}
+.sx.sx .sx-tb.sx-scl > tbody > tr.nh > td.c1 {
+  padding-left: 24px;
+}
+.sx.sx .sx-tb.sx-scl .warn {
+  color: var(--sx-warn);
+}
+.sx.sx .sx-tb.sx-scl .ok {
+  color: var(--sx-done);
+}
+.sx.sx .sx-tb.sx-scl .stop {
+  color: var(--sx-stop);
+}
+.sx.sx .sx-ngan {
+  flex: none;
+  width: 380px;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--sx-line);
+  background: var(--sx-card);
+  overflow: auto;
+}
+.sx.sx .sx-ngan > .h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--sx-line);
+  background: var(--sx-raised);
+}
+.sx.sx .sx-ngan > .b {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.sx.sx .sx-ngan .act {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sx.sx .sx-ngan .sx-btn.k {
+  background: #dfe3ea;
+  color: var(--sx-ink2);
+  border-color: #c7cdd8;
+  cursor: not-allowed;
+}
+.sx.sx .sx-ngan .sx-why.stop {
+  color: var(--sx-stop);
+}
+.sx.sx .sx-ngan .ok {
+  color: var(--sx-done);
+  font-weight: 600;
+}
