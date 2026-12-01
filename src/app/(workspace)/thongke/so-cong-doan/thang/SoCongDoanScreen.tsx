@@ -16,7 +16,8 @@ import { doiThang, tongTheoMa, type ScdLenh } from '@/lib/so-cong-doan'
 import type { SoCongDoanPayload } from '@/modules/dept/production/so-cong-doan.service'
 import { BangThang } from './bang-thang'
 import { TongMa } from './tong-ma'
-import { cx, fmt } from '../da-ghi/so-da-ghi.shared'
+import { cx, fmt } from '../../da-ghi/so-da-ghi.shared'
+import { CachXem } from '../cach-xem'
 
 /**
  * SỔ CÔNG ĐOẠN — khuôn C, KHÔNG kit (bản vẽ 14/11/2026
@@ -27,10 +28,17 @@ import { cx, fmt } from '../da-ghi/so-da-ghi.shared'
  * lệnh → mã hàng → chi tiết, một cột mỗi ngày, Cần · Đã làm · Còn đứng yên bên
  * trái. Chỉ để XEM — bấm ô ngày sang Sổ theo ngày để sửa (một chỗ sửa, có chốt sổ).
  */
-export function SoCongDoanScreen({ p }: { p: SoCongDoanPayload }) {
+export function SoCongDoanScreen({
+  p,
+  timDau,
+}: {
+  p: SoCongDoanPayload
+  /** Lọc sẵn khi mở từ ô Tổng quan (mã lệnh). */
+  timDau?: string
+}) {
   const router = useRouterBao()
   const [dangTai, startTai] = useTransition()
-  const [tim, setTim] = useState('')
+  const [tim, setTim] = useState(timDau ?? '')
   /** 'ct' = lưới chi tiết × ngày · 'ma' = tổng theo mã SP. */
   const [xem, setXem] = useState<'ct' | 'ma'>('ct')
   /** Mã hàng đang gập — khoá `lsx|mã`. Mặc định mở hết, như tờ Excel. */
@@ -44,7 +52,7 @@ export function SoCongDoanScreen({ p }: { p: SoCongDoanPayload }) {
     if (cd) sp.set('cd', cd)
     if (o.ca ?? p.ca) sp.set('ca', '1')
     const s = sp.toString()
-    return `/thongke/so-cong-doan${s ? `?${s}` : ''}`
+    return `/thongke/so-cong-doan/thang${s ? `?${s}` : ''}`
   }
   const go = (u: string) => startTai(() => router.push(u))
 
@@ -84,8 +92,8 @@ export function SoCongDoanScreen({ p }: { p: SoCongDoanPayload }) {
     <SxKhung label="Sổ công đoạn">
       <div className="sx-body">
         <DauTrang
-          crumb="Thống kê sản xuất › Ghi sổ hằng ngày"
-          title="Sổ công đoạn"
+          crumb={<Link href="/thongke/so-cong-doan">Sổ công đoạn</Link>}
+          title="Theo ngày"
           ctx={
             <>
               {p.cd_label ? <b>{p.cd_label}</b> : 'Chưa có tờ'} · {tenThang} ·{' '}
@@ -117,6 +125,8 @@ export function SoCongDoanScreen({ p }: { p: SoCongDoanPayload }) {
             </>
           }
         />
+
+        <CachXem on="ngay" />
 
         {/* Dải TỜ công đoạn — như dãy sheet PHÔI · HÀN · NGUỘI · SƠN của sổ Excel. */}
         {p.to_cong_doan.length > 0 && (

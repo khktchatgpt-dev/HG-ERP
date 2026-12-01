@@ -13,7 +13,7 @@ import { SoCongDoanScreen } from './SoCongDoanScreen'
 const push = vi.fn()
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, refresh: vi.fn(), replace: vi.fn() }),
-  usePathname: () => '/thongke/so-cong-doan',
+  usePathname: () => '/thongke/so-cong-doan/thang',
 }))
 afterEach(() => {
   cleanup()
@@ -93,7 +93,7 @@ describe('Sổ công đoạn', () => {
         .map((t) => t.textContent),
     ).toEqual(['Phôi33', 'Hàn117'])
     fireEvent.click(within(to).getByRole('tab', { name: /Phôi/ }))
-    expect(push).toHaveBeenCalledWith('/thongke/so-cong-doan?cd=phoi')
+    expect(push).toHaveBeenCalledWith('/thongke/so-cong-doan/thang?cd=phoi')
   })
 
   it('cả tháng: 30 cột ngày; hàng chi tiết có Cần · Đã làm · Còn và số từng ngày', () => {
@@ -127,7 +127,7 @@ describe('Sổ công đoạn', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Cả chi tiết của lệnh đang chạy' }),
     )
-    expect(push).toHaveBeenCalledWith('/thongke/so-cong-doan?cd=han&ca=1')
+    expect(push).toHaveBeenCalledWith('/thongke/so-cong-doan/thang?cd=han&ca=1')
     cleanup()
     render(<SoCongDoanScreen p={payload({}, true)} />)
     expect(screen.getByText('Chống tay phải')).toBeTruthy()
@@ -150,7 +150,7 @@ describe('Sổ công đoạn', () => {
     render(<SoCongDoanScreen p={payload({ lenh: [] })} />)
     expect(screen.getByText('Tờ Hàn tháng 9/2026 chưa có dòng chính thức')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Tháng trước' }).getAttribute('href')).toBe(
-      '/thongke/so-cong-doan?thang=2026-08&cd=han',
+      '/thongke/so-cong-doan/thang?thang=2026-08&cd=han',
     )
   })
 

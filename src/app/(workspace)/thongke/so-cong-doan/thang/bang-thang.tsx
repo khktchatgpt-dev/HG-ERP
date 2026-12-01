@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import type { ScdDong, ScdLenh } from '@/lib/so-cong-doan'
 import type { SoCongDoanPayload } from '@/modules/dept/production/so-cong-doan.service'
-import { cx, fmt } from '../da-ghi/so-da-ghi.shared'
+import { cx, fmt } from '../../da-ghi/so-da-ghi.shared'
 
 /**
  * LƯỚI THÁNG của Sổ công đoạn — như tờ công đoạn Excel có "cố định cột": bốn cột

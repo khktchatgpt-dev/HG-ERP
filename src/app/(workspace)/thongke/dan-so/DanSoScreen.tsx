@@ -98,7 +98,7 @@ export function DanSoScreen({
               )}
               {d.buoc === 'xong' && (
                 <ApNhom>
-                  <ApNut primary href={`/thongke/so-cong-doan?cd=${d.stage}`}>
+                  <ApNut primary href={`/thongke/so-cong-doan/thang?cd=${d.stage}`}>
                     Mở Sổ công đoạn
                   </ApNut>
                 </ApNhom>

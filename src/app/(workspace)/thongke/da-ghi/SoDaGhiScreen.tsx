@@ -34,7 +34,7 @@ export function SoDaGhiScreen({ p }: { p: SoDaGhiPayload }) {
   const lockHom = d.lockOf(p.team_id, p.date)
   // "Xem cả tháng ›" (Q6): tờ công đoạn đang chọn chip, không thì công đoạn đầu có dòng.
   const cdThang = d.cd ?? d.cdCounts[0]?.code ?? null
-  const thangHref = `/thongke/so-cong-doan?${new URLSearchParams({
+  const thangHref = `/thongke/so-cong-doan/thang?${new URLSearchParams({
     thang: p.date.slice(0, 7),
     ...(cdThang ? { cd: cdThang } : {}),
   }).toString()}`

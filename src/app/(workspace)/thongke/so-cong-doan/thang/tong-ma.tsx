@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import type { ScdTongMa } from '@/lib/so-cong-doan'
-import { cx, fmt } from '../da-ghi/so-da-ghi.shared'
+import { cx, fmt } from '../../da-ghi/so-da-ghi.shared'
 
 /**
  * BẢNG TỔNG THEO MÃ SP của Sổ công đoạn — mỗi (lệnh × mã) một hàng: bao nhiêu chi tiết,

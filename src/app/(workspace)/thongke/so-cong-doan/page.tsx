@@ -1,21 +1,17 @@
 import { authService } from '@/modules/core/auth/auth.service'
-import { soCongDoanService } from '@/modules/dept/production/so-cong-doan.service'
-import { SoCongDoanScreen } from './SoCongDoanScreen'
+import { soCongDoanTongService } from '@/modules/dept/production/so-cong-doan-tong.service'
+import { TongQuanScreen } from './TongQuanScreen'
 
 export const dynamic = 'force-dynamic'
 
 /**
- * SỔ CÔNG ĐOẠN — tờ công đoạn của sổ thống kê (bản vẽ 14/11/2026
- * https://claude.ai/artifact/CpB5jKcS9Swtx6cHqKUyXx). Tham số: `thang` (yyyy-mm,
- * mặc định tháng này) · `cd` (mã công đoạn; mặc định công đoạn của tổ tài khoản) ·
- * `ca=1` (cả chi tiết của lệnh đang chạy).
+ * SỔ CÔNG ĐOẠN · TỔNG QUAN (bản vẽ 01/12/2026
+ * https://claude.ai/artifact/GDwpPjrfSVPL8xo8UUo93t artboard A). Lưới theo ngày cũ
+ * (14/11) dời sang /thongke/so-cong-doan/thang.
  */
-export default async function SoCongDoanPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ thang?: string; cd?: string; ca?: string }>
-}) {
-  const [sp, user] = await Promise.all([searchParams, authService.requirePageUser()])
-  const p = await soCongDoanService.load(user, sp)
-  return <SoCongDoanScreen key={`${p.thang}|${p.cd}|${p.ca}`} p={p} />
+export default async function SoCongDoanTongPage() {
+  // Gác đăng nhập; ai vào được khu Thống kê đều xem (như lưới theo ngày).
+  await authService.requirePageUser()
+  const p = await soCongDoanTongService.load()
+  return <TongQuanScreen p={p} />
 }

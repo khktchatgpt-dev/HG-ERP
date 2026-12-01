@@ -220,7 +220,8 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.sx.sx .sx-tab[aria-selected='true'] {
+.sx.sx .sx-tab[aria-selected='true'],
+.sx.sx .sx-tab[aria-current='page'] {
   background: var(--sx-card);
   color: var(--sx-ink);
   box-shadow: inset 0 -2px 0 var(--sx-act);
@@ -3210,4 +3211,55 @@
 /* Tab Biên bản lỗi của Báo cáo: dòng "phiếu lỗi chưa lập" chữ xám (bản vẽ 3vDLL5jp… Q5). */
 .sx.sx .sx-tb.sx-bb > tbody > tr.chua > td {
   color: var(--sx-ink3);
+}
+
+/* ── Sổ công đoạn · Tổng quan (bản vẽ 01/12/2026 GDwpPjrf…, artboard A) ──
+   Ô = đã làm / cần + thanh %; mỗi đơn vị một dòng. Bấm cả ô sang theo ngày. */
+.sx.sx .sx-tq td.o {
+  padding: 3px 8px;
+}
+.sx.sx .sx-tq .sx-tq-o {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: inherit;
+  text-decoration: none;
+}
+.sx.sx .sx-tq .sx-tq-o:hover .v b,
+.sx.sx .sx-tq .sx-tq-o:focus-visible .v b {
+  color: var(--sx-act);
+  text-decoration: underline;
+}
+.sx.sx .sx-tq .sx-tq-u {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sx.sx .sx-tq .sx-tq-u .v {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sx.sx .sx-tq .sx-tq-u .bar {
+  position: relative;
+  height: 4px;
+  background: var(--sx-hair);
+}
+.sx.sx .sx-tq .sx-tq-u .bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--sx-ink3);
+}
+.sx.sx .sx-tq .sx-tq-u .bar.du i {
+  background: var(--sx-done);
+}
+.sx.sx .sx-tq .sx-tq-u .bar.vuot i {
+  background: var(--sx-stop);
+}
+.sx.sx .sx-tq .sx-tq-stop {
+  color: var(--sx-stop);
+  font-weight: 600;
+}
+.sx.sx .sx-tq .sx-tq-warn {
+  color: var(--sx-warn);
+  font-weight: 600;
 }

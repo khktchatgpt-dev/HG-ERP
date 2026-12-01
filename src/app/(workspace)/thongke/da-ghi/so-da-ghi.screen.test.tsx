@@ -450,7 +450,7 @@ describe('Sổ đã ghi', () => {
     render(<SoDaGhiScreen p={payload({ docs: [], lines: [] })} />)
     expect(screen.getByText(/Tổ Phôi chưa ghi dòng nào ngày 13\/11\/2026/)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Xem cả tháng' }).getAttribute('href')).toBe(
-      '/thongke/so-cong-doan?thang=2026-11',
+      '/thongke/so-cong-doan/thang?thang=2026-11',
     )
   })
 
