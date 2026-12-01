@@ -9,7 +9,7 @@ import { loadWatchPos, todayIso } from '@/modules/dept/supply/watch-pos'
 import { HangVeScreen } from './HangVeScreen'
 import { redirect } from 'next/navigation'
 import { taiHangCuaDon } from './tai-hang-cua-don'
-import { donHref } from './theo-lenh/theo-lenh.shared'
+import { donHref } from '../don-hang/don-hang.shared'
 import { nguoiGiuTheoDon, taiPhanCong } from '@/modules/dept/warehouse/phu-trach.service'
 
 export const metadata = { title: 'Kho · Nhận hàng' }

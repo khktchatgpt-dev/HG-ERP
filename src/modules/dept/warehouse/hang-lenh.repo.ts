@@ -166,6 +166,33 @@ export const hangLenhRepo = {
   },
 
   /**
+   * Phiếu NHẬP đã ghi cho từng dòng đơn (trang một đơn mua của Kho, cột "Đã nhận ở
+   * phiếu", bản vẽ 3 Q16 01/12/2026): po_line_id → doc_id (không trùng, theo thứ tự
+   * ghi). Phiếu đảo tự loại ở màn (đối chiếu danh sách phiếu của đơn).
+   */
+  async phieuTheoDong(lineIds: string[]): Promise<Map<string, string[]>> {
+    const rows = await theoLo<{
+      po_line_id: string
+      doc_id: string | null
+      created_at: string
+    }>(lineIds, (lo) =>
+      db()
+        .from('warehouse_movements')
+        .select('po_line_id, doc_id, created_at')
+        .eq('direction', 'in')
+        .in('po_line_id', lo),
+    )
+    const m = new Map<string, string[]>()
+    for (const r of [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+      if (!r.doc_id) continue
+      const a = m.get(r.po_line_id) ?? []
+      if (!a.includes(r.doc_id)) a.push(r.doc_id)
+      m.set(r.po_line_id, a)
+    }
+    return m
+  },
+
+  /**
    * Đã xuất RÒNG cho từng lệnh theo vật tư (xuất − hoàn kho − phiếu đảo), cùng luật
    * `issuedByLsx`, + ngày ghi xuất gần nhất của lệnh. Đọc theo lô + trang: bản
    * `issuedByLsxIds` dùng `.limit(10000)` mà PostgREST cắt ở 1000 dòng.

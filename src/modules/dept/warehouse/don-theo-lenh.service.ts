@@ -25,11 +25,12 @@ export type DonTheoLenhData = { lenh: KdLenhTong[]; rows: KdDonLenh[] }
  *
  * `chiLenh` = trang MỘT lệnh (`/warehouse/nhap/theo-lenh/[id]`, trang đơn mở từ
  * lệnh): chỉ dựng dòng của lệnh đó — cùng luật, cùng hàm, nên số khớp danh sách.
- * Lệnh đã xong (ngoài tập đang chạy) vẫn mở được qua link cũ.
+ * Lệnh đã xong (ngoài tập đang chạy) vẫn mở được qua link cũ. Truyền MẢNG id
+ * (trang Đơn hàng, 01/12/2026) = đúng tập lệnh đó, kể cả lệnh đã xong.
  */
 export async function loadDonTheoLenh(
   today: string,
-  chiLenh?: string,
+  chiLenh?: string | string[],
 ): Promise<DonTheoLenhData> {
   const [active, phans, diKem] = await Promise.all([
     productionRepo.listActive(),
@@ -43,12 +44,14 @@ export async function loadDonTheoLenh(
     khach: l.customer_name && l.customer_name !== '?' ? l.customer_name : null,
   }))
   if (chiLenh) {
-    lenh = lenh.filter((l) => l.id === chiLenh)
-    if (lenh.length === 0) {
-      lenh = (await nplTheoLenhRepo.lenhTheoId([chiLenh])).map((l) => ({
-        ...l,
-        khach: null,
-      }))
+    const muon = new Set(Array.isArray(chiLenh) ? chiLenh : [chiLenh])
+    lenh = lenh.filter((l) => muon.has(l.id))
+    const thieu = [...muon].filter((id) => !lenh.some((l) => l.id === id))
+    if (thieu.length > 0) {
+      lenh = [
+        ...lenh,
+        ...(await nplTheoLenhRepo.lenhTheoId(thieu)).map((l) => ({ ...l, khach: null })),
+      ]
     }
     if (lenh.length === 0) return { lenh: [], rows: [] }
   }

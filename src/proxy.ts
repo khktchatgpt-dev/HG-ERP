@@ -34,6 +34,9 @@ const MOVED_PREFIXES: ReadonlyArray<readonly [from: string, to: string]> = [
   // Hoá đơn NCC không phải việc của Cung ứng — trang bên khu Mua hàng đã bỏ
   // 17/09/2026, ai còn giữ link cũ thì đẩy thẳng sang sổ của Kế toán.
   ['/mua-hang/hoa-don', '/finance/hoa-don-ncc'],
+  // Kho "Nhận hàng › Theo lệnh" thành mục menu riêng "Đơn hàng" (01/12/2026, bản vẽ
+  // 8itZyQ2axRhoGZU59peai1) — id lệnh giữ nguyên: …/theo-lenh/<id> → …/don-hang/<id>.
+  ['/warehouse/nhap/theo-lenh', '/warehouse/don-hang'],
   // Trang lãi/lỗ theo lệnh gỡ 03/10/2026 (chủ dự án: "bỏ trang lãi lỗ, xem chi tiết
   // sẽ phân tích bên trong") — phân tích nằm trong ngăn soi của bảng kê giá trị đơn.
   ['/exec/lai-lo', '/exec/gia-tri-don'],

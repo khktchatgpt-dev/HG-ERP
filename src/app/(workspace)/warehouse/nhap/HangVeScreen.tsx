@@ -38,11 +38,10 @@ import {
   KhoKhung,
   MenuNut,
   Rong,
-  TabNgang,
   ThanhLoc,
   ThanhTT,
 } from '../_erp/khung'
-import { donHref } from './theo-lenh/theo-lenh.shared'
+import { donHref } from '../don-hang/don-hang.shared'
 import { BaoSuCoSheet } from './bao-su-co'
 import { LichHangVe } from './lich-hang-ve'
 import { NhomSapDat, lyDoSapDat } from './sap-dat'
@@ -518,20 +517,7 @@ export function HangVeScreen({
         }
       />
 
-      {/* Tab Theo lệnh (23/11/2026, bản vẽ 69uVsoeKimjmBMCiXD9Tsp Q1): cả đơn đã nhận đủ + phiếu nhập theo từng lệnh. */}
-      <TabNgang
-        label="Cách xem hàng về"
-        tabs={[
-          { key: 'don', label: 'Đơn đang về', on: true, n: rows.length, mau: 'c-nhap' },
-          {
-            key: 'lenh',
-            label: 'Theo lệnh',
-            on: false,
-            href: '/warehouse/nhap/theo-lenh',
-            mau: 'c-nhap',
-          },
-        ]}
-      />
+      {/* Tab "Theo lệnh" (23/11) thành mục menu riêng "Đơn hàng" (01/12/2026) — chỉ còn một chỗ. */}
 
       {vuaGhi && vuaGhiMa && (
         <DaGhiSo

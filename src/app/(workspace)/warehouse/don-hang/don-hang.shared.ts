@@ -1,16 +1,36 @@
+import type { DhTinh } from '@/lib/kho-don-hang'
 import type { KdTinh } from '@/lib/kho-don-theo-lenh'
 
 /**
- * Dùng chung ba tầng Kho · đơn mua theo lệnh: ① danh sách lệnh → ② trang một
- * lệnh → ③ trang một đơn. Không chạm DB — client + server cùng import.
+ * Dùng chung trang Kho · Đơn hàng (danh sách → một đơn hàng) và trang một đơn
+ * mua của Kho. Không chạm DB — client + server cùng import.
+ *
+ * 01/12/2026: "Nhận hàng › Theo lệnh" (`/warehouse/nhap/theo-lenh`) thành mục
+ * menu riêng "Đơn hàng" — link cũ chuyển ở `MOVED_PREFIXES` (proxy.ts).
  */
-export const URL_THEO_LENH = '/warehouse/nhap/theo-lenh'
-export const lenhHref = (lsxId: string) => `${URL_THEO_LENH}/${lsxId}`
-/** Trang một đơn; mở từ trang lệnh thì mang lệnh theo (cột "phần của lệnh"). */
+export const URL_DON_HANG = '/warehouse/don-hang'
+export const donHangHref = (lsxId: string) => `${URL_DON_HANG}/${lsxId}`
+/** Trang một đơn mua; mở từ đơn hàng thì mang đơn hàng theo (cột "phần của lệnh"). */
 export const donHref = (poId: string, lsxId?: string | null) =>
   `/warehouse/don-mua/${poId}${lsxId ? `?lenh=${lsxId}` : ''}`
 
 export const LA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Trạng thái lệnh (đơn hàng) — chữ ngắn cho cột "Sản xuất". */
+export const LENH_TT: Record<string, string> = {
+  approved: 'Đã duyệt',
+  in_progress: 'Đang SX',
+  completed: 'Đã xong',
+}
+
+/** Tình trạng một mã của đơn hàng (lưới Vật tư, dải Đường đi). */
+export const DH_TINH_NHAN: Record<DhTinh, string> = {
+  ra_kho: 'Ra kho chưa phiếu',
+  cho_ve: 'Chờ về',
+  chua_dat: 'Chưa đặt',
+  trong_kho: 'Trong kho',
+  xong: 'Xong',
+}
 
 export const TINH_NHAN: Record<KdTinh, string> = {
   du: 'Về đủ',
@@ -30,7 +50,7 @@ export function lyDoKhoaNhan(
   d: { po_code: string; status: string; tinh: KdTinh } | null,
   canEdit: boolean,
 ): string | null {
-  if (!d) return 'Chọn một đơn trong bảng trước'
+  if (!d) return 'Chọn một đơn mua (hoặc một mã chỉ có một đơn đang chờ) trước'
   if (d.tinh === 'huy') return `${d.po_code} đã huỷ — Kho không nhận hàng cho đơn huỷ`
   if (d.tinh === 'chua_dat')
     return `${d.po_code} chưa được duyệt nên chưa nhận được. Người đặt bên Cung ứng phải gửi duyệt trước`

@@ -1,0 +1,304 @@
+/*
+ * Kho · Đơn hàng (danh sách, trang một đơn hàng) + trang một đơn mua — phần riêng
+ * trên nền `_erp/kho.css` (lớp gốc lặp đôi `.kh.kh` để thắng cascade của khung).
+ * Gốc: "Nhận hàng › Theo lệnh" (23/11/2026), thành mục "Đơn hàng" 01/12/2026.
+ */
+
+/* Mã lệnh / mã đơn bấm được để sang trang tầng dưới. */
+.kh.kh a.kd-lnk {
+  color: var(--kh-act);
+  text-decoration: none;
+}
+.kh.kh a.kd-lnk:hover {
+  text-decoration: underline;
+}
+.kh.kh a.kd-pnk-lnk {
+  color: var(--kh-nhap);
+  text-decoration: none;
+}
+.kh.kh a.kd-pnk-lnk:hover {
+  text-decoration: underline;
+}
+
+/* Thanh "đã nhận / đơn đã đặt": xanh = về đủ, vàng = một phần. */
+.kh.kh .kd-bar {
+  position: relative;
+  display: inline-block;
+  width: 84px;
+  height: 6px;
+  margin-right: 6px;
+  vertical-align: 1px;
+  background: var(--kh-hair);
+}
+.kh.kh .kd-bar i,
+.kh.kh .kd-bar b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.kh.kh .kd-bar i {
+  left: 0;
+  background: var(--kh-done);
+}
+.kh.kh .kd-bar b {
+  background: var(--kh-warn);
+}
+
+/* Tình trạng đơn: chấm + chữ, màu vòng đời (không lên nút). */
+.kh.kh .kd-tt::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: currentColor;
+}
+.kh.kh .kd-tt.du {
+  color: var(--kh-done);
+}
+.kh.kh .kd-tt.mot_phan {
+  color: var(--kh-warn);
+}
+.kh.kh .kd-tt.chua_ve {
+  color: var(--kh-ink2);
+}
+.kh.kh .kd-tt.chua_dat {
+  color: var(--kh-ink3);
+}
+.kh.kh .kd-tt.chua_dat::before {
+  background: transparent;
+  border: 1px solid currentColor;
+}
+.kh.kh .kd-tt.huy {
+  color: var(--kh-stop);
+  font-weight: 600;
+}
+
+/* Đơn huỷ mà còn phiếu nhập — dòng đỏ, cuối tab Về đủ. */
+.kh.kh .kh-tb.kh-tb > tbody > tr.kd-huy > td {
+  background: var(--kh-stop-wash);
+}
+
+/* Phiếu nhập trong ô: mã + ngày, nối nhau trên một dòng. */
+.kh.kh td.kd-pnk .kd-p {
+  margin-right: 10px;
+  white-space: nowrap;
+}
+.kh.kh td.kd-pnk a {
+  color: var(--kh-nhap);
+  font-family: var(--kh-mono);
+  font-size: 12px;
+  text-decoration: none;
+}
+.kh.kh td.kd-pnk a:hover {
+  text-decoration: underline;
+}
+.kh.kh td.kd-pnk .ng {
+  margin-left: 4px;
+  color: var(--kh-ink3);
+  font-size: 11.5px;
+}
+.kh.kh td.kd-dons a + a,
+.kh.kh td.kd-dons span + span {
+  margin-left: 10px;
+}
+
+/* Chân bảng chia theo cột (khung chung chỉ có một ô). */
+.kh.kh .kh-tb.kh-tb > tfoot > tr > td.r {
+  text-align: right;
+  font-family: var(--kh-mono);
+}
+
+/* Đường dẫn tầng trên trong đầu trang. */
+.kh.kh .kh-ph .crumb a {
+  color: var(--kh-act);
+  text-decoration: none;
+}
+.kh.kh .kh-ph .crumb a:hover {
+  text-decoration: underline;
+}
+
+/* Đơn của người Kho khác (phụ trách nhóm vật tư, 0305) — vẫn hiện, chữ nhạt. */
+.kh.kh .kh-tb.kh-tb > tbody > tr.kd-khac > td {
+  color: var(--kh-ink3);
+}
+.kh.kh .kh-tb.kh-tb > tbody > tr.kd-khac .kd-lnk {
+  color: var(--kh-ink2);
+}
+
+/* ===== Đơn mua theo lệnh — bản 3 (01/12/2026, bản vẽ 8itZyQ2axRhoGZU59peai1) ===== */
+
+/* Dòng phụ nhỏ dưới mã / tên: khách, nhóm · số đơn, "+255 nháp". */
+.kh.kh .dh-phu {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--kh-ink3);
+  font-family: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Thanh lọc MỘT dòng: ô tìm hẹp lại để nút lọc + ba hộp chọn đứng chung. */
+/* Đo 01/12 ở 1280px + menu mở (thanh 1.068px): ô tìm 260 + nút lọc 494 + ba hộp
+   chọn dài theo chữ dài nhất ("MERXX HANDELS GMBH") → gãy hai dòng. Chốt cỡ ở đây. */
+.kh.kh .kh-fb.dh-fb input[type='search'] {
+  width: 130px;
+}
+.kh.kh .kh-fb.dh-fb select {
+  max-width: 130px;
+}
+.kh.kh .kh-fb.dh-fb .kh-seg button {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+/* MỘT dòng nhắc đỏ — chỉ khi có hàng ra kho chưa phiếu (việc duy nhất phải làm ngay). */
+.kh.kh .dh-nhac {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--kh-line);
+  background: var(--kh-stop-wash);
+  color: var(--kh-stop);
+  font-size: 12.5px;
+  min-width: 0;
+}
+.kh.kh .dh-nhac b {
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.kh.kh .dh-nhac .go {
+  margin-left: auto;
+  display: flex;
+  gap: 14px;
+  flex: none;
+}
+.kh.kh .dh-lnk {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--kh-act);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Tình trạng một mã: chấm + chữ, màu vòng đời (không lên nút). */
+.kh.kh .dh-tt {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.kh.kh .dh-tt::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: currentColor;
+}
+.kh.kh .dh-tt.ra_kho {
+  color: var(--kh-stop);
+}
+.kh.kh .dh-tt.cho_ve {
+  color: var(--kh-warn);
+}
+.kh.kh .dh-tt.chua_dat {
+  color: var(--kh-ink3);
+  font-weight: 400;
+}
+.kh.kh .dh-tt.chua_dat::before {
+  background: transparent;
+  border: 1px solid currentColor;
+}
+.kh.kh .dh-tt.trong_kho {
+  color: var(--kh-done);
+}
+.kh.kh .dh-tt.xong {
+  color: var(--kh-ink3);
+  font-weight: 400;
+}
+
+/* Dòng mã ra kho chưa phiếu / trễ hẹn — tô Ô (ô tự mang nền vằn). */
+.kh.kh .kh-tb.kh-tb > tbody > tr.d.dh-ra > td {
+  background: var(--kh-stop-wash);
+}
+.kh.kh .kh-tb.kh-tb > tbody > tr.d.dh-tre > td {
+  background: var(--kh-warn-wash);
+}
+.kh.kh .kh-tb.kh-tb > tbody > tr.d.on > td {
+  background: var(--kh-act-wash);
+}
+/* Lệnh đã xong (phạm vi "Đã xong còn hàng") — chữ nhạt. */
+.kh.kh .kh-tb.kh-tb > tbody > tr.dh-xong > td {
+  color: var(--kh-ink3);
+}
+
+/* Nút lọc "Ra kho chưa phiếu" có số — chữ đỏ để nhìn thấy từ xa. */
+.kh.kh .kh-seg button.dh-seg-stop {
+  color: var(--kh-stop);
+  font-weight: 600;
+}
+.kh.kh td.kd-dons a,
+.kh.kh td.kd-dons span {
+  font-size: 12px;
+}
+
+/* KHỔ ĐIỆN THOẠI (< 600px) — mỗi lệnh / mỗi mã / mỗi đơn một thẻ, chip chỉ số khác 0. */
+.kh.kh .dh-the {
+  display: flex;
+  flex-direction: column;
+}
+.kh.kh .dh-the-o {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--kh-hair);
+  color: var(--kh-ink);
+  text-decoration: none;
+  background: var(--kh-card);
+}
+.kh.kh .dh-the-o:focus-visible {
+  outline: 2px solid var(--kh-act);
+  outline-offset: -2px;
+}
+.kh.kh .dh-the-o .t {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+.kh.kh .dh-the-o .chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.kh.kh .dh-the-o .chip {
+  font-size: 11.5px;
+  padding: 0 6px;
+  line-height: 18px;
+  border: 1px solid var(--kh-line);
+  white-space: nowrap;
+}
+.kh.kh .dh-the-o .chip.warn {
+  color: var(--kh-warn);
+  border-color: #e6cd9c;
+  background: var(--kh-warn-wash);
+}
+.kh.kh .dh-the-o .chip.stop {
+  color: var(--kh-stop);
+  border-color: #e2b6b1;
+  background: var(--kh-stop-wash);
+}

@@ -5,7 +5,7 @@ import { loadDonTheoLenh } from '@/modules/dept/warehouse/don-theo-lenh.service'
 import { todayVn } from '@/lib/date-vn'
 import { KhoKhung, Rong } from '../../_erp/khung'
 import { taiHangCuaDon } from '../../nhap/tai-hang-cua-don'
-import { LA_UUID } from '../../nhap/theo-lenh/theo-lenh.shared'
+import { LA_UUID } from '../../don-hang/don-hang.shared'
 import { DonMuaScreen, type DonTab, type PhanLenh } from './DonMuaScreen'
 
 export const metadata = { title: 'Kho · Đơn mua' }

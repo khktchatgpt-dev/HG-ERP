@@ -459,6 +459,9 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           // B8a → B2: trang đầu "Hôm nay" — exact để không sáng ở mọi trang con.
           { href: '/warehouse', label: 'Hôm nay', icon: 'home', exact: true },
           { href: '/warehouse/nhap', label: 'Nhận hàng', icon: 'arrow-down-to-line' },
+          // Trang riêng theo dõi vật tư từng đơn hàng (01/12/2026, bản vẽ
+          // 8itZyQ2axRhoGZU59peai1) — thay tab "Theo lệnh" dưới Nhận hàng.
+          { href: '/warehouse/don-hang', label: 'Đơn mua theo lệnh', icon: 'folder-kanban' },
           // Bước 2 (16/09/2026): xuất theo thực tế lấy, không theo định mức.
           { href: '/warehouse/xuat', label: 'Xuất hàng', icon: 'arrow-up-from-line' },
           // Bước 3 (16/09/2026): tra tồn — màn hay mở nhất sau hai màn việc.

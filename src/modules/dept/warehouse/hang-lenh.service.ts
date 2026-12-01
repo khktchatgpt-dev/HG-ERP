@@ -56,6 +56,12 @@ export const hangLenhService = {
     return taiTatCa()
   },
 
+  /** Phiếu nhập đã ghi cho từng dòng đơn mua (trang một đơn mua của Kho). */
+  async phieuTheoDong(user: User, lineIds: string[]): Promise<Map<string, string[]>> {
+    if (!(await canViewWarehouse(user))) throw Forbidden('Chỉ phòng Kho truy cập được')
+    return hangLenhRepo.phieuTheoDong(lineIds)
+  },
+
   async get(user: User, lsxId: string): Promise<HangLenhRow[]> {
     const t = await hangLenhService.tatCa(user)
     const cuaLenh = t.rows.filter((r) => r.lsx_id === lsxId)

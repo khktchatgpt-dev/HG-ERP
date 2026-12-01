@@ -242,6 +242,25 @@ export const materialsRepo = {
     return data ? toMaterial(data) : null
   },
 
+  /**
+   * Nhóm vật tư theo MÃ (trang Đơn mua theo lệnh, 01/12/2026) — kể cả mã đã ngừng
+   * dùng: đơn cũ vẫn mang chúng. Mã khớp đúng chữ, chia lô 200.
+   */
+  async nhomTheoMa(codes: string[]): Promise<Map<string, string | null>> {
+    const ks = [...new Set(codes.filter(Boolean))]
+    const out = new Map<string, string | null>()
+    for (let i = 0; i < ks.length; i += 200) {
+      const { data, error } = await db()
+        .from('warehouse_materials')
+        .select('code, group_name')
+        .in('code', ks.slice(i, i + 200))
+      if (error) throw new Error(error.message)
+      for (const r of (data ?? []) as { code: string; group_name: string | null }[])
+        out.set(r.code, r.group_name)
+    }
+    return out
+  },
+
   /** Tra nhiều mã một lượt (form "Dán từ Excel") — chỉ mã đang dùng; so mã KHÔNG phân biệt hoa thường. */
   async findByCodes(codes: string[]): Promise<Material[]> {
     const ks = [...new Set(codes.map((c) => c.trim()).filter(Boolean))].slice(0, 500)
