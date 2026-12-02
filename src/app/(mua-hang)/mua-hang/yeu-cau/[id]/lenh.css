@@ -1,0 +1,578 @@
+/*
+ * MỘT LỆNH SẢN XUẤT CỦA CUNG ỨNG (/mua-hang/yeu-cau/[id]) — lối ERP KHÔNG kit
+ * (docs/erp-khong-kit.md). Bản vẽ duyệt 02/12/2026:
+ * https://claude.ai/artifact/V3TnMB1etmsKTkA4g1Nn36 (tầng 2).
+ *
+ * Khung sáu tầng chép từ `../yeu-cau.css` — KHÔNG import chéo giữa hai màn.
+ * Mọi luật mở đầu `.ln.ln`: layout Mua hàng gắn `.kit`, CSS kit nằm ngoài @layer
+ * nên lớp đơn sẽ thua.
+ */
+.ln.ln {
+  --y-card: #ffffff;
+  --y-raised: #f4f6f9;
+  --y-ink: #12161f;
+  --y-ink2: #3a4252;
+  --y-ink3: #5d6675;
+  --y-empty: #a3abb8;
+  --y-line: #c9d0db;
+  --y-hair: #e3e7ee;
+  --y-act: #1f4bb8;
+  --y-act-wash: #e3eafa;
+  --y-act-text: #173b91;
+  --y-head: #25324a;
+  --y-head2: #33415c;
+  --y-warn: #8a5200;
+  --y-stop: #b0241a;
+  --y-done: #1f6b3d;
+  --y-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--y-card);
+  color: var(--y-ink);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.ln.ln .mono {
+  font-family: var(--y-mono);
+  font-variant-numeric: tabular-nums;
+}
+.ln.ln .lnk {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--y-act);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.ln.ln :focus-visible {
+  outline: 2px solid var(--y-act);
+  outline-offset: -2px;
+}
+.ln.ln .mut {
+  color: var(--y-ink3);
+}
+.ln.ln .em {
+  color: var(--y-empty);
+}
+.ln.ln .st-n {
+  color: var(--y-ink3);
+}
+.ln.ln .st-w {
+  color: var(--y-warn);
+  font-weight: 600;
+}
+.ln.ln .st-x {
+  color: var(--y-stop);
+  font-weight: 600;
+}
+.ln.ln .st-p {
+  color: var(--y-act-text);
+  font-weight: 600;
+}
+.ln.ln .st-d {
+  color: var(--y-done);
+  font-weight: 600;
+}
+
+/* ── 1 · Đầu trang + Action Pane ── */
+.ln.ln .ln-ph {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--y-line);
+  min-height: 44px;
+}
+.ln.ln .ln-ph .crumb {
+  font-size: 12px;
+  color: var(--y-ink3);
+}
+.ln.ln .ln-ph .crumb a {
+  color: var(--y-act);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ln.ln .ln-ph h1 {
+  margin: 0;
+  font-family: var(--y-mono);
+  font-size: 16px;
+  font-weight: 700;
+}
+.ln.ln .ln-ph .ctx {
+  font-size: 12px;
+  color: var(--y-ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ln.ln .ln-ph .act {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ln.ln .nut {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--y-line);
+  background: var(--y-card);
+  color: var(--y-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.ln.ln .nut:hover {
+  background: var(--y-raised);
+}
+.ln.ln .nut.pri {
+  background: var(--y-act);
+  border-color: var(--y-act);
+  color: #fff;
+}
+.ln.ln .nut.pri:hover {
+  background: var(--y-act-text);
+}
+
+/* ── Dải dữ kiện: MỘT hàng, nhãn mờ đứng trước giá trị ── */
+.ln.ln .ln-facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--y-line);
+  background: var(--y-raised);
+  font-size: 12.5px;
+}
+.ln.ln .ln-facts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 14px 6px 0;
+  margin-right: 14px;
+  border-right: 1px solid var(--y-hair);
+}
+.ln.ln .ln-facts > div:last-child {
+  border-right: 0;
+  margin-right: 0;
+}
+.ln.ln .ln-facts dt {
+  font-size: 11.5px;
+  color: var(--y-ink3);
+  white-space: nowrap;
+}
+.ln.ln .ln-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* ── Sản phẩm của lệnh: một dòng, bung ra khi cần ── */
+.ln.ln .ln-sp {
+  border-bottom: 1px solid var(--y-line);
+  font-size: 12.5px;
+}
+.ln.ln .ln-sp .hd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 5px 14px;
+}
+.ln.ln .ln-sp .hd .sp {
+  margin-left: auto;
+}
+.ln.ln .ln-sp .bd {
+  max-height: 210px;
+  overflow: auto;
+  border-top: 1px solid var(--y-hair);
+}
+.ln.ln table.ln-t {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.ln.ln .ln-t th {
+  background: var(--y-raised);
+  color: var(--y-ink2);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  padding: 4px 8px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--y-line);
+  position: sticky;
+  top: 0;
+}
+.ln.ln .ln-t td {
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--y-hair);
+  white-space: nowrap;
+  height: 26px;
+}
+.ln.ln .ln-t th.r,
+.ln.ln .ln-t td.r {
+  text-align: right;
+  font-family: var(--y-mono);
+}
+.ln.ln .ln-t tr.pick {
+  cursor: pointer;
+}
+.ln.ln .ln-t tr.pick:hover td {
+  background: #f1f4fa;
+}
+.ln.ln .ln-t tr.pick.on td {
+  background: var(--y-act-wash);
+}
+.ln.ln .ln-t .thumb {
+  display: inline-block;
+  width: 24px;
+  height: 20px;
+  vertical-align: middle;
+  border: 1px solid var(--y-line);
+  background: var(--y-raised);
+  object-fit: cover;
+}
+.ln.ln .ln-t tr.xem > td {
+  background: var(--y-card);
+  height: auto;
+  padding: 8px 8px 10px 40px;
+  white-space: normal;
+}
+.ln.ln .ln-t tr.xem img {
+  display: block;
+  max-height: 280px;
+  max-width: 100%;
+  border: 1px solid var(--y-line);
+  object-fit: contain;
+}
+
+/* ── 2 · Tab ngang có số ── */
+.ln.ln .ln-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--y-raised);
+  border-bottom: 1px solid var(--y-line);
+}
+.ln.ln a.ln-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border-right: 1px solid var(--y-line);
+  font-weight: 600;
+  color: var(--y-ink2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ln.ln a.ln-tab:hover {
+  background: var(--y-card);
+}
+.ln.ln a.ln-tab[aria-current='page'] {
+  background: var(--y-card);
+  color: var(--y-ink);
+  box-shadow: inset 0 -2px 0 var(--y-act);
+}
+.ln.ln a.ln-tab .c {
+  font-family: var(--y-mono);
+  font-size: 12px;
+  color: var(--y-ink3);
+}
+
+/* ── 3 · Thanh lọc ── */
+.ln.ln .ln-fb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--y-line);
+  font-size: 12.5px;
+  color: var(--y-ink2);
+}
+.ln.ln .ln-fb input[type='search'] {
+  width: 260px;
+  max-width: 100%;
+  height: 26px;
+  border: 1px solid var(--y-line);
+  border-radius: 0;
+  background: var(--y-card);
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--y-ink);
+}
+.ln.ln .ln-fb .seg {
+  display: inline-flex;
+  border: 1px solid var(--y-line);
+}
+.ln.ln .ln-fb .seg button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  background: var(--y-card);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--y-ink2);
+  cursor: pointer;
+}
+.ln.ln .ln-fb .seg button + button {
+  border-left: 1px solid var(--y-line);
+}
+.ln.ln .ln-fb .seg button[aria-pressed='true'] {
+  background: var(--y-act);
+  color: #fff;
+}
+
+/* ── 5 · Lưới chính ── */
+.ln.ln .ln-gw {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scroll-padding-top: 32px;
+  scroll-padding-bottom: 34px;
+}
+.ln.ln table.ln-g {
+  width: 100%;
+  min-width: 1180px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+.ln.ln .ln-g th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--y-head);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  padding: 6px 8px;
+  white-space: nowrap;
+  border-right: 1px solid var(--y-head2);
+}
+.ln.ln .ln-g th.r,
+.ln.ln .ln-g td.r {
+  text-align: right;
+}
+.ln.ln .ln-g td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--y-hair);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  height: 28px;
+}
+.ln.ln .ln-g td.r {
+  font-family: var(--y-mono);
+  font-variant-numeric: tabular-nums;
+}
+.ln.ln .ln-g tbody tr:hover td {
+  background: #f1f4fa;
+}
+.ln.ln .ln-g a.ma {
+  font-family: var(--y-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--y-act);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ln.ln .ln-g tr.grp td {
+  background: var(--y-raised);
+  font-weight: 700;
+  color: var(--y-ink2);
+  height: 24px;
+  border-bottom: 1px solid var(--y-line);
+}
+.ln.ln .ln-g tr.grp.sub td {
+  font-weight: 600;
+  padding-left: 22px;
+}
+.ln.ln .ln-g tr.empty td {
+  height: 44px;
+  white-space: normal;
+  color: var(--y-ink2);
+  padding: 8px 12px;
+}
+.ln.ln .ln-g tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--y-raised);
+  border-top: 1px solid var(--y-line);
+  border-bottom: 0;
+  font-weight: 600;
+  height: 30px;
+}
+.ln.ln .ln-g tfoot .sub {
+  font-weight: 500;
+  color: var(--y-ink3);
+}
+.ln.ln .ln-g .bar {
+  display: inline-block;
+  width: 44px;
+  height: 6px;
+  margin-left: 6px;
+  vertical-align: middle;
+  background: var(--y-hair);
+}
+.ln.ln .ln-g .bar i {
+  display: block;
+  height: 100%;
+  background: var(--y-done);
+}
+
+/* ── 6 · Thanh trạng thái ── */
+.ln.ln .ln-sb {
+  display: flex;
+  gap: 16px;
+  padding: 4px 14px;
+  border-top: 1px solid var(--y-line);
+  background: var(--y-raised);
+  font-size: 11.5px;
+  color: var(--y-ink3);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ln.ln .ln-sb b {
+  color: var(--y-ink2);
+  font-weight: 600;
+}
+
+/* ── Menu "Thêm" của Action Pane: details/summary, phẳng, không thư viện ── */
+.ln.ln details.mn {
+  position: relative;
+}
+.ln.ln details.mn > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.ln.ln details.mn > summary::-webkit-details-marker {
+  display: none;
+}
+.ln.ln details.mn[open] > summary {
+  background: var(--y-raised);
+}
+.ln.ln .mn-l {
+  position: absolute;
+  right: 0;
+  top: 30px;
+  z-index: 5;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  background: var(--y-card);
+  border: 1px solid var(--y-line);
+}
+.ln.ln .mn-l a {
+  padding: 6px 12px;
+  color: var(--y-ink);
+  text-decoration: none;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--y-hair);
+}
+.ln.ln .mn-l a:last-child {
+  border-bottom: 0;
+}
+.ln.ln .mn-l a:hover {
+  background: var(--y-act-wash);
+}
+
+/* ── 3 · Thanh lọc lưới đơn: hàng việc cần làm + hàng ô chọn ── */
+.ln.ln .ln-fb2 {
+  border-bottom: 1px solid var(--y-line);
+  font-size: 12.5px;
+  color: var(--y-ink2);
+}
+.ln.ln .ln-fb2 .r1,
+.ln.ln .ln-fb2 .r2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 5px 14px;
+}
+.ln.ln .ln-fb2 .r2 {
+  border-top: 1px solid var(--y-hair);
+}
+.ln.ln .ln-fb2 .lb {
+  font-weight: 700;
+  color: var(--y-ink);
+}
+.ln.ln .ln-fb2 .seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--y-line);
+}
+.ln.ln .ln-fb2 .seg button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  background: var(--y-card);
+  font: inherit;
+  font-weight: 600;
+  color: var(--y-ink2);
+  cursor: pointer;
+}
+.ln.ln .ln-fb2 .seg button + button {
+  border-left: 1px solid var(--y-line);
+}
+.ln.ln .ln-fb2 .seg button.x .mono {
+  color: var(--y-stop);
+}
+.ln.ln .ln-fb2 .seg button.w .mono {
+  color: var(--y-warn);
+}
+.ln.ln .ln-fb2 .seg button.zero {
+  color: var(--y-empty);
+  font-weight: 500;
+  cursor: default;
+}
+.ln.ln .ln-fb2 .seg button[aria-pressed='true'] {
+  background: var(--y-act);
+  color: #fff;
+}
+.ln.ln .ln-fb2 .seg button[aria-pressed='true'] .mono {
+  color: #fff;
+}
+.ln.ln .ln-fb2 label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--y-ink3);
+  font-size: 11.5px;
+}
+.ln.ln .ln-fb2 select,
+.ln.ln .ln-fb2 input[type='search'] {
+  height: 26px;
+  border: 1px solid var(--y-line);
+  border-radius: 0;
+  background: var(--y-card);
+  padding: 0 6px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--y-ink);
+}
+.ln.ln .ln-fb2 select {
+  max-width: 200px;
+}
+.ln.ln .ln-fb2 input[type='search'] {
+  width: 220px;
+  margin-left: auto;
+}

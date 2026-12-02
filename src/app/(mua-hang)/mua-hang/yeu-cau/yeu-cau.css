@@ -1,0 +1,425 @@
+/*
+ * LỆNH SẢN XUẤT CỦA CUNG ỨNG (/mua-hang/yeu-cau) — lối ERP KHÔNG kit
+ * (docs/erp-khong-kit.md). Bản vẽ duyệt 02/12/2026:
+ * https://claude.ai/artifact/V3TnMB1etmsKTkA4g1Nn36
+ *
+ * Khung sáu tầng chép từ `npl/npl.css` — KHÔNG import chéo giữa hai màn.
+ * Mọi luật mở đầu `.yc.yc`: layout Mua hàng gắn `.kit`, CSS kit nằm ngoài @layer
+ * nên lớp đơn sẽ thua.
+ */
+.yc.yc {
+  --y-card: #ffffff;
+  --y-raised: #f4f6f9;
+  --y-ink: #12161f;
+  --y-ink2: #3a4252;
+  --y-ink3: #5d6675;
+  --y-empty: #a3abb8;
+  --y-line: #c9d0db;
+  --y-hair: #e3e7ee;
+  --y-zebra: #fafbfc;
+  --y-act: #1f4bb8;
+  --y-act-wash: #e3eafa;
+  --y-act-text: #173b91;
+  --y-head: #25324a;
+  --y-head2: #33415c;
+  --y-warn: #8a5200;
+  --y-stop: #b0241a;
+  --y-done: #1f6b3d;
+  --y-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--y-card);
+  color: var(--y-ink);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.yc.yc .mono {
+  font-family: var(--y-mono);
+  font-variant-numeric: tabular-nums;
+}
+.yc.yc .lnk {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--y-act);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.yc.yc :focus-visible {
+  outline: 2px solid var(--y-act);
+  outline-offset: -2px;
+}
+.yc.yc .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── 1 · Đầu trang + Action Pane ── */
+.yc.yc .yc-ph {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--y-line);
+  min-height: 44px;
+}
+.yc.yc .yc-ph .crumb {
+  font-size: 12px;
+  color: var(--y-ink3);
+}
+.yc.yc .yc-ph h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.yc.yc .yc-ph .ctx {
+  font-size: 12px;
+  color: var(--y-ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.yc.yc .yc-ph .ctx b {
+  font-family: var(--y-mono);
+  color: var(--y-ink);
+  font-weight: 600;
+}
+.yc.yc .yc-ph .ctx b.stop {
+  color: var(--y-stop);
+}
+.yc.yc .yc-ph .act {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+/* Nút phẳng, góc vuông. Nền đặc chỉ cho nút chính — nền đặc là thứ bấm được. */
+.yc.yc a.nut {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--y-line);
+  background: var(--y-card);
+  color: var(--y-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.yc.yc a.nut:hover {
+  background: var(--y-raised);
+}
+.yc.yc a.nut.pri {
+  background: var(--y-act);
+  border-color: var(--y-act);
+  color: #fff;
+}
+.yc.yc a.nut.pri:hover {
+  background: var(--y-act-text);
+}
+
+/* ── 2 · Tab ngang có số ── */
+.yc.yc .yc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--y-raised);
+  border-bottom: 1px solid var(--y-line);
+}
+.yc.yc .yc-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-right: 1px solid var(--y-line);
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--y-ink2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.yc.yc .yc-tab:hover {
+  background: var(--y-card);
+}
+.yc.yc .yc-tab[aria-selected='true'] {
+  background: var(--y-card);
+  color: var(--y-ink);
+  box-shadow: inset 0 -2px 0 var(--y-act);
+}
+/* Số trên tab là CHỮ, không ô nền đặc. */
+.yc.yc .yc-tab .c {
+  font-family: var(--y-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--y-ink3);
+}
+.yc.yc .yc-tab[aria-selected='true'] .c {
+  color: var(--y-ink);
+}
+
+/* ── 3 · Thanh lọc ── */
+.yc.yc .yc-fb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--y-line);
+  font-size: 12.5px;
+  color: var(--y-ink2);
+}
+.yc.yc .yc-fb .seg {
+  display: inline-flex;
+  border: 1px solid var(--y-line);
+}
+.yc.yc .yc-fb .seg button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  background: var(--y-card);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--y-ink2);
+  cursor: pointer;
+}
+.yc.yc .yc-fb .seg button + button {
+  border-left: 1px solid var(--y-line);
+}
+.yc.yc .yc-fb .seg button[aria-pressed='true'] {
+  background: var(--y-act);
+  color: #fff;
+}
+.yc.yc .yc-fb input[type='search'] {
+  width: 280px;
+  max-width: 100%;
+  height: 26px;
+  border: 1px solid var(--y-line);
+  border-radius: 0;
+  background: var(--y-card);
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--y-ink);
+}
+.yc.yc .yc-fb .sp {
+  margin-left: auto;
+}
+
+/* ── 5 · Lưới ── */
+.yc.yc .yc-gw {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scroll-padding-top: 32px;
+  scroll-padding-bottom: 34px;
+}
+.yc.yc table.yc-g {
+  width: 100%;
+  min-width: 1180px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+.yc.yc .yc-g th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--y-head);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  /* `.kit th` (ngoài @layer) ép in hoa + giãn chữ — trả về chữ thường. */
+  text-transform: none;
+  letter-spacing: normal;
+  padding: 6px 8px;
+  white-space: nowrap;
+  border-right: 1px solid var(--y-head2);
+}
+.yc.yc .yc-g th.r,
+.yc.yc .yc-g td.r {
+  text-align: right;
+}
+.yc.yc .yc-g td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--y-hair);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  height: 28px;
+}
+.yc.yc .yc-g td.r {
+  font-family: var(--y-mono);
+  font-variant-numeric: tabular-nums;
+}
+.yc.yc .yc-g tr.d {
+  cursor: pointer;
+}
+.yc.yc .yc-g tr.d:hover td {
+  background: #f1f4fa;
+}
+.yc.yc .yc-g tr.d.open td {
+  background: var(--y-act-wash);
+}
+.yc.yc .yc-g tr.d.open td:first-child {
+  box-shadow: inset 3px 0 0 var(--y-act);
+}
+.yc.yc .yc-g td.gut {
+  padding: 0;
+  text-align: center;
+}
+.yc.yc .yc-g td.gut button {
+  width: 22px;
+  height: 26px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 11px;
+  color: var(--y-ink3);
+  cursor: pointer;
+}
+.yc.yc .yc-g td.gut button[aria-expanded='true'] {
+  color: var(--y-act);
+}
+.yc.yc .yc-g a.ma {
+  font-family: var(--y-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--y-act);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.yc.yc .yc-g .mut {
+  color: var(--y-ink3);
+}
+.yc.yc .yc-g .em {
+  color: var(--y-empty);
+}
+.yc.yc .yc-g .past {
+  color: var(--y-stop);
+  font-weight: 600;
+}
+/* Mức rủi ro và số cảnh báo là CHỮ màu theo vòng đời, không hộp nền. */
+.yc.yc .st-n {
+  color: var(--y-ink3);
+}
+.yc.yc .st-w {
+  color: var(--y-warn);
+  font-weight: 600;
+}
+.yc.yc .st-x {
+  color: var(--y-stop);
+  font-weight: 600;
+}
+.yc.yc .st-p {
+  color: var(--y-act-text);
+  font-weight: 600;
+}
+.yc.yc .st-d {
+  color: var(--y-done);
+  font-weight: 600;
+}
+
+/* Các đơn của lệnh — mở ngay dưới dòng, không sang trang khác.
+ * `> td`: không có nó thì luật này đè cả ô của bảng con bên trong. */
+.yc.yc .yc-g tr.det > td {
+  background: var(--y-card);
+  height: auto;
+  white-space: normal;
+  padding: 6px 8px 10px 34px;
+  border-bottom: 1px solid var(--y-line);
+  font-size: 12.5px;
+  color: var(--y-ink2);
+}
+.yc.yc .det-lk {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+}
+.yc.yc .det-trong {
+  margin: 2px 0 0;
+}
+.yc.yc .yc-det {
+  border-collapse: collapse;
+  min-width: 720px;
+}
+.yc.yc .yc-det th,
+.yc.yc .yc-det td {
+  position: static;
+  border: 1px solid var(--y-hair);
+  padding: 3px 8px;
+  height: auto;
+  font-size: 12px;
+  background: var(--y-card);
+  color: var(--y-ink);
+  text-align: left;
+  white-space: nowrap;
+}
+.yc.yc .yc-det th {
+  background: var(--y-raised);
+  color: var(--y-ink2);
+  font-weight: 600;
+}
+.yc.yc .yc-det th.r,
+.yc.yc .yc-det td.r {
+  text-align: right;
+  font-family: var(--y-mono);
+}
+.yc.yc .yc-det .mut {
+  color: var(--y-ink3);
+}
+.yc.yc .yc-det .em {
+  color: var(--y-empty);
+}
+
+.yc.yc .yc-g tr.empty td {
+  height: 44px;
+  white-space: normal;
+  color: var(--y-ink2);
+  padding: 8px 12px;
+}
+.yc.yc .yc-g tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--y-raised);
+  border-top: 1px solid var(--y-line);
+  border-bottom: 0;
+  font-weight: 600;
+  height: 30px;
+}
+.yc.yc .yc-g tfoot .sub {
+  font-weight: 500;
+  color: var(--y-ink3);
+}
+
+/* ── 6 · Thanh trạng thái ── */
+.yc.yc .yc-sb {
+  display: flex;
+  gap: 16px;
+  padding: 4px 14px;
+  border-top: 1px solid var(--y-line);
+  background: var(--y-raised);
+  font-size: 11.5px;
+  color: var(--y-ink3);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.yc.yc .yc-sb b {
+  color: var(--y-ink2);
+  font-weight: 600;
+}

@@ -4,8 +4,10 @@ import { authService } from '@/modules/core/auth/auth.service'
 import { isSupplyStaff } from '@/modules/dept/supply/suppliers.service'
 import { buildLsxSupplyDetail } from '@/modules/dept/supply/lsx-supply.service'
 import { loadLsxBangKe } from '@/modules/dept/supply/lsx-bang-ke.service'
+import { trangThaiChoSoat } from '@/modules/dept/supply/lenh-doi.service'
 import { todayVn } from '@/lib/date-vn'
 import { LenhScreen } from './LenhScreen'
+import type { LenhXem } from './lenh.shared'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,15 +44,26 @@ export default async function Page({
   searchParams: Promise<{ xem?: string; nhap?: string }>
 }) {
   const [{ id }, sp] = await Promise.all([params, searchParams])
-  const xem = sp.xem === 'vat-tu' ? 'vat-tu' : 'don'
+  const xem: LenhXem =
+    sp.xem === 'vat-tu' || sp.xem === 'can-doi' || sp.xem === 'thay-doi' ? sp.xem : 'don'
   const user = await authService.requirePageUser()
   const today = todayVn()
-  const [detail, supplyStaff, bangKe] = await Promise.all([
+  const [detail, supplyStaff, bangKe, choSoat] = await Promise.all([
     buildLsxSupplyDetail(user, id, today),
     isSupplyStaff(user),
-    // Bảng kê (29/09/2026) chỉ nạp khi xem theo vật tư; `?nhap=1` cộng định mức nháp.
-    xem === 'vat-tu'
-      ? loadLsxBangKe(user, id, today, sp.nhap === '1').catch(() => null)
+    // Bảng kê chỉ nạp khi cần. Theo vật tư: `?nhap=1` cộng định mức nháp. Cân đối
+    // vật tư tính cả định mức chưa kiểm, như Kế hoạch mua (0 SP được kiểm).
+    xem === 'vat-tu' || xem === 'can-doi'
+      ? loadLsxBangKe(user, id, today, xem === 'can-doi' || sp.nhap === '1').catch(
+          () => null,
+        )
+      : null,
+    // Tab Thay đổi: cùng nguồn với số "chờ soát" trên menu; hỏng thì thôi, màn vẫn mở.
+    xem === 'thay-doi'
+      ? trangThaiChoSoat().then(
+          (m) => m.get(id) ?? null,
+          () => null,
+        )
       : null,
   ])
   if (!detail) notFound()
@@ -70,6 +83,7 @@ export default async function Page({
       canEdit={user.role === 'admin' || supplyStaff}
       xem={xem}
       bangKe={bangKe}
+      choSoat={choSoat}
     />
   )
 }
