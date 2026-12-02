@@ -8,8 +8,11 @@ import type { BienDongGanDay, StockByBin } from '@/modules/dept/warehouse/stock.
 import { lenhGon, type CuaLenh } from './ton-lenh.shared'
 import type { TonRow } from './TonKhoScreen'
 import { CapNhatNhanh } from './cap-nhat-nhanh'
+import { SuaGia } from './sua-gia'
+import { nhanNguon } from '@/lib/kho-gia-tri-ton'
 
 const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 3 })
+const tien = (n: number) => Math.round(n).toLocaleString('vi-VN')
 
 type ChiTiet = { ke: StockByBin[]; bienDong: BienDongGanDay[] }
 
@@ -49,6 +52,7 @@ export function KhungMa({
   cuaLenh,
   laTruong,
   canEdit,
+  coTheSuaGia = false,
   moCapNhat,
   onMoCapNhat,
 }: {
@@ -57,6 +61,8 @@ export function KhungMa({
   /** Trưởng kho: cập nhật số thực tế đổi tồn ngay; người khác chờ duyệt. */
   laTruong: boolean
   canEdit: boolean
+  /** Trưởng kho / Kế toán trưởng — điền / sửa đơn giá (giá trị tồn B2). */
+  coTheSuaGia?: boolean
   /** Khối "Cập nhật số thực tế" đang mở — nút chính của màn cũng mở được. */
   moCapNhat: boolean
   onMoCapNhat: (mo: boolean) => void
@@ -133,6 +139,37 @@ export function KhungMa({
           {row.shelf_location ?? 'chưa kệ'}
         </dd>
       </dl>
+
+      {/* GIÁ (B1 02/12/2026) — chỉ đọc; điền / sửa giá là B2. */}
+      <dl className="tm-kv tm-khoi-gia" aria-label="Giá">
+        <dt>Đơn giá BQ</dt>
+        <dd className={`kh-num ${row.don_gia == null ? 'kh-stop' : 'kh-b'}`}>
+          {row.don_gia == null ? 'chưa có giá' : `${tien(row.don_gia)} đ / ${row.unit}`}
+        </dd>
+        <dt>Giá trị</dt>
+        <dd className="kh-num">
+          {row.gia_tri != null && row.qty_ok > 0 ? `${tien(row.gia_tri)} đ` : '—'}
+        </dd>
+        {row.nguon && (
+          <>
+            <dt>Nhập gần nhất</dt>
+            <dd>
+              {row.nguon.doc_id ? (
+                <Link href={`/warehouse/phieu/${row.nguon.doc_id}`} className="kh-ma">
+                  {row.nguon.doc_code}
+                </Link>
+              ) : (
+                <span className="kh-ma">{row.nguon.doc_code ?? '—'}</span>
+              )}{' '}
+              {row.nguon.ngay.slice(8, 10)}/{row.nguon.ngay.slice(5, 7)} ·{' '}
+              <span className="kh-num">{tien(row.nguon.gia)}</span>
+              <br />
+              <span className="kh-mut">{nhanNguon(row.nguon)}</span>
+            </dd>
+          </>
+        )}
+      </dl>
+      <SuaGia key={row.material_id} row={row} coTheSua={coTheSuaGia} onXong={setBao} />
 
       <div className="tm-nut">
         {lenhDau ? (

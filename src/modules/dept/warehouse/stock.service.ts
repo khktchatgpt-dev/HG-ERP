@@ -49,6 +49,7 @@ import { deNghiRepo } from './de-nghi.repo'
 import { capNhatTheoSoKho } from './de-nghi.so-kho'
 import { gopMa } from '@/lib/phieu-nhap-cho'
 import { canViewWarehouse } from './warehouse.service'
+import { tatCaCoTon } from './ton-co-ton'
 import { giaTriTon } from '@/lib/ton-kho-gia-tri'
 import { assertAction } from '@/modules/core/rbac/rbac.service'
 import { rbacRepo } from '@/modules/core/rbac/rbac.repo'
@@ -345,10 +346,19 @@ export const stockService = {
       page: number
       page_size: number
       cuaLenh?: Promise<ReadonlySet<string>>
+      /** Mọi mã có tồn khớp q/nhóm (`tatCaCoTon`) — chỗ gọi đã có thì đưa vào, khỏi đọc lại. */
+      coTon?: Promise<StockRow[]>
+      /**
+       * Chỉ các mã này (đã phân trang ở chỗ gọi, ≤ page_size id) — rổ "Chưa có
+       * giá" của Tồn kho lọc theo giá ở chỗ gọi rồi nhờ đây tính giữ chỗ.
+       */
+      ids?: Promise<string[]>
     },
   ): Promise<{
     rows: StockRowAvail[]
     total: number
+    /** Rổ `short` / `chung` (lọc trong bộ nhớ): id của CẢ rổ — để cộng giá trị theo rổ. */
+    tapIds?: string[]
     counts: {
       all: number
       has: number
@@ -403,15 +413,10 @@ export const stockService = {
       opts.cuaLenh
         ? Promise.all([
             opts.cuaLenh,
-            stockRepo.page({
-              q: opts.q,
-              group_name: opts.group_name,
-              bucket: 'has',
-              page: 1,
-              page_size: 1000,
-            }),
-          ]).then(([set, p]) =>
-            p.rows.filter((r) => !set.has(r.material_id)).map(withRes),
+            // Đủ mọi mã có tồn (quét theo trang) — bản cũ đọc một lượt 1000 dòng.
+            opts.coTon ?? tatCaCoTon({ q: opts.q, group_name: opts.group_name }),
+          ]).then(([set, rows]) =>
+            rows.filter((r) => !set.has(r.material_id)).map(withRes),
           )
         : Promise.resolve([] as StockRowAvail[]),
     ])
@@ -424,13 +429,17 @@ export const stockService = {
         rows: tap.slice(from, from + opts.page_size),
         total: tap.length,
         counts,
+        tapIds: tap.map((r) => r.material_id),
       }
     }
 
+    const ids = opts.ids ? await opts.ids : undefined
+    if (ids && ids.length === 0) return { rows: [], total: 0, counts }
     const { rows, total } = await stockRepo.page({
       q: opts.q,
       group_name: opts.group_name,
       bucket: opts.bucket,
+      ids,
       page: opts.page,
       page_size: opts.page_size,
     })

@@ -3,6 +3,8 @@ import { canAction } from '@/modules/core/rbac/rbac.service'
 import { laTruongKho } from '@/modules/dept/warehouse/stocktakes.service'
 import { hangLenhService } from '@/modules/dept/warehouse/hang-lenh.service'
 import { stockService } from '@/modules/dept/warehouse/stock.service'
+import { gan, giaTriTonService, locRo } from '@/modules/dept/warehouse/gia-tri-ton.service'
+import { tatCaCoTon } from '@/modules/dept/warehouse/ton-co-ton'
 import { materialTaxonomy } from '@/modules/dept/warehouse/taxonomy.service'
 import { todayVn } from '@/lib/date-vn'
 import {
@@ -16,8 +18,7 @@ import {
 } from '@/lib/kho-ton-lenh'
 import { TonKhoScreen } from './TonKhoScreen'
 import { TonLenhScreen } from './TonLenhScreen'
-import { RO_TON, type RoTon } from './ro-ton'
-import { phamViCuaToi } from '@/modules/dept/warehouse/phu-trach.service'
+import { docBoLocTon } from './bo-loc'
 import type { CuaLenh, LenhDong, MaChiTiet } from './ton-lenh.shared'
 
 export const metadata = { title: 'Kho · Tồn kho' }
@@ -98,46 +99,41 @@ export default async function TonKhoPage({
     return <TonLenhScreen lenh={lenh} chiTiet={chiTiet} ro={ro} mo={mo} today={today} />
   }
 
-  const q = sp.q?.trim() || undefined
-  /*
-    ĐANG TÌM THÌ TÌM CẢ DANH MỤC (30/11/2026, chủ dự án: "tra tìm là ra thì bị dính
-    phần lọc"): mặc định "Đang có tồn" + "Nhóm của tôi" làm mã tồn 0 hay mã nhóm
-    khác tìm không ra. Chỉ MẶC ĐỊNH nới ra — lọc người dùng tự chọn (có trên URL)
-    vẫn giữ.
-  */
-  const roMacDinh: RoTon = q ? 'all' : 'has'
-  const ro: RoTon = (RO_TON as readonly string[]).includes(sp.ro ?? '')
-    ? (sp.ro as RoTon)
-    : roMacDinh
-  /*
-    NHÓM CỦA TÔI (bước 2 phụ trách nhóm, 24/11/2026): `nhom=toi` = nhóm được gán cho
-    người xem; `nhom=tat-ca` = mọi nhóm; không có tham số → nhân viên đã được gán mở
-    sẵn "của tôi", người khác mở mọi nhóm (Q3). Còn lại = đúng một nhóm như cũ.
-  */
-  const pv = await phamViCuaToi(user)
-  const nhomUrl = sp.nhom?.trim() || ''
-  const nhomMacDinh = pv.macDinh && !q ? 'toi' : ''
-  const nhomHieuLuc = nhomUrl || nhomMacDinh
-  const nhom =
-    nhomHieuLuc === 'toi'
-      ? (pv.nhom ?? undefined)
-      : nhomHieuLuc && nhomHieuLuc !== 'tat-ca'
-        ? nhomHieuLuc
-        : undefined
+  const { q, ro, roMacDinh, pv, nhomMacDinh, nhomHieuLuc, nhom } = await docBoLocTon(user, sp)
   const trang = Math.max(1, Number(sp.trang) || 1)
 
   // Chia tồn cho lệnh chạy SONG SONG với trang tồn; rổ "Tồn chung" chờ nó.
   const tatCa = hangLenhService.tatCa(user)
-  const [res, taxonomy, t, laTruong, canEdit] = await Promise.all([
+  /*
+    GIÁ TRỊ TỒN (B1, bản vẽ SWXCvdRe… duyệt 02/12/2026): đủ tập mã có tồn khớp
+    tìm/nhóm + bảng giá bình quân của Báo cáo tháng, song song với phần còn lại.
+    Rổ "Chưa có giá" lọc trong bộ nhớ trên tập đó; listStockPage chỉ nạp đúng
+    các mã của trang (`ids`) để giữ chỗ / còn dùng vẫn tính như mọi rổ.
+  */
+  const coTon = tatCaCoTon({ q, group_name: nhom })
+  const giaP = Promise.all([giaTriTonService.bangGia(user), coTon]).then(([bg, rows]) => {
+    const coTonGia = rows.map((r) => gan(r, bg.gia.get(r.material_id)))
+    return { bg, coTonGia, chuaGia: locRo(coTonGia, 'chua_gia') }
+  })
+  const [res, taxonomy, t, laTruong, canEdit, gia, coTheSuaGia] = await Promise.all([
     stockService.listStockPage(user, {
       q,
       group_name: nhom,
-      bucket: ro,
-      page: trang,
+      bucket: ro === 'chua_gia' ? 'all' : ro,
+      page: ro === 'chua_gia' ? 1 : trang,
       page_size: PAGE_SIZE,
       cuaLenh: tatCa.then(
         (x) => new Set(x.rows.filter((r) => r.chia > EPS).map((r) => r.material_id)),
       ),
+      coTon,
+      ids:
+        ro === 'chua_gia'
+          ? giaP.then((g) =>
+              g.chuaGia
+                .slice((trang - 1) * PAGE_SIZE, trang * PAGE_SIZE)
+                .map((r) => r.material_id),
+            )
+          : undefined,
     }),
     materialTaxonomy(),
     tatCa,
@@ -146,7 +142,14 @@ export default async function TonKhoPage({
     user.role === 'admin'
       ? Promise.resolve(true)
       : canAction(user, 'warehouse.stock.write'),
+    giaP,
+    giaTriTonService.coTheSuaGia(user),
   ])
+  // Tổng theo ĐÚNG rổ + tìm + nhóm đang xem (cả rổ, không chỉ trang này).
+  const tong = giaTriTonService.tong(locRo(gia.coTonGia, ro, res.tapIds))
+  const total = ro === 'chua_gia' ? gia.chuaGia.length : res.total
+  const counts = { ...res.counts, chua_gia: gia.chuaGia.length }
+
   const theoMa = cuaLenhTheoMa(t.rows, new Map(t.lenh.map((l) => [l.id, l])))
   const cuaLenh: Record<string, CuaLenh> = {}
   for (const r of res.rows) {
@@ -156,26 +159,33 @@ export default async function TonKhoPage({
 
   return (
     <TonKhoScreen
-      rows={res.rows.map((r) => ({
-        material_id: r.material_id,
-        code: r.code,
-        name: r.name,
-        unit: r.unit,
-        qty_ok: r.qty_ok,
-        on_hand: r.on_hand,
-        qty_qc: r.qty_qc,
-        qty_blocked: r.qty_blocked,
-        reserved: r.reserved,
-        available: r.available,
-        shelf_location: r.shelf_location,
-        is_low: r.is_low,
-        min_stock: r.min_stock,
-      }))}
+      rows={res.rows.map((r) => {
+        const g = gan(r, gia.bg.gia.get(r.material_id))
+        return {
+          material_id: r.material_id,
+          code: r.code,
+          name: r.name,
+          unit: r.unit,
+          qty_ok: r.qty_ok,
+          on_hand: r.on_hand,
+          qty_qc: r.qty_qc,
+          qty_blocked: r.qty_blocked,
+          reserved: r.reserved,
+          available: r.available,
+          shelf_location: r.shelf_location,
+          is_low: r.is_low,
+          min_stock: r.min_stock,
+          don_gia: g.don_gia,
+          gia_tri: g.gia_tri,
+          nguon: g.nguon,
+        }
+      })}
+      tong={{ ...tong, homNay: gia.bg.homNay }}
       cuaLenh={cuaLenh}
-      counts={res.counts}
-      total={res.total}
+      counts={counts}
+      total={total}
       trang={trang}
-      soTrang={Math.max(1, Math.ceil(res.total / PAGE_SIZE))}
+      soTrang={Math.max(1, Math.ceil(total / PAGE_SIZE))}
       ro={ro}
       q={sp.q ?? ''}
       nhom={nhomHieuLuc === 'tat-ca' ? '' : nhomHieuLuc}
@@ -185,6 +195,7 @@ export default async function TonKhoPage({
       nhomOptions={taxonomy.groups.map((g) => g.name)}
       laTruong={laTruong}
       canEdit={canEdit}
+      coTheSuaGia={coTheSuaGia}
     />
   )
 }

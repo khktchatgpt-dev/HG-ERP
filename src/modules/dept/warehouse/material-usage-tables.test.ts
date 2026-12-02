@@ -22,6 +22,8 @@ const NOT_USAGE: Record<string, string> = {
   stock_cost_layers: 'không có trong DB',
   // Bản chốt kỳ (0297) chỉ có hàng cho mã ĐÃ có dòng sổ — warehouse_movements đã đếm.
   warehouse_period_costs: 'bản chốt kỳ — mã đã có dòng sổ',
+  // Nhật ký sửa giá (0309) chỉ có hàng cho dòng sổ nhập — warehouse_movements đã đếm.
+  warehouse_price_log: 'nhật ký sửa giá — mã đã có dòng sổ',
 }
 
 function fkTables(): Set<string> {

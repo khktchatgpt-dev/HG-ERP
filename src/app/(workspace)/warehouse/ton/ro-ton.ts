@@ -1,5 +1,5 @@
 /**
- * TÁM RỔ của màn Tồn kho (`chung` thêm ở Kho đợt 2 · B5) — để ở module KHÔNG `'use client'`.
+ * CHÍN RỔ (`chua_gia` thêm 02/12/2026 — giá trị tồn B1) của màn Tồn kho (`chung` thêm ở Kho đợt 2 · B5) — để ở module KHÔNG `'use client'`.
  *
  * BẪY (dính 16/09/2026, đã có y hệt ở `mua-hang/vat-tu`): để hằng này trong
  * `TonKhoScreen.tsx` thì Next biến MỌI export của file đó thành
@@ -10,6 +10,7 @@
 export const RO_TON = [
   'has',
   'chung',
+  'chua_gia',
   'low',
   'out',
   'qc',
@@ -22,6 +23,7 @@ export type RoTon = (typeof RO_TON)[number]
 export const RO_NHAN: Record<RoTon, string> = {
   has: 'Đang có tồn',
   chung: 'Tồn chung',
+  chua_gia: 'Chưa có giá',
   low: 'Dưới mức',
   out: 'Hết dùng được',
   qc: 'Chờ kiểm',

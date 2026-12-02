@@ -10663,6 +10663,64 @@ export type Database = {
           },
         ]
       }
+      warehouse_price_log: {
+        Row: {
+          changed_at: string
+          changed_by: string | null
+          id: string
+          material_id: string
+          movement_id: string
+          new_cost: number
+          note: string | null
+          old_cost: number | null
+          reason: string
+        }
+        Insert: {
+          changed_at?: string
+          changed_by?: string | null
+          id?: string
+          material_id: string
+          movement_id: string
+          new_cost: number
+          note?: string | null
+          old_cost?: number | null
+          reason: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string | null
+          id?: string
+          material_id?: string
+          movement_id?: string
+          new_cost?: number
+          note?: string | null
+          old_cost?: number | null
+          reason?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warehouse_price_log_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_price_log_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "warehouse_materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_price_log_movement_id_fkey"
+            columns: ["movement_id"]
+            isOneToOne: false
+            referencedRelation: "warehouse_movements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       warehouse_purchase_request_lines: {
         Row: {
           approved_qty: number | null
@@ -11534,6 +11592,17 @@ export type Database = {
       warehouse_reopen_period: {
         Args: { p_actor: string; p_reason: string; p_thang: string }
         Returns: undefined
+      }
+      warehouse_set_unit_cost: {
+        Args: {
+          p_movement: string
+          p_new: number
+          p_note: string
+          p_old: number
+          p_reason: string
+          p_user: string
+        }
+        Returns: boolean
       }
     }
     Enums: {

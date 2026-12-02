@@ -16,9 +16,14 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(''),
 }))
 const api = vi.fn()
+// Khối giá của khung mã (B2) gọi `…/gia` riêng — trả rỗng để các ca cũ giữ nguyên thứ tự gọi.
 vi.mock('@/lib/api', () => ({
-  api: (...a: unknown[]) => api(...a),
+  api: (...a: unknown[]) =>
+    String(a[0]).endsWith('/gia')
+      ? Promise.resolve({ dong: [], mac_dinh: null, nhat_ky: [], co_the_sua: false })
+      : api(...a),
   apiErrorText: (_e: unknown, f: string) => f,
+  ApiError: class extends Error {},
 }))
 afterEach(() => {
   cleanup()
@@ -38,18 +43,24 @@ const row = (p: Partial<TonRow> & Pick<TonRow, 'material_id' | 'code'>): TonRow 
   shelf_location: 'BB-H',
   is_low: false,
   min_stock: 0,
+  don_gia: 1000,
+  gia_tri: (p.qty_ok ?? 100) * 1000,
+  nguon: null,
   ...p,
 })
 const ROWS = [
   row({ material_id: 'a', code: 'BAO0205', qty_ok: 200, available: 200 }),
-  row({ material_id: 'b', code: 'BAO0326', qty_ok: 20, available: 20, is_low: true, min_stock: 30 }), // prettier-ignore
+  row({ material_id: 'b', code: 'BAO0326', qty_ok: 20, available: 20, is_low: true, min_stock: 30, don_gia: null, gia_tri: null }), // prettier-ignore
 ]
-const COUNTS: Record<RoTon, number> = { has: 169, chung: 10, low: 5, out: 13312, qc: 0, blocked: 0, short: 39, all: 13481 } // prettier-ignore
+const COUNTS: Record<RoTon, number> = { has: 169, chung: 10, low: 5, out: 13312, qc: 0, blocked: 0, short: 39, all: 13481, chua_gia: 34 } // prettier-ignore
+
+const TONG = { gia_tri: 13_868_412_000, co_gia: 1724, chua_gia: 34, homNay: '2026-12-02' }
 
 const dung = (laTruong = true) =>
   render(
     <TonKhoScreen
       rows={ROWS}
+      tong={TONG}
       cuaLenh={{ a: [{ lsx_id: 'l1', code: '02/26-27 - ROSCO', qty: 150 }] }}
       counts={COUNTS}
       total={169}
@@ -65,11 +76,11 @@ const dung = (laTruong = true) =>
   )
 
 describe('TonKhoScreen (B3 Tồn kho gọn)', () => {
-  it('tám rổ gom vào MỘT ô Lọc kèm số; đổi lọc đổi URL', () => {
+  it('chín rổ gom vào MỘT ô Lọc kèm số; đổi lọc đổi URL', () => {
     dung()
     expect(screen.queryByRole('group', { name: 'Rổ tồn kho' })).toBeNull()
     const loc = screen.getByRole('combobox', { name: 'Lọc tồn kho' }) as HTMLSelectElement
-    expect(loc.options).toHaveLength(8)
+    expect(loc.options).toHaveLength(9)
     expect(loc.options[0].text).toBe('Đang có tồn (169)')
     fireEvent.change(loc, { target: { value: 'low' } })
     expect(push).toHaveBeenCalledWith('/warehouse/ton?ro=low', { scroll: false })
@@ -83,7 +94,7 @@ describe('TonKhoScreen (B3 Tồn kho gọn)', () => {
       within(bang)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Mã', 'Tên vật tư', 'ĐVT', 'Kệ', 'Dùng được', 'Của lệnh'])
+    ).toEqual(['Mã', 'Tên vật tư', 'ĐVT', 'Kệ', 'Dùng được', 'Đơn giá', 'Giá trị', 'Của lệnh'])
     expect(within(bang).queryByRole('button')).toBeNull()
     const pane = screen.getByRole('toolbar', { name: 'Thao tác' })
     expect(within(pane).getByRole('button', { name: /Xuất mã này/ }).getAttribute('aria-disabled')).toBe('true') // prettier-ignore
@@ -193,6 +204,7 @@ describe('Tồn kho · nhóm của tôi', () => {
     render(
       <TonKhoScreen
         rows={ROWS}
+        tong={TONG}
         cuaLenh={{}}
         counts={COUNTS}
         total={169}
@@ -223,5 +235,30 @@ describe('Tồn kho · nhóm của tôi', () => {
     expect(push).toHaveBeenLastCalledWith('/warehouse/ton?nhom=tat-ca', { scroll: false })
     fireEvent.change(oNhom(), { target: { value: 'toi' } })
     expect(push).toHaveBeenLastCalledWith('/warehouse/ton', { scroll: false })
+  })
+})
+
+/** GIÁ TRỊ TỒN (B1, bản vẽ SWXCvdRe… 02/12/2026). */
+describe('Tồn kho · giá trị', () => {
+  it('dải tổng của cả rổ, mã chưa giá đứng riêng; bấm sang rổ Chưa có giá', () => {
+    dung()
+    expect(document.body.textContent).toContain('13.868.412.000')
+    expect(document.body.textContent).toContain('1.724 mã có giá')
+    fireEvent.click(screen.getByRole('button', { name: /34 mã chưa có giá/ }))
+    expect(push).toHaveBeenLastCalledWith('/warehouse/ton?ro=chua_gia', { scroll: false })
+  })
+
+  it('cột Đơn giá / Giá trị; mã chưa giá ghi chữ, không ghi 0', () => {
+    dung()
+    const dongA = screen.getByText('BAO0205').closest('tr') as HTMLElement
+    expect(within(dongA).getByText('200.000')).toBeTruthy()
+    const dongB = screen.getByText('BAO0326').closest('tr') as HTMLElement
+    expect(within(dongB).getByText('chưa giá')).toBeTruthy()
+  })
+
+  it('Excel giá trị tồn đi theo bộ lọc đang xem', () => {
+    dung()
+    const a = screen.getByRole('link', { name: 'Xuất Excel giá trị tồn' })
+    expect(a.getAttribute('href')).toBe('/api/dept/warehouse/stock/gia-tri')
   })
 })

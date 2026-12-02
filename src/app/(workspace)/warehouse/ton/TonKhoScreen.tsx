@@ -24,6 +24,7 @@ import {
 import { RO_NHAN, RO_TON, type RoTon } from './ro-ton'
 import { lenhGon, type CuaLenh } from './ton-lenh.shared'
 import { KhungMa } from './khung-ma'
+import type { NguonGia } from '@/lib/kho-gia-tri-ton'
 
 export type TonRow = {
   material_id: string
@@ -40,9 +41,19 @@ export type TonRow = {
   shelf_location: string | null
   is_low: boolean
   min_stock: number
+  /** Đơn giá bình quân (Báo cáo tháng, tháng đang chạy). Null = chưa có giá. */
+  don_gia: number | null
+  /** Dùng được × đơn giá; null = chưa có giá. */
+  gia_tri: number | null
+  /** Lần nhập có giá gần nhất. */
+  nguon: NguonGia | null
 }
 
+/** Tổng giá trị của CẢ rổ + tìm + nhóm đang xem (không chỉ trang này). */
+export type TongTon = { gia_tri: number; co_gia: number; chua_gia: number; homNay: string }
+
 const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 3 })
+const tien = (n: number) => Math.round(n).toLocaleString('vi-VN')
 
 /**
  * TỒN KHO · THEO MÃ — B3 "Kho cho người mới" (bản vẽ B1
@@ -59,6 +70,7 @@ const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 3 
  */
 export function TonKhoScreen({
   rows,
+  tong,
   cuaLenh,
   counts,
   total,
@@ -70,11 +82,13 @@ export function TonKhoScreen({
   nhomOptions,
   laTruong,
   canEdit,
+  coTheSuaGia = false,
   nhomMacDinh = '',
   roMacDinh = 'has',
   soNhomToi,
 }: {
   rows: TonRow[]
+  tong: TongTon
   /** Lệnh được chia tồn của từng mã trên trang (cột "Của lệnh"). */
   cuaLenh: Record<string, CuaLenh>
   counts: Record<RoTon, number>
@@ -94,6 +108,8 @@ export function TonKhoScreen({
   /** Trưởng kho — cập nhật số thực tế trong khung mã đổi tồn ngay. */
   laTruong: boolean
   canEdit: boolean
+  /** Trưởng kho / Kế toán trưởng — điền / sửa đơn giá (giá trị tồn B2). */
+  coTheSuaGia?: boolean
 }) {
   const router = useRouterBao()
   const pathname = usePathname()
@@ -184,6 +200,9 @@ export function TonKhoScreen({
                 },
                 // Nhiều mã một lượt vẫn ở màn riêng; một mã thì ngay khung bên phải.
                 { label: 'Cập nhật nhiều mã', href: '/warehouse/cap-nhat-ton' },
+                ...(coTheSuaGia
+                  ? [{ label: 'Điền giá nhiều mã', href: '/warehouse/ton/dien-gia' }]
+                  : []),
                 { label: 'Lập phiếu xuất', href: '/warehouse/xuat' },
                 { label: 'Sổ phiếu nhập', href: '/warehouse/phieu-nhap' },
                 { label: 'Sổ phiếu xuất', href: '/warehouse/phieu-xuat' },
@@ -275,7 +294,54 @@ export function TonKhoScreen({
             Bỏ lọc
           </button>
         )}
+        {/* Excel cho kế toán (Q5): ĐÚNG bộ lọc đang xem, cả rổ — không phân trang. */}
+        <a
+          className="tm-xl"
+          href={`/api/dept/warehouse/stock/gia-tri${params.toString() ? `?${params.toString()}` : ''}`}
+          download
+        >
+          Xuất Excel giá trị tồn
+        </a>
       </ThanhLoc>
+
+      <div className="tm-tong" role="status">
+        {ro === 'out' ? (
+          <span className="kh-mut">Mã hết dùng được không có giá trị tồn.</span>
+        ) : ro === 'chua_gia' ? (
+          <span>
+            <b className="kh-stop">{fmt(tong.chua_gia)}</b> mã có tồn mà chưa có đơn giá —
+            chưa tính vào giá trị tồn.
+            {coTheSuaGia && tong.chua_gia > 0 && (
+              <>
+                {" "}
+                <Link href="/warehouse/ton/dien-gia" className="kh-lnk">
+                  Điền giá nhiều mã ›
+                </Link>
+              </>
+            )}
+          </span>
+        ) : (
+          <>
+            <span>
+              Giá trị tồn <b className="kh-num">{tien(tong.gia_tri)}</b> đ
+            </span>
+            <span className="kh-mut">
+              {fmt(tong.co_gia)} mã có giá · bình quân tháng {tong.homNay.slice(5, 7)}{' '}
+              tính tới {tong.homNay.slice(8, 10)}/{tong.homNay.slice(5, 7)} · chưa VAT ·
+              không gồm chờ kiểm / khoá
+            </span>
+            {tong.chua_gia > 0 && (
+              <button
+                type="button"
+                className="clr kh-stop"
+                onClick={() => dat({ ro: 'chua_gia' })}
+              >
+                {fmt(tong.chua_gia)} mã chưa có giá, chưa tính vào tổng ›
+              </button>
+            )}
+          </>
+        )}
+      </div>
 
       <div ref={khung} style={{ height: 0, width: '100%' }} aria-hidden />
       <div
@@ -313,7 +379,9 @@ export function TonKhoScreen({
                 <col style={{ width: 58 }} />
                 {!hep && <col style={{ width: vua ? 72 : 84 }} />}
                 <col style={{ width: 100 }} />
-                {!hep && <col style={{ width: vua ? 140 : 190 }} />}
+                <col style={{ width: 88 }} />
+                <col style={{ width: 118 }} />
+                {!vua && <col style={{ width: 150 }} />}
               </colgroup>
               <thead>
                 <tr>
@@ -324,7 +392,13 @@ export function TonKhoScreen({
                   <th className="r" title="Hàng đạt — không gồm chờ kiểm, khoá">
                     Dùng được
                   </th>
-                  {!hep && <th>Của lệnh</th>}
+                  <th className="r" title="Bình quân gia quyền như Báo cáo tháng, chưa VAT">
+                    Đơn giá
+                  </th>
+                  <th className="r" title="Dùng được × Đơn giá">
+                    Giá trị
+                  </th>
+                  {!vua && <th>Của lệnh</th>}
                 </tr>
               </thead>
               <tbody>
@@ -354,7 +428,23 @@ export function TonKhoScreen({
                           <span className="kh-pill kh-stop">dưới {fmt(r.min_stock)}</span>
                         )}
                       </td>
-                      {!hep && (
+                      <td className="r kh-num">
+                        {r.don_gia != null ? (
+                          tien(r.don_gia)
+                        ) : r.qty_ok > 0 ? (
+                          <span className="kh-stop">chưa giá</span>
+                        ) : (
+                          <span className="kh-empty">—</span>
+                        )}
+                      </td>
+                      <td className="r kh-num">
+                        {r.gia_tri != null && r.qty_ok > 0 ? (
+                          tien(r.gia_tri)
+                        ) : (
+                          <span className="kh-empty">—</span>
+                        )}
+                      </td>
+                      {!vua && (
                         <td
                           title={cl ? cl.map((c) => `${c.code} ${fmt(c.qty)}`).join(' · ') : undefined} // prettier-ignore
                           style={{ fontSize: 12 }}
@@ -386,13 +476,14 @@ export function TonKhoScreen({
           cuaLenh={sel ? (cuaLenh[sel.material_id] ?? []) : []}
           laTruong={laTruong}
           canEdit={canEdit}
+          coTheSuaGia={coTheSuaGia}
           moCapNhat={moCapNhat}
           onMoCapNhat={setMoCapNhat}
         />
       </div>
 
       <ThanhTT
-        left="Số theo ĐVT từng mã, không cộng dồn · hàng chờ kiểm / khoá không tính vào Dùng được · bấm dòng xem chi tiết bên phải"
+        left="Số lượng theo ĐVT từng mã, không cộng dồn · Giá trị = Dùng được × Đơn giá bình quân · bấm dòng xem chi tiết bên phải"
         right={
           <>
             <PhanTrang

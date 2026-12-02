@@ -173,3 +173,88 @@
   font-family: var(--kh-mono);
   font-variant-numeric: tabular-nums;
 }
+
+/*
+ * GIÁ TRỊ TỒN (B1, bản vẽ SWXCvdRe… 02/12/2026): dải tổng một dòng dưới thanh
+ * lọc — tổng của CẢ rổ đang xem, nói rõ không gồm gì; link Excel đẩy sang phải.
+ */
+.kh.kh .tm-tong {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 5px 16px;
+  border-bottom: 1px solid var(--kh-line);
+  background: var(--kh-card);
+  font-size: 12.5px;
+}
+.kh.kh .tm-tong b.kh-num {
+  font-size: 14px;
+}
+.kh.kh .tm-tong .clr {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.kh.kh .kh-fb .tm-xl {
+  margin-left: auto;
+  color: var(--kh-act);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.kh.kh .tm-khoi-gia {
+  border-top: 1px solid var(--kh-hair);
+  padding-top: 8px;
+}
+
+/* ĐIỀN / SỬA GIÁ (giá trị tồn B2): khối trong khung mã + màn Điền giá nhiều mã. */
+.kh.kh .tm-gia {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kh.kh .tm-gia > .kh-btn {
+  align-self: flex-start;
+}
+.kh.kh .tm-gia-ghi {
+  margin: 0;
+  font-size: 12px;
+  color: var(--kh-ink2);
+  background: var(--kh-raised);
+  border: 1px solid var(--kh-hair);
+  padding: 6px 8px;
+}
+.kh.kh .tm-gia-ls {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+}
+.kh.kh .kh-o.need {
+  border-color: var(--kh-stop);
+  background: var(--kh-stop-wash);
+}
+.kh.kh .tm-o-gia {
+  width: 100%;
+  height: 26px;
+  text-align: right;
+}
+.kh.kh .tm-dan {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--kh-line);
+  background: var(--kh-raised);
+  font-size: 12.5px;
+}
+.kh.kh .tm-dan textarea {
+  font-family: var(--kh-mono);
+  font-size: 12.5px;
+  border: 1px solid var(--kh-line);
+  padding: 6px 8px;
+  max-width: 560px;
+}
