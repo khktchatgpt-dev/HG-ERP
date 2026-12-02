@@ -1,6 +1,9 @@
-import { todayVn } from '@/lib/date-vn'
+import { todayVn, TZ_VN } from '@/lib/date-vn'
 import { authService } from '@/modules/core/auth/auth.service'
-import { buildLsxSupplyRows } from '@/modules/dept/supply/lsx-supply.service'
+import {
+  buildLsxSupplyRows,
+  loadPoReportDetails,
+} from '@/modules/dept/supply/lsx-supply.service'
 import { isSupplyStaff } from '@/modules/dept/supply/suppliers.service'
 import { assessMeetingRisk } from '@/lib/supply-meeting'
 import { YeuCauScreen } from './YeuCauScreen'
@@ -12,19 +15,17 @@ export const metadata = { title: 'Mua hàng · Lệnh sản xuất' }
 export const dynamic = 'force-dynamic'
 
 /**
- * VẬT TƯ THEO LỆNH — Khuôn C, dựng bằng kit (Đợt 3, 15/09/2026).
+ * LỆNH SẢN XUẤT CỦA CUNG ỨNG — Khuôn C, dựng lại KHÔNG kit (03/12/2026, bản vẽ
+ * V3TnMB1etmsKTkA4g1Nn36 duyệt). Trước đó là bản kit dựng 15/09/2026.
  *
- * Thay trang tạm. Đây là chỗ nút "Vật tư theo lệnh" ở màn Đơn mua dẫn tới, và
- * tới 15/09 nó mở ra một trang "Chưa dựng theo sổ thiết kế mới" — chủ dự án
- * báo đúng: "phần vật tư theo lệnh sao tôi thấy trống không".
+ * Câu trang trả lời: "Lệnh nào còn thiếu đồ, cần đặt gì?" — trục chính là MỨC
+ * RỦI RO, không phải danh sách lệnh xếp theo mã. Mỗi dòng nói ba điều người mua
+ * cần để quyết: vướng gì, ai đang cầm bóng, làm gì tiếp; bấm ▸ thấy các đơn mua.
  *
- * Câu trang trả lời: "Lệnh nào còn thiếu đồ, cần đặt gì?" — nên trục chính là
- * MỨC RỦI RO, không phải danh sách lệnh xếp theo mã. Mỗi dòng nói ba điều mà
- * người mua cần để quyết: vướng gì, ai đang cầm bóng, làm gì tiếp.
- *
- * KHÔNG VIẾT SERVICE MỚI: `buildLsxSupplyRows` + `assessMeetingRisk` là đúng
- * hai thứ `/planning/lsx`, ba trang Họp và file Excel họp đang dùng — một
- * nguồn số cho tất cả, nên màn này không thể nói khác bảng họp.
+ * KHÔNG VIẾT SERVICE MỚI: `buildLsxSupplyRows` + `assessMeetingRisk` là đúng hai
+ * thứ `/planning/lsx`, ba trang Họp và file Excel họp đang dùng — một nguồn số
+ * cho tất cả, nên màn này không thể nói khác bảng họp. Số dòng về kho của từng
+ * đơn lấy từ `loadPoReportDetails` (4 truy vấn gộp, không N+1).
  */
 export default async function Page({
   searchParams,
@@ -42,10 +43,19 @@ export default async function Page({
   ])
   // Lệnh của tôi = lệnh có đơn của tôi (lib/supply-scope) — gồm lệnh gộp.
   const mine = myLsxIds(owned, user.id)
+  // Một đơn gộp nằm ở nhiều lệnh: nạp chi tiết MỘT lần cho mọi đơn.
+  const poIds = [...new Set(rows.flatMap((r) => r.pos.map((p) => p.id)))]
+  const detail = await loadPoReportDetails(poIds)
+  const capNhat = new Date().toLocaleTimeString('vi-VN', {
+    timeZone: TZ_VN,
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 
   return (
     <YeuCauScreen
       today={today}
+      capNhat={capNhat}
       rows={rows.map((r) => {
         const risk = assessMeetingRisk(r, today)
         return {
@@ -65,11 +75,27 @@ export default async function Page({
           owner: risk.owner,
           action: risk.action,
           mine: mine.has(r.id),
-          // Người đảm nhận = người phụ trách các đơn trên lệnh (0128) — màn
-          // /planning/lsx đã bày, màn mới làm rơi (đo 27/09/2026).
+          // Người đảm nhận = người phụ trách các đơn trên lệnh (0128).
           buyers: [
             ...new Set(r.pos.map((p) => p.assignee_name).filter((x): x is string => !!x)),
           ],
+          pos: r.pos.map((p) => {
+            const d = detail[p.id]
+            const total = d?.line_count ?? 0
+            return {
+              id: p.id,
+              code: p.code,
+              supplier: p.supplier_name,
+              status: p.status,
+              expected_at: p.expected_at,
+              late: p.late,
+              shared: p.shared,
+              assignee: p.assignee_name,
+              lines_total: total,
+              // Đơn đã huỷ không nợ hàng; đơn về đủ thì mọi dòng đã về.
+              lines_done: d ? Math.max(0, total - d.lines_missing) : 0,
+            }
+          }),
         }
       })}
       canEdit={user.role === 'admin' || supplyStaff}
