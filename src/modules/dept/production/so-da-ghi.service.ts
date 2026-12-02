@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { entriesRepo, type ReviewEntry } from './entries.repo'
+import { entryEditLogRepo } from './entry-edit-log.repo'
 import { entryDocsRepo } from './entry-docs.repo'
 import { dayLocksRepo } from './day-locks.repo'
 import { productionRepo } from './production.repo'
@@ -344,6 +345,28 @@ export const soDaGhiService = {
 
     for (const p of patches) await entriesRepo.update(p.id, p.fields)
     for (const id of input.deletes) await entriesRepo.delete(id)
+
+    // Nhật ký sửa sổ (0308): dòng đổi SỐ (đạt / lỗi) — số trước → sau + lý do.
+    // Sau khi ghi xong, nuốt lỗi trong repo: việc người dùng bấm đã thành.
+    await entryEditLogRepo.insert(
+      patches
+        .filter((p) => p.fields.qty != null || p.fields.defect_qty != null)
+        .map((p) => {
+          const r = byId.get(p.id)!
+          return {
+            entry_id: r.id,
+            production_order_id: r.production_order_id,
+            stage: r.stage,
+            entry_date: r.entry_date,
+            qty_before: r.qty,
+            qty_after: p.fields.qty ?? r.qty,
+            defect_before: r.defect_qty,
+            defect_after: p.fields.defect_qty ?? r.defect_qty,
+            reason: input.reason ?? null,
+            actor_id: user.id,
+          }
+        }),
+    )
 
     // Phiếu hết dòng → xoá đầu phiếu.
     let docsRemoved = 0

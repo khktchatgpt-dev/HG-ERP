@@ -2,6 +2,7 @@ import { productionRepo } from './production.repo'
 import { entriesRepo } from './entries.repo'
 import { entryDocsRepo } from './entry-docs.repo'
 import { dayLocksRepo } from './day-locks.repo'
+import { entryEditLogRepo } from './entry-edit-log.repo'
 import { lsxDossierService } from './lsx-dossier.service'
 import { departmentsRepo } from '@/modules/core/departments/departments.repo'
 import type { User } from '@/modules/core/users/users.repo'
@@ -30,6 +31,16 @@ export type SclDong = {
   khoa: boolean
   /** Người dùng này sửa được (người ghi, hoặc quản đốc / admin). */
   sua: boolean
+  /** Lần sửa số gần nhất (nhật ký 0308) — ngăn bày "đã sửa a → b · ai · lý do". */
+  sua_cuoi: {
+    qty_before: number
+    qty_after: number
+    defect_before: number
+    defect_after: number
+    reason: string | null
+    ai: string | null
+    luc: string
+  } | null
 }
 
 export type SoCongDoanLenhPayload = {
@@ -81,12 +92,16 @@ export const soCongDoanLenhService = {
       (e) => e.entry_date >= ngay[0] && e.entry_date <= ngay[ngay.length - 1],
     )
 
-    const [docs, locks] = await Promise.all([
+    const [docs, locks, edits] = await Promise.all([
       entryDocsRepo.listByIds([
         ...new Set(trong.map((e) => e.doc_id).filter((x): x is string => !!x)),
       ]),
       dayLocksRepo.listRange(ngay[0], ngay[ngay.length - 1]),
+      entryEditLogRepo.listByLsx(lsxId, ngay[0], ngay[ngay.length - 1]),
     ])
+    // Mới nhất trước → giữ lần đầu gặp của mỗi dòng sổ.
+    const suaCuoi = new Map<string, (typeof edits)[number]>()
+    for (const x of edits) if (!suaCuoi.has(x.entry_id)) suaCuoi.set(x.entry_id, x)
     const docNo = new Map(docs.map((x) => [x.id, x.doc_no]))
     const khoa = new Set(locks.map((l) => `${l.team_department_id}|${l.entry_date}`))
     const tenTo = new Map(depts.map((x) => [x.id, x.name]))
@@ -110,6 +125,20 @@ export const soCongDoanLenhService = {
         khoa:
           !!e.team_department_id && khoa.has(`${e.team_department_id}|${e.entry_date}`),
         sua: !closed && (canAll || e.created_by === user.id),
+        sua_cuoi: (() => {
+          const x = suaCuoi.get(e.id)
+          return x
+            ? {
+                qty_before: x.qty_before,
+                qty_after: x.qty_after,
+                defect_before: x.defect_before,
+                defect_after: x.defect_after,
+                reason: x.reason,
+                ai: x.actor_name,
+                luc: x.created_at,
+              }
+            : null
+        })(),
       })
     }
 

@@ -1,12 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import Link from 'next/link'
 import { useRouterBao } from '@/lib/tai-trang'
 import { api, apiErrorText } from '@/lib/api'
 import { parseSo } from '@/lib/so-da-ghi'
 import { khoaO } from '@/lib/so-lenh-ngay'
-import type { SoCongDoanLenhPayload } from '@/modules/dept/production/so-cong-doan-lenh.service'
+import type {
+  SclDong,
+  SoCongDoanLenhPayload,
+} from '@/modules/dept/production/so-cong-doan-lenh.service'
 import { fmt } from '../../da-ghi/so-da-ghi.shared'
 import type { OChon } from './luoi-lenh'
 
@@ -15,7 +18,10 @@ import type { OChon } from './luoi-lenh'
  * sổ của ô đó, sửa Đạt / Lỗi tại chỗ. KHÔNG có đường ghi mới — gọi đúng API "Lưu
  * thay đổi" của Sổ theo ngày (cùng quyền, cùng chốt sổ, cùng gác biên bản lỗi).
  * Bị chặn thì nói vì sao + cách gỡ ngay trong ngăn, nút Lưu nền xám.
+ * Sửa số BẮT lý do (≥ 5 ký tự) — ghi vào nhật ký sửa sổ (0308) cùng số trước →
+ * sau; dòng đã từng sửa bày lần sửa gần nhất ngay dưới dòng.
  */
+const LY_DO_MIN = 5
 export function NganSua({
   p,
   o,
@@ -34,6 +40,7 @@ export function NganSua({
       ds.map((x) => [x.id, { qty: String(x.qty), defect: String(x.defect) }]),
     ),
   )
+  const [lyDo, setLyDo] = useState('')
   const [busy, setBusy] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
   const [xong, setXong] = useState<string | null>(null)
@@ -62,7 +69,9 @@ export function NganSua({
           ? 'Sổ ngày của tổ đã chốt'
           : khongQuyen
             ? 'Chỉ người ghi dòng hoặc quản đốc sửa được'
-            : null
+            : lyDo.trim().length < LY_DO_MIN
+              ? `Ghi lý do sửa (ít nhất ${LY_DO_MIN} ký tự) — ví dụ "gõ nhầm 15 thành 51"`
+              : null
 
   const luu = async () => {
     if (why || busy) return
@@ -78,9 +87,11 @@ export function NganSua({
             ...(defect !== x.defect ? { defect_qty: defect } : {}),
           })),
           deletes: [],
+          reason: lyDo.trim(),
         },
       })
       setXong(`Đã lưu ${doi.length} dòng lúc ${new Date().toLocaleTimeString('vi-VN')}`)
+      setLyDo('')
       router.refresh()
     } catch (e) {
       setLoi(apiErrorText(e))
@@ -127,44 +138,60 @@ export function NganSua({
               <tbody>
                 {ds.map((x) => {
                   const sua = x.sua && !x.khoa && !p.closed
+                  const sc = x.sua_cuoi
                   return (
-                    <tr key={x.id} className="d">
-                      <td>
-                        {x.doc_no ? (
-                          <Link
-                            className="lnk num"
-                            href={`/thongke/da-ghi?phieu=${encodeURIComponent(x.doc_no)}`}
-                          >
-                            {x.doc_no}
-                          </Link>
-                        ) : (
-                          <span className="mut">lẻ</span>
-                        )}
-                      </td>
-                      <td style={{ whiteSpace: 'normal' }}>
-                        {x.team ?? '—'}
-                        {x.nguoi && <span className="mut"> · {x.nguoi}</span>}
-                      </td>
-                      {(['qty', 'defect'] as const).map((k) => (
-                        <td key={k} className="r">
-                          <input
-                            className="sx-in num"
-                            style={{ width: 64, textAlign: 'right' }}
-                            value={nhap[x.id]?.[k] ?? ''}
-                            disabled={!sua}
-                            inputMode="decimal"
-                            aria-label={`${k === 'qty' ? 'Đạt' : 'Lỗi'} phiếu ${x.doc_no ?? ''}`}
-                            onChange={(e) => {
-                              setXong(null)
-                              setNhap((s) => ({
-                                ...s,
-                                [x.id]: { ...s[x.id], [k]: e.target.value },
-                              }))
-                            }}
-                          />
+                    <Fragment key={x.id}>
+                      <tr className="d">
+                        <td>
+                          {x.doc_no ? (
+                            <Link
+                              className="lnk num"
+                              href={`/thongke/da-ghi?phieu=${encodeURIComponent(x.doc_no)}`}
+                            >
+                              {x.doc_no}
+                            </Link>
+                          ) : (
+                            <span className="mut">lẻ</span>
+                          )}
                         </td>
-                      ))}
-                    </tr>
+                        <td style={{ whiteSpace: 'normal' }}>
+                          {x.team ?? '—'}
+                          {x.nguoi && <span className="mut"> · {x.nguoi}</span>}
+                        </td>
+                        {(['qty', 'defect'] as const).map((k) => (
+                          <td key={k} className="r">
+                            <input
+                              className="sx-in num"
+                              style={{ width: 64, textAlign: 'right' }}
+                              value={nhap[x.id]?.[k] ?? ''}
+                              disabled={!sua}
+                              inputMode="decimal"
+                              aria-label={`${k === 'qty' ? 'Đạt' : 'Lỗi'} phiếu ${x.doc_no ?? ''}`}
+                              onChange={(e) => {
+                                setXong(null)
+                                setNhap((s) => ({
+                                  ...s,
+                                  [x.id]: { ...s[x.id], [k]: e.target.value },
+                                }))
+                              }}
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                      {sc && (
+                        <tr className="sc">
+                          <td colSpan={4}>
+                            Đã sửa {suaTxt(sc)} · {sc.ai ?? '—'} ·{' '}
+                            <span className="num">{lucTxt(sc.luc)}</span>
+                            {sc.reason ? (
+                              <> — {sc.reason}</>
+                            ) : (
+                              <span className="mut"> — không ghi lý do</span>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   )
                 })}
               </tbody>
@@ -188,6 +215,25 @@ export function NganSua({
               </div>
             )}
 
+            {!p.closed && ds.some((x) => x.sua && !x.khoa) && (
+              <label className="ly">
+                <span>
+                  Lý do sửa <span className="mut">(bắt buộc khi đổi số)</span>
+                </span>
+                <textarea
+                  className="sx-in"
+                  rows={2}
+                  maxLength={300}
+                  value={lyDo}
+                  placeholder="Ví dụ: tổ báo lại, gõ nhầm 15 thành 51"
+                  onChange={(e) => {
+                    setXong(null)
+                    setLyDo(e.target.value)
+                  }}
+                />
+              </label>
+            )}
+
             <div className="act">
               <button
                 type="button"
@@ -206,11 +252,32 @@ export function NganSua({
             {xong && <p className="ok">{xong}</p>}
             <p className="mut" style={{ fontSize: 11 }}>
               Sửa đi qua đúng “Lưu thay đổi” của Sổ theo ngày: cùng quyền, cùng chốt sổ;
-              phiếu đã có biên bản lỗi thì biên bản báo “sổ đã đổi”.
+              số cũ + lý do vào nhật ký sửa sổ; phiếu đã có biên bản lỗi thì biên bản báo
+              “sổ đã đổi”.
             </p>
           </>
         )}
       </div>
     </aside>
   )
+}
+
+function suaTxt(sc: NonNullable<SclDong['sua_cuoi']>): string {
+  const p: string[] = []
+  if (sc.qty_before !== sc.qty_after)
+    p.push(`đạt ${fmt(sc.qty_before)} → ${fmt(sc.qty_after)}`)
+  if (sc.defect_before !== sc.defect_after)
+    p.push(`lỗi ${fmt(sc.defect_before)} → ${fmt(sc.defect_after)}`)
+  return p.join(', ') || 'số'
+}
+
+/** dd/mm hh:mm theo giờ VN. */
+function lucTxt(iso: string): string {
+  return new Date(iso).toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }

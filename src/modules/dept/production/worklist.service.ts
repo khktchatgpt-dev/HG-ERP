@@ -830,15 +830,55 @@ export async function loadEntrySheet(
         const r = routeOf.get(c.id) ?? []
         const prev = r[r.indexOf(stage) - 1] ?? null
         const pg = pgt.get(totalKey(c.id, stage))
+        // Cụm THẬT ở công đoạn đầu của nó (02/12/2026): không có công đoạn trước
+        // trên lộ trình riêng, đầu vào là CHI TIẾT cùng cụm đã về đây (phiếu Phôi
+        // → Hàn chở chi tiết, không chở cụm). Quy ra cụm theo chi tiết chậm nhất
+        // — cùng `headReceived` với Hồ sơ lệnh. Trước đó khả dụng cụm ở Hàn là
+        // "—" dù tổ Hàn đã nhận đủ phôi.
+        const cumHead =
+          !prev && !pg?.has_inbound && c.kind === 'assembly' && c.cluster
+            ? (() => {
+                const sets = headReceived(
+                  lineComps
+                    .filter(
+                      (x) =>
+                        x.kind === 'part' &&
+                        khoaCum(x.cluster) === khoaCum(c.cluster) &&
+                        !isPurchasedGroup(x.group_code),
+                    )
+                    .map((x) => {
+                      const last = routeOf.get(x.id)?.at(-1)
+                      return {
+                        received: receivedOrFallback(
+                          pgt.get(totalKey(x.id, stage)),
+                          last ? (doneByCompStage.get(`${x.id}|${last}`) ?? 0) : null,
+                        ),
+                        total: calcComponent(
+                          {
+                            qty_per_unit: x.qty_per_unit,
+                            dm_kg: x.dm_kg,
+                            pcs_per_bar: x.pcs_per_bar,
+                          },
+                          line.qty,
+                        ).total_needed,
+                      }
+                    }),
+                  line.qty,
+                )
+                return sets == null ? null : sets * (Number(c.qty_per_unit) || 1)
+              })()
+            : null
         // Có phiếu giao TỚI đây → "đã nhận" là số thật của phiếu; chưa ai lập
         // phiếu → xấp xỉ bằng số xong ở công đoạn liền trước (xưởng tự chuyển).
         const wip = wipNumbers({
           done,
           shipped: pg?.shipped ?? 0,
-          received: receivedOrFallback(
-            pg,
-            prev ? (doneByCompStage.get(`${c.id}|${prev}`) ?? 0) : null,
-          ),
+          received:
+            cumHead ??
+            receivedOrFallback(
+              pg,
+              prev ? (doneByCompStage.get(`${c.id}|${prev}`) ?? 0) : null,
+            ),
           used: usedHere.get(c.id) ?? 0,
         })
         return {

@@ -4150,6 +4150,73 @@ export type Database = {
           },
         ]
       }
+      production_entry_edit_log: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          defect_after: number
+          defect_before: number
+          entry_date: string
+          entry_id: string | null
+          id: string
+          production_order_id: string | null
+          qty_after: number
+          qty_before: number
+          reason: string | null
+          stage: string
+        }
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          defect_after: number
+          defect_before: number
+          entry_date: string
+          entry_id?: string | null
+          id?: string
+          production_order_id?: string | null
+          qty_after: number
+          qty_before: number
+          reason?: string | null
+          stage: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          defect_after?: number
+          defect_before?: number
+          entry_date?: string
+          entry_id?: string | null
+          id?: string
+          production_order_id?: string | null
+          qty_after?: number
+          qty_before?: number
+          reason?: string | null
+          stage?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_entry_edit_log_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_entry_edit_log_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "production_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_entry_edit_log_production_order_id_fkey"
+            columns: ["production_order_id"]
+            isOneToOne: false
+            referencedRelation: "production_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       production_jobs: {
         Row: {
           created_at: string
@@ -5057,11 +5124,13 @@ export type Database = {
           entry_date: string
           from_stage: string
           from_team_id: string | null
+          giver_name: string | null
           id: string
           note: string | null
           production_order_id: string
           received_at: string | null
           received_by: string | null
+          receiver_name: string | null
           reverses_doc_id: string | null
           status: string
           to_stage: string
@@ -5075,11 +5144,13 @@ export type Database = {
           entry_date: string
           from_stage: string
           from_team_id?: string | null
+          giver_name?: string | null
           id?: string
           note?: string | null
           production_order_id: string
           received_at?: string | null
           received_by?: string | null
+          receiver_name?: string | null
           reverses_doc_id?: string | null
           status?: string
           to_stage: string
@@ -5093,11 +5164,13 @@ export type Database = {
           entry_date?: string
           from_stage?: string
           from_team_id?: string | null
+          giver_name?: string | null
           id?: string
           note?: string | null
           production_order_id?: string
           received_at?: string | null
           received_by?: string | null
+          receiver_name?: string | null
           reverses_doc_id?: string | null
           status?: string
           to_stage?: string

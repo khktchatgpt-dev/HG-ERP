@@ -1,22 +1,21 @@
-import { choNhan } from '@/lib/pgt-tabs'
 import type {
-  GiaoNhanPayload,
-  PgtDocView,
+  DanhSachPayload,
+  PgtListRow,
   TransferSourceRow,
 } from '@/modules/dept/production/transfer-docs.service'
+import type { DsTab } from '@/lib/pgt-list'
 
-export type Payload = GiaoNhanPayload
-export type Doc = PgtDocView
+export type Payload = DanhSachPayload
+export type Row = PgtListRow
 export type SourceRow = TransferSourceRow
 
-export const TABS = ['cho_nhan', 'da_giao', 'da_nhan', 'tat_ca', 'dao_huy'] as const
-export type TabKey = (typeof TABS)[number]
-export const TAB_LABEL: Record<TabKey, string> = {
-  cho_nhan: 'Chờ tôi nhận',
-  da_giao: 'Tôi đã giao',
+export const TAB_LABEL: Record<DsTab, string> = {
+  cho_nhan: 'Chờ tổ nhận',
+  da_giao: 'Đã giao, chờ tổ khác',
   da_nhan: 'Đã nhận',
-  tat_ca: 'Tất cả phiếu',
-  dao_huy: 'Đã đảo / huỷ',
+  co_chenh: 'Có chênh',
+  dao_huy: 'Đã huỷ / đảo',
+  tat_ca: 'Tất cả',
 }
 
 export const fmt = (n: number) => n.toLocaleString('vi-VN')
@@ -27,37 +26,9 @@ export const num = (s: string | undefined) => {
   return Number.isFinite(n) ? n : 0
 }
 
-/** Bản nháp nhận cho một dòng phiếu: số nhận gõ tay + lý do chênh. */
-export type NhanDraft = { received: string; reason: string }
-
-/**
- * Phiếu thuộc tab nào — tính theo TỔ ĐANG ĐỨNG (`teamId`), cùng một hàm cho số
- * trên tab và cho dòng bày ra (con số là một lời hứa).
- */
-export function docInTab(d: Doc, tab: TabKey, teamId: string | null): boolean {
-  switch (tab) {
-    case 'cho_nhan':
-      return choNhan(d, teamId)
-    case 'da_giao':
-      return d.status === 'da_giao' && !d.reverses_doc_id && d.from_team_id === teamId
-    case 'da_nhan':
-      return (
-        d.status === 'da_nhan' &&
-        !d.reverses_doc_id &&
-        (d.from_team_id === teamId || d.to_team_id === teamId)
-      )
-    case 'dao_huy':
-      return d.status === 'da_huy' || d.reverses_doc_id != null
-    case 'tat_ca':
-      return true
-  }
-}
-
-export const STATUS_LABEL: Record<Doc['status'], string> = {
-  da_giao: 'chờ nhận',
-  da_nhan: 'đã nhận',
-  da_huy: 'đã huỷ',
-}
+/** "1.644 cái · 12 cụm" — tổng theo đơn vị, không cộng dọc khác đơn vị. */
+export const theoDv = (xs: [string, number][] | null) =>
+  xs == null ? '' : xs.map(([u, q]) => `${fmt(q)} ${u}`).join(' · ')
 
 /**
  * Ghép lớp. KHÔNG dùng template string có khoảng trắng đầu (` r`): hook format

@@ -1,0 +1,26 @@
+import { redirect } from 'next/navigation'
+import { authService } from '@/modules/core/auth/auth.service'
+import { transferDocsService } from '@/modules/dept/production/transfer-docs.service'
+import { isProductionStaff } from '@/modules/dept/production/perms'
+import { LapPhieuScreen } from './LapPhieuScreen'
+
+export const metadata = { title: 'Giao nhận · Lập phiếu giao' }
+export const dynamic = 'force-dynamic'
+
+/**
+ * LẬP PHIẾU GIAO TỔ — trang riêng (B1, bản vẽ C3CFrTWYecbksn1AP3WNSV, duyệt
+ * 02/12/2026). Cùng quyền vào với danh sách Giao nhận. Chỉ tải danh mục (tổ,
+ * công đoạn, lệnh đang chạy); dòng của lệnh tải ở client theo lệnh + công đoạn.
+ */
+export default async function LapPhieuPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ lsx?: string }>
+}) {
+  const user = await authService.requirePageUser()
+  const sp = await searchParams
+  const canRecord = user.role === 'admin' || (await isProductionStaff(user))
+  if (!canRecord) redirect('/thongke/lenh')
+  const data = await transferDocsService.lapPhieuMeta(user, { lsxId: sp.lsx })
+  return <LapPhieuScreen data={data} />
+}

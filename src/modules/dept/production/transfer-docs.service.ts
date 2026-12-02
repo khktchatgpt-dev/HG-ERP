@@ -6,9 +6,11 @@ import { entriesRepo } from './entries.repo'
 import { jobsRepo } from './jobs.repo'
 import { lsxLinesRepo, type LsxLine } from './lsx-lines.repo'
 import { departmentsRepo } from '@/modules/core/departments/departments.repo'
+import { usersRepo } from '@/modules/core/users/users.repo'
 import { resolveTeamStage } from '@/lib/stage-for-dept'
 import { countingOf, type Counting } from '@/lib/stage-config'
 import { componentRoute } from '@/lib/stage-route'
+import { khoaCum } from '@/lib/khoa-cum'
 import { finishRouteOverride, lineUnit } from '@/lib/finish-stages'
 import {
   DEFAULT_ASSEMBLY_NAME,
@@ -19,10 +21,12 @@ import {
   resolveCountingPlan,
 } from '@/lib/default-assembly'
 import { calcComponent } from '@/lib/component-needs'
+import { quyCachChiTiet } from '@/lib/quy-cach-chi-tiet'
 import { materializeDefaultAssembly } from './default-assembly.materialize'
 import { countsAsOfficial, type EntryDocStatus } from '@/lib/entry-doc-flow'
 import { totalKey, transferTotals, wipNumbers } from '@/lib/wip-numbers'
 import { vnTodayIso } from '@/lib/local-date'
+import { tomTatPhieu, type PgtTomTat } from '@/lib/pgt-list'
 import { assertAction } from '@/modules/core/rbac/rbac.service'
 import { BadRequest, Forbidden, NotFound } from '@/server/http'
 import type { User } from '@/modules/core/users/users.repo'
@@ -83,9 +87,99 @@ export type GiaoNhanPayload = {
   teams: { id: string; name: string; stage_code: string | null }[]
   stages: { code: string; label: string }[]
   lsx: { id: string; code: string; customer_name: string; ship_date: string | null }[]
+  /** Lệnh mở từ `?lsx=` (còn đang chạy) — ô Lệnh + bộ lọc đứng sẵn ở đó. */
+  lsx_chon: string | null
   docs: PgtDocView[]
   today: string
   can_record: boolean
+}
+
+/** Một hàng của DANH SÁCH phiếu (B3, 02/12/2026) — tóm tắt, không mang dòng. */
+export type PgtListRow = PgtTomTat & {
+  id: string
+  doc_no: string
+  entry_date: string
+  lsx_id: string
+  lsx_code: string
+  customer_name: string
+  /** Lệnh đã xong / huỷ — danh sách vẫn giữ phiếu của nó. */
+  lsx_closed: boolean
+  from_stage: string
+  from_team_id: string | null
+  to_stage: string
+  to_team_id: string | null
+  status: TransferDoc['status']
+  reverses_doc_id: string | null
+  reverses_doc_no: string | null
+  reversed_by_no: string | null
+  created_by_name: string | null
+}
+
+export type DanhSachPayload = {
+  me: { team_id: string } | null
+  teams: { id: string; name: string; stage_code: string | null }[]
+  stages: { code: string; label: string }[]
+  /** Lệnh để lọc: đang chạy + đã xong (lệnh xong vẫn tra phiếu được). */
+  lsx: { id: string; code: string; customer_name: string; closed: boolean }[]
+  ky: { tu: string; den: string; lsx: string | null }
+  rows: PgtListRow[]
+  today: string
+}
+
+/** Trang LẬP PHIẾU (/thongke/giao-nhan/moi, B1 02/12/2026) — chỉ danh mục, không tải phiếu. */
+export type LapPhieuPayload = {
+  me: { team_id: string; stage: string | null } | null
+  /** `head` = tên tổ trưởng (mặc định ô người giao / nhận — Q4), null nếu chưa gán. */
+  teams: { id: string; name: string; stage_code: string | null; head: string | null }[]
+  stages: { code: string; label: string }[]
+  lsx: { id: string; code: string; customer_name: string; ship_date: string | null }[]
+  lsx_chon: string | null
+  today: string
+}
+
+/** Một dòng trên trang chi tiết / phiếu in. */
+export type PgtDetailLine = {
+  id: string
+  component_id: string
+  product_code: string
+  dot: string | null
+  cluster: string | null
+  name: string
+  spec: string | null
+  unit: string
+  qty: number
+  received_qty: number | null
+  diff_reason: string | null
+  note: string | null
+}
+
+/** Trang chi tiết phiếu (B2, bản vẽ C3CFrTWY… mục C) + phiếu in (mục D). */
+export type PgtDetail = {
+  id: string
+  doc_no: string
+  status: TransferDoc['status']
+  lsx: { id: string; code: string; customer_name: string; ship_date: string | null }
+  from: { team_id: string | null; team: string; stage: string; stage_label: string }
+  to: { team_id: string | null; team: string; stage: string; stage_label: string }
+  entry_date: string
+  note: string | null
+  cancel_reason: string | null
+  giver_name: string | null
+  receiver_name: string | null
+  created_by_name: string | null
+  created_at: string
+  received_by_name: string | null
+  received_at: string | null
+  /** Người bấm nhận KHÔNG thuộc tổ nhận (Thống kê nhận hộ). */
+  nhan_ho: boolean
+  reverses: { id: string; doc_no: string } | null
+  reversed_by: { id: string; doc_no: string }[]
+  lines: PgtDetailLine[]
+  can: { nhan: boolean; huy: boolean; dao: boolean }
+  /** Người xem sẽ là NHẬN HỘ nếu bấm nhận (không thuộc tổ nhận, không quản lý). */
+  se_nhan_ho: boolean
+  /** Tổ trưởng tổ nhận — mặc định ô người nhận khi phiếu chưa ghi. */
+  to_head: string | null
 }
 
 export type TransferSourceRow = {
@@ -95,6 +189,14 @@ export type TransferSourceRow = {
   product_code: string
   unit: string | null
   kind: 'part' | 'assembly'
+  /** Dòng SP (đợt xuất) của lệnh — một mã SP có thể nằm ở nhiều đợt (02 ROSCO: 6 đợt / mã). */
+  line_id: string
+  /** Nhãn đợt: `ship_label` của dòng, thiếu thì "xuất dd/mm", thiếu nữa thì null. */
+  dot: string | null
+  /** Số phải làm của dòng (định mức × SL dòng SP) — tham chiếu, cùng đơn vị với "xong". */
+  need: number
+  /** Quy cách (vật liệu · tiết diện · dài) — null khi bảng chi tiết không ghi. */
+  spec: string | null
   /** Σ đạt chính thức ở công đoạn giao. */
   done: number
   /** Σ phiếu giao đi từ công đoạn này (trừ đã đảo). */
@@ -105,6 +207,10 @@ export type TransferSourceRow = {
   /** Cụm mặc nhiên chưa vật chất hoá (id ảo) — lập phiếu sẽ sinh dòng thật. */
   virtual?: boolean
 }
+
+const dotOf = (l: LsxLine): string | null =>
+  l.ship_label?.trim() ||
+  (l.ship_date ? `xuất ${l.ship_date.slice(8, 10)}/${l.ship_date.slice(5, 7)}` : null)
 
 const isMgmt = (u: User) => u.role === 'admin' || u.role === 'manager'
 
@@ -164,11 +270,12 @@ async function loadSource(
   for (const line of lines) {
     const lineComps = components.filter((c) => c.production_order_line_id === line.id)
     const plan = resolveCountingPlan(lineComps, planned.get(line.id), counting)
+    const routeOf = (c: ComponentRow) =>
+      finishRouteOverride(c, counting.finish) ??
+      plan.own_route.get(c.id) ??
+      componentRoute(planned.get(line.id), c)
     for (const c of lineComps) {
-      const route =
-        finishRouteOverride(c, counting.finish) ??
-        plan.own_route.get(c.id) ??
-        componentRoute(planned.get(line.id), c)
+      const route = routeOf(c)
       const i = route.indexOf(stage)
       if (i < 0) continue
       const t = totals.get(totalKey(c.id, stage))
@@ -181,16 +288,34 @@ async function loadSource(
       // Chi tiết bị gộp: lộ trình riêng bị cắt trước mốc ghép, nên bước kế
       // tiếp của nó là chính mốc ghép (tổ Phôi giao cho tổ Hàn) — không phải
       // "không còn gì".
+      // Chi tiết trong CỤM THẬT (02/12/2026): hết lộ trình riêng thì đi vào cụm
+      // cùng tên — bước kế là công đoạn ĐẦU của cụm (thường là Hàn). Trước đó
+      // lệnh có cụm (02 ROSCO, 790 dòng) không gợi ý được tổ nhận nào.
       const absorbed = plan.own_route.has(c.id)
+      const cum =
+        c.kind === 'part' && c.cluster && i === route.length - 1
+          ? lineComps.find(
+              (x) => x.kind === 'assembly' && khoaCum(x.cluster) === khoaCum(c.cluster),
+            )
+          : undefined
       const next =
-        route[i + 1] ?? (absorbed && i === route.length - 1 ? counting.join : null)
+        route[i + 1] ??
+        (cum ? (routeOf(cum)[0] ?? counting.join) : null) ??
+        (absorbed && i === route.length - 1 ? counting.join : null)
       rows.push({
         component_id: c.id,
         name: c.name,
         cluster: c.cluster,
         product_code: line.product_code,
+        line_id: line.id,
+        dot: dotOf(line),
         unit: c.unit,
         kind: c.kind,
+        need: calcComponent(
+          { qty_per_unit: c.qty_per_unit, dm_kg: c.dm_kg, pcs_per_bar: c.pcs_per_bar },
+          line.qty,
+        ).total_needed,
+        spec: quyCachChiTiet(c),
         done: n.done,
         shipped: n.shipped,
         on_hand: n.on_hand,
@@ -218,8 +343,12 @@ async function loadSource(
         name: DEFAULT_ASSEMBLY_NAME,
         cluster: null,
         product_code: line.product_code,
+        line_id: line.id,
+        dot: dotOf(line),
         unit: lineUnit(line.unit),
         kind: 'assembly',
+        need: line.qty,
+        spec: null,
         done: n.done,
         shipped: n.shipped,
         on_hand: n.on_hand,
@@ -276,6 +405,7 @@ export const transferDocsService = {
         customer_name: l.customer_name,
         ship_date: l.ship_date,
       })),
+      lsx_chon: filter.lsxId && lsxById.has(filter.lsxId) ? filter.lsxId : null,
       docs: docs.map((d) => {
         const own = lsxById.get(d.production_order_id)
         return {
@@ -318,6 +448,137 @@ export const transferDocsService = {
       }),
       today: vnTodayIso(),
       can_record: true,
+    }
+  },
+
+  /**
+   * DANH SÁCH phiếu (B3, bản vẽ C3CFrTWY… mục A): phiếu trong kỳ tu–den CỘNG
+   * mọi phiếu còn chờ nhận, gồm cả lệnh đã xong. Mỗi phiếu một hàng tóm tắt
+   * (tomTatPhieu); dòng chi tiết xem ở trang phiếu.
+   */
+  async danhSach(
+    user: User,
+    f: { tu: string; den: string; lsxId?: string | null },
+  ): Promise<DanhSachPayload> {
+    const [docs, lsxAll, depts, stagesCat] = await Promise.all([
+      transferDocsRepo.listForRange(f),
+      productionRepo.listByStatus(['approved', 'in_progress', 'completed']),
+      departmentsRepo.list(),
+      productionRepo.listStages(),
+    ])
+    const lsxById = new Map(lsxAll.map((l) => [l.id, l]))
+    const ngoai = [...new Set(docs.map((d) => d.production_order_id))].filter(
+      (id) => !lsxById.has(id),
+    )
+    const [lines, codes, names] = await Promise.all([
+      transferDocsRepo.listLinesBriefBulk(docs.map((d) => d.id)),
+      ngoai.length
+        ? productionRepo.listCodesByIds(ngoai)
+        : Promise.resolve(new Map<string, string>()),
+      usersRepo.displayNamesByIds([
+        ...new Set(docs.map((d) => d.created_by).filter((x): x is string => !!x)),
+      ]),
+    ])
+    const linesByDoc = new Map<string, typeof lines>()
+    for (const l of lines) {
+      const arr = linesByDoc.get(l.doc_id) ?? []
+      arr.push(l)
+      linesByDoc.set(l.doc_id, arr)
+    }
+    const docNo = new Map(docs.map((d) => [d.id, d.doc_no]))
+    const daoBoi = new Map(
+      docs.filter((d) => d.reverses_doc_id).map((d) => [d.reverses_doc_id!, d.doc_no]),
+    )
+    const teams = depts
+      .filter((d) => d.workspace_id === 'production')
+      .map((d) => ({
+        id: d.id,
+        name: d.name,
+        stage_code: resolveTeamStage(d, stagesCat),
+      }))
+    const mine = user.department_id && teams.some((t) => t.id === user.department_id)
+    return {
+      me: mine ? { team_id: user.department_id! } : null,
+      teams,
+      stages: stagesCat.map((s) => ({ code: s.code, label: s.label })),
+      lsx: lsxAll.map((l) => ({
+        id: l.id,
+        code: l.code,
+        customer_name: l.customer_name,
+        closed: l.status === 'completed',
+      })),
+      ky: { tu: f.tu, den: f.den, lsx: f.lsxId ?? null },
+      rows: docs.map((d) => {
+        const own = lsxById.get(d.production_order_id)
+        return {
+          ...tomTatPhieu(linesByDoc.get(d.id) ?? [], d.status === 'da_nhan'),
+          id: d.id,
+          doc_no: d.doc_no,
+          entry_date: d.entry_date,
+          lsx_id: d.production_order_id,
+          lsx_code: own?.code ?? codes.get(d.production_order_id) ?? '',
+          customer_name: own?.customer_name ?? '',
+          lsx_closed: !own || own.status === 'completed',
+          from_stage: d.from_stage,
+          from_team_id: d.from_team_id,
+          to_stage: d.to_stage,
+          to_team_id: d.to_team_id,
+          status: d.status,
+          reverses_doc_id: d.reverses_doc_id,
+          reverses_doc_no: d.reverses_doc_id
+            ? (docNo.get(d.reverses_doc_id) ?? null)
+            : null,
+          reversed_by_no: daoBoi.get(d.id) ?? null,
+          created_by_name: d.created_by ? (names.get(d.created_by) ?? null) : null,
+        }
+      }),
+      today: vnTodayIso(),
+    }
+  },
+
+  /**
+   * Danh mục cho trang lập phiếu: tổ xưởng (kèm công đoạn + tổ trưởng), công
+   * đoạn, lệnh đang chạy. Tổ trưởng là tài khoản "Thống kê …" thì không lấy làm
+   * mặc định — đó là người ghi sổ, không phải người đứng ra giao hàng.
+   */
+  async lapPhieuMeta(
+    user: User,
+    filter: { lsxId?: string } = {},
+  ): Promise<LapPhieuPayload> {
+    const [active, depts, stagesCat] = await Promise.all([
+      productionRepo.listActive(),
+      departmentsRepo.list(),
+      productionRepo.listStages(),
+    ])
+    const prod = depts.filter((d) => d.workspace_id === 'production')
+    const heads = await usersRepo.displayNamesByIds(
+      prod.map((d) => d.head_user_id).filter((x): x is string => !!x),
+    )
+    const teams = prod.map((d) => {
+      const h = d.head_user_id ? (heads.get(d.head_user_id) ?? null) : null
+      return {
+        id: d.id,
+        name: d.name,
+        stage_code: resolveTeamStage(d, stagesCat),
+        head: h && !/^thống kê/i.test(h.trim()) ? h : null,
+      }
+    })
+    const mine = user.department_id
+      ? teams.find((t) => t.id === user.department_id)
+      : null
+    return {
+      me: mine ? { team_id: mine.id, stage: mine.stage_code } : null,
+      teams,
+      stages: stagesCat.map((s) => ({ code: s.code, label: s.label })),
+      lsx: active.map((l) => ({
+        id: l.id,
+        code: l.code,
+        customer_name: l.customer_name,
+        ship_date: l.ship_date,
+      })),
+      lsx_chon:
+        filter.lsxId && active.some((l) => l.id === filter.lsxId) ? filter.lsxId : null,
+      today: vnTodayIso(),
     }
   },
 
@@ -382,6 +643,17 @@ export const transferDocsService = {
         )
       }
     }
+    // Ngoài lộ trình (Q3 02/12/2026): cho giao, chỉ cảnh báo — trả hàng về tổ
+    // trước, đưa thẳng sang tổ sau khi bỏ một công đoạn là việc có thật ở xưởng.
+    const lacTuyen = input.lines.filter((l) => {
+      const nx = onHand.get(l.component_id)?.next_stage
+      return nx != null && nx !== input.to_stage
+    })
+    if (lacTuyen.length > 0) {
+      warnings.push(
+        `${lacTuyen.length} dòng không đi tiếp sang ${stageLabel(input.to_stage)} ngay sau ${stageLabel(input.from_stage)} (ngoài lộ trình)`,
+      )
+    }
     // Cụm mặc nhiên → dòng thật (cùng hàm với Ghi sản lượng), rồi trỏ phiếu
     // vào id thật. Hai dòng cùng dòng SP trong một phiếu thì schema đã chặn.
     const idRemap = new Map<string, string>()
@@ -412,6 +684,11 @@ export const transferDocsService = {
       note: input.note?.trim() || null,
       reverses_doc_id: null,
       created_by: user.id,
+      // Chỉ gửi khi có chữ: phiếu không ghi tên vẫn lập được khi 0310 chưa áp.
+      ...(input.giver_name?.trim() ? { giver_name: input.giver_name.trim() } : {}),
+      ...(input.receiver_name?.trim()
+        ? { receiver_name: input.receiver_name.trim() }
+        : {}),
     })
     // Dòng = 'issue' VÀO tổ nhận cho công đoạn nhận (đúng nghĩa 0090).
     await transferDocsRepo.insertLines(
@@ -424,7 +701,7 @@ export const transferDocsService = {
         entry_date: input.entry_date,
         qty: l.qty,
         reason: null,
-        note: null,
+        note: l.note?.trim() || null,
         created_by: user.id,
         doc_id: doc.id,
         received_qty: null,
@@ -432,6 +709,127 @@ export const transferDocsService = {
       })),
     )
     return { doc_no: doc.doc_no, id: doc.id, warnings }
+  },
+
+  /**
+   * Chi tiết MỘT phiếu theo số (hoặc id) — trang `/thongke/giao-nhan/[so]` và
+   * phiếu in đọc cùng hàm này, nên giấy và màn ra cùng một số. Quyền nút (`can`)
+   * cùng luật với `act`.
+   */
+  async detail(user: User, soOrId: string): Promise<PgtDetail | null> {
+    const doc = /^[0-9a-f-]{36}$/i.test(soOrId)
+      ? await transferDocsRepo.findById(soOrId)
+      : await transferDocsRepo.findByDocNo(soOrId)
+    if (!doc) return null
+    const [lsx, lines, components, lsxLines, siblings, depts, stagesCat] =
+      await Promise.all([
+        productionRepo.findById(doc.production_order_id),
+        transferDocsRepo.listLines(doc.id),
+        componentsRepo.listByLsx(doc.production_order_id),
+        lsxLinesRepo.listLines(doc.production_order_id),
+        transferDocsRepo.listByLsxBulk([doc.production_order_id]),
+        departmentsRepo.list(),
+        productionRepo.listStages(),
+      ])
+    const names = await usersRepo.displayNamesByIds(
+      [
+        doc.created_by,
+        doc.received_by,
+        ...depts.filter((d) => d.id === doc.to_team_id).map((d) => d.head_user_id),
+      ].filter((x): x is string => !!x),
+    )
+    const comp = new Map(components.map((c) => [c.id, c]))
+    const lineById = new Map(lsxLines.map((l) => [l.id, l]))
+    const dept = (id: string | null) => depts.find((d) => d.id === id) ?? null
+    const stageLabel = (c: string) => stagesCat.find((s) => s.code === c)?.label ?? c
+    const inTeam = (teamId: string | null) =>
+      isMgmt(user) || (teamId != null && user.department_id === teamId)
+    const byId = new Map(siblings.map((d) => [d.id, d]))
+    const toHeadId = dept(doc.to_team_id)?.head_user_id
+    const toHead = toHeadId ? (names.get(toHeadId) ?? null) : null
+    return {
+      id: doc.id,
+      doc_no: doc.doc_no,
+      status: doc.status,
+      lsx: {
+        id: doc.production_order_id,
+        code: lsx?.code ?? '',
+        customer_name: lsx?.customer_name ?? '',
+        ship_date: lsx?.ship_date ?? null,
+      },
+      from: {
+        team_id: doc.from_team_id,
+        team: dept(doc.from_team_id)?.name ?? '—',
+        stage: doc.from_stage,
+        stage_label: stageLabel(doc.from_stage),
+      },
+      to: {
+        team_id: doc.to_team_id,
+        team: dept(doc.to_team_id)?.name ?? '—',
+        stage: doc.to_stage,
+        stage_label: stageLabel(doc.to_stage),
+      },
+      entry_date: doc.entry_date,
+      note: doc.note,
+      cancel_reason: doc.cancel_reason,
+      giver_name: doc.giver_name,
+      receiver_name: doc.receiver_name,
+      created_by_name: doc.created_by ? (names.get(doc.created_by) ?? null) : null,
+      created_at: doc.created_at,
+      received_by_name: doc.received_by ? (names.get(doc.received_by) ?? null) : null,
+      received_at: doc.received_at,
+      nhan_ho: await (async () => {
+        if (!doc.received_by || doc.reverses_doc_id) return false
+        if (doc.received_by === user.id) return !inTeam(doc.to_team_id)
+        const u = await usersRepo.findById(doc.received_by)
+        return (
+          !!u &&
+          u.role !== 'admin' &&
+          u.role !== 'manager' &&
+          u.department_id !== doc.to_team_id
+        )
+      })(),
+      reverses: doc.reverses_doc_id
+        ? {
+            id: doc.reverses_doc_id,
+            doc_no: byId.get(doc.reverses_doc_id)?.doc_no ?? '',
+          }
+        : null,
+      reversed_by: siblings
+        .filter((d) => d.reverses_doc_id === doc.id)
+        .map((d) => ({ id: d.id, doc_no: d.doc_no })),
+      lines: lines.map((t) => {
+        const c = comp.get(t.component_id)
+        const l = c ? lineById.get(c.production_order_line_id) : undefined
+        return {
+          id: t.id,
+          component_id: t.component_id,
+          product_code: l?.product_code ?? '',
+          dot: l ? dotOf(l) : null,
+          cluster: c?.cluster ?? null,
+          name: c?.name ?? '(dòng đã xoá)',
+          spec: c ? quyCachChiTiet(c) : null,
+          unit:
+            c?.unit ?? (c?.kind === 'assembly' ? (l ? lineUnit(l.unit) : 'cụm') : 'cái'),
+          qty: t.qty,
+          received_qty: t.received_qty,
+          diff_reason: t.diff_reason,
+          note: t.note,
+        }
+      }),
+      can: {
+        nhan: doc.status === 'da_giao',
+        huy:
+          doc.status === 'da_giao' &&
+          (inTeam(doc.from_team_id) || doc.created_by === user.id),
+        dao:
+          doc.status === 'da_nhan' &&
+          !doc.reverses_doc_id &&
+          (inTeam(doc.to_team_id) || inTeam(doc.from_team_id)),
+      },
+      se_nhan_ho: !inTeam(doc.to_team_id),
+      to_head: toHead && !/^thống kê/i.test(toHead.trim()) ? toHead : null,
+    }
   },
 
   /** Nhận · huỷ · đảo — một cửa, kiểm trạng thái + quyền theo tổ. */
@@ -449,9 +847,15 @@ export const transferDocsService = {
 
     if (input.action === 'nhan') {
       if (doc.status !== 'da_giao') throw BadRequest('Phiếu không ở trạng thái chờ nhận')
-      if (!inTeam(doc.to_team_id))
-        throw Forbidden('Chỉ tổ nhận (hoặc Ban quản lý) xác nhận được')
+      // NHẬN HỘ (Q2 02/12/2026): người có quyền ghi giao nhận (Thống kê) xác
+      // nhận thay tổ nhận — tổ trưởng không có tài khoản. Bắt ghi tên người nhận
+      // thật để giấy và máy cùng nói ai cầm hàng.
+      const nguoiNhan = input.receiver_name?.trim() || doc.receiver_name?.trim() || null
+      if (!inTeam(doc.to_team_id) && !nguoiNhan) {
+        throw BadRequest('Nhận hộ tổ nhận — ghi tên người nhận hàng thật')
+      }
       const byId = new Map((input.lines ?? []).map((l) => [l.transfer_id, l]))
+      const ghi: { id: string; received_qty: number; diff_reason: string | null }[] = []
       for (const t of lines) {
         const got = byId.get(t.id)
         const received = got ? got.received_qty : t.qty
@@ -460,12 +864,20 @@ export const transferDocsService = {
         if (diff !== 0 && !reason) {
           throw BadRequest(`Nhận ${received} khác giao ${t.qty} — phải ghi lý do chênh`)
         }
-        await transferDocsRepo.setReceived(t.id, received, diff !== 0 ? reason : null)
+        ghi.push({
+          id: t.id,
+          received_qty: received,
+          diff_reason: diff !== 0 ? reason : null,
+        })
       }
+      await transferDocsRepo.setReceivedMany(ghi)
       await transferDocsRepo.patch(doc.id, {
         status: 'da_nhan',
         received_by: user.id,
         received_at: new Date().toISOString(),
+        ...(input.receiver_name?.trim()
+          ? { receiver_name: input.receiver_name.trim() }
+          : {}),
       })
       return { doc_no: doc.doc_no }
     }

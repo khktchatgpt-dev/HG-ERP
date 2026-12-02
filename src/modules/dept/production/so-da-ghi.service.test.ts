@@ -8,6 +8,7 @@ vi.mock('./entries.repo', () => ({
     delete: vi.fn(),
   },
 }))
+vi.mock('./entry-edit-log.repo', () => ({ entryEditLogRepo: { insert: vi.fn() } }))
 vi.mock('./entry-docs.repo', () => ({ entryDocsRepo: { delete: vi.fn() } }))
 vi.mock('./day-locks.repo', () => ({ dayLocksRepo: { find: vi.fn(async () => null) } }))
 vi.mock('./production.repo', () => ({
@@ -25,6 +26,7 @@ vi.mock('@/modules/core/departments/departments.repo', () => ({
 import { soDaGhiService } from './so-da-ghi.service'
 import { entriesRepo } from './entries.repo'
 import { entryDocsRepo } from './entry-docs.repo'
+import { entryEditLogRepo } from './entry-edit-log.repo'
 import { ncrRepo } from './ncr.repo'
 import type { User } from '@/modules/core/users/users.repo'
 
@@ -36,6 +38,7 @@ const dong = (id: string) => ({
   team_department_id: 't1',
   entry_date: '2026-11-28',
   production_order_id: 'lsx1',
+  stage: 'han',
   qty: 10,
   defect_qty: 0,
   kg: null,
@@ -46,6 +49,7 @@ beforeEach(() => {
   vi.mocked(entriesRepo.listByIdsWithDm).mockReset()
   vi.mocked(entriesRepo.delete).mockReset()
   vi.mocked(entryDocsRepo.delete).mockReset()
+  vi.mocked(entryEditLogRepo.insert).mockReset()
   vi.mocked(ncrRepo.findActiveByDoc).mockResolvedValue(null)
 })
 
@@ -86,5 +90,36 @@ describe('Sổ theo ngày — Lưu thay đổi gặp biên bản lỗi (0307)', 
     const r = await soDaGhiService.save(user, { edits: [], deletes: ['a'] })
     expect(r).toMatchObject({ deleted: 1, docs_removed: 1 })
     expect(entryDocsRepo.delete).toHaveBeenCalledWith('d1')
+  })
+})
+
+describe('Lưu thay đổi — nhật ký sửa sổ (0308)', () => {
+  it('dòng đổi số ghi trước → sau + lý do + người sửa; dòng chỉ đổi người làm thì không ghi', async () => {
+    vi.mocked(entriesRepo.listByIdsWithDm).mockResolvedValue([
+      dong('a'),
+      dong('b'),
+    ] as never)
+    await soDaGhiService.save(user, {
+      edits: [
+        { id: 'a', qty: 7, defect_qty: 3, text: 'Mối hàn hở' },
+        { id: 'b', worker_name: 'Lan' },
+      ],
+      deletes: [],
+      reason: 'Thống kê gõ nhầm',
+    })
+    expect(entryEditLogRepo.insert).toHaveBeenCalledWith([
+      {
+        entry_id: 'a',
+        production_order_id: 'lsx1',
+        stage: 'han',
+        entry_date: '2026-11-28',
+        qty_before: 10,
+        qty_after: 7,
+        defect_before: 0,
+        defect_after: 3,
+        reason: 'Thống kê gõ nhầm',
+        actor_id: 'u1',
+      },
+    ])
   })
 })

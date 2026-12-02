@@ -2,25 +2,43 @@ import { redirect } from 'next/navigation'
 import { authService } from '@/modules/core/auth/auth.service'
 import { transferDocsService } from '@/modules/dept/production/transfer-docs.service'
 import { isProductionStaff } from '@/modules/dept/production/perms'
+import { vnTodayIso } from '@/lib/local-date'
 import { GiaoNhanScreen } from './GiaoNhanScreen'
 
 export const metadata = { title: 'Sản xuất · Giao nhận' }
 export const dynamic = 'force-dynamic'
 
+const ISO = /^\d{4}-\d{2}-\d{2}$/
+const UUID = /^[0-9a-f-]{36}$/i
+
+/** Lùi `n` ngày từ một ngày ISO (giờ VN đã quy về ngày, không lệch múi). */
+function lui(iso: string, n: number) {
+  const d = new Date(`${iso}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - n)
+  return d.toISOString().slice(0, 10)
+}
+
 /**
- * GIAO NHẬN BÁN THÀNH PHẨM (0289, B4 — docs/san-xuat-cau-hinh-thiet-ke.md, bản
- * vẽ S5). Thống kê tổ: tổ tôi giao gì, nhận gì, còn chờ nhận gì. Cùng quyền
- * vào với Ghi sản lượng (thành viên xưởng / admin).
+ * DANH SÁCH PHIẾU GIAO TỔ (B3, bản vẽ C3CFrTWYecbksn1AP3WNSV mục A, 02/12/2026).
+ * Kỳ (`?tu=&den=`, mặc định 30 ngày) và lệnh (`?lsx=`) lọc ở máy chủ; phiếu còn
+ * chờ nhận luôn có mặt dù cũ hơn kỳ. Tổ / chiều / tab / tìm lọc ở client.
  */
 export default async function GiaoNhanPage({
   searchParams,
 }: {
-  searchParams: Promise<{ lsx?: string }>
+  searchParams: Promise<{ lsx?: string; gui?: string; tu?: string; den?: string }>
 }) {
   const user = await authService.requirePageUser()
   const sp = await searchParams
   const canRecord = user.role === 'admin' || (await isProductionStaff(user))
   if (!canRecord) redirect('/thongke/lenh')
-  const data = await transferDocsService.inbox(user, { lsxId: sp.lsx })
-  return <GiaoNhanScreen data={data} />
+  const today = vnTodayIso()
+  const den = sp.den && ISO.test(sp.den) ? sp.den : today
+  let tu = sp.tu && ISO.test(sp.tu) ? sp.tu : lui(den, 30)
+  if (tu > den) tu = den
+  const lsx = sp.lsx && UUID.test(sp.lsx) ? sp.lsx : null
+  const data = await transferDocsService.danhSach(user, { tu, den, lsxId: lsx })
+  // `?gui=`: vừa gửi phiếu — báo một dòng (giữ cho liên kết cũ).
+  const gui = sp.gui && /^[A-Za-z0-9_-]{1,40}$/.test(sp.gui) ? sp.gui : null
+  return <GiaoNhanScreen data={data} gui={gui} />
 }

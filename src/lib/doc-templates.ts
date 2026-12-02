@@ -31,6 +31,7 @@ export const DOC_KINDS = [
   'PM',
   'PBS',
   'DNM',
+  'PGT',
 ] as const
 export type DocKind = (typeof DOC_KINDS)[number]
 
@@ -305,6 +306,28 @@ export const DEFAULT_DOC_TEMPLATES: Record<DocKind, DocTemplate> = {
       { role: 'Người lập phiếu', hint: KY, slot: 'creator' },
       { role: 'Tổ trưởng', hint: KY },
       { role: 'Quản đốc', hint: KY },
+    ],
+    default_terms: '',
+    printable: true,
+  },
+  // 0289 seed sẵn trong DB; phiếu in có từ B2 (02/12/2026, bản vẽ C3CFrTWY… Q5).
+  // Tên dưới ba chữ ký điền theo VỊ TRÍ cột (người giao · người nhận · người lập)
+  // ở trang in — hai tên đầu gõ tự do, không phải slot tài khoản.
+  PGT: {
+    kind: 'PGT',
+    label: 'Phiếu giao tổ',
+    prefix: 'PGT',
+    pattern: '{prefix}-{yyyy}-{seq}',
+    seq_pad: 4,
+    reset_scope: 'year',
+    title_vi: 'PHIẾU GIAO TỔ',
+    title_en: 'INTERNAL TRANSFER NOTE',
+    national_heading: false,
+    form_no: null,
+    signatures: [
+      { role: 'Tổ giao', hint: 'ký, ghi rõ họ tên' },
+      { role: 'Tổ nhận', hint: 'ký, ghi rõ họ tên' },
+      { role: 'Thống kê', hint: 'ký, ghi rõ họ tên' },
     ],
     default_terms: '',
     printable: true,

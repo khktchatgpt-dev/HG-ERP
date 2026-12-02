@@ -36,15 +36,21 @@ export const transferDocCreateSchema = z
     to_team_id: z.string().uuid(),
     entry_date: z.string().date(),
     note: z.string().trim().max(500).optional().nullable(),
+    /** Người giao / nhận hàng thật — gõ tự do, mặc định tổ trưởng (0310, Q4 02/12/2026). */
+    giver_name: z.string().trim().max(100).optional().nullable(),
+    receiver_name: z.string().trim().max(100).optional().nullable(),
     lines: z
       .array(
         z.object({
           component_id: lineComponentId,
           qty: z.coerce.number().positive('SL giao phải > 0'),
+          /** Ghi chú dòng (in lên phiếu) — "tổ đếm lại", "thiếu 2 cây"… */
+          note: z.string().trim().max(200).optional().nullable(),
         }),
       )
       .min(1, 'Phiếu phải có ít nhất một dòng')
-      .max(200),
+      // 02 ROSCO có 790 chi tiết Phôi — trần 200 làm phiếu giao cả lệnh báo lỗi (02/12/2026).
+      .max(1000, 'Một phiếu tối đa 1.000 dòng — tách thành hai phiếu'),
   })
   .superRefine((d, ctx) => {
     if (d.from_stage === d.to_stage) {
@@ -73,6 +79,11 @@ export type TransferDocCreateInput = z.infer<typeof transferDocCreateSchema>
 export const transferDocActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('nhan'),
+    /**
+     * Người nhận hàng thật (0310). BẮT BUỘC khi NHẬN HỘ — Thống kê bấm thay tổ
+     * nhận vì tổ trưởng không có tài khoản (Q2 bản vẽ C3CFrTWY…, 02/12/2026).
+     */
+    receiver_name: z.string().trim().max(100).optional().nullable(),
     /** Bỏ trống = NHẬN ĐỦ (received = qty mọi dòng). */
     lines: z
       .array(
@@ -82,7 +93,7 @@ export const transferDocActionSchema = z.discriminatedUnion('action', [
           diff_reason: z.string().trim().max(200).optional().nullable(),
         }),
       )
-      .max(200)
+      .max(1000)
       .optional(),
   }),
   z.object({
@@ -100,7 +111,7 @@ export const transferDocActionSchema = z.discriminatedUnion('action', [
           qty: z.coerce.number().positive('SL đảo phải > 0'),
         }),
       )
-      .max(200)
+      .max(1000)
       .optional(),
   }),
 ])

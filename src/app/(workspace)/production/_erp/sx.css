@@ -2904,7 +2904,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) 280px;
 }
 .sx.sx .sx-ds-o {
   display: flex;
@@ -3399,4 +3399,143 @@
 .sx.sx .sx-ngan .ok {
   color: var(--sx-done);
   font-weight: 600;
+}
+
+/* Ngăn sửa nhanh — lý do sửa + lần sửa gần nhất (0308). */
+.sx.sx .sx-ngan .ly {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+}
+.sx.sx .sx-ngan .ly textarea {
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 4px 6px;
+  font-weight: 400;
+  resize: vertical;
+}
+.sx.sx .sx-ngan .sx-tb tr.sc td {
+  padding: 0 6px 6px;
+  border-top: 0;
+  font-size: 11px;
+  color: var(--sx-ink2);
+  white-space: normal;
+}
+
+/* ── Lập phiếu giao tổ (B1, bản vẽ C3CFrTWY… 02/12/2026) ── */
+.sx.sx .pg-mui {
+  font-size: 16px;
+  color: var(--sx-ink3);
+  padding: 0 2px;
+}
+.sx.sx .sx-tb.sx-pg > thead > tr > th.g {
+  background: #6b5a12;
+}
+.sx.sx .sx-pg td.ma {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sx.sx .pg-lac {
+  color: var(--sx-warn);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.sx.sx .sx-pg td.pg-dot {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.sx.sx .sx-pg tbody td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Chi tiết phiếu giao tổ (B2, bản vẽ C3CFrTWY… mục C) ── */
+.sx.sx .pg-st {
+  padding: 1px 8px;
+  font-weight: 600;
+}
+.sx.sx .pg-st.w {
+  background: var(--sx-warn-wash);
+  color: var(--sx-warn);
+}
+.sx.sx .pg-st.d {
+  color: var(--sx-done);
+}
+.sx.sx .pg-st.s {
+  color: var(--sx-stop);
+}
+.sx.sx .pg-buoc {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--sx-line);
+  font-size: 12.5px;
+}
+.sx.sx .pg-buoc > span {
+  padding: 5px 14px;
+  border-right: 1px solid var(--sx-line);
+  color: var(--sx-ink3);
+}
+.sx.sx .pg-buoc > span.ok {
+  color: var(--sx-done);
+}
+.sx.sx .pg-buoc > span.on {
+  background: var(--sx-warn-wash);
+  color: var(--sx-warn);
+  font-weight: 600;
+}
+.sx.sx .pg-buoc > span.stop {
+  color: var(--sx-stop);
+}
+.sx.sx .sx-two.pg-two {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+.sx.sx .sx-two.pg-two > .pg-trai {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sx.sx .pg-ben {
+  padding: 8px 14px 14px;
+  font-size: 12.5px;
+}
+.sx.sx .pg-ben h4 {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sx-ink3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.sx.sx .pg-ben dl {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 3px 10px;
+  margin: 0;
+}
+.sx.sx .pg-ben dt {
+  color: var(--sx-ink3);
+}
+.sx.sx .pg-ben dd {
+  margin: 0;
+}
+.sx.sx .pg-ben p {
+  margin: 0;
+  line-height: 1.5;
+}
+.sx.sx .pg-nguoi {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sx.sx .pg-nguoi .sx-in {
+  width: 180px;
+}
+.sx.sx .sx-pg td.pg-chenh {
+  color: var(--sx-stop);
 }

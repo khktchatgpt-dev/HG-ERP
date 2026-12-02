@@ -185,6 +185,11 @@ export const soDaGhiSaveSchema = z
       .max(500)
       .default([]),
     deletes: z.array(z.string().uuid()).max(500).default([]),
+    /**
+     * Lý do sửa (0308) — ghi vào nhật ký sửa sổ cùng số trước → sau. Ngăn sửa
+     * nhanh của Sổ công đoạn bắt ≥ 5 ký tự; Sổ theo ngày chưa gửi.
+     */
+    reason: z.string().trim().min(5, 'Lý do sửa ít nhất 5 ký tự').max(300).optional(),
   })
   .refine((v) => v.edits.length + v.deletes.length > 0, 'Không có thay đổi nào để lưu')
 
