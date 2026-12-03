@@ -41,7 +41,7 @@ export function SanPham({
               return (
                 <Fragment key={p.code}>
                   <tr
-                    className={`pick${on ? ' on' : ''}`}
+                    className={`pick${on ? 'on' : ''}`}
                     onClick={(e) => {
                       if ((e.target as HTMLElement).closest('a')) return
                       d.setSpXem(on ? null : p.code)
@@ -85,8 +85,8 @@ export function SanPham({
                           <img src={src} alt={p.code} />
                         ) : (
                           <span className="mut">
-                            Hồ sơ sản phẩm chưa có ảnh. Kỹ thuật nạp ảnh vào hồ sơ thì màn này
-                            hiện theo.
+                            Hồ sơ sản phẩm chưa có ảnh. Kỹ thuật nạp ảnh vào hồ sơ thì màn
+                            này hiện theo.
                           </span>
                         )}
                       </td>

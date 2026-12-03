@@ -135,7 +135,11 @@ export function LenhScreen({
         <div>
           <dt>Giao khách</dt>
           <dd className={lsx.ship_date ? '' : 'st-w'}>
-            {lsx.ship_date ? <span className="mono">{ngay(lsx.ship_date)}</span> : 'chưa có'}
+            {lsx.ship_date ? (
+              <span className="mono">{ngay(lsx.ship_date)}</span>
+            ) : (
+              'chưa có'
+            )}
           </dd>
         </div>
         <div>
@@ -148,7 +152,9 @@ export function LenhScreen({
           <dt>Đơn mua</dt>
           <dd>
             <span className="mono">{lsx.pos.length}</span> · về hết{' '}
-            <span className={`mono ${d.veHet === lsx.pos.length && d.veHet > 0 ? 'st-d' : ''}`}>
+            <span
+              className={`mono ${d.veHet === lsx.pos.length && d.veHet > 0 ? 'st-d' : ''}`}
+            >
               {d.veHet}
             </span>{' '}
             · đang về <span className="mono">{d.dangVe}</span>
@@ -167,7 +173,9 @@ export function LenhScreen({
               <>
                 <span className="mono">{lsx.products.length}</span> mã ·{' '}
                 <span className="mono">{d.tongSp}</span>
-                {d.thieuAnh > 0 && <span className="st-w"> · {d.thieuAnh} chưa có ảnh</span>}{' '}
+                {d.thieuAnh > 0 && (
+                  <span className="st-w"> · {d.thieuAnh} chưa có ảnh</span>
+                )}{' '}
                 <button
                   type="button"
                   className="lnk"

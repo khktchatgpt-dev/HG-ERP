@@ -1,11 +1,12 @@
 'use client'
 
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import Image from 'next/image'
 import type { LsxGroup, LsxLine } from '@/modules/dept/production/lsx-lines.repo'
 import type { LsxSheetColumn, LsxTemplate } from '@/lib/lsx-template'
 import { fmtN, isReady, lineCell, shipText, valueState } from '@/lib/lsx-sheet-cells'
 import { cn } from '@/lib/utils'
+import { XemAnh, type AnhXem } from './xem-anh'
 
 /**
  * PHIẾU LỆNH bày trên màn Hồ sơ lệnh của Cung ứng (artboard duyệt 05/10/2026).
@@ -55,6 +56,24 @@ export function PhieuLenh({
   const tongSl = lines.reduce((a, l) => a + l.qty, 0)
   const tongCbm = lines.reduce((a, l) => a + (l.cbm ? l.cbm * l.qty : 0), 0)
   const soCot = cols.length + 4
+  // Ảnh xem lớn: chỉ các dòng CÓ ảnh, theo thứ tự trên phiếu (STT chạy suốt lệnh).
+  const [xem, setXem] = useState<number | null>(null)
+  const dsAnh: AnhXem[] = []
+  const viTriAnh = new Map<string, number>()
+  let sttChay = 0
+  for (const g of groups)
+    for (const l of g.lines) {
+      sttChay++
+      const u = l.image_file_id ? imageUrls[l.image_file_id] : null
+      if (!u) continue
+      viTriAnh.set(l.id, dsAnh.length)
+      dsAnh.push({
+        src: u,
+        ma: l.product_code,
+        ten: l.name_vi ?? l.name_foreign ?? '',
+        stt: sttChay,
+      })
+    }
   // STT chạy suốt lệnh, tính trước theo nhóm (react-hooks/immutability cấm cộng dồn trong render).
   const dauNhom = groups.map((_, i) =>
     groups.slice(0, i).reduce((a, g) => a + g.lines.length, 0),
@@ -66,7 +85,7 @@ export function PhieuLenh({
         <thead>
           <tr>
             <Th className="w-9 text-right">STT</Th>
-            <Th className="w-12">Ảnh</Th>
+            <Th className="w-[72px]">Ảnh</Th>
             <Th sticky className="min-w-[120px]">
               Mã SP
               <Phu>mã khách</Phu>
@@ -81,7 +100,8 @@ export function PhieuLenh({
                   laSpec(c) && 'min-w-[110px]',
                   laSo(c) && 'text-right',
                   // Cột trống cả lệnh co lại còn một nhãn — giữ chỗ cho người mua biết, không chiếm 110px mỗi cột.
-                  trong.has(c.label) && 'min-w-0 max-w-[88px] whitespace-normal text-[var(--ink-3)]',
+                  trong.has(c.label) &&
+                    'max-w-[88px] min-w-0 whitespace-normal text-[var(--ink-3)]',
                   // Cột Sales bôi đỏ trong phiếu (SL · Thời gian xuất · Số PO) — sai là
                   // hỏng lô hàng, nên cả tiêu đề lẫn ô đều nổi lên như tờ giấy.
                   // `!`: lớp `.kit th` không nằm trong layer nên thắng utility thường (đo 05/10).
@@ -113,7 +133,9 @@ export function PhieuLenh({
                       {g.po_no ? (
                         <>
                           {' · '}
-                          <span className="font-mono font-semibold text-[var(--stop)]">PO {g.po_no}</span>
+                          <span className="font-mono font-semibold text-[var(--stop)]">
+                            PO {g.po_no}
+                          </span>
                         </>
                       ) : (
                         <span className="text-[var(--warn)]"> · chưa có số PO</span>
@@ -121,7 +143,9 @@ export function PhieuLenh({
                       {shipText(g) && (
                         <>
                           {' · xuất '}
-                          <span className="font-mono font-semibold text-[var(--stop)]">{shipText(g)}</span>
+                          <span className="font-mono font-semibold text-[var(--stop)]">
+                            {shipText(g)}
+                          </span>
                         </>
                       )}
                       {g.note && ` · ${g.note}`}
@@ -144,15 +168,23 @@ export function PhieuLenh({
                       <Td className={cn('text-right font-mono', nenDong)}>{stt}</Td>
                       <Td className={nenDong}>
                         {src ? (
-                          <Image
-                            src={src}
-                            alt=""
-                            width={36}
-                            height={36}
-                            className="h-9 w-9 rounded-[3px] border border-[var(--line)] object-cover"
-                          />
+                          <button
+                            type="button"
+                            title="Bấm để xem ảnh lớn"
+                            aria-label={`Xem ảnh lớn ${l.product_code}`}
+                            className="block cursor-zoom-in rounded-[3px] focus-visible:outline-2 focus-visible:outline-[var(--act)]"
+                            onClick={() => setXem(viTriAnh.get(l.id) ?? null)}
+                          >
+                            <Image
+                              src={src}
+                              alt=""
+                              width={56}
+                              height={56}
+                              className="h-14 w-14 rounded-[3px] border border-[var(--line)] object-cover hover:border-[var(--act)]"
+                            />
+                          </button>
                         ) : (
-                          <span className="text-k-label flex h-9 w-9 items-center justify-center rounded-[3px] border border-dashed border-[var(--line)] text-[var(--ink-3)]">
+                          <span className="text-k-label flex h-14 w-14 items-center justify-center rounded-[3px] border border-dashed border-[var(--line)] text-[var(--ink-3)]">
                             chưa
                           </span>
                         )}
@@ -244,6 +276,7 @@ export function PhieuLenh({
           </tr>
         </tfoot>
       </table>
+      <XemAnh ds={dsAnh} vt={xem} onDoi={setXem} onDong={() => setXem(null)} />
     </div>
   )
 }

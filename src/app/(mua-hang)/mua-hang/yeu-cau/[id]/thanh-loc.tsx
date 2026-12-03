@@ -24,7 +24,11 @@ export function ThanhLoc({ d }: { d: LenhCtx }) {
       <div className="r1" role="group" aria-label="Việc cần làm">
         <span className="lb">Việc cần làm</span>
         <span className="seg">
-          <button type="button" aria-pressed={d.viec === null} onClick={() => d.setViec(null)}>
+          <button
+            type="button"
+            aria-pressed={d.viec === null}
+            onClick={() => d.setViec(null)}
+          >
             Tất cả <span className="mono">{tong}</span>
           </button>
           {d.viecKeys.map((k) => (
@@ -41,7 +45,9 @@ export function ThanhLoc({ d }: { d: LenhCtx }) {
             </button>
           ))}
         </span>
-        {!d.moc && tong > 0 && <span className="st-w">chưa có mốc vật tư nên chưa tính “sẽ trễ”</span>}
+        {!d.moc && tong > 0 && (
+          <span className="st-w">chưa có mốc vật tư nên chưa tính “sẽ trễ”</span>
+        )}
       </div>
       <div className="r2">
         <label>

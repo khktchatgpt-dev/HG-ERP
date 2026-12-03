@@ -13,8 +13,7 @@ import { useScopePref } from '@/lib/use-scope-pref'
 import { mocCuaLenh, type YcTab, type YeuCauRow } from './yeu-cau.shared'
 
 /**
- * Toàn bộ state của màn Lệnh sản xuất (Cung ứng): phạm vi, tab, ô tìm, lệnh đang
- * bung ra. Thứ tự lọc: phạm vi (Của tôi / Cả phòng) → tab + ô tìm. Số trên tab đếm
+ * Toàn bộ state của màn Lệnh sản xuất (Cung ứng): phạm vi, tab, ô tìm. Thứ tự lọc: phạm vi (Của tôi / Cả phòng) → tab + ô tìm. Số trên tab đếm
  * trên tập ĐÃ qua phạm vi nên bấm tab nào thấy đúng chừng ấy dòng.
  */
 export function useYeuCau(
@@ -34,7 +33,6 @@ export function useYeuCau(
         : 'all',
   )
   const [scope, setScope] = useScopePref('yeu-cau', meId, defaultScope, urlScope)
-  const [mo, setMo] = useState<Set<string>>(() => new Set())
 
   const mineCount = allRows.filter((r) => r.mine).length
   const rows = useMemo(
@@ -107,16 +105,6 @@ export function useYeuCau(
         ? 'Cung ứng đang giữ'
         : MEETING_LEVEL[tab].label.toLowerCase()
 
-  const latMo = (id: string) =>
-    setMo((s) => {
-      const n = new Set(s)
-      if (n.has(id)) n.delete(id)
-      else n.add(id)
-      return n
-    })
-  const tatCaMo = kept.length > 0 && kept.every((r) => mo.has(r.id))
-  const moHet = () => setMo(tatCaMo ? new Set() : new Set(kept.map((r) => r.id)))
-
   const coLoc = tab !== 'all' || q.trim() !== ''
   const boLoc = () => {
     setQ('')
@@ -138,10 +126,6 @@ export function useYeuCau(
     seTre,
     tong,
     nhanTab,
-    mo,
-    latMo,
-    tatCaMo,
-    moHet,
     coLoc,
     boLoc,
   } as const

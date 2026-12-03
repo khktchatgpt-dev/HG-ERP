@@ -67,7 +67,11 @@ export function LuoiCanDoi({
     <>
       <div className="ln-fb">
         <span className="seg" role="group" aria-label="Lọc">
-          <button type="button" aria-pressed={!chiThieu} onClick={() => setChiThieu(false)}>
+          <button
+            type="button"
+            aria-pressed={!chiThieu}
+            onClick={() => setChiThieu(false)}
+          >
             Tất cả {theoDm.length} mã
           </button>
           <button type="button" aria-pressed={chiThieu} onClick={() => setChiThieu(true)}>

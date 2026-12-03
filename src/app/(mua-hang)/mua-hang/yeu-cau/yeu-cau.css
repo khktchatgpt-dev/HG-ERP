@@ -270,30 +270,6 @@
 .yc.yc .yc-g tr.d:hover td {
   background: #f1f4fa;
 }
-.yc.yc .yc-g tr.d.open td {
-  background: var(--y-act-wash);
-}
-.yc.yc .yc-g tr.d.open td:first-child {
-  box-shadow: inset 3px 0 0 var(--y-act);
-}
-.yc.yc .yc-g td.gut {
-  padding: 0;
-  text-align: center;
-}
-.yc.yc .yc-g td.gut button {
-  width: 22px;
-  height: 26px;
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-  font-size: 11px;
-  color: var(--y-ink3);
-  cursor: pointer;
-}
-.yc.yc .yc-g td.gut button[aria-expanded='true'] {
-  color: var(--y-act);
-}
 .yc.yc .yc-g a.ma {
   font-family: var(--y-mono);
   font-size: 12.5px;
@@ -335,56 +311,6 @@
 
 /* Các đơn của lệnh — mở ngay dưới dòng, không sang trang khác.
  * `> td`: không có nó thì luật này đè cả ô của bảng con bên trong. */
-.yc.yc .yc-g tr.det > td {
-  background: var(--y-card);
-  height: auto;
-  white-space: normal;
-  padding: 6px 8px 10px 34px;
-  border-bottom: 1px solid var(--y-line);
-  font-size: 12.5px;
-  color: var(--y-ink2);
-}
-.yc.yc .det-lk {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 6px;
-  font-size: 12.5px;
-}
-.yc.yc .det-trong {
-  margin: 2px 0 0;
-}
-.yc.yc .yc-det {
-  border-collapse: collapse;
-  min-width: 720px;
-}
-.yc.yc .yc-det th,
-.yc.yc .yc-det td {
-  position: static;
-  border: 1px solid var(--y-hair);
-  padding: 3px 8px;
-  height: auto;
-  font-size: 12px;
-  background: var(--y-card);
-  color: var(--y-ink);
-  text-align: left;
-  white-space: nowrap;
-}
-.yc.yc .yc-det th {
-  background: var(--y-raised);
-  color: var(--y-ink2);
-  font-weight: 600;
-}
-.yc.yc .yc-det th.r,
-.yc.yc .yc-det td.r {
-  text-align: right;
-  font-family: var(--y-mono);
-}
-.yc.yc .yc-det .mut {
-  color: var(--y-ink3);
-}
-.yc.yc .yc-det .em {
-  color: var(--y-empty);
-}
 
 .yc.yc .yc-g tr.empty td {
   height: 44px;
