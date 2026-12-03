@@ -132,7 +132,11 @@ export function LuoiDon({ d, canEdit }: { d: LenhCtx; canEdit: boolean }) {
                       <>
                         {xong}/{p.line_count}
                         <span className="bar" aria-hidden="true">
-                          <i style={{ width: `${Math.round((xong / p.line_count) * 100)}%` }} />
+                          <i
+                            style={{
+                              width: `${Math.round((xong / p.line_count) * 100)}%`,
+                            }}
+                          />
                         </span>
                       </>
                     ) : (

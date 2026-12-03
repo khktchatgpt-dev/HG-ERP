@@ -38,7 +38,10 @@ export function TabThayDoi({
   ]
   return (
     <div className="ln-gw">
-      <p style={{ padding: '8px 14px', margin: 0 }} className={tt.choSoat ? 'st-w' : 'st-d'}>
+      <p
+        style={{ padding: '8px 14px', margin: 0 }}
+        className={tt.choSoat ? 'st-w' : 'st-d'}
+      >
         {tt.choSoat
           ? 'Lệnh có thay đổi từ lần soát cuối — cần soát lại với các đơn mua.'
           : 'Không có thay đổi nào chưa soát.'}{' '}

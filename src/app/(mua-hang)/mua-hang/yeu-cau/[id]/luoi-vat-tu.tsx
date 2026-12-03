@@ -175,7 +175,11 @@ export function LuoiVatTu({
                           <td>
                             <span className="mono">{r.material_code}</span>
                           </td>
-                          <td title={r.spec ? `${r.material_name} · ${r.spec}` : r.material_name}>
+                          <td
+                            title={
+                              r.spec ? `${r.material_name} · ${r.spec}` : r.material_name
+                            }
+                          >
                             {r.material_name}
                             {r.spec && <span className="mut"> · {r.spec}</span>}
                           </td>

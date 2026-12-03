@@ -11,7 +11,7 @@ import { conLai, tongTheoDvt } from './lenh.shared'
 /** Giá trị ô lọc "Phụ trách" cho các đơn chưa có người theo. */
 export const CHUA_GIAO = '__chua_giao__'
 
-const dem1 = <T,>(xs: T[], key: (x: T) => string) => {
+const dem1 = <T>(xs: T[], key: (x: T) => string) => {
   const m = new Map<string, number>()
   for (const x of xs) m.set(key(x), (m.get(key(x)) ?? 0) + 1)
   return m
@@ -74,7 +74,8 @@ export function useLenh(lsx: LsxSupplyDetail, today: string) {
   const seTre = lsx.pos.filter((p) => donSeTre(p, moc)).length
   const thieuAnh = lsx.products.filter((p) => !p.image_file_id).length
 
-  const coLoc = viec !== null || trangThai !== '' || ncc !== '' || pt !== '' || q.trim() !== ''
+  const coLoc =
+    viec !== null || trangThai !== '' || ncc !== '' || pt !== '' || q.trim() !== ''
   const boLoc = () => {
     setViec(null)
     setTrangThai('')

@@ -150,16 +150,9 @@ export function YeuCauScreen({
             Bỏ lọc
           </button>
         )}
-        {d.kept.length > 0 && (
-          <span className="sp">
-            <button type="button" className="lnk" onClick={d.moHet}>
-              {d.tatCaMo ? 'Gập tất cả' : 'Mở tất cả đơn'}
-            </button>
-          </span>
-        )}
       </div>
 
-      <LuoiLenh d={d} today={today} canEdit={canEdit} />
+      <LuoiLenh d={d} today={today} />
 
       <div className="yc-sb">
         <span>
