@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { api, apiErrorText } from '@/lib/api'
+import { ghiBanXemTruoc, PGT_NHAP } from '@/lib/po-print-nhap'
 import { useRouterBao } from '@/lib/tai-trang'
 import { num, type SourceRow } from '../giao-nhan.shared'
+import { chonNhom, ctKeyOf, dvOf, gomNhom, raiSo } from '@/lib/pgt-nhom'
 import type { LapPhieuPayload } from '@/modules/dept/production/transfer-docs.service'
 
 /**
@@ -12,12 +14,21 @@ import type { LapPhieuPayload } from '@/modules/dept/production/transfer-docs.se
  * lệnh; lưới chỉ bày dòng của lệnh đi qua công đoạn giao. Vượt tồn và ngoài lộ
  * trình: cảnh báo, không chặn (Q3). Người giao / nhận gõ tự do, mặc định tổ
  * trưởng (Q4). Gửi xong sang trang chi tiết phiếu vừa lập.
+ *
+ * v2 (bản vẽ CS3hYfLiUC4cRT3DyRWD7c, duyệt Q1–Q5 03/12/2026): lưới gom SP →
+ * cụm → đợt (`lib/pgt-nhom`), tick cụm / SP chọn cả nhóm, gõ ở dòng cụm rải
+ * xuống đợt sớm trước; "Từ" / "Đến" mỗi bên một ô tổ · công đoạn.
  */
 
 /** Một câu chặn: nói vướng gì + ô phải sửa (bấm câu là nhảy tới ô). */
 export type Chan = { msg: string; o: string }
 
-export const oGiao = (i: number) => `pg-o-${i}`
+/** Ô "Giao nay" của một dòng nguồn. `O_DAU` = ô gõ đầu tiên đang hiện. */
+export const oGiao = (componentId: string) => `pg-o-${componentId}`
+export const oCum = (key: string) => `pg-c-${key}`
+const O_DAU = 'pg-o-dau'
+/** id bảng lưới — Enter / câu chặn tìm ô gõ trong đây (không dùng ref: d đi qua mọi khối). */
+export const LUOI = 'pg-luoi'
 
 export function useLapPhieu(p: LapPhieuPayload) {
   const router = useRouterBao()
@@ -40,11 +51,18 @@ export function useLapPhieu(p: LapPhieuPayload) {
   const [nguonLoi, setNguonLoi] = useState<string | null>(null)
   const [giao, setGiao] = useState<Record<string, string>>({})
   const [ghiChu, setGhiChu] = useState<Record<string, string>>({})
-  const [sp, setSp] = useState('')
-  const [cum, setCum] = useState('')
-  const [dot, setDot] = useState('')
   const [loc, setLoc] = useState('')
   const [chiConTon, setChiConTon] = useState(true)
+  // Q5: công đoạn đi theo tổ; ô đổi công đoạn chỉ hiện khi bấm "khác" hoặc tổ chưa gắn.
+  const [tuDoiCd, setTuDoiCd] = useState(false)
+  const [denDoiCd, setDenDoiCd] = useState(false)
+  // Q1: SP mở sẵn, cụm gập sẵn.
+  const [spDong, setSpDong] = useState<Set<string>>(new Set())
+  const [cumMo, setCumMo] = useState<Set<string>>(new Set())
+  /** Ô cụm đang gõ: giữ đúng chữ người gõ, số đã rải xuống đợt. */
+  const [cumNhap, setCumNhap] = useState<{ key: string; v: string } | null>(null)
+  /** Dòng nhận số do RẢI từ dòng cụm (viền nét đứt); sửa tay thì bỏ khỏi đây. */
+  const [raiIds, setRaiIds] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
 
@@ -66,9 +84,9 @@ export function useLapPhieu(p: LapPhieuPayload) {
     setNguonLoi(null)
     setGiao({})
     setGhiChu({})
-    setSp('')
-    setCum('')
-    setDot('')
+    setCumMo(new Set())
+    setSpDong(new Set())
+    setRaiIds(new Set())
   }
 
   /** Tổ nhận gợi ý = tổ phụ trách công đoạn kế tiếp hay gặp nhất; >1 tổ (Sơn) thì không đoán. */
@@ -103,7 +121,8 @@ export function useLapPhieu(p: LapPhieuPayload) {
     if (st !== tuCd) datLaiNguon()
     setTuCd(st)
     setNguoiGiao(team(id)?.head ?? '')
-    if (denTo === id) chonDenTo('')
+    // Đổi tổ giao thì tổ nhận cũ hết nghĩa — bỏ để gợi ý lại theo lộ trình mới.
+    if (id !== tuTo) chonDenTo('')
     setGoiYDaDien(null)
   }
   const chonTuCd = (st: string) => {
@@ -119,52 +138,163 @@ export function useLapPhieu(p: LapPhieuPayload) {
   }
 
   // ── Lưới ────────────────────────────────────────────────────────────────
-  const dsSp = useMemo(
-    () => [...new Set((nguon ?? []).map((r) => r.product_code))],
-    [nguon],
-  )
-  const dsCum = useMemo(
-    () => [
-      ...new Set(
-        (nguon ?? [])
-          .filter((r) => !sp || r.product_code === sp)
-          .map((r) => r.cluster ?? (r.kind === 'assembly' ? r.name : ''))
-          .filter(Boolean),
-      ),
-    ],
-    [nguon, sp],
-  )
-  const dsDot = useMemo(
-    () => [...new Set((nguon ?? []).map((r) => r.dot ?? '').filter(Boolean))],
-    [nguon],
-  )
-  const cumOf = (r: SourceRow) => r.cluster ?? (r.kind === 'assembly' ? r.name : '')
+  /** Q3: cột Quy cách chỉ hiện khi có dòng ghi; một đơn vị thì ghi lên tiêu đề. */
+  const coQuyCach = useMemo(() => (nguon ?? []).some((r) => r.spec), [nguon])
+  const dvChung = useMemo(() => {
+    const s = new Set((nguon ?? []).map(dvOf))
+    return s.size === 1 ? [...s][0] : null
+  }, [nguon])
   const hien = useMemo(() => {
     const q = loc.trim().toLowerCase()
     return (nguon ?? []).filter(
       (r) =>
-        (!sp || r.product_code === sp) &&
-        (!cum || cumOf(r) === cum) &&
-        (!dot || r.dot === dot) &&
-        (!chiConTon || r.on_hand > 0 || num(giao[r.component_id]) > 0) &&
+        (!chiConTon || r.on_hand > 0 || r.component_id in giao) &&
         (!q ||
           `${r.product_code} ${r.cluster ?? ''} ${r.name} ${r.spec ?? ''}`
             .toLowerCase()
             .includes(q)),
     )
-  }, [nguon, sp, cum, dot, loc, chiConTon, giao])
-  const giaoHetTon = () =>
-    setGiao((g) => {
-      const x = { ...g }
-      for (const r of hien) if (r.on_hand > 0) x[r.component_id] = String(r.on_hand)
+  }, [nguon, loc, chiConTon, giao])
+  const nhom = useMemo(() => gomNhom(hien), [hien])
+  /** Đang lọc chữ → mở hết để thấy dòng khớp. */
+  const moHetDoLoc = loc.trim() !== ''
+  const spMo = (k: string) => moHetDoLoc || !spDong.has(k)
+  const cumDangMo = (k: string) => moHetDoLoc || cumMo.has(k)
+  const latSp = (k: string) =>
+    setSpDong((s) => {
+      const x = new Set(s)
+      if (x.has(k)) x.delete(k)
+      else x.add(k)
       return x
     })
-  const xoaSo = () => setGiao({})
+  const latCum = (k: string) =>
+    setCumMo((s) => {
+      const x = new Set(s)
+      if (x.has(k)) x.delete(k)
+      else x.add(k)
+      return x
+    })
+  const moHet = () => {
+    setSpDong(new Set())
+    setCumMo(new Set(nhom.flatMap((s) => s.cums.map((c) => c.key))))
+  }
+  const gapHet = () => setCumMo(new Set())
+
+  const xoaSo = () => {
+    setGiao({})
+    setRaiIds(new Set())
+  }
+  const boRai = (ids: string[]) =>
+    setRaiIds((s) => {
+      if (!ids.some((id) => s.has(id))) return s
+      const x = new Set(s)
+      for (const id of ids) x.delete(id)
+      return x
+    })
+  const goDong = (id: string, v: string) => {
+    setGiao((g) => ({ ...g, [id]: v }))
+    boRai([id])
+  }
+  const focusSau = (id: string) =>
+    setTimeout(() => {
+      const el = document.getElementById(id) as HTMLInputElement | null
+      el?.focus()
+      el?.select()
+    }, 0)
+  /**
+   * Tick một dòng = chọn chi tiết / cụm của một đợt: điền sẵn số tồn (0 thì để
+   * trống) rồi đưa con trỏ vào ô để sửa. Bỏ tick = bỏ dòng khỏi phiếu.
+   */
+  const chonDong = (r: { component_id: string; on_hand: number }) => {
+    if (r.component_id in giao) {
+      boDong([r.component_id])
+      return
+    }
+    setGiao((g) => ({ ...g, [r.component_id]: r.on_hand > 0 ? String(r.on_hand) : '' }))
+    focusSau(oGiao(r.component_id))
+  }
+  const boDong = (ids: string[]) => {
+    setGiao((g) => {
+      const x = { ...g }
+      for (const id of ids) delete x[id]
+      return x
+    })
+    boRai(ids)
+  }
+  /** Q1: tick cụm / SP — chưa chọn hết thì chọn hết, chọn hết rồi thì bỏ. */
+  /**
+   * Q1: tick cụm / SP — chưa chọn hết thì chọn hết, chọn hết rồi thì bỏ. Khi
+   * chọn thì MỞ nhóm ra để thấy ô số mà sửa (03/12: tick SP đang gập, chủ dự án
+   * tưởng "không cho điền số lượng giao").
+   */
+  const latNhom = (rows: SourceRow[], mo?: { sp: string; cums: string[] }) => {
+    const het = rows.every((r) => r.component_id in giao)
+    if (het) {
+      boDong(rows.map((r) => r.component_id))
+      return
+    }
+    setGiao((g) => chonNhom(rows, g))
+    if (!mo) return
+    setSpDong((s) => {
+      if (!s.has(mo.sp)) return s
+      const x = new Set(s)
+      x.delete(mo.sp)
+      return x
+    })
+    if (mo.cums.length) setCumMo((s) => new Set([...s, ...mo.cums]))
+  }
+
+  /** Q2: gõ tổng ở dòng cụm → rải xuống đợt sớm trước (thay số các đợt của cụm). */
+  const goCum = (key: string, rows: SourceRow[], v: string) => {
+    setCumNhap({ key, v })
+    const ids = rows.map((r) => r.component_id)
+    const rai = raiSo(rows, num(v))
+    setGiao((g) => {
+      const x = { ...g }
+      for (const id of ids) delete x[id]
+      for (const [id, q] of Object.entries(rai)) x[id] = String(q)
+      return x
+    })
+    setRaiIds((s) => {
+      const x = new Set(s)
+      for (const id of ids) x.delete(id)
+      for (const id of Object.keys(rai)) x.add(id)
+      return x
+    })
+  }
+  const roiCum = () => setCumNhap(null)
+
+  /** Mở nhóm chứa dòng rồi đưa con trỏ tới ô của nó (câu cảnh báo bấm được). */
+  const moToi = (r: SourceRow) => {
+    const g = gomNhom([r])[0]
+    setSpDong((s) => {
+      const x = new Set(s)
+      x.delete(g.key)
+      return x
+    })
+    setCumMo((s) => new Set(s).add(g.cums[0].key))
+    // Ô gõ ở dòng CHI TIẾT (gộp đợt) hoặc ở dòng cụm khi cụm là chính thứ giao.
+    const c = g.cums[0]
+    setTimeout(() => diToi(oCum(c.motThu ? c.key : ctKeyOf(r))), 0)
+  }
+  // Enter = xuống ô gõ kế tiếp đang hiện (dòng cụm lẫn dòng đợt).
+  const xuong = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    const all = [
+      ...(document
+        .getElementById(LUOI)
+        ?.querySelectorAll<HTMLInputElement>('input.sx-cell.num') ?? []),
+    ]
+    all[all.indexOf(e.currentTarget) + 1]?.focus()
+  }
 
   const dongGiao = useMemo(
     () => (nguon ?? []).filter((r) => num(giao[r.component_id]) > 0),
     [nguon, giao],
   )
+  /** Số MỤC đang giao (chi tiết / cụm, gộp mọi đợt) — dòng lệnh bên dưới là việc của máy. */
+  const soMuc = useMemo(() => new Set(dongGiao.map(ctKeyOf)).size, [dongGiao])
   /** Tổng theo ĐƠN VỊ — chi tiết và cụm không cộng dọc (luật B6). */
   const tongTheoDv = useMemo(() => {
     const m = new Map<string, number>()
@@ -206,15 +336,44 @@ export function useLapPhieu(p: LapPhieuPayload) {
                 : ngay > p.today
                   ? { msg: 'Ngày giao chưa tới', o: 'pg-ngay' }
                   : dongGiao.length === 0
-                    ? { msg: 'Chưa gõ số giao ở dòng nào', o: oGiao(0) }
+                    ? { msg: 'Chưa chọn dòng nào — tick cụm hoặc gõ số', o: O_DAU }
                     : dongGiao.length > 1000
-                      ? { msg: 'Quá 1.000 dòng — tách thành hai phiếu', o: oGiao(0) }
+                      ? { msg: 'Quá 1.000 dòng — tách thành hai phiếu', o: O_DAU }
                       : null
-  const diToi = (o: string) => {
-    const el = document.getElementById(o)
+  function diToi(o: string) {
+    if ((o === 'pg-tu-cd' && !tuDoiCd) || (o === 'pg-den-cd' && !denDoiCd)) {
+      if (o === 'pg-tu-cd') setTuDoiCd(true)
+      else setDenDoiCd(true)
+      setTimeout(() => diToi(o), 0)
+      return
+    }
+    const el =
+      o === O_DAU
+        ? document
+            .getElementById(LUOI)
+            ?.querySelector<HTMLInputElement>('input.sx-cell.num')
+        : document.getElementById(o)
     el?.focus()
     el?.scrollIntoView({ block: 'nearest' })
   }
+
+  /** Thân gửi — MỘT chỗ cho "Gửi phiếu" lẫn "Xem trước phiếu in" (cùng tờ in). */
+  const thanGui = () => ({
+    production_order_id: lsxId,
+    from_stage: tuCd,
+    from_team_id: tuTo,
+    to_stage: denCd,
+    to_team_id: denTo,
+    entry_date: ngay,
+    note: note.trim() || null,
+    giver_name: nguoiGiao.trim() || null,
+    receiver_name: nguoiNhan.trim() || null,
+    lines: dongGiao.map((x) => ({
+      component_id: x.component_id,
+      qty: num(giao[x.component_id]),
+      note: ghiChu[x.component_id]?.trim() || null,
+    })),
+  })
 
   const gui = async () => {
     if (chan || busy) return
@@ -223,25 +382,7 @@ export function useLapPhieu(p: LapPhieuPayload) {
     try {
       const r = await api<{ doc_no: string; warnings: string[] }>(
         '/api/dept/production/giao-nhan',
-        {
-          method: 'POST',
-          body: {
-            production_order_id: lsxId,
-            from_stage: tuCd,
-            from_team_id: tuTo,
-            to_stage: denCd,
-            to_team_id: denTo,
-            entry_date: ngay,
-            note: note.trim() || null,
-            giver_name: nguoiGiao.trim() || null,
-            receiver_name: nguoiNhan.trim() || null,
-            lines: dongGiao.map((x) => ({
-              component_id: x.component_id,
-              qty: num(giao[x.component_id]),
-              note: ghiChu[x.component_id]?.trim() || null,
-            })),
-          },
-        },
+        { method: 'POST', body: thanGui() },
       )
       // Sang thẳng trang phiếu vừa lập (B2): in phiếu ngay, hoặc tổ nhận nhận tại chỗ.
       router.push(`/thongke/giao-nhan/${encodeURIComponent(r.doc_no)}`)
@@ -249,6 +390,18 @@ export function useLapPhieu(p: LapPhieuPayload) {
       setLoi(apiErrorText(e, 'Không gửi được phiếu'))
       setBusy(false)
     }
+  }
+
+  /**
+   * XEM TRƯỚC PHIẾU IN (03/12/2026): mở tab in với bản đang lập — server dựng tờ
+   * y như phiếu đã gửi, không ghi gì. Cùng câu chặn với Gửi (trừ ngày giao tương
+   * lai: xem trước vẫn được).
+   */
+  const chanXem = chan && chan.o !== 'pg-ngay' ? chan : null
+  const xemTruoc = () => {
+    if (chanXem) return
+    const k = ghiBanXemTruoc(thanGui(), PGT_NHAP)
+    window.open(`/print/giao-to/nhap?k=${k}`, '_blank')
   }
 
   return {
@@ -281,23 +434,36 @@ export function useLapPhieu(p: LapPhieuPayload) {
     setGiao,
     ghiChu,
     setGhiChu,
-    sp,
-    setSp,
-    cum,
-    setCum,
-    dsSp,
-    dsCum,
-    dot,
-    setDot,
-    dsDot,
     loc,
     setLoc,
     chiConTon,
     setChiConTon,
     hien,
-    giaoHetTon,
+    nhom,
+    coQuyCach,
+    dvChung,
+    spMo,
+    cumDangMo,
+    latSp,
+    latCum,
+    moHet,
+    gapHet,
     xoaSo,
+    chonDong,
+    goDong,
+    latNhom,
+    goCum,
+    cumNhap,
+    roiCum,
+    raiIds,
+    moToi,
+    xuong,
+    tuDoiCd: tuDoiCd || (!!tuTo && !tuCd),
+    setTuDoiCd,
+    denDoiCd: denDoiCd || (!!denTo && !denCd),
+    setDenDoiCd,
     dongGiao,
+    soMuc,
     tongTheoDv,
     vuotTon,
     ngoaiLoTrinh,
@@ -307,6 +473,8 @@ export function useLapPhieu(p: LapPhieuPayload) {
     busy,
     loi,
     gui,
+    chanXem,
+    xemTruoc,
   } as const
 }
 

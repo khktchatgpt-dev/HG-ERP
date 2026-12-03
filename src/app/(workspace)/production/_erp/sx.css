@@ -3539,3 +3539,95 @@
 .sx.sx .sx-pg td.pg-chenh {
   color: var(--sx-stop);
 }
+
+/* Lập phiếu giao: tick dòng để chọn giao; ô "Giao nay" phải TRÔNG như ô gõ
+   (03/12/2026 — chủ dự án tưởng số tồn mờ là số đã điền, không sửa được). */
+.sx.sx .sx-pg td.pg-tick {
+  text-align: center;
+  padding: 0;
+}
+.sx.sx .sx-pg td.pg-tick input {
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  accent-color: var(--sx-act);
+}
+.sx.sx .sx-tb.sx-pg > tbody > tr > td.ed .sx-cell {
+  background: var(--sx-card);
+  box-shadow: inset 0 0 0 1px var(--sx-line);
+}
+.sx.sx .sx-tb.sx-pg > tbody > tr.pg-chon > td {
+  background: var(--sx-act-wash);
+}
+.sx.sx .sx-tb.sx-pg > tbody > tr.pg-chon > td.ed .sx-cell {
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--sx-act);
+}
+
+/* ── Lập phiếu giao v2 (bản vẽ CS3hYfLiUC4cRT3DyRWD7c, duyệt Q1–Q5 03/12/2026) ──
+   Lưới gom SP → cụm → đợt. Dòng SP nền xám nhạt, dòng cụm đậm, dòng đợt thụt. */
+.sx.sx .sx-tb.pg-v2 > tbody > tr.pg-sp > td {
+  background: color-mix(in srgb, var(--sx-act) 7%, var(--sx-card));
+  font-weight: 700;
+  border-bottom: 1px solid var(--sx-line);
+}
+.sx.sx .sx-tb.pg-v2 > tbody > tr.pg-cum > td {
+  font-weight: 600;
+}
+.sx.sx .sx-tb.pg-v2 > tbody > tr.pg-cum > td.mut {
+  font-weight: 400;
+}
+.sx.sx .sx-tb.pg-v2 > tbody > tr.pg-cum > td:nth-child(2) {
+  padding-left: 22px;
+}
+.sx.sx .sx-tb.pg-v2 > tbody > tr.pg-dot-r > td:nth-child(2) {
+  padding-left: 44px;
+  color: var(--sx-ink2);
+}
+.sx.sx .sx-tb.pg-v2 > tbody > tr.pg-chon > td {
+  background: var(--sx-act-wash);
+}
+.sx.sx .pg-lat {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sx.sx .pg-lat:hover {
+  color: var(--sx-act);
+}
+.sx.sx .sx-tb.pg-v2 > tbody > tr > td.ed.rai .sx-cell {
+  box-shadow: inset 0 0 0 1px var(--sx-act);
+  outline: 1px dashed var(--sx-act);
+  outline-offset: -3px;
+  color: var(--sx-act);
+}
+.sx.sx .sx-pg td.pg-tick input:indeterminate {
+  accent-color: var(--sx-act);
+}
+.sx.sx .sx-cb .pg-canh {
+  color: var(--sx-warn);
+}
+.sx.sx .sx-cb .pg-gc {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sx-ink3);
+  margin-right: 8px;
+}
+.sx.sx .sx-cb .pg-gc input {
+  width: 240px;
+  height: 26px;
+  border: 1px solid var(--sx-line);
+  background: var(--sx-card);
+  padding: 0 6px;
+  font: inherit;
+  color: var(--sx-ink);
+}

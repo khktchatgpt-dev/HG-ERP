@@ -39,6 +39,7 @@ import {
   isFinishRowId,
 } from '@/lib/finish-stages'
 import { materializeDefaultAssembly } from './default-assembly.materialize'
+import { materializeFinishRow } from './finish-row.materialize'
 import { fieldsForStage, stageFieldsRepo, type StageField } from './stage-fields.repo'
 import { transfersRepo } from './transfers.repo'
 import { outsourceRepo } from './outsource.repo'
@@ -355,40 +356,14 @@ export const entriesService = {
       const line = orderLines.find((l) => l.id === lineId)
       if (!line) throw BadRequest('Có dòng sổ gắn bộ thành phẩm không thuộc lệnh này')
       const lineComps = components.filter((c) => c.production_order_line_id === lineId)
-      let real = lineComps.find((c) => isFinishRow(c, counting.finish))
-      if (!real) {
-        const fields = {
-          production_order_id: lsxId,
-          production_order_line_id: lineId,
-          kind: 'assembly' as const,
-          cluster: null,
-          name: FINISH_ROW_NAME,
-          group_code: null,
-          unit: lineUnit(line.unit),
-          qty_per_unit: 1,
-          first_stage: counting.finish[0],
-          final_stage: counting.finish[counting.finish.length - 1],
-          note: null,
-        }
-        const newId = await componentsRepo.insertOne(fields)
-        real = {
-          ...fields,
-          id: newId,
-          stages: null,
-          material_id: null,
-          material_type: null,
-          spec_thickness_mm: null,
-          spec_width_mm: null,
-          spec_length_mm: null,
-          wall_thickness_mm: null,
-          dm_kg: null,
-          pcs_per_bar: null,
-          qty_per_assembly: null,
-          sort_order: 9999,
-          material_code: null,
-          material_name: null,
-          material_unit: null,
-        }
+      // Một hàm cho cả Ghi sản lượng lẫn Phiếu giao tổ (03/12/2026).
+      const { real, created } = await materializeFinishRow({
+        lsxId,
+        line,
+        lineComps,
+        counting,
+      })
+      if (created) {
         components.push(real)
         byId.set(real.id, real)
         // 1 bộ thành phẩm / SP → tổng cần = SL đặt của dòng.
@@ -1352,7 +1327,11 @@ export const entriesService = {
       if (v > 0) loiPhieu.set(e.doc_id, (loiPhieu.get(e.doc_id) ?? 0) + v)
     }
     const phieuLoi = docs.filter(
-      (d) => d.team_department_id && d.status !== 'nhap' && d.status !== 'tu_choi' && loiPhieu.has(d.id),
+      (d) =>
+        d.team_department_id &&
+        d.status !== 'nhap' &&
+        d.status !== 'tu_choi' &&
+        loiPhieu.has(d.id),
     )
     const coBb = new Set(
       (await ncrRepo.listByDocs(phieuLoi.map((d) => d.id)))

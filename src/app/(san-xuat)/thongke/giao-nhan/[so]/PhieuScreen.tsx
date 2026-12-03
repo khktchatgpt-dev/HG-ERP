@@ -9,8 +9,8 @@ import {
   ThanhTT,
 } from '@/app/(workspace)/production/_erp/khung'
 import type { PgtDetail } from '@/modules/dept/production/transfer-docs.service'
-import { cx, dmy, fmt } from '../giao-nhan.shared'
-import { oNhan, usePhieu } from './usePhieu'
+import { cx, dmy, fmt, num } from '../giao-nhan.shared'
+import { oGiao, oNhan, usePhieu } from './usePhieu'
 
 /**
  * CHI TIẾT PHIẾU GIAO TỔ — trang riêng có URL theo số phiếu (B2, bản vẽ
@@ -37,9 +37,12 @@ export function PhieuScreen({ data }: { data: PgtDetail }) {
   const d = usePhieu(data)
   const { p } = d
   const choNhan = p.status === 'da_giao'
-  const coChenh = p.lines.some((l) => d.chenh(l) !== 0)
+  const coChenh = d.muc.some((l) => d.chenh(l) !== 0)
   const tone = p.status === 'da_huy' ? 's' : choNhan ? 'w' : coChenh ? 's' : 'd'
   const nhanCot = 'Nhận'
+  const dangSua = d.suaGiao != null
+  /** Ô nhận gõ được: phiếu chờ nhận, có quyền nhận, KHÔNG đang sửa số giao. */
+  const goNhan = choNhan && p.can.nhan && !dangSua
 
   return (
     <SxKhung bare label={`Phiếu giao ${p.doc_no}`}>
@@ -59,8 +62,9 @@ export function PhieuScreen({ data }: { data: PgtDetail }) {
               <ApNhom>
                 <ApNut href={`/print/giao-to/${p.id}`}>In phiếu</ApNut>
               </ApNhom>
-              {(p.can.huy || p.can.dao) && (
+              {(p.can.huy || p.can.dao || p.can.sua) && (
                 <ApNhom>
+                  {p.can.sua && !dangSua && <ApNut onClick={d.batSua}>Sửa số giao</ApNut>}
                   {p.can.huy && (
                     <ApNut onClick={() => d.setHoi({ kind: 'huy', reason: '' })}>
                       Huỷ phiếu
@@ -73,7 +77,7 @@ export function PhieuScreen({ data }: { data: PgtDetail }) {
                   )}
                 </ApNhom>
               )}
-              {p.can.nhan && (
+              {p.can.nhan && !dangSua && (
                 <ApNhom>
                   <ApNut primary onClick={d.xacNhan} busy={d.busy}>
                     {p.se_nhan_ho ? 'Nhận hộ' : 'Xác nhận nhận'}
@@ -164,7 +168,6 @@ export function PhieuScreen({ data }: { data: PgtDetail }) {
                 <colgroup>
                   <col style={{ width: 30 }} />
                   <col style={{ width: 84 }} />
-                  <col style={{ width: 80 }} />
                   <col />
                   <col style={{ width: 104 }} />
                   <col style={{ width: 40 }} />
@@ -176,36 +179,54 @@ export function PhieuScreen({ data }: { data: PgtDetail }) {
                   <tr>
                     <th className="r">#</th>
                     <th>Mã SP</th>
-                    <th>Đợt</th>
                     <th>Cụm · chi tiết</th>
                     <th>Quy cách</th>
                     <th title="Đơn vị tính">ĐV</th>
-                    <th className="r">Giao</th>
-                    <th className={cx('r', choNhan && 'g')}>{nhanCot}</th>
-                    <th className={cx(choNhan && 'g')}>Lý do chênh · ghi chú</th>
+                    <th className={cx('r', dangSua && 'g')}>Giao</th>
+                    <th className={cx('r', goNhan && 'g')}>{nhanCot}</th>
+                    <th className={cx(goNhan && 'g')}>Lý do chênh · ghi chú</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {p.lines.map((l, i) => {
+                  {d.muc.map((l, i) => {
                     const o = d.oCua(l.id, l.qty)
                     const c = d.chenh(l)
                     return (
                       <tr key={l.id} className="d">
                         <td className="r num mut">{i + 1}</td>
                         <td className="ma">{l.product_code}</td>
-                        <td className="mut" title={l.dot ?? undefined}>
-                          {l.dot ?? '—'}
-                        </td>
                         <td title={l.cluster ? `${l.cluster} · ${l.name}` : l.name}>
-                          {l.cluster && <span className="mut">{l.cluster} · </span>}
+                          {l.cluster && l.cluster !== l.name && (
+                            <span className="mut">{l.cluster} · </span>
+                          )}
                           {l.name}
                         </td>
                         <td className="ma mut" title={l.spec ?? undefined}>
                           {l.spec ?? '—'}
                         </td>
                         <td>{l.unit}</td>
-                        <td className="r num">{fmt(l.qty)}</td>
-                        {choNhan && p.can.nhan ? (
+                        {dangSua ? (
+                          <td
+                            className={cx(
+                              'r ed',
+                              Math.abs(num(d.suaGiao!.so[l.id]) - l.qty) > 0.0005 &&
+                                'warn',
+                            )}
+                          >
+                            <input
+                              id={oGiao(l.id)}
+                              className="sx-cell num"
+                              inputMode="decimal"
+                              value={d.suaGiao!.so[l.id] ?? ''}
+                              onChange={(e) => d.doiSo(l.id, e.target.value)}
+                              aria-label={`Giao ${l.name}`}
+                              title={`Đang giao ${fmt(l.qty)} — gõ 0 để bỏ dòng`}
+                            />
+                          </td>
+                        ) : (
+                          <td className="r num">{fmt(l.qty)}</td>
+                        )}
+                        {goNhan ? (
                           <>
                             <td className={cx('r ed', c !== 0 && 'warn')}>
                               <input
@@ -233,7 +254,12 @@ export function PhieuScreen({ data }: { data: PgtDetail }) {
                                   aria-label={`Lý do chênh ${l.name}`}
                                 />
                               ) : (
-                                <span className="mut pg-gc">{l.note ?? ''}</span>
+                                <span
+                                  className="mut pg-gc"
+                                  title={l.sua_vet ?? undefined}
+                                >
+                                  {[l.note, l.sua_vet].filter(Boolean).join(' · ')}
+                                </span>
                               )}
                             </td>
                           </>
@@ -242,10 +268,19 @@ export function PhieuScreen({ data }: { data: PgtDetail }) {
                             <td className={cx('r num', c !== 0 && 'pg-chenh')}>
                               {choNhan ? '—' : fmt(l.received_qty ?? 0)}
                             </td>
-                            <td className={cx(c !== 0 && !choNhan && 'pg-chenh')}>
+                            <td
+                              className={cx(c !== 0 && !choNhan && 'pg-chenh')}
+                              title={l.sua_vet ?? undefined}
+                            >
                               {!choNhan && c !== 0
                                 ? `${c > 0 ? 'thừa' : 'thiếu'} ${fmt(Math.abs(c))} — ${l.diff_reason ?? ''}`
                                 : (l.note ?? '')}
+                              {l.sua_vet && (
+                                <span className="mut">
+                                  {l.note ? ' · ' : ''}
+                                  {l.sua_vet}
+                                </span>
+                              )}
                             </td>
                           </>
                         )}
@@ -255,10 +290,10 @@ export function PhieuScreen({ data }: { data: PgtDetail }) {
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td colSpan={6}>
-                      {fmt(p.lines.length)} dòng
+                    <td colSpan={5}>
+                      {fmt(d.muc.length)} mục
                       {d.motDv ? (
-                        <span className="mut"> · {p.lines[0]?.unit}</span>
+                        <span className="mut"> · {d.muc[0]?.unit}</span>
                       ) : (
                         <span className="mut">
                           {' '}
@@ -275,7 +310,57 @@ export function PhieuScreen({ data }: { data: PgtDetail }) {
                 </tfoot>
               </table>
             </div>
-            {p.can.nhan && (
+            {dangSua && (
+              <div className="sx-cb">
+                <label className="pg-nguoi">
+                  Lý do sửa
+                  <input
+                    id="pg-ly-do-sua"
+                    className="sx-in"
+                    style={{ width: 260 }}
+                    value={d.suaGiao!.reason}
+                    onChange={(e) =>
+                      d.setSuaGiao((x) => (x ? { ...x, reason: e.target.value } : x))
+                    }
+                    placeholder="vd: tổ đếm lại, giao trước một nửa"
+                    maxLength={200}
+                  />
+                </label>
+                <span className="mut">
+                  {d.doiGiao.length} dòng đổi · gõ 0 là bỏ dòng khỏi phiếu
+                </span>
+                {d.chanSua && (
+                  <span className="blk">
+                    <button
+                      type="button"
+                      className="lnk"
+                      onClick={() => d.diToi(d.chanSua!.o)}
+                    >
+                      {d.chanSua.msg} ›
+                    </button>
+                  </span>
+                )}
+                <span className="sp">
+                  <button
+                    type="button"
+                    className="sx-btn"
+                    onClick={() => d.setSuaGiao(null)}
+                  >
+                    Thôi
+                  </button>{' '}
+                  <button
+                    type="button"
+                    className="sx-btn p"
+                    onClick={d.luuSua}
+                    disabled={!!d.chanSua || d.busy}
+                    aria-busy={d.busy || undefined}
+                  >
+                    {d.busy ? 'Đang lưu…' : 'Lưu số giao'}
+                  </button>
+                </span>
+              </div>
+            )}
+            {goNhan && (
               <div className="sx-cb">
                 <label className="pg-nguoi">
                   Người nhận hàng
@@ -400,10 +485,10 @@ export function PhieuScreen({ data }: { data: PgtDetail }) {
         <ThanhTT
           left={
             <>
-              {p.from.team} → <b>{p.to.team}</b> · {fmt(p.lines.length)} dòng
+              {p.from.team} → <b>{p.to.team}</b> · {fmt(d.muc.length)} mục
             </>
           }
-          right="Chưa nhận thì tổ giao huỷ được · đã nhận thì chỉ đảo"
+          right="Chưa nhận thì Thống kê sửa số giao / huỷ được · đã nhận thì chỉ đảo"
         />
       </div>
     </SxKhung>

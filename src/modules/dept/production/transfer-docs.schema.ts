@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defaultAssemblyLineId } from '@/lib/default-assembly'
+import { finishRowLineId } from '@/lib/finish-stages'
 
 /**
  * PHIẾU GIAO TỔ (PGT, 0289) — B4 của docs/san-xuat-cau-hinh-thiet-ke.md.
@@ -14,6 +15,7 @@ const stageCode = z.string().trim().min(1).max(50)
  * id dòng giao: dòng thật (uuid) HOẶC cụm mặc nhiên chưa vật chất hoá
  * (`default-asm:<uuid dòng SP>`, lib/default-assembly) — service sinh dòng
  * thật lúc lập phiếu (06/11/2026), như Ghi sản lượng làm ở lượt ghi đầu.
+ * Bộ thành phẩm chưa ghi sổ (`finish:<uuid dòng SP>`) đi cùng đường (03/12/2026).
  */
 const lineComponentId = z
   .string()
@@ -23,7 +25,7 @@ const lineComponentId = z
       z
         .string()
         .uuid()
-        .safeParse(defaultAssemblyLineId(v) ?? v).success,
+        .safeParse(defaultAssemblyLineId(v) ?? finishRowLineId(v) ?? v).success,
     'id dòng giao không hợp lệ',
   )
 
@@ -75,7 +77,7 @@ export const transferDocCreateSchema = z
   })
 export type TransferDocCreateInput = z.infer<typeof transferDocCreateSchema>
 
-/** Ba hành động trên một phiếu — một route, phân biệt bằng `action`. */
+/** Bốn hành động trên một phiếu — một route, phân biệt bằng `action`. */
 export const transferDocActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('nhan'),
@@ -95,6 +97,24 @@ export const transferDocActionSchema = z.discriminatedUnion('action', [
       )
       .max(1000)
       .optional(),
+  }),
+  /**
+   * SỬA SỐ GIAO (03/12/2026) — chỉ khi phiếu CÒN CHỜ NHẬN, tổ giao / người lập.
+   * Gửi những dòng đổi; qty = 0 là bỏ dòng khỏi phiếu. Bắt lý do. Đã nhận thì
+   * không sửa — đảo rồi lập phiếu mới.
+   */
+  z.object({
+    action: z.literal('sua'),
+    reason: z.string().trim().min(3, 'Sửa số giao phải ghi lý do').max(200),
+    lines: z
+      .array(
+        z.object({
+          transfer_id: z.string().uuid(),
+          qty: z.coerce.number().min(0, 'SL giao không âm'),
+        }),
+      )
+      .min(1, 'Chưa đổi số dòng nào')
+      .max(1000),
   }),
   z.object({
     action: z.literal('huy'),

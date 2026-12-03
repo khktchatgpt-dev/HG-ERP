@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useMemo, useState, useTransition } from 'react'
 import { api, apiErrorText } from '@/lib/api'
+import { gopDong, raiTheoGiao, type Muc } from '@/lib/pgt-gop'
 import { useRouterBao } from '@/lib/tai-trang'
 import { num } from '../giao-nhan.shared'
 import type { PgtDetail } from '@/modules/dept/production/transfer-docs.service'
@@ -14,6 +15,7 @@ import type { PgtDetail } from '@/modules/dept/production/transfer-docs.service'
 export type NhanO = { received: string; reason: string }
 export type Chan = { msg: string; o: string }
 export const oNhan = (id: string) => `pn-${id}`
+export const oGiao = (id: string) => `pg-g-${id}`
 
 export function usePhieu(p: PgtDetail) {
   const router = useRouterBao()
@@ -25,6 +27,43 @@ export function usePhieu(p: PgtDetail) {
   const [loi, setLoi] = useState<string | null>(null)
   const [thongBao, setThongBao] = useState<string | null>(null)
   const ban = busy || taiLai
+  /** Một dòng mỗi chi tiết / cụm — đợt xuất không bày (03/12/2026). */
+  const muc = useMemo(() => gopDong(p.lines), [p.lines])
+  /**
+   * SỬA SỐ GIAO (03/12/2026, chủ dự án: "giao gì, bao nhiêu là Thống kê quyết").
+   * Chỉ khi phiếu còn chờ nhận. Về 0 = bỏ dòng khỏi phiếu; bắt lý do.
+   */
+  const [suaGiao, setSuaGiao] = useState<{
+    so: Record<string, string>
+    reason: string
+  } | null>(null)
+  const batSua = () => {
+    setHoi(null)
+    setLoi(null)
+    setSuaGiao({
+      so: Object.fromEntries(muc.map((l) => [l.id, String(l.qty)])),
+      reason: '',
+    })
+  }
+  const doiSo = (id: string, v: string) =>
+    setSuaGiao((x) => (x ? { ...x, so: { ...x.so, [id]: v } } : x))
+  const doiGiao = suaGiao
+    ? muc
+        .map((l) => ({ l, q: num(suaGiao.so[l.id]) }))
+        .filter(({ l, q }) => Math.abs(q - l.qty) > 0.0005)
+    : []
+  const amGiao = suaGiao ? muc.find((l) => num(suaGiao.so[l.id]) < 0) : undefined
+  const chanSua: Chan | null = !suaGiao
+    ? null
+    : amGiao
+      ? { msg: `${amGiao.name}: SL giao không âm`, o: oGiao(amGiao.id) }
+      : doiGiao.length === 0
+        ? { msg: 'Chưa đổi số mục nào', o: oGiao(muc[0]?.id ?? '') }
+        : muc.every((l) => num(suaGiao.so[l.id]) === 0)
+          ? { msg: 'Bỏ hết mọi dòng thì Huỷ phiếu', o: oGiao(muc[0]?.id ?? '') }
+          : suaGiao.reason.trim().length < 3
+            ? { msg: 'Ghi lý do sửa số giao', o: 'pg-ly-do-sua' }
+            : null
 
   const oCua = (id: string, qty: number): NhanO =>
     nhap[id] ?? { received: String(qty), reason: '' }
@@ -32,15 +71,13 @@ export function usePhieu(p: PgtDetail) {
     setNhap((n) => ({ ...n, [id]: { ...oCua(id, qty), ...patch } }))
     setLoi(null)
   }
-  const nhanSo = (l: PgtDetail['lines'][number]) =>
+  const nhanSo = (l: Muc<PgtDetail['lines'][number]>) =>
     p.status === 'da_giao' ? num(oCua(l.id, l.qty).received) : (l.received_qty ?? 0)
-  const chenh = (l: PgtDetail['lines'][number]) =>
+  const chenh = (l: Muc<PgtDetail['lines'][number]>) =>
     Math.round((nhanSo(l) - l.qty) * 100) / 100
 
-  const thieuLyDo = p.lines.find(
-    (l) => chenh(l) !== 0 && !oCua(l.id, l.qty).reason.trim(),
-  )
-  const amSo = p.lines.find((l) => nhanSo(l) < 0)
+  const thieuLyDo = muc.find((l) => chenh(l) !== 0 && !oCua(l.id, l.qty).reason.trim())
+  const amSo = muc.find((l) => nhanSo(l) < 0)
   const chan: Chan | null = !p.can.nhan
     ? null
     : amSo
@@ -90,15 +127,41 @@ export function usePhieu(p: PgtDetail) {
     void goi('Đã xác nhận nhận', {
       action: 'nhan',
       receiver_name: nguoiNhan.trim() || null,
-      lines: p.lines.map((l) => {
-        const o = oCua(l.id, l.qty)
-        return {
+      // Số nhận gõ ở MỤC → rải xuống dòng thật (mỗi đợt một dòng), lý do chênh
+      // ghi vào dòng nào lệch.
+      lines: muc.flatMap((m) => {
+        const o = oCua(m.id, m.qty)
+        const rai = raiTheoGiao(m.parts, num(o.received))
+        return m.parts.map((l) => ({
           transfer_id: l.id,
-          received_qty: num(o.received),
-          diff_reason: o.reason.trim() || null,
-        }
+          received_qty: rai[l.id],
+          diff_reason: rai[l.id] !== l.qty ? o.reason.trim() || null : null,
+        }))
       }),
     })
+  }
+  const luuSua = () => {
+    if (!suaGiao) return
+    if (chanSua) return diToi(chanSua.o)
+    void goi(
+      'Đã sửa số giao',
+      {
+        action: 'sua',
+        reason: suaGiao.reason.trim(),
+        lines: doiGiao.flatMap(({ l, q }) => {
+          const rai = raiTheoGiao(l.parts, q)
+          return l.parts
+            .filter((x) => Math.abs(rai[x.id] - x.qty) > 0.0005)
+            .map((x) => ({ transfer_id: x.id, qty: rai[x.id] }))
+        }),
+      },
+      (r) => {
+        setSuaGiao(null)
+        setNhap({})
+        setThongBao(`Đã sửa số giao ${r.doc_no} — ${doiGiao.length} mục`)
+        startTaiLai(() => router.refresh())
+      },
+    )
   }
   const huy = () =>
     hoi && void goi('Đã huỷ', { action: 'huy', reason: hoi.reason.trim() })
@@ -108,13 +171,14 @@ export function usePhieu(p: PgtDetail) {
       router.push(`/thongke/giao-nhan/${encodeURIComponent(r.doc_no)}`),
     )
 
-  const tongGiao = p.lines.reduce((a, l) => a + l.qty, 0)
-  const tongNhan = p.lines.reduce((a, l) => a + nhanSo(l), 0)
+  const tongGiao = muc.reduce((a, l) => a + l.qty, 0)
+  const tongNhan = muc.reduce((a, l) => a + nhanSo(l), 0)
   /** Một đơn vị thì cộng được; trộn chi tiết + cụm thì chân bảng không cộng (luật B6). */
-  const motDv = new Set(p.lines.map((l) => l.unit)).size === 1
+  const motDv = new Set(muc.map((l) => l.unit)).size === 1
 
   return {
     p,
+    muc,
     oCua,
     sua,
     nhanSo,
@@ -128,6 +192,13 @@ export function usePhieu(p: PgtDetail) {
     xacNhan,
     huy,
     dao,
+    suaGiao,
+    setSuaGiao,
+    batSua,
+    doiSo,
+    doiGiao,
+    chanSua,
+    luuSua,
     busy: ban,
     taiLai,
     loi,

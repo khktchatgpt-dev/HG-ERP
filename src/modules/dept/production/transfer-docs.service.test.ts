@@ -12,6 +12,8 @@ vi.mock('./transfer-docs.repo', () => ({
     patch: vi.fn(),
     setReceived: vi.fn(),
     setReceivedMany: vi.fn(),
+    setQtyMany: vi.fn(),
+    deleteLines: vi.fn(),
   },
 }))
 vi.mock('./transfers.repo', () => ({
@@ -41,9 +43,12 @@ vi.mock('@/modules/core/departments/departments.repo', () => ({
 vi.mock('@/modules/core/users/users.repo', () => ({
   usersRepo: { displayNamesByIds: vi.fn() },
 }))
-vi.mock('@/modules/core/rbac/rbac.service', () => ({ assertAction: vi.fn() }))
+vi.mock('@/modules/core/rbac/rbac.service', () => ({
+  assertAction: vi.fn(),
+  canAction: vi.fn().mockResolvedValue(true),
+}))
 
-import { transferDocsService } from './transfer-docs.service'
+import { transferDocsService, suaSoGiao } from './transfer-docs.service'
 import { transferDocsRepo } from './transfer-docs.repo'
 import { transfersRepo } from './transfers.repo'
 import { componentsRepo } from './components.repo'
@@ -54,6 +59,7 @@ import { lsxLinesRepo } from './lsx-lines.repo'
 import { departmentsRepo } from '@/modules/core/departments/departments.repo'
 import { usersRepo } from '@/modules/core/users/users.repo'
 import { DEFAULT_ASSEMBLY_NAME, defaultAssemblyId } from '@/lib/default-assembly'
+import { FINISH_ROW_NAME, finishRowId } from '@/lib/finish-stages'
 import type { User } from '@/modules/core/users/users.repo'
 
 const tk = { id: 'u-tk', role: 'employee', department_id: 'd-han' } as unknown as User
@@ -382,5 +388,182 @@ describe('B2 nhận hộ + chi tiết (02/12/2026)', () => {
       name: 'Chân',
       qty: 10,
     })
+  })
+})
+
+describe('Sửa số giao khi chờ nhận (03/12/2026)', () => {
+  const L = [
+    { id: 'a', qty: 10, reason: null },
+    { id: 'b', qty: 5, reason: '01/12 sửa giao 6 → 5: đếm lại' },
+    { id: 'c', qty: 4, reason: null },
+  ]
+
+  it('đổi số ghi vết vào dòng, 0 là bỏ dòng, số không đổi thì bỏ qua', () => {
+    const r = suaSoGiao(
+      L,
+      [
+        { transfer_id: 'a', qty: 8 },
+        { transfer_id: 'b', qty: 0 },
+        { transfer_id: 'c', qty: 4 },
+      ],
+      'giao trước 8',
+      '2026-12-03',
+    )
+    expect(r.doi).toEqual([
+      { id: 'a', qty: 8, reason: '03/12 sửa giao 10 → 8: giao trước 8' },
+    ])
+    expect(r.bo).toEqual(['b'])
+    expect(r.tomTat).toContain('1 dòng đổi số')
+    expect(r.tomTat).toContain('bỏ 1 dòng')
+  })
+
+  it('vết mới nối sau vết cũ', () => {
+    const r = suaSoGiao(L, [{ transfer_id: 'b', qty: 3 }], 'thiếu', '2026-12-03')
+    expect(r.doi[0].reason).toBe(
+      '01/12 sửa giao 6 → 5: đếm lại · 03/12 sửa giao 5 → 3: thiếu',
+    )
+  })
+
+  it('không đổi gì / bỏ hết / dòng lạ → 400', () => {
+    expect(() =>
+      suaSoGiao(L, [{ transfer_id: 'a', qty: 10 }], 'x x', '2026-12-03'),
+    ).toThrow('Chưa đổi')
+    expect(() =>
+      suaSoGiao(
+        L,
+        L.map((l) => ({ transfer_id: l.id, qty: 0 })),
+        'x x',
+        '2026-12-03',
+      ),
+    ).toThrow('Huỷ phiếu')
+    expect(() =>
+      suaSoGiao(L, [{ transfer_id: 'z', qty: 1 }], 'x x', '2026-12-03'),
+    ).toThrow()
+  })
+
+  it('act sua: phiếu đã nhận thì chặn, không ghi gì', async () => {
+    vi.mocked(transferDocsRepo.findById).mockResolvedValue({
+      id: 'doc9',
+      doc_no: 'PGT-0009',
+      status: 'da_nhan',
+      reverses_doc_id: null,
+      note: null,
+    } as never)
+    vi.mocked(transferDocsRepo.listLines).mockResolvedValue(L as never)
+    await expect(
+      transferDocsService.act(tk, 'doc9', {
+        action: 'sua',
+        reason: 'giao trước',
+        lines: [{ transfer_id: 'a', qty: 8 }],
+      }),
+    ).rejects.toMatchObject({ status: 400 })
+    expect(transferDocsRepo.setQtyMany).not.toHaveBeenCalled()
+  })
+
+  it('act sua: phiếu chờ nhận → đổi số, bỏ dòng, ghi chú phiếu có tên người sửa', async () => {
+    vi.mocked(transferDocsRepo.findById).mockResolvedValue({
+      id: 'doc9',
+      doc_no: 'PGT-0009',
+      status: 'da_giao',
+      reverses_doc_id: null,
+      note: 'cũ',
+    } as never)
+    vi.mocked(transferDocsRepo.listLines).mockResolvedValue(L as never)
+    const r = await transferDocsService.act({ ...tk, name: 'Loan' } as User, 'doc9', {
+      action: 'sua',
+      reason: 'giao trước',
+      lines: [
+        { transfer_id: 'a', qty: 8 },
+        { transfer_id: 'c', qty: 0 },
+      ],
+    })
+    expect(r).toMatchObject({ doc_no: 'PGT-0009' })
+    expect(transferDocsRepo.setQtyMany).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 'a', qty: 8 }),
+    ])
+    expect(transferDocsRepo.deleteLines).toHaveBeenCalledWith(['c'])
+    expect(transferDocsRepo.patch).toHaveBeenCalledWith('doc9', {
+      note: expect.stringMatching(/^cũ \| .*Loan$/),
+    })
+  })
+})
+
+describe('Bộ thành phẩm giao được trước lượt ghi đầu (03/12/2026)', () => {
+  const STAGES = [
+    { code: 'son', label: 'Sơn' },
+    { code: 'lap_rap', label: 'Lắp ráp' },
+    { code: 'bao_bi', label: 'Bao bì' },
+    { code: 'dong_goi', label: 'Đóng gói' },
+    { code: 'hoan_thien', label: 'Hoàn thiện' },
+  ]
+
+  it('tại lắp ráp: bày bộ thành phẩm ảo, đơn vị của dòng SP, đến = bước sau', async () => {
+    vi.mocked(productionRepo.listStages).mockResolvedValue(STAGES as never)
+    const rows = await transferDocsService.source(tk, U.lsx, 'lap_rap')
+    expect(rows).toEqual([
+      expect.objectContaining({
+        component_id: finishRowId(U.line),
+        name: FINISH_ROW_NAME,
+        unit: 'bộ',
+        need: 10,
+        done: 0,
+        on_hand: 0,
+        next_stage: 'bao_bi',
+        virtual: true,
+      }),
+    ])
+  })
+
+  it('lập phiếu với id ảo: sinh dòng thành phẩm thật bắt đầu ở lắp ráp, phiếu trỏ id thật', async () => {
+    vi.mocked(productionRepo.listStages).mockResolvedValue(STAGES as never)
+    vi.mocked(componentsRepo.insertOne).mockResolvedValue('fin-new')
+    const r = await transferDocsService.create(tk, {
+      ...createInput([{ component_id: finishRowId(U.line), qty: 6 }]),
+      from_stage: 'lap_rap',
+      to_stage: 'bao_bi',
+    })
+    expect(componentsRepo.insertOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: FINISH_ROW_NAME,
+        kind: 'assembly',
+        unit: 'bộ',
+        first_stage: 'lap_rap',
+      }),
+    )
+    expect(transferDocsRepo.insertLines).toHaveBeenCalledWith([
+      expect.objectContaining({ component_id: 'fin-new', qty: 6, stage: 'bao_bi' }),
+    ])
+    // Chưa ghi sổ lắp ráp → giao 6 là vượt tồn 0: chỉ cảnh báo.
+    expect(r.warnings.join(' ')).toContain('Thành phẩm')
+  })
+})
+
+describe('Xem trước phiếu in lúc lập (03/12/2026)', () => {
+  it('dựng tờ như phiếu đã gửi từ nguồn lập phiếu, không ghi gì', async () => {
+    const p = await transferDocsService.xemTruoc(tk, {
+      ...createInput([{ component_id: VIRTUAL, qty: 3 }]),
+      giver_name: ' Đạt ',
+    } as never)
+    expect(p).toMatchObject({
+      doc_no: '(cấp khi gửi)',
+      status: 'da_giao',
+      from: { team: 'Tổ Hàn', stage_label: 'Hàn' },
+      to: { team: 'Tổ Nguội', stage_label: 'Nguội' },
+      giver_name: 'Đạt',
+    })
+    expect(p.lines).toEqual([
+      expect.objectContaining({ name: DEFAULT_ASSEMBLY_NAME, qty: 3, unit: 'bộ' }),
+    ])
+    expect(componentsRepo.insertOne).not.toHaveBeenCalled()
+    expect(transferDocsRepo.insert).not.toHaveBeenCalled()
+  })
+
+  it('dòng không đi qua công đoạn giao → 400', async () => {
+    await expect(
+      transferDocsService.xemTruoc(
+        tk,
+        createInput([{ component_id: U.p1, qty: 1 }]) as never,
+      ),
+    ).rejects.toMatchObject({ status: 400 })
   })
 })

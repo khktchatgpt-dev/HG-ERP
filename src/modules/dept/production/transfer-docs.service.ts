@@ -11,7 +11,15 @@ import { resolveTeamStage } from '@/lib/stage-for-dept'
 import { countingOf, type Counting } from '@/lib/stage-config'
 import { componentRoute } from '@/lib/stage-route'
 import { khoaCum } from '@/lib/khoa-cum'
-import { finishRouteOverride, lineUnit } from '@/lib/finish-stages'
+import {
+  FINISH_ROW_NAME,
+  finishRouteOverride,
+  finishRowId,
+  finishRowLineId,
+  isFinishRow,
+  isFinishRowId,
+  lineUnit,
+} from '@/lib/finish-stages'
 import {
   DEFAULT_ASSEMBLY_NAME,
   defaultAssemblyId,
@@ -23,11 +31,12 @@ import {
 import { calcComponent } from '@/lib/component-needs'
 import { quyCachChiTiet } from '@/lib/quy-cach-chi-tiet'
 import { materializeDefaultAssembly } from './default-assembly.materialize'
+import { materializeFinishRow } from './finish-row.materialize'
 import { countsAsOfficial, type EntryDocStatus } from '@/lib/entry-doc-flow'
 import { totalKey, transferTotals, wipNumbers } from '@/lib/wip-numbers'
 import { vnTodayIso } from '@/lib/local-date'
 import { tomTatPhieu, type PgtTomTat } from '@/lib/pgt-list'
-import { assertAction } from '@/modules/core/rbac/rbac.service'
+import { assertAction, canAction } from '@/modules/core/rbac/rbac.service'
 import { BadRequest, Forbidden, NotFound } from '@/server/http'
 import type { User } from '@/modules/core/users/users.repo'
 import type {
@@ -151,6 +160,8 @@ export type PgtDetailLine = {
   received_qty: number | null
   diff_reason: string | null
   note: string | null
+  /** Vết sửa số giao khi còn chờ nhận ("03/12 sửa giao 10 → 8: lý do"). */
+  sua_vet: string | null
 }
 
 /** Trang chi tiết phiếu (B2, bản vẽ C3CFrTWY… mục C) + phiếu in (mục D). */
@@ -175,7 +186,12 @@ export type PgtDetail = {
   reverses: { id: string; doc_no: string } | null
   reversed_by: { id: string; doc_no: string }[]
   lines: PgtDetailLine[]
-  can: { nhan: boolean; huy: boolean; dao: boolean }
+  /**
+   * `sua`: sửa số giao khi phiếu còn chờ nhận — MỌI người ghi giao nhận (Thống
+   * kê) sửa được, không riêng người lập: giao gì, bao nhiêu là Thống kê quyết
+   * (chủ dự án 03/12/2026).
+   */
+  can: { nhan: boolean; huy: boolean; dao: boolean; sua: boolean }
   /** Người xem sẽ là NHẬN HỘ nếu bấm nhận (không thuộc tổ nhận, không quản lý). */
   se_nhan_ho: boolean
   /** Tổ trưởng tổ nhận — mặc định ô người nhận khi phiếu chưa ghi. */
@@ -193,6 +209,8 @@ export type TransferSourceRow = {
   line_id: string
   /** Nhãn đợt: `ship_label` của dòng, thiếu thì "xuất dd/mm", thiếu nữa thì null. */
   dot: string | null
+  /** Ngày xuất của đợt (yyyy-mm-dd) — xếp đợt sớm trước khi rải số theo cụm (v2, 03/12/2026). */
+  dot_date: string | null
   /** Số phải làm của dòng (định mức × SL dòng SP) — tham chiếu, cùng đơn vị với "xong". */
   need: number
   /** Quy cách (vật liệu · tiết diện · dài) — null khi bảng chi tiết không ghi. */
@@ -309,6 +327,7 @@ async function loadSource(
         product_code: line.product_code,
         line_id: line.id,
         dot: dotOf(line),
+        dot_date: line.ship_date ?? null,
         unit: c.unit,
         kind: c.kind,
         need: calcComponent(
@@ -345,6 +364,7 @@ async function loadSource(
         product_code: line.product_code,
         line_id: line.id,
         dot: dotOf(line),
+        dot_date: line.ship_date ?? null,
         unit: lineUnit(line.unit),
         kind: 'assembly',
         need: line.qty,
@@ -356,8 +376,79 @@ async function loadSource(
         virtual: true,
       })
     }
+    // Bộ THÀNH PHẨM chưa ghi sổ (chặng sau sơn, đếm theo dòng SP — lib/finish-stages):
+    // id ảo `finish:<line>` như Ghi sản lượng bày. Thiếu khối này thì từ Lắp ráp trở
+    // đi lập phiếu ra 0 dòng (đo 03/12/2026 trên 02/26-27 ROSCO). Chưa ghi sổ nên
+    // xong = 0; bộ đã ghi sổ là dòng thật, đi vòng lặp trên qua finishRouteOverride.
+    const fi = counting.finish.indexOf(stage)
+    if (
+      fi >= 0 &&
+      lineComps.length > 0 &&
+      !lineComps.some((c) => isFinishRow(c, counting.finish))
+    ) {
+      rows.push({
+        component_id: finishRowId(line.id),
+        name: FINISH_ROW_NAME,
+        cluster: null,
+        product_code: line.product_code,
+        line_id: line.id,
+        dot: dotOf(line),
+        dot_date: line.ship_date ?? null,
+        unit: lineUnit(line.unit),
+        kind: 'assembly',
+        need: Number(line.qty) || 0,
+        spec: null,
+        done: 0,
+        shipped: 0,
+        on_hand: 0,
+        next_stage: counting.finish[fi + 1] ?? null,
+        virtual: true,
+      })
+    }
   }
   return { rows, ctx: { components, lines, planned, counting } }
+}
+
+/**
+ * Kế hoạch SỬA SỐ GIAO (thuần, có test): dòng đổi số → `doi` (kèm vết
+ * "sửa giao a → b: lý do" nối vào `reason` cũ), dòng về 0 → `bo`. Bỏ hết
+ * dòng thì chặn — muốn bỏ cả phiếu là Huỷ.
+ */
+export function suaSoGiao(
+  lines: Pick<Transfer, 'id' | 'qty' | 'reason'>[],
+  want: { transfer_id: string; qty: number }[],
+  reason: string,
+  today: string,
+): { doi: { id: string; qty: number; reason: string }[]; bo: string[]; tomTat: string } {
+  const byId = new Map(lines.map((t) => [t.id, t]))
+  const dd = `${today.slice(8, 10)}/${today.slice(5, 7)}`
+  const doi: { id: string; qty: number; reason: string }[] = []
+  const bo: string[] = []
+  for (const w of want) {
+    const t = byId.get(w.transfer_id)
+    if (!t) throw BadRequest('Dòng không thuộc phiếu này')
+    const q = Math.round(w.qty * 1000) / 1000
+    if (Math.abs(q - t.qty) < 0.0005) continue
+    if (q === 0) {
+      bo.push(t.id)
+      continue
+    }
+    const vet = `${dd} sửa giao ${t.qty} → ${q}: ${reason.trim()}`
+    doi.push({
+      id: t.id,
+      qty: q,
+      reason: [t.reason, vet].filter(Boolean).join(' · ').slice(-300),
+    })
+  }
+  if (!doi.length && !bo.length) throw BadRequest('Chưa đổi số dòng nào')
+  if (bo.length >= lines.length) {
+    throw BadRequest('Bỏ hết mọi dòng thì Huỷ phiếu, không sửa về 0')
+  }
+  const phan = [
+    doi.length ? `${doi.length} dòng đổi số` : '',
+    bo.length ? `bỏ ${bo.length} dòng` : '',
+  ].filter(Boolean)
+  return { doi, bo, tomTat: `${dd} sửa giao: ${phan.join(', ')} — ${reason.trim()}` }
 }
 
 export const transferDocsService = {
@@ -597,6 +688,87 @@ export const transferDocsService = {
   },
 
   /** Tổ giao lập phiếu → da_giao. Giao vượt tồn: cảnh báo, không chặn. */
+  /**
+   * XEM TRƯỚC PHIẾU IN từ bản đang lập (03/12/2026) — KHÔNG ghi gì. Dựng đúng
+   * hình `PgtDetail` như `detail()` để tờ in là MỘT bản vẽ (`GiaoToSheet`):
+   * tên / cụm / quy cách / đợt lấy từ CÙNG nguồn lập phiếu (`loadSource`), số
+   * phiếu "(cấp khi gửi)", người lập = người đang lập.
+   */
+  async xemTruoc(user: User, input: TransferDocCreateInput): Promise<PgtDetail> {
+    await assertAction(user, 'production.transfers.record')
+    const lsx = await loadLsx(input.production_order_id)
+    const [{ rows: src }, depts, stagesCat] = await Promise.all([
+      loadSource(user, lsx.id, input.from_stage),
+      departmentsRepo.list(),
+      productionRepo.listStages(),
+    ])
+    const stageLabel = (c: string) => stagesCat.find((s) => s.code === c)?.label ?? c
+    const team = (id: string) => depts.find((d) => d.id === id)?.name ?? '—'
+    const byId = new Map(src.map((r) => [r.component_id, r]))
+    const lines: PgtDetailLine[] = input.lines.map((l) => {
+      const r = byId.get(l.component_id)
+      if (!r) {
+        throw BadRequest(
+          `Có dòng không đi qua công đoạn ${stageLabel(input.from_stage)} — tải lại màn lập phiếu`,
+        )
+      }
+      return {
+        id: r.component_id,
+        component_id: r.component_id,
+        product_code: r.product_code,
+        dot: r.dot,
+        cluster: r.cluster,
+        name: r.name,
+        spec: r.spec,
+        unit: r.unit ?? (r.kind === 'assembly' ? 'cụm' : 'cái'),
+        qty: l.qty,
+        received_qty: null,
+        diff_reason: null,
+        note: l.note?.trim() || null,
+        sua_vet: null,
+      }
+    })
+    return {
+      id: '',
+      doc_no: '(cấp khi gửi)',
+      status: 'da_giao',
+      lsx: {
+        id: lsx.id,
+        code: lsx.code,
+        customer_name: lsx.customer_name ?? '',
+        ship_date: lsx.ship_date ?? null,
+      },
+      from: {
+        team_id: input.from_team_id,
+        team: team(input.from_team_id),
+        stage: input.from_stage,
+        stage_label: stageLabel(input.from_stage),
+      },
+      to: {
+        team_id: input.to_team_id,
+        team: team(input.to_team_id),
+        stage: input.to_stage,
+        stage_label: stageLabel(input.to_stage),
+      },
+      entry_date: input.entry_date,
+      note: input.note?.trim() || null,
+      cancel_reason: null,
+      giver_name: input.giver_name?.trim() || null,
+      receiver_name: input.receiver_name?.trim() || null,
+      created_by_name: user.name?.trim() || user.email,
+      created_at: new Date().toISOString(),
+      received_by_name: null,
+      received_at: null,
+      nhan_ho: false,
+      reverses: null,
+      reversed_by: [],
+      lines,
+      can: { nhan: false, huy: false, dao: false, sua: false },
+      se_nhan_ho: false,
+      to_head: null,
+    }
+  },
+
   async create(
     user: User,
     input: TransferDocCreateInput,
@@ -630,11 +802,15 @@ export const transferDocsService = {
       const r = onHand.get(l.component_id)
       if (!r) {
         const known = byId.get(l.component_id)
-        if (!known && !isDefaultAssemblyId(l.component_id)) {
+        if (
+          !known &&
+          !isDefaultAssemblyId(l.component_id) &&
+          !isFinishRowId(l.component_id)
+        ) {
           throw BadRequest('Có dòng không thuộc lệnh này')
         }
         throw BadRequest(
-          `"${known?.name ?? DEFAULT_ASSEMBLY_NAME}" không đi qua công đoạn ${stageLabel(input.from_stage)} — không giao từ đó được`,
+          `"${known?.name ?? (isFinishRowId(l.component_id) ? FINISH_ROW_NAME : DEFAULT_ASSEMBLY_NAME)}" không đi qua công đoạn ${stageLabel(input.from_stage)} — không giao từ đó được`,
         )
       }
       if (l.qty - r.on_hand > 0.001) {
@@ -668,6 +844,20 @@ export const transferDocsService = {
         line,
         lineComps: ctx.components.filter((c) => c.production_order_line_id === lineId),
         plannedRoute: ctx.planned.get(lineId),
+        counting: ctx.counting,
+      })
+      if (created) ctx.components.push(real)
+      idRemap.set(vid, real.id)
+    }
+    // Bộ thành phẩm chưa ghi sổ → dòng thật (cùng hàm với Ghi sản lượng, 03/12/2026).
+    for (const vid of input.lines.map((l) => l.component_id).filter(isFinishRowId)) {
+      const lineId = finishRowLineId(vid)!
+      const line = ctx.lines.find((l) => l.id === lineId)
+      if (!line) throw BadRequest('Có dòng gắn bộ thành phẩm không thuộc lệnh này')
+      const { real, created } = await materializeFinishRow({
+        lsxId: lsx.id,
+        line,
+        lineComps: ctx.components.filter((c) => c.production_order_line_id === lineId),
         counting: ctx.counting,
       })
       if (created) ctx.components.push(real)
@@ -815,6 +1005,7 @@ export const transferDocsService = {
           received_qty: t.received_qty,
           diff_reason: t.diff_reason,
           note: t.note,
+          sua_vet: t.direction === 'issue' ? t.reason : null,
         }
       }),
       can: {
@@ -822,6 +1013,10 @@ export const transferDocsService = {
         huy:
           doc.status === 'da_giao' &&
           (inTeam(doc.from_team_id) || doc.created_by === user.id),
+        sua:
+          doc.status === 'da_giao' &&
+          !doc.reverses_doc_id &&
+          (await canAction(user, 'production.transfers.record')),
         dao:
           doc.status === 'da_nhan' &&
           !doc.reverses_doc_id &&
@@ -878,6 +1073,23 @@ export const transferDocsService = {
         ...(input.receiver_name?.trim()
           ? { receiver_name: input.receiver_name.trim() }
           : {}),
+      })
+      return { doc_no: doc.doc_no }
+    }
+
+    if (input.action === 'sua') {
+      if (doc.status !== 'da_giao')
+        throw BadRequest(
+          'Phiếu đã nhận / đã huỷ — không sửa số giao được (đã nhận thì đảo)',
+        )
+      if (doc.reverses_doc_id) throw BadRequest('Phiếu đảo không sửa số')
+      // Quyền: `production.transfers.record` đã kiểm ở đầu hàm — Thống kê nào cũng sửa được.
+      const ke = suaSoGiao(lines, input.lines, input.reason, vnTodayIso())
+      await transferDocsRepo.setQtyMany(ke.doi)
+      await transferDocsRepo.deleteLines(ke.bo)
+      const ai = user.name?.trim() || user.email
+      await transferDocsRepo.patch(doc.id, {
+        note: [doc.note, `${ke.tomTat} · ${ai}`].filter(Boolean).join(' | ').slice(-500),
       })
       return { doc_no: doc.doc_no }
     }

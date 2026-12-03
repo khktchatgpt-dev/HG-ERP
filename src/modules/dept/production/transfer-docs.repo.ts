@@ -197,7 +197,12 @@ export const transferDocsRepo = {
     patch: Partial<
       Pick<
         TransferDoc,
-        'status' | 'cancel_reason' | 'received_by' | 'received_at' | 'receiver_name'
+        | 'status'
+        | 'cancel_reason'
+        | 'received_by'
+        | 'received_at'
+        | 'receiver_name'
+        | 'note'
       >
     >,
   ): Promise<void> {
@@ -222,6 +227,31 @@ export const transferDocsRepo = {
     if (!rows.length) return
     const { error } = await db().from('production_transfers').insert(rows)
     if (error) throw new Error(error.message)
+  },
+
+  /**
+   * SỬA SỐ GIAO khi phiếu còn chờ nhận (03/12/2026): đổi `qty` + ghi vết vào
+   * `reason` của dòng. Chỉ những dòng đổi được gửi lên — thường vài dòng.
+   */
+  async setQtyMany(rows: { id: string; qty: number; reason: string }[]): Promise<void> {
+    for (const x of rows) {
+      const { error } = await db()
+        .from('production_transfers')
+        .update({ qty: x.qty, reason: x.reason })
+        .eq('id', x.id)
+      if (error) throw new Error(error.message)
+    }
+  },
+
+  /** Bỏ dòng khỏi phiếu chờ nhận (sửa số giao về 0). */
+  async deleteLines(ids: string[]): Promise<void> {
+    for (let i = 0; i < ids.length; i += 200) {
+      const { error } = await db()
+        .from('production_transfers')
+        .delete()
+        .in('id', ids.slice(i, i + 200))
+      if (error) throw new Error(error.message)
+    }
   },
 
   async setReceived(

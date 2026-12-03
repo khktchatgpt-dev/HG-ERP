@@ -13,19 +13,21 @@ const base = {
 const LINE = '22222222-2222-4222-8222-222222222222'
 
 describe('transferDocCreateSchema — id dòng giao (06/11/2026)', () => {
-  it('nhận uuid dòng thật và id ảo cụm mặc nhiên', () => {
+  it('nhận uuid dòng thật, id ảo cụm mặc nhiên và bộ thành phẩm', () => {
     const r = transferDocCreateSchema.safeParse({
       ...base,
       lines: [
         { component_id: LINE, qty: 1 },
         { component_id: defaultAssemblyId(LINE), qty: 2 },
+        // Bộ thành phẩm chưa ghi sổ giao được từ 03/12/2026.
+        { component_id: 'finish:' + LINE, qty: 3 },
       ],
     })
     expect(r.success).toBe(true)
   })
 
   it('từ chối id không phải uuid, kể cả sau tiền tố cụm mặc nhiên', () => {
-    for (const bad of ['abc', 'default-asm:abc', 'finish:' + LINE]) {
+    for (const bad of ['abc', 'default-asm:abc', 'finish:abc']) {
       const r = transferDocCreateSchema.safeParse({
         ...base,
         lines: [{ component_id: bad, qty: 1 }],
