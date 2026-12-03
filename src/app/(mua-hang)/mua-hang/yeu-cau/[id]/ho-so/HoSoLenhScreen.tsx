@@ -11,11 +11,9 @@ import {
   Chip,
   FilterBar,
   Code,
-  Crumb,
   Empty,
   Row,
   ScreenFrame,
-  ScreenHeader,
   StatusBar,
   THead,
   Table,
@@ -23,17 +21,10 @@ import {
   showNum,
 } from '@/components/kit'
 import type { TaiLieuRow } from '@/lib/lsx-tai-lieu'
+import { ChinhSua } from './chinh-sua'
+import { DauHoSo } from './dau-ho-so'
 import { PhieuLenh } from './phieu-lenh'
 import { TaiLieuSp } from './tai-lieu-sp'
-
-const ngay = (iso: string | null) =>
-  iso ? iso.slice(0, 10).split('-').reverse().join('/') : ''
-
-const conLai = (iso: string | null, today: string): number | null => {
-  if (!iso) return null
-  const t = (s: string) => Date.parse(s.slice(0, 10) + 'T00:00:00Z')
-  return Math.round((t(iso) - t(today)) / 86_400_000)
-}
 
 /**
  * HỒ SƠ LỆNH CHO NGƯỜI MUA — "lệnh này làm cái gì, bằng vật liệu gì, hạn nào".
@@ -79,131 +70,30 @@ export function HoSoLenhScreen({
   imageUrls: Record<string, string>
   taiLieu: TaiLieuRow[]
 }) {
-  const [xem, setXem] = useState<'phieu' | 'thongso' | 'tailieu'>('phieu')
+  const [xem, setXem] = useState<'phieu' | 'thongso' | 'tailieu' | 'chinhsua'>('phieu')
   const lines = groups.flatMap((g) => g.lines)
   const nhom = gomThongSo(
     lsx.products.map((p) => ({ code: p.code, name: p.name, specs: p.specs })),
   )
   const tongSl = lines.reduce((a, l) => a + l.qty, 0)
-  const dvt = [...new Set(lines.map((l) => l.unit).filter(Boolean))]
-  const conMoc = conLai(lsx.materials_due_at, today)
-  const conGiao = conLai(lsx.ship_date, today)
-  const con = (n: number | null) =>
-    n == null ? null : n < 0 ? (
-      <Tag tone="stop">quá {Math.abs(n)} ngày</Tag>
-    ) : (
-      <span className="text-[var(--ink-3)]">còn {n} ngày</span>
-    )
 
   return (
     <ScreenFrame>
-      <Crumb
-        path={[
-          // Từ 11/11/2026 đây là màn CHÍNH của một lệnh (danh sách mở thẳng vào
-          // đây); màn tình hình mua là lớp con "Vật tư của lệnh".
-          'Mua hàng',
-          { label: 'Lệnh sản xuất', href: '/mua-hang/yeu-cau' },
-          lsx.code,
-        ]}
+      <DauHoSo
+        id={lsx.id}
+        code={lsx.code}
+        khach={lsx.customer_name}
+        hang={lsx.order_codes.join(', ')}
+        dau={dau}
+        today={today}
+        shipDate={lsx.ship_date}
+        mocVatTu={lsx.materials_due_at}
+        cont={lsx.container_summary || null}
+        soSp={lines.length}
+        tongSl={tongSl}
+        soDonKhach={lsx.order_codes.length}
+        onMoChinhSua={() => setXem('chinhsua')}
       />
-      <ScreenHeader
-        compact
-        eyebrow={lsx.customer_name}
-        title={lsx.code}
-        facts={[
-          { label: 'Sản phẩm', value: String(lines.length) },
-          {
-            label: 'Tổng SL',
-            value: `${showNum(tongSl)}${dvt.length === 1 ? ' ' + dvt[0] : ''}`,
-          },
-          { label: 'Phát hành', value: ngay(dau.issued_at) || '—' },
-          {
-            label: 'Bản',
-            value: dau.revision
-              ? `chỉnh sửa ${dau.revision} · ${ngay(dau.revised_at)}`
-              : 'gốc',
-          },
-          {
-            label: 'Cont',
-            value: lsx.container_summary || 'chưa khai',
-            tone: lsx.container_summary ? undefined : 'warn',
-          },
-          {
-            label: 'Giao khách',
-            value: (
-              <>
-                {ngay(lsx.ship_date) || 'chưa có'} {con(conGiao)}
-              </>
-            ),
-            tone: lsx.ship_date ? undefined : 'warn',
-          },
-          {
-            label: 'Mốc vật tư',
-            value: (
-              <>
-                {ngay(lsx.materials_due_at) || 'chưa có'} {con(conMoc)}
-              </>
-            ),
-            tone: lsx.materials_due_at ? undefined : 'warn',
-          },
-          // Chỉ ĐẾM đơn khách (05/10/2026, chủ dự án: "phần đơn hiển thị ở trên
-          // nên bỏ đi cho gọn") — LAURA 01 có 11 đơn, liệt kê mã chiếm ba dòng
-          // đầu trang; mã đơn nằm ở từng nhóm của phiếu bên dưới.
-          {
-            label: 'Đơn khách',
-            value: lsx.order_codes.length ? String(lsx.order_codes.length) : 'không có',
-            tone: lsx.order_codes.length ? undefined : 'warn',
-          },
-        ]}
-        actions={
-          <>
-            {/* Tài liệu hồ sơ SP của cả lệnh, mỗi SP một thư mục (04/11/2026). */}
-            <Btn primary icon="lenh" href={`/api/dept/supply/lsx-tai-lieu/${lsx.id}`}>
-              Tải file của lệnh (.zip)
-            </Btn>
-            {/* Định mức hồ sơ SP × SL lệnh: Tổng hợp theo mã + mỗi SP một tờ (B2). */}
-            <Btn icon="excel" href={`/api/dept/supply/lsx-tai-lieu/${lsx.id}/dinh-muc`}>
-              Excel định mức theo SP
-            </Btn>
-            <Btn icon="vattu" href={`/mua-hang/yeu-cau/${lsx.id}`}>
-              Vật tư của lệnh
-            </Btn>
-            {/*
-              PHIẾU LỆNH gốc của Bán hàng: xem = `/print/lsx/[id]`, tải =
-              `/api/dept/production/lsx/[id]/export` (.xlsx bày giống hệt phiếu in,
-              kèm ảnh) — ai xem được phiếu thì tải được.
-            */}
-            <Btn icon="in" onClick={() => window.open(`/print/lsx/${lsx.id}`, '_blank')}>
-              Xem phiếu lệnh
-            </Btn>
-            <Btn icon="excel" href={`/api/dept/production/lsx/${lsx.id}/export`}>
-              Xuất LSX
-            </Btn>
-            <Btn
-              icon="baoCao"
-              href={`/api/dept/supply/lsx-report?lsx=${lsx.id}&loai=lsx`}
-            >
-              Báo cáo lệnh
-            </Btn>
-          </>
-        }
-      />
-      {/* Lý do bản chỉnh sửa + ghi chú lệnh — chữ Bán hàng viết cho xưởng, người
-          mua phải đọc trước khi hứa với NCC. */}
-      {(dau.revision_note || dau.note) && (
-        <div className="text-k-sm border-b border-[var(--line)] bg-[var(--rev-wash)] px-[var(--gutter)] py-1.5 text-[var(--ink-2)]">
-          {dau.revision_note && (
-            <div>
-              <b>Lần chỉnh sửa {dau.revision}:</b> {dau.revision_note}
-            </div>
-          )}
-          {dau.note && (
-            <div>
-              <b>Ghi chú lệnh:</b> {dau.note}
-            </div>
-          )}
-        </div>
-      )}
 
       {/*
         MỘT VÙNG CUỘN DUY NHẤT (05/10/2026 — chủ dự án: "có 2 thanh scroll rất khó
@@ -227,12 +117,22 @@ export function HoSoLenhScreen({
         >
           Tài liệu SP
         </Chip>
+        <Chip on={xem === 'chinhsua'} onClick={() => setXem('chinhsua')}>
+          Chỉnh sửa &amp; ghi chú
+          {(dau.revision > 0 || dau.note) && (
+            <span aria-label="có nội dung" className="ml-1 text-[var(--warn)]">
+              ●
+            </span>
+          )}
+        </Chip>
         <span className="text-k-label ml-auto text-[var(--ink-3)]">
           {xem === 'phieu'
             ? `${groups.length} nhóm · đúng cột của phiếu in, nhóm theo đơn hàng / số PO`
             : xem === 'thongso'
               ? 'cả lệnh có mấy loại sơn, kính, vải — để chép sang đơn mua'
-              : 'file hồ sơ SP — đúng những file nút zip sẽ gom'}
+              : xem === 'tailieu'
+                ? 'file hồ sơ SP — đúng những file nút zip sẽ gom'
+                : 'chữ Bán hàng viết cho xưởng — đọc trước khi hứa với NCC'}
         </span>
       </FilterBar>
       {xem === 'phieu' &&
@@ -315,6 +215,23 @@ export function HoSoLenhScreen({
         </div>
       )}
 
+      {xem === 'chinhsua' && (
+        <ChinhSua
+          dau={dau}
+          soDong={lines.length}
+          tongSl={tongSl}
+          doi={lines
+            .filter((l) => l.changed_in_rev != null && l.changed_in_rev === dau.revision)
+            .map((l) => ({
+              id: l.id,
+              ma: l.product_code,
+              ten: l.name_vi ?? l.name_foreign ?? '',
+              sl: l.qty,
+              dvt: l.unit,
+            }))}
+          onXemPhieu={() => setXem('phieu')}
+        />
+      )}
       {xem === 'tailieu' && <TaiLieuSp lsxId={lsx.id} rows={taiLieu} />}
 
       <StatusBar
