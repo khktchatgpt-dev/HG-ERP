@@ -40,6 +40,12 @@ function TraNhanh({
     }
   }, [vt.id])
 
+  // Màn không mang sẵn tồn (nhập theo đơn, hoàn kho) thì lấy từ tồn theo kệ vừa tải.
+  const tonOk =
+    vt.qty_ok ??
+    (d
+      ? d.ke.filter((k) => k.stock_status === 'ok').reduce((a, k) => a + k.qty, 0)
+      : null)
   const ma = encodeURIComponent(vt.code)
   const bd = d ? gopPhieu(d.bienDong) : []
   return (
@@ -66,7 +72,7 @@ function TraNhanh({
       <p style={{ margin: '0 0 8px' }}>
         Tồn dùng được:{' '}
         <b className="kh-num">
-          {vt.qty_ok == null ? '?' : fmt(vt.qty_ok)} {vt.unit}
+          {tonOk == null ? '?' : fmt(tonOk)} {vt.unit}
         </b>
       </p>
       <h4 style={{ margin: '8px 0 4px' }}>Tồn theo kệ</h4>
