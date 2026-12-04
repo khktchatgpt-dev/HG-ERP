@@ -258,15 +258,15 @@ export function demLenh(l: DhLenh, f: LocNhom): DhDemDon {
   }
 }
 
-export type DhRo = 'cho' | 'tre' | 'chua_dat' | 'ra_kho' | 'all'
-export const DH_RO: readonly DhRo[] = ['cho', 'tre', 'chua_dat', 'ra_kho', 'all']
+// Không có rổ 'chua_dat': Kho không thấy đơn nháp / chờ duyệt (03/12/2026).
+export type DhRo = 'cho' | 'tre' | 'ra_kho' | 'all'
+export const DH_RO: readonly DhRo[] = ['cho', 'tre', 'ra_kho', 'all']
 
 /** Lệnh thuộc nút lọc nào — đếm trên đúng `demLenh`. */
 export function roLenh(d: DhDemDon): Record<DhRo, boolean> {
   return {
     cho: d.cho > 0,
     tre: d.tre > 0,
-    chua_dat: d.nhap > 0,
     ra_kho: d.ra > 0,
     all: true,
   }

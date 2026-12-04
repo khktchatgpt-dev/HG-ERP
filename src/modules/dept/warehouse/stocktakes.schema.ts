@@ -109,6 +109,11 @@ export const capNhatNhanhSchema = z
             .nullable(),
           /** Bản cũ (trước 28/10): cả phần hụt cho MỘT lệnh — giữ cho tab mở từ trước khi lên bản mới. */
           xuat_bu_lsx_id: z.string().uuid().optional().nullable(),
+          /**
+           * Đơn giá PHẦN THỪA (đếm > sổ), chưa VAT — giá trị tồn B3 (02/12/2026, Q4).
+           * Trống = máy lấy bình quân hiện tại của mã lúc ghi.
+           */
+          don_gia: z.coerce.number().finite().positive('Đơn giá phải lớn hơn 0').max(1e12).optional().nullable(),
         }),
       )
       .min(1, 'Chưa có mã nào để cập nhật')

@@ -6,6 +6,7 @@ import { kiemCuoiTheoNhom, lyDoKhongTuDuyet } from '@/lib/kho-kiem-ke'
 import { dungNxt, kyThang } from '@/lib/kho-nxt'
 import { todayVn } from '@/lib/date-vn'
 import { nxtRepo } from './nxt.repo'
+import { giaTheoMa } from '@/lib/kho-gia-tri-ton'
 import { tomTatLenh } from '@/lib/kho-ton-lenh'
 import { hangLenhService } from './hang-lenh.service'
 import { docsRepo, insertMovements, warehousesRepo } from './stock.repo'
@@ -191,9 +192,23 @@ async function apDung(
     note: take.note,
     created_by: user.id,
   })
+  /*
+    ĐƠN GIÁ PHẦN THỪA (giá trị tồn B3, Q4 duyệt 02/12/2026): N4 là hàng VÀO kho —
+    không có giá thì giá trị tồn thủng dần mỗi lần đếm ra thừa. Lấy giá người gõ
+    (`scope_ref.gia`, chỉ có ở Cập nhật số thực tế); không gõ thì bình quân hiện
+    tại của mã (cùng hàm Báo cáo tháng). Mã chưa từng có giá thì để trống — rổ
+    "Chưa có giá" của Tồn kho bày ra để điền.
+  */
+  const giaGo = (take.scope_ref.gia ?? {}) as Record<string, number>
+  const canBq = kk.some(({ l, delta }) => delta > 0 && !(giaGo[l.material_id] > 0))
+  const bq = canBq ? giaTheoMa(await nxtRepo.dongSoDen(todayVn()), todayVn()) : null
+  const giaN4 = (id: string): number | null =>
+    giaGo[id] > 0 ? giaGo[id] : (bq?.get(id)?.don_gia ?? null)
+
   if (kk.length > 0) {
     await insertMovements(
       kk.map(({ l, delta }) => ({
+        ...(delta > 0 && giaN4(l.material_id) != null ? { unit_cost: giaN4(l.material_id) } : {}),
         material_id: l.material_id,
         direction: delta > 0 ? ('in' as const) : ('out' as const),
         qty: Math.abs(delta),
@@ -607,6 +622,8 @@ export const stocktakesService = {
         xuat_bu?: { lsx_id: string; qty: number }[] | null
         /** Bản cũ: cả phần hụt cho một lệnh. */
         xuat_bu_lsx_id?: string | null
+        /** Đơn giá phần thừa (B3); trống = bình quân lúc ghi. */
+        don_gia?: number | null
       }[]
     },
   ): Promise<
@@ -666,6 +683,12 @@ export const stocktakesService = {
         nhanh: true,
         ly_do_chung: input.ly_do_chung,
         xuat_bu: xuatBu,
+        // Đơn giá phần thừa người gõ (B3) — lưu cùng đợt để lúc duyệt (có khi hôm sau) vẫn còn.
+        gia: Object.fromEntries(
+          input.lines
+            .filter((l) => l.don_gia && l.counted_qty > (book.get(l.material_id) ?? 0))
+            .map((l) => [l.material_id, l.don_gia]),
+        ),
       },
       scope_count: ids.length,
       blind_count: false,

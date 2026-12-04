@@ -1727,7 +1727,12 @@ export const stockService = {
         : [],
     )
     if (dongGoc.length === 0) throw BadRequest('Phiếu không có dòng nhập theo đơn mua')
-    const { dong, loi } = tinhChenhLech(dongGoc, truoc.lines, input.lines)
+    const truocTheoDon = truoc.lines.flatMap((l) =>
+      l.po_line_id
+        ? [{ po_line_id: l.po_line_id, direction: l.direction, qty: l.qty }]
+        : [],
+    )
+    const { dong, loi } = tinhChenhLech(dongGoc, truocTheoDon, input.lines)
     if (loi.length > 0) throw BadRequest(loi.join(' · '))
 
     const tenVt = new Map(lines.map((l) => [l.material_id, l]))
@@ -1808,6 +1813,120 @@ export const stockService = {
       })),
     })
     return { docs: tao, po_status: poStatus }
+  },
+
+  /**
+   * ĐIỀU CHỈNH CHÊNH LỆCH PHIẾU NHẬP NGOÀI ĐƠN (04/12/2026) — Mua lẻ tiền mặt, Mua
+   * phục vụ sản xuất… không có dòng đơn mua nên bản theo đơn không dùng được; phiếu
+   * loại này trước đó CHỈ có Đảo phiếu, mà hàng đã xuất thì đảo bị chặn → gõ sai
+   * số lượng là hết đường sửa. Cùng cách của `dieuChinhPhieuNhap`: chỉ ghi PHẦN LỆCH
+   * (nhập bổ sung / xuất điều chỉnh), phiếu gốc giữ nguyên.
+   *
+   * Khoá theo VẬT TƯ thay cho dòng đơn: tái dùng `tinhChenhLech` bằng cách đưa
+   * `material_id` vào chỗ `po_line_id` (logic thuần chỉ coi nó là khoá dòng). Hai
+   * dòng cùng vật tư trong một phiếu được gộp thành một dòng sửa.
+   */
+  async dieuChinhPhieuNhapNgoai(
+    user: User,
+    docId: string,
+    input: { lines: { material_id: string; qty: number }[]; reason: string },
+  ): Promise<{ docs: { id: string; code: string }[] }> {
+    await assertAction(user, 'warehouse.stock.write')
+    const reason = input.reason.trim()
+    if (reason.length < 3) throw BadRequest('Ghi lý do điều chỉnh (sai gì)')
+    const doc = await docsRepo.findById(docId)
+    if (!doc) throw NotFound('Phiếu kho không tồn tại')
+    if (doc.kind !== 'receipt' || doc.status !== 'posted' || doc.reversal_of_doc_id)
+      throw BadRequest('Chỉ điều chỉnh được phiếu NHẬP đã ghi sổ')
+    const goc = dieuChinhCua(doc.note)
+    if (goc) throw BadRequest(`Đây là phiếu điều chỉnh — điều chỉnh tiếp trên phiếu gốc ${goc}`) // prettier-ignore
+    const rev = await docsRepo.findReversalOf(docId)
+    if (rev)
+      throw BadRequest(`Phiếu ${doc.code} đã bị đảo bởi ${rev.code} — hết hiệu lực`)
+
+    const [lines, truoc] = await Promise.all([
+      docsRepo.listLines(docId),
+      docsRepo.adjustmentsOf(doc.code),
+    ])
+    const vao = lines.filter((l) => l.direction === 'in')
+    if (vao.length === 0) throw BadRequest('Phiếu không có dòng nhập')
+    if (vao.some((l) => l.po_line_id))
+      throw BadRequest('Phiếu nhập theo đơn mua — điều chỉnh bằng dòng đơn, không theo vật tư') // prettier-ignore
+    if (vao.some((l) => (l.qty_rejected ?? 0) > 0))
+      throw BadRequest('Phiếu có hàng QC loại — xử bằng phiếu trả NCC, không điều chỉnh số lượng') // prettier-ignore
+
+    const { dong, loi } = tinhChenhLech(
+      vao.map((l) => ({
+        po_line_id: l.material_id,
+        material_id: l.material_id,
+        qty: l.qty,
+        unit_cost: l.unit_cost ?? null,
+        reason_code: l.reason_code,
+        stock_status: l.stock_status,
+        bin_id: l.bin_id,
+      })),
+      truoc.lines.map((l) => ({
+        po_line_id: l.material_id,
+        direction: l.direction,
+        qty: l.qty,
+      })),
+      input.lines.map((l) => ({ po_line_id: l.material_id, qty: l.qty })),
+    )
+    if (loi.length > 0) throw BadRequest(loi.join(' · '))
+
+    const tenVt = new Map(lines.map((l) => [l.material_id, l]))
+    const nhan = (matId: string) => {
+      const m = tenVt.get(matId)
+      return m?.material_code
+        ? `${m.material_code} ${m.material_name ?? ''}`.trim()
+        : matId
+    }
+    const bot = dong.filter((d) => d.chenh < 0)
+    if (bot.length > 0) {
+      const onHand = await onHandMany(bot.map((d) => d.material_id))
+      const thieu = bot.filter((d) => -d.chenh > (onHand.get(d.material_id) ?? 0) + 1e-9)
+      if (thieu.length > 0)
+        throw Conflict(
+          `Tồn không đủ để trừ phần ghi thừa: ${thieu.map((d) => `"${nhan(d.material_id)}" cần trừ ${-d.chenh}, tồn còn ${onHand.get(d.material_id) ?? 0}`).join('; ')}. Hàng đã xuất hết thì phải thu hồi hoặc điều chỉnh phiếu xuất trước.`, // prettier-ignore
+          'ADJUST_STOCK_SHORT',
+        )
+    }
+
+    const warehouseId = await warehousesRepo.mainId()
+    const dau = `${DAU_DIEU_CHINH} ${doc.code}`
+    const tao: { id: string; code: string }[] = []
+    for (const [huong, nhom] of [
+      ['in', dong.filter((d) => d.chenh > 0)],
+      ['out', bot],
+    ] as const) {
+      if (nhom.length === 0) continue
+      const code = await docsRepo.nextCode(huong === 'in' ? 'PNK' : 'PXK')
+      const moi = await docsRepo.insert({
+        code,
+        kind: huong === 'in' ? 'receipt' : 'issue',
+        reason: `${dau}: ${reason}`,
+        note: dau,
+        created_by: user.id,
+      })
+      await insertMovements(
+        nhom.map((d) => ({
+          material_id: d.material_id,
+          direction: huong,
+          qty: Math.abs(d.chenh),
+          unit_cost: d.unit_cost,
+          ref_type: 'adjust',
+          reason_code: d.reason_code ?? 'N2',
+          bin_id: d.bin_id,
+          stock_status: d.stock_status,
+          note: `${dau}: ${nhan(d.material_id)} ${d.hien} → ${d.moi}`,
+          created_by: user.id,
+          doc_id: moi.id,
+          warehouse_id: warehouseId,
+        })),
+      )
+      tao.push({ id: moi.id, code: moi.code })
+    }
+    return { docs: tao }
   },
 
   async reverseDoc(

@@ -4,7 +4,7 @@ import './don-hang.css'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
 import { useRouterBao } from '@/lib/tai-trang'
-import { ArrowDownToLine, FolderOpen } from 'lucide-react'
+import { FolderOpen } from 'lucide-react'
 import { isoToVn } from '@/lib/date-vn'
 import {
   DH_RO,
@@ -39,14 +39,12 @@ const PHAM_NHAN: Record<DhPham, string> = {
 const RO_NHAN: Record<DhRo, string> = {
   cho: 'Chờ hàng',
   tre: 'Trễ hẹn',
-  chua_dat: 'Chưa đặt',
   ra_kho: 'Ra kho chưa phiếu',
   all: 'Tất cả',
 }
 const RO_RONG: Record<DhRo, string> = {
   cho: 'Không lệnh nào còn đơn mua đang chờ hàng.',
   tre: 'Không đơn mua nào NCC đã xác nhận mà quá hẹn về.',
-  chua_dat: 'Không lệnh nào còn đơn mua nháp / chờ duyệt.',
   ra_kho: 'Không lệnh nào có hàng đã về mà kho hết khi chưa có phiếu xuất.',
   all: 'Không có lệnh nào trong phạm vi này.',
 }
@@ -197,18 +195,9 @@ export function DonHangScreen({
             >
               {lenhChon && !hep ? `Mở ${lenhChon.code}` : 'Mở lệnh'}
             </ApNut>
-            {!the && (
-              <ApNut
-                icon={<ArrowDownToLine size={15} aria-hidden />}
-                href="/warehouse/nhap"
-              >
-                Nhận hàng
-              </ApNut>
-            )}
             <MenuNut
               label="⋯"
               items={[
-                ...(the ? [{ label: 'Nhận hàng', href: '/warehouse/nhap' }] : []),
                 { label: 'Lập phiếu xuất', href: '/warehouse/xuat' },
                 { label: 'Sổ phiếu nhập', href: '/warehouse/phieu-nhap' },
               ]}
@@ -328,7 +317,6 @@ export function DonHangScreen({
               <span className="chips">
                 {l.d.cho > 0 && <span className="chip">{l.d.cho} chờ hàng</span>}
                 {l.d.tre > 0 && <span className="chip warn">{l.d.tre} trễ</span>}
-                {l.d.nhap > 0 && <span className="chip">{l.d.nhap} chưa đặt</span>}
                 {l.d.ra > 0 && <span className="chip stop">{l.d.ra} mã ra kho</span>}
               </span>
             </Link>
@@ -343,7 +331,6 @@ export function DonHangScreen({
               <col style={{ width: 122 }} />
               <col style={{ width: 86 }} />
               <col style={{ width: 80 }} />
-              <col style={{ width: 82 }} />
               <col style={{ width: 142 }} />
               {!hep && <col />}
               {!hep && <col style={{ width: 92 }} />}
@@ -358,9 +345,6 @@ export function DonHangScreen({
                 <th className="r">Chờ hàng</th>
                 <th className="r" title="Đơn NCC đã xác nhận, còn chờ, quá hẹn về">
                   Trễ hẹn
-                </th>
-                <th className="r" title="Đơn nháp / chờ duyệt">
-                  Chưa đặt
                 </th>
                 <th
                   className="r"
@@ -423,9 +407,6 @@ export function DonHangScreen({
                     <td className="r kh-num">
                       <So n={l.d.tre} tone="warn" />
                     </td>
-                    <td className="r kh-num kh-mut">
-                      <So n={l.d.nhap} />
-                    </td>
                     <td className="r kh-num">
                       <So n={l.d.ra} tone="stop" />
                     </td>
@@ -451,8 +432,8 @@ export function DonHangScreen({
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={hep ? 7 : 9}>
-                  {ds.length} / {dem.all} lệnh · Đơn mua = đơn đã đặt (không gồm nháp,
+                <td colSpan={hep ? 6 : 8}>
+                  {ds.length} / {dem.all} lệnh · Đơn mua = đơn đã duyệt trở đi (không gồm nháp,
                   huỷ) · Ra kho chưa phiếu đếm MÃ
                 </td>
               </tr>

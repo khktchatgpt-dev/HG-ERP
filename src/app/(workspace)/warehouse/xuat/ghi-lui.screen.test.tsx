@@ -1,6 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { DEFAULT_DOC_TEMPLATES } from '@/lib/doc-templates'
 import type { VatTuTon } from '@/lib/kho-chon-vat-tu'
 import { XuatScreen } from './XuatScreen'
@@ -17,7 +24,7 @@ vi.mock('@/lib/api', async (orig) => ({
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams('lsx=l-mx9'),
+  useSearchParams: () => new URLSearchParams(''),
 }))
 afterEach(() => {
   cleanup()
@@ -30,8 +37,6 @@ const TON: VatTuTon[] = [
 const dung = () =>
   render(
     <XuatScreen
-      lsx={[{ id: 'l-mx9', code: '02/26-27 - ROSCO', customer_name: 'ROSCO', status: 'approved', ship_date: null }]} // prettier-ignore
-      to={['Tổ May']}
       phong={['Kho']}
       tonSan={TON}
       today="2026-11-25"
@@ -41,10 +46,17 @@ const dung = () =>
       tpl={DEFAULT_DOC_TEMPLATES.PXK}
     />,
   )
-const ngay = () => screen.getByRole('textbox', { name: 'Ngày chứng từ' }) as HTMLInputElement
+const ngay = () =>
+  screen.getByRole('textbox', { name: 'Ngày chứng từ' }) as HTMLInputElement
 
 async function ghiMotTo(so: string) {
-  fireEvent.click(screen.getByRole('radio', { name: 'May' }))
+  fireEvent.change(document.getElementById('xuat-ly_do') as HTMLSelectElement, {
+    target: { value: 'X6' },
+  })
+  const bp = screen.getByRole('combobox', { name: 'Bộ phận nhận' })
+  fireEvent.focus(bp)
+  fireEvent.change(bp, { target: { value: 'Kho' } })
+  fireEvent.keyDown(bp, { key: 'Enter' })
   const tim = screen.getByRole('combobox', { name: 'Tìm vật tư để thêm dòng' })
   fireEvent.focus(tim)
   fireEvent.change(tim, { target: { value: 'MUT0206' } })
@@ -77,7 +89,8 @@ describe('Xuất hàng · nhập bù phiếu viết tay', () => {
   })
 
   it('phiếu ghi hôm nay: ghi sổ xong ngày vẫn là hôm nay (không giữ gì lạ)', async () => {
-    api.mockImplementation((_url: string, init?: { method?: string }) =>
+    api.mockImplementation(
+      (_url: string, init?: { method?: string }) =>
       init?.method === 'POST' ? Promise.resolve({ id: 'd1', code: 'PXK-2026-0031' }) : Promise.resolve({ rows: [] }), // prettier-ignore
     )
     dung()

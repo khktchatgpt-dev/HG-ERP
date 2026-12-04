@@ -47,7 +47,7 @@ export function NhomSapDat({
       <tr className="grp c-mut">
         <td colSpan={soCot}>
           <span className="ten">Sắp đặt</span> · <b className="kh-num">{rows.length}</b>{' '}
-          đơn · GĐ đã duyệt, NCC chưa xác nhận — chỉ xem, chưa nhận được
+          đơn · GĐ đã duyệt, NCC chưa xác nhận — hàng về thì mở đơn để nhận
         </td>
       </tr>
       {rows.map((s) => {

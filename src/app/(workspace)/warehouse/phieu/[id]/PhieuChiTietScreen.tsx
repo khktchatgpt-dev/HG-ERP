@@ -21,6 +21,8 @@ import type { ChiTietPhieuNhap } from '@/modules/dept/supply/phieu-nhap-chi-tiet
 import { SuaPhieuSheet, type Kieu } from './sua-phieu'
 import { KgCanSheet } from './kg-can-sheet'
 import { DaoSheet } from './dao-sheet'
+import { SuaNgoaiDonSheet } from './sua-ngoai-don'
+import type { DongDc } from './dieu-chinh-bang'
 import { BangDongKho, BangDongNhap } from './dong-phieu'
 
 export type PhieuDoc = {
@@ -127,6 +129,7 @@ export function PhieuChiTietScreen({
   dao,
   canEdit,
   nhap,
+  ngoai,
 }: {
   doc: PhieuDoc
   lines: PhieuDong[]
@@ -136,6 +139,8 @@ export function PhieuChiTietScreen({
   canEdit: boolean
   /** Phiếu nhập theo đơn mua — dữ liệu của trang chi tiết Cung ứng (`loadChiTietPhieuNhap`). */
   nhap: ChiTietPhieuNhap | null
+  /** Phiếu nhập NGOÀI ĐƠN còn hiệu lực — dòng theo vật tư để sửa số lượng (04/12/2026). */
+  ngoai: { dong: DongDc[]; daChinh: string[] } | null
 }) {
   const khung = useRef<HTMLDivElement>(null)
   const beRong = useBeRong(khung)
@@ -143,6 +148,7 @@ export function PhieuChiTietScreen({
   const [moDao, setMoDao] = useState(false)
   const [sua, setSua] = useState<Kieu | null>(null)
   const [moKg, setMoKg] = useState(false)
+  const [moNgoai, setMoNgoai] = useState(false)
   const [tab, setTab] = useState<'hang' | 'lich-su'>('hang')
 
   const row = nhap?.row ?? null
@@ -205,6 +211,14 @@ export function PhieuChiTietScreen({
         ]}
       />
     )
+  ) : ngoai ? (
+    <MenuNut
+      label="Sửa phiếu"
+      items={[
+        { label: 'Sửa số lượng', why: whyQuyen ?? whySua, onClick: () => setMoNgoai(true) }, // prettier-ignore
+        { label: 'Đảo phiếu', nguy: true, why: whyQuyen ?? whyDao, onClick: () => setMoDao(true) }, // prettier-ignore
+      ]}
+    />
   ) : (
     <ApNut
       icon={<RotateCcw size={15} aria-hidden />}
@@ -501,6 +515,15 @@ export function PhieuChiTietScreen({
         <SuaPhieuSheet row={row} kieuBanDau={sua} onClose={() => setSua(null)} />
       )}
       {row && moKg && <KgCanSheet row={row} onClose={() => setMoKg(false)} />}
+      {ngoai && moNgoai && (
+        <SuaNgoaiDonSheet
+          docId={doc.id}
+          code={doc.code}
+          dong={ngoai.dong}
+          daChinh={ngoai.daChinh}
+          onClose={() => setMoNgoai(false)}
+        />
+      )}
     </KhoKhung>
   )
 }

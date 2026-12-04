@@ -149,6 +149,21 @@ export const docAdjustSchema = z.object({
 })
 export type DocAdjustInput = z.infer<typeof docAdjustSchema>
 
+/** Như trên nhưng cho phiếu nhập NGOÀI ĐƠN — khoá dòng theo vật tư (04/12/2026). */
+export const docAdjustNgoaiSchema = z.object({
+  lines: z
+    .array(
+      z.object({
+        material_id: z.uuid(),
+        qty: z.number().finite().nonnegative(),
+      }),
+    )
+    .min(1, 'Chưa đổi số dòng nào')
+    .max(500),
+  reason: z.string().trim().min(3, 'Ghi lý do điều chỉnh').max(500),
+})
+export type DocAdjustNgoaiInput = z.infer<typeof docAdjustNgoaiSchema>
+
 export const docReverseSchema = z.object({
   reason: z.string().trim().min(1, 'Đảo phiếu phải kèm lý do').max(500),
 })

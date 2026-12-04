@@ -93,6 +93,14 @@ export async function loadDonHang(
     }
   }
 
+  /*
+    KHO KHÔNG THẤY ĐƠN NHÁP / CHỜ DUYỆT (03/12/2026, chủ dự án: "không hiển thị
+    các đơn nháp"): đơn chưa duyệt là việc của Cung ứng, chưa có hàng nào để Kho
+    nhận — bỏ ngay ở nguồn để mọi số trên màn Kho (danh sách, tab, vật tư) cùng
+    không đếm nó.
+  */
+  kd = { ...kd, rows: kd.rows.filter((r) => r.tinh !== 'chua_dat') }
+
   const rowsTheoDon = new Map<string, KdDonLenh[]>()
   for (const r of kd.rows)
     rowsTheoDon.set(r.lsx_id, [...(rowsTheoDon.get(r.lsx_id) ?? []), r])

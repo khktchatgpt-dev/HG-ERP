@@ -5,7 +5,10 @@ import { stockService } from '@/modules/dept/warehouse/stock.service'
 import { loadChiTietPhieuNhap } from '@/modules/dept/supply/phieu-nhap-chi-tiet.repo'
 import { suyMaTuLichSu } from '@/lib/kho-ma-ly-do'
 import { canDao } from '@/lib/kho-dao-phieu'
+import { dieuChinhCua } from '@/lib/da-ve'
+import { docsRepo } from '@/modules/dept/warehouse/stock.repo'
 import { PhieuChiTietScreen } from './PhieuChiTietScreen'
+import type { DongDc } from './dieu-chinh-bang'
 
 export const metadata = { title: 'Kho · Chi tiết phiếu' }
 export const dynamic = 'force-dynamic'
@@ -43,6 +46,51 @@ export default async function PhieuChiTietPage({
   if (!detail) notFound()
   const { doc, lines, stocktake_lines, reversed_by } = detail
   const nhap = ct && ct !== 'khong-theo-don' ? ct : null
+
+  /*
+   * Phiếu nhập NGOÀI ĐƠN (Mua lẻ tiền mặt, Mua phục vụ sản xuất…) còn hiệu lực:
+   * sửa số lượng bằng điều chỉnh chênh lệch theo vật tư (04/12/2026). Trước đó chỉ
+   * có Đảo phiếu — hàng đã xuất thì đảo bị chặn, gõ sai số là hết đường sửa.
+   */
+  const ngoaiDuoc =
+    doc.kind === 'receipt' &&
+    doc.status === 'posted' &&
+    !doc.reversal_of_code &&
+    !reversed_by &&
+    !nhap &&
+    !dieuChinhCua(doc.note) &&
+    lines.length > 0 &&
+    lines.every(
+      (l) => l.direction === 'in' && !l.po_line_id && (l.qty_rejected ?? 0) === 0,
+    )
+  let ngoai: { dong: DongDc[]; daChinh: string[] } | null = null
+  if (ngoaiDuoc) {
+    const truoc = await docsRepo.adjustmentsOf(doc.code)
+    const gom = new Map<string, DongDc>()
+    for (const l of lines) {
+      const cur = gom.get(l.material_id)
+      if (cur) cur.hien += l.qty
+      else
+        gom.set(l.material_id, {
+          po_line_id: l.material_id,
+          code: l.material_code ?? '',
+          name: l.material_name ?? '',
+          unit: l.material_unit ?? '',
+          hien: l.qty,
+        })
+    }
+    for (const l of truoc.lines) {
+      const d = gom.get(l.material_id)
+      if (d) d.hien += l.direction === 'in' ? l.qty : -l.qty
+    }
+    ngoai = {
+      dong: [...gom.values()].map((d) => ({
+        ...d,
+        hien: Math.round(d.hien * 1e6) / 1e6,
+      })),
+      daChinh: truoc.docs.filter((d) => !d.reversed).map((d) => d.code),
+    }
+  }
 
   return (
     <PhieuChiTietScreen
@@ -90,6 +138,7 @@ export default async function PhieuChiTietPage({
       })}
       canEdit={canEdit}
       nhap={nhap}
+      ngoai={ngoai}
     />
   )
 }

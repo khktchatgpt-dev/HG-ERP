@@ -245,7 +245,6 @@ describe('demLenh — đếm ĐƠN MUA của lệnh (bản 3)', () => {
     expect(roLenh(demLenh(LENH, null))).toEqual({
       cho: true,
       tre: true,
-      chua_dat: true,
       ra_kho: true,
       all: true,
     })

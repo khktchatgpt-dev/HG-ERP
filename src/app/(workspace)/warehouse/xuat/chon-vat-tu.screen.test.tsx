@@ -43,8 +43,6 @@ const TON: VatTuTon[] = [
 function dung() {
   render(
     <XuatScreen
-      lsx={[]}
-      to={['Tổ Hàn']}
       phong={['Kho']}
       tonSan={TON}
       today="2026-10-27"

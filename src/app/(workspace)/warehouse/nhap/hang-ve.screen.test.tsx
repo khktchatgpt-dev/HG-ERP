@@ -89,7 +89,7 @@ describe('Kho › Hàng về (khung Kho lối ERP · B2)', () => {
     expect(screen.getByText('5 / 5 đơn')).toBeTruthy()
   })
 
-  it('PO-0100: nói đợt 1 đã nhập trước; chọn dòng → Nhận hàng mở đúng đợt 2', () => {
+  it('PO-0100: nói đợt 1 đã nhập trước; chọn dòng → "Mở đơn" sang trang đơn (nhận ở đó, 03/12/2026)', () => {
     dung()
     tab(/^Hôm nay/)
     const tr = dongCua('PO-2026-0100')
@@ -98,18 +98,17 @@ describe('Kho › Hàng về (khung Kho lối ERP · B2)', () => {
     expect(within(tr).getByText('+1')).toBeTruthy()
     expect(within(tr).queryByRole('link')).toBeNull() // không nút trên dòng (K1)
     fireEvent.click(tr)
-    const nhan = within(pane()).getByRole('link', { name: /Nhận hàng PO-2026-0100/ })
-    expect(nhan.getAttribute('href')).toBe('/warehouse/nhap/id-PO-2026-0100?dot=dot-2')
+    expect(within(pane()).queryByRole('link', { name: /Nhận hàng/ })).toBeNull()
+    fireEvent.click(within(pane()).getByRole('button', { name: /Mở đơn PO-2026-0100/ }))
+    expect(push).toHaveBeenCalledWith('/warehouse/don-mua/id-PO-2026-0100')
   })
 
-  it('đơn chỉ có dòng theo mã SP: Nhận hàng khoá, nói lý do', () => {
+  it('Enter trên dòng cũng mở trang đơn, không đi thẳng vào phiếu nhập', () => {
     dung()
     const tr = dongCua('ĐH02HGTĐ')
     expect(within(tr).getByText('ngoài sổ kho')).toBeTruthy()
-    fireEvent.click(tr)
-    const nut = within(pane()).getByRole('button', { name: /Nhận hàng ĐH02HGTĐ/ })
-    expect(nut.getAttribute('aria-disabled')).toBe('true')
-    expect(nut.getAttribute('title')).toMatch(/nghiệm thu ngoài sổ/)
+    fireEvent.keyDown(tr, { key: 'Enter' })
+    expect(push).toHaveBeenCalledWith('/warehouse/don-mua/id-ĐH02HGTĐ')
   })
 
   it('hẹn năm 2610 gắn nhãn "ngày lạ", không tô trễ', () => {
@@ -128,13 +127,12 @@ describe('Kho › Hàng về (khung Kho lối ERP · B2)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('không có quyền ghi sổ kho: Nhận hàng khoá mềm, nói phòng giữ quyền', () => {
+  it('không có quyền ghi sổ kho: vẫn mở đơn để XEM (khoá nhận nằm ở trang đơn)', () => {
     dung({ canEdit: false })
     tab(/^T3 13\/10/)
     fireEvent.click(dongCua('PO-2026-0115'))
-    const nut = within(pane()).getByRole('button', { name: /Nhận hàng PO-2026-0115/ })
-    expect(nut.getAttribute('aria-disabled')).toBe('true')
-    expect(nut.getAttribute('title')).toMatch(/Chỉ phòng Kho/)
+    const nut = within(pane()).getByRole('button', { name: /Mở đơn PO-2026-0115/ })
+    expect(nut.getAttribute('aria-disabled')).toBeNull()
   })
 })
 
@@ -228,7 +226,7 @@ describe('Kho › Hàng về · lịch 7 ngày + Sắp đặt (chỉ xem)', () =
     expect(screen.getByRole('button', { name: 'PO-2026-0100' })).toBeTruthy()
   })
 
-  it('chọn đơn sắp đặt: Nhận hàng khoá, lý do nói TẠI CHỖ ai gỡ được; không có nút báo', () => {
+  it('chọn đơn sắp đặt: MỞ ĐƠN được (nhận ở trang đơn, 03/12/2026); vẫn chưa báo sự cố', () => {
     dung({ sapDat: [SAP] })
     tab(/^Tất cả/)
     const tr = dongCua('PO-2026-0185')
@@ -236,11 +234,8 @@ describe('Kho › Hàng về · lịch 7 ngày + Sắp đặt (chỉ xem)', () =
     expect(within(tr).getByText(/· 10 ngày/)).toBeTruthy()
     expect(within(tr).getByText('10 dòng')).toBeTruthy()
     fireEvent.click(tr)
-    const nut = within(pane()).getByRole('button', { name: /Nhận hàng PO-2026-0185/ })
-    expect(nut.getAttribute('aria-disabled')).toBe('true')
-    expect(screen.getByText(/Chưa nhận được/).closest('.kh-note')?.textContent).toMatch(
-      /Đặng Thị Thanh Nga \(Cung ứng\) bấm “NCC xác nhận”/,
-    )
+    fireEvent.click(within(pane()).getByRole('button', { name: /Mở đơn PO-2026-0185/ }))
+    expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/warehouse\/don-mua\//))
     fireEvent.click(within(pane()).getByRole('button', { name: /Khác/ }))
     expect(within(pane()).getByRole('menuitem', { name: /Báo sự cố/ }).getAttribute('aria-disabled')).toBe('true') // prettier-ignore
   })
@@ -302,7 +297,9 @@ describe('Kho › Hàng về · phụ trách nhóm vật tư', () => {
     expect(toi.textContent).toBe('Của tôi2')
     expect(screen.queryByRole('button', { name: 'PO-2026-0115' })).toBeNull()
     expect(screen.getByRole('button', { name: 'PO-2026-0100' })).toBeTruthy()
-    expect(within(seg()).getByRole('radio', { name: /Lê Khắc Hào/ }).textContent).toBe('Lê Khắc Hào4')
+    expect(within(seg()).getByRole('radio', { name: /Lê Khắc Hào/ }).textContent).toBe(
+      'Lê Khắc Hào4',
+    )
     fireEvent.click(within(seg()).getByRole('radio', { name: /Tất cả/ }))
     expect(screen.getByRole('button', { name: 'PO-2026-0115' })).toBeTruthy()
   })
@@ -310,10 +307,16 @@ describe('Kho › Hàng về · phụ trách nhóm vật tư', () => {
   it('thủ kho mở là "Tất cả", có cột "Kho giữ" ghi tên người', () => {
     dung({ rows, nguoiKho: NGUOI, meId: 'hao' })
     tab(/Tất cả/)
-    expect(within(seg()).getByRole('radio', { name: /Tất cả/ }).getAttribute('aria-checked')).toBe('true')
+    expect(
+      within(seg())
+        .getByRole('radio', { name: /Tất cả/ })
+        .getAttribute('aria-checked'),
+    ).toBe('true')
     const heads = screen.getAllByRole('columnheader').map((h) => h.textContent)
     expect(heads).toContain('Kho giữ')
-    expect(within(dongCua('PO-2026-0100')).getByText('Hà Nguyễn Nữ · Lê Khắc Hào')).toBeTruthy()
+    expect(
+      within(dongCua('PO-2026-0100')).getByText('Hà Nguyễn Nữ · Lê Khắc Hào'),
+    ).toBeTruthy()
   })
 
   it('khung 1.068px (laptop 1280): không thêm cột "Kho giữ" — tên người giữ vào tooltip mã đơn', () => {
@@ -331,19 +334,29 @@ describe('Kho › Hàng về · phụ trách nhóm vật tư', () => {
   })
 
   it('ô lịch mở ra chọn theo đơn CỦA TÔI: cả kho có đơn quá hẹn mà của tôi không có → không đứng ở Quá hẹn (25/11)', () => {
-    const chiTuan = ROWS.map((x) => ({ ...x, giu: x.po_code === 'PO-2026-0115' ? ['ha'] : ['hao'] }))
+    const chiTuan = ROWS.map((x) => ({
+      ...x,
+      giu: x.po_code === 'PO-2026-0115' ? ['ha'] : ['hao'],
+    }))
     dung({ rows: chiTuan, nguoiKho: NGUOI, meId: 'ha' })
     expect(within(lich()).getByRole('tab', { name: /Quá hẹn/ }).getAttribute('aria-selected')).toBe('false') // prettier-ignore
     expect(screen.getByRole('button', { name: 'PO-2026-0115' })).toBeTruthy()
   })
 
   it('cột Nhóm vật tư bày nhãn gọn, tên đủ ở tooltip (25/11: "không biết loại đơn hàng gì")', () => {
-    const vai = rows.map((x) => ({ ...x, nhom_vt: ['Vải - da - chỉ - phụ liệu may', 'Mút - xốp - nệm - gòn'] }))
+    const vai = rows.map((x) => ({
+      ...x,
+      nhom_vt: ['Vải - da - chỉ - phụ liệu may', 'Mút - xốp - nệm - gòn'],
+    }))
     dung({ rows: vai, nguoiKho: NGUOI, meId: 'hao' })
     tab(/Tất cả/)
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toContain('Nhóm vật tư')
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toContain(
+      'Nhóm vật tư',
+    )
     const o = within(dongCua('PO-2026-0108')).getByText('Vải · Mút')
-    expect(o.getAttribute('title')).toBe('Vải - da - chỉ - phụ liệu may, Mút - xốp - nệm - gòn')
+    expect(o.getAttribute('title')).toBe(
+      'Vải - da - chỉ - phụ liệu may, Mút - xốp - nệm - gòn',
+    )
   })
 
   it('ô lọc Nhóm vật tư: số mỗi nhóm = số đơn có nhóm đó; chọn nhóm chỉ còn đơn có nhóm đó', () => {

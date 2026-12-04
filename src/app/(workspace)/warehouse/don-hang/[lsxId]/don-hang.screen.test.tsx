@@ -117,14 +117,14 @@ describe('Trang một lệnh · bản 3', () => {
     expect(bang.textContent).toContain('VAI0262')
   })
 
-  it('chọn đơn chờ → "Nhận hàng <đơn>"; Tất cả có cả đơn nháp', () => {
+  it('chọn đơn chờ → "Mở đơn <đơn>" sang TRANG ĐƠN (nhận hàng ở đó, 03/12/2026); không còn ngăn Chưa đặt', () => {
     dung()
     fireEvent.click(screen.getByRole('link', { name: 'PO-2026-0198' }).closest('tr')!)
     expect(
-      screen.getByRole('link', { name: /Nhận hàng PO-2026-0198/ }).getAttribute('href'),
-    ).toBe('/warehouse/nhap/PO-2026-0198')
-    fireEvent.click(radio(/Tất cả/))
-    expect(screen.getByRole('link', { name: 'PO-2026-0270' })).toBeTruthy()
+      screen.getByRole('link', { name: /Mở đơn PO-2026-0198/ }).getAttribute('href'),
+    ).toMatch(/^\/warehouse\/don-mua\/PO-2026-0198/)
+    expect(screen.queryByRole('link', { name: /Nhận hàng/ })).toBeNull()
+    expect(screen.queryByRole('radio', { name: /Chưa đặt/ })).toBeNull()
   })
 
   it('lọc NCC thu số trên nút ngăn', () => {

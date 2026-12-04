@@ -40,7 +40,12 @@ export const TINH_NHAN: Record<KdTinh, string> = {
   huy: 'Đơn huỷ có phiếu nhập',
 }
 
-const DUOC_NHAN = new Set(['confirmed', 'in_transit', 'partial'])
+/*
+  Kho nhận được từ khi đơn ĐÃ DUYỆT (03/12/2026, chủ dự án: anh Hào kẹt 45 đơn chờ
+  Cung ứng bấm “NCC xác nhận”). Như SAP/Odoo/Dynamics: xác nhận của NCC là tuỳ
+  chọn, hàng đã về tức là đã có. Cùng tập với `RECEIVABLE` của máy chủ.
+*/
+const DUOC_NHAN = new Set(['approved', 'ordered', 'confirmed', 'in_transit', 'partial'])
 
 /**
  * Vì sao chưa nhận hàng được đơn này — nói TẠI CHỖ (dưới đầu trang), không chỉ
@@ -56,7 +61,7 @@ export function lyDoKhoaNhan(
     return `${d.po_code} chưa được duyệt nên chưa nhận được. Người đặt bên Cung ứng phải gửi duyệt trước`
   if (d.tinh === 'du') return `${d.po_code} đã nhận đủ — không còn hàng để nhận`
   if (!DUOC_NHAN.has(d.status))
-    return `${d.po_code} đã duyệt nhưng NCC chưa xác nhận — chờ Cung ứng ghi NCC xác nhận`
+    return `${d.po_code} đang ở trạng thái chưa nhận hàng được`
   if (!canEdit) return 'Chỉ phòng Kho ghi phiếu nhập'
   return null
 }

@@ -20,8 +20,7 @@ vi.mock('@/lib/api', async (orig) => ({
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
-  // Mở từ Tồn kho theo lệnh: lệnh chọn sẵn.
-  useSearchParams: () => new URLSearchParams('lsx=l-mx9'),
+  useSearchParams: () => new URLSearchParams(''),
 }))
 afterEach(() => {
   cleanup()
@@ -43,8 +42,6 @@ describe('Xuất hàng · lỗi máy chủ lần trước không che câu chặn
     )
     render(
       <XuatScreen
-        lsx={[{ id: 'l-mx9', code: '09/26-27 - MX', customer_name: 'MERXX', status: 'approved', ship_date: null }]} // prettier-ignore
-        to={['Tổ Hàn']}
         phong={['Kho']}
         tonSan={TON}
         today="2026-10-28"
@@ -54,7 +51,13 @@ describe('Xuất hàng · lỗi máy chủ lần trước không che câu chặn
         tpl={DEFAULT_DOC_TEMPLATES.PXK}
       />,
     )
-    fireEvent.click(screen.getByRole('radio', { name: 'Hàn' }))
+    fireEvent.change(document.getElementById('xuat-ly_do') as HTMLSelectElement, {
+      target: { value: 'X6' },
+    })
+    const bp = screen.getByRole('combobox', { name: 'Bộ phận nhận' })
+    fireEvent.focus(bp)
+    fireEvent.change(bp, { target: { value: 'Kho' } })
+    fireEvent.keyDown(bp, { key: 'Enter' })
     const tim = screen.getByRole('combobox', { name: 'Tìm vật tư để thêm dòng' })
     fireEvent.focus(tim)
     fireEvent.change(tim, { target: { value: 'NH-0513' } })

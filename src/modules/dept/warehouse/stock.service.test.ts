@@ -2075,7 +2075,7 @@ describe('dieuChinhPhieuNhap — điều chỉnh chênh lệch khi hàng đã d�
   it('tính trên số ĐÃ điều chỉnh trước', async () => {
     vi.mocked(docsRepo.adjustmentsOf).mockResolvedValue({
       docs: [{ id: 'a1', code: 'PXK-2026-0050', reversed: false }],
-      lines: [{ po_line_id: 'pl1', direction: 'out', qty: 270 }],
+      lines: [{ po_line_id: 'pl1', material_id: 'm1', direction: 'out', qty: 270 }],
     })
     await stockService.dieuChinhPhieuNhap(admin, 'doc-53', {
       lines: [{ po_line_id: 'pl1', qty: 1000 }],
@@ -2131,6 +2131,74 @@ describe('dieuChinhPhieuNhap — điều chỉnh chênh lệch khi hàng đã d�
       ['out', 'ok', 'b-tiep'],
       ['out', 'blocked', 'b-khoa'],
     ])
+  })
+
+  describe('phiếu nhập NGOÀI ĐƠN — dieuChinhPhieuNhapNgoai (04/12/2026)', () => {
+    // Mua lẻ tiền mặt: không có dòng đơn mua; ghi 300 cái, thật ra mua 30.
+    const NGOAI = [
+      { id: 'mv9', material_id: 'm1', material_code: 'VT-1', material_name: 'Ốc vít', direction: 'in', qty: 300, qty_rejected: 0, po_line_id: null, unit_cost: 500, reason_code: 'N2' }, // prettier-ignore
+    ]
+    beforeEach(() => {
+      vi.mocked(docsRepo.listLines).mockResolvedValue(NGOAI as never)
+      vi.mocked(onHandMany).mockResolvedValue(new Map([['m1', 400]]))
+    })
+
+    it('ghi thừa: xuất điều chỉnh đúng phần lệch, không gắn đơn, giữ giá + mã lý do gốc', async () => {
+      const r = await stockService.dieuChinhPhieuNhapNgoai(admin, 'doc-53', {
+        lines: [{ material_id: 'm1', qty: 30 }],
+        reason: 'Gõ nhầm 300 thành 30',
+      })
+      expect(r.docs.map((d) => d.code)).toEqual(['PXK-2026-0099'])
+      const row = vi.mocked(insertMovements).mock.calls[0][0][0]
+      expect(row).toMatchObject({
+        material_id: 'm1',
+        direction: 'out',
+        qty: 270,
+        unit_cost: 500,
+        ref_type: 'adjust',
+        reason_code: 'N2',
+      })
+      expect(row.po_line_id).toBeUndefined()
+      expect(supplyRepo.refreshStatusFromReceipts).not.toHaveBeenCalled()
+    })
+
+    it('ghi thiếu: nhập bổ sung đúng phần lệch', async () => {
+      const r = await stockService.dieuChinhPhieuNhapNgoai(admin, 'doc-53', {
+        lines: [{ material_id: 'm1', qty: 350 }],
+        reason: 'Thực nhận 350',
+      })
+      expect(r.docs.map((d) => d.code)).toEqual(['PNK-2026-0099'])
+      expect(vi.mocked(insertMovements).mock.calls[0][0][0]).toMatchObject({ direction: 'in', qty: 50 }) // prettier-ignore
+    })
+
+    it('tính trên số ĐÃ điều chỉnh trước; hàng đã xuất vẫn sửa được phần lệch nhỏ', async () => {
+      vi.mocked(docsRepo.adjustmentsOf).mockResolvedValue({
+        docs: [{ id: 'a1', code: 'PXK-2026-0050', reversed: false }],
+        lines: [{ po_line_id: null, material_id: 'm1', direction: 'out', qty: 100 }],
+      })
+      vi.mocked(onHandMany).mockResolvedValue(new Map([['m1', 10]])) // phần còn lại đã xuất gần hết
+      await stockService.dieuChinhPhieuNhapNgoai(admin, 'doc-53', {
+        lines: [{ material_id: 'm1', qty: 190 }],
+        reason: 'Đếm lại',
+      })
+      // đang ghi 300 − 100 = 200 → đúng 190: chỉ trừ 10 (tồn còn 10, đủ)
+      expect(vi.mocked(insertMovements).mock.calls[0][0][0]).toMatchObject({ direction: 'out', qty: 10 }) // prettier-ignore
+    })
+
+    it('tồn không đủ phần lệch → 409; phiếu theo đơn → từ chối; không đổi số → từ chối', async () => {
+      vi.mocked(onHandMany).mockResolvedValue(new Map([['m1', 5]]))
+      await expect(
+        stockService.dieuChinhPhieuNhapNgoai(admin, 'doc-53', { lines: [{ material_id: 'm1', qty: 30 }], reason: 'abc' }), // prettier-ignore
+      ).rejects.toMatchObject({ code: 'ADJUST_STOCK_SHORT' })
+      await expect(
+        stockService.dieuChinhPhieuNhapNgoai(admin, 'doc-53', { lines: [{ material_id: 'm1', qty: 300 }], reason: 'abc' }), // prettier-ignore
+      ).rejects.toThrow(/Chưa đổi/)
+      vi.mocked(docsRepo.listLines).mockResolvedValue(LINES as never)
+      await expect(
+        stockService.dieuChinhPhieuNhapNgoai(admin, 'doc-53', { lines: [{ material_id: 'm1', qty: 1 }], reason: 'abc' }), // prettier-ignore
+      ).rejects.toThrow(/theo đơn mua/)
+      expect(docsRepo.insert).not.toHaveBeenCalled()
+    })
   })
 
   it('reverseDoc: phiếu gốc còn phiếu điều chỉnh sống thì không đảo; dòng đảo chép giá vốn', async () => {

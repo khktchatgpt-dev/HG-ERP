@@ -15,6 +15,7 @@ import {
   type MaLyDoCapNhat,
 } from '@/lib/kho-cap-nhat-ton'
 import { BU_LOI, HoiLenh } from '../cap-nhat-ton/hoi-lenh'
+import { docSoVn } from '../_erp/o-nhap'
 import type { CuaLenh } from './ton-lenh.shared'
 import type { TonRow } from './TonKhoScreen'
 
@@ -76,6 +77,10 @@ export function CapNhatNhanh({
   const [chu, setChu] = useState('')
   const [lyDo, setLyDo] = useState<MaLyDoCapNhat>('giao_kho')
   const [ghiChu, setGhiChu] = useState('')
+  /** Đơn giá phần thừa (B3): mở sẵn bình quân hiện tại, sửa được; mã chưa có giá thì phải gõ. */
+  const [giaChu, setGiaChu] = useState(
+    row.don_gia != null ? Math.round(row.don_gia).toLocaleString('vi-VN') : '',
+  )
   const [daThu, setDaThu] = useState(false)
   const [busy, setBusy] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
@@ -83,6 +88,18 @@ export function CapNhatNhanh({
   const d = { ...dong, thuc_te: docSoThucTe(chu) }
   const dau: DauCapNhat = { ly_do_chung: lyDo, ghi_chu: ghiChu }
   const c = chenh(d)
+  const thua = c != null && c > 1e-9
+  const gia =
+    giaChu.trim() === '' ? null : docSoVn(giaChu) || Number.NaN
+  const loiGia = !thua
+    ? null
+    : gia == null
+      ? row.don_gia == null
+        ? 'Mã chưa có giá — gõ đơn giá phần thừa để tính giá trị tồn'
+        : null
+      : !Number.isFinite(gia) || gia <= 0
+        ? 'Đơn giá phần thừa phải là số lớn hơn 0'
+        : null
   const loiKiem = kiemTruocGhi(dau, [d])
   const chan = !canEdit
     ? 'Tài khoản này không có quyền ghi kho'
@@ -90,7 +107,7 @@ export function CapNhatNhanh({
       ? cauMotMa(loiKiem[0].message)
       : c != null && Math.abs(c) < 1e-9
         ? 'Khớp với máy — không có gì để ghi'
-        : null
+        : loiGia
 
   async function ghi() {
     setDaThu(true)
@@ -100,7 +117,13 @@ export function CapNhatNhanh({
     try {
       const r = await api<KetQua>('/api/dept/warehouse/cap-nhat-ton', {
         method: 'POST',
-        body: thanGui(dau, [d]),
+        body: (() => {
+          const b = thanGui(dau, [d])
+          // Phần thừa mang đơn giá (B3); trống = máy lấy bình quân lúc ghi.
+          if (thua && gia != null && gia > 0)
+            b.lines[0] = { ...b.lines[0], don_gia: gia } as (typeof b.lines)[number]
+          return b
+        })(),
       })
       onXong(
         r.trang_thai === 'da_ghi'
@@ -173,6 +196,30 @@ export function CapNhatNhanh({
           need={daThu && loiKiem.some((l) => BU_LOI.includes(l.reason))}
           busy={busy}
         />
+      )}
+      {thua && (
+        <label className="o">
+          <span>
+            Đơn giá phần thừa (đ / {row.unit}, chưa VAT)
+            {row.don_gia != null ? ' · bình quân hiện tại, sửa nếu khác' : ''}
+          </span>
+          <input
+            className={['kh-o num', daThu && loiGia ? 'need' : '']
+              .filter(Boolean)
+              .join(' ')}
+            value={giaChu}
+            onChange={(e) => setGiaChu(e.target.value)}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder={row.don_gia == null ? 'mã chưa có giá — gõ giá' : 'gõ giá'}
+            aria-label={`Đơn giá phần thừa ${row.code}`}
+          />
+          {gia != null && gia > 0 && c != null && (
+            <span className="kh-mut" style={{ fontWeight: 400 }}>
+              Giá trị thêm ≈ {Math.round(gia * c).toLocaleString('vi-VN')} đ
+            </span>
+          )}
+        </label>
       )}
       <label className="o">
         <span>Lý do</span>

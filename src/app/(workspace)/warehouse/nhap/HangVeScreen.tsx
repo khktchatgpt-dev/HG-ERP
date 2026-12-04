@@ -4,7 +4,7 @@ import { Fragment, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useRouterBao } from '@/lib/tai-trang'
-import { ArrowDownToLine } from 'lucide-react'
+import { FileText } from 'lucide-react'
 import type { IncomingBucket } from '@/lib/supply-watch'
 import {
   docHen,
@@ -44,7 +44,7 @@ import {
 import { donHref } from '../don-hang/don-hang.shared'
 import { BaoSuCoSheet } from './bao-su-co'
 import { LichHangVe } from './lich-hang-ve'
-import { NhomSapDat, lyDoSapDat } from './sap-dat'
+import { NhomSapDat } from './sap-dat'
 import { DotCell } from './o-dot'
 import { DsDienThoai } from './ds-dien'
 import type { HangCuaDonData } from './tai-hang-cua-don'
@@ -61,9 +61,6 @@ const MAU_NHOM: Record<IncomingBucket, string> = {
   later: 'c-mut',
   no_eta: 'c-warn',
 }
-
-const nhanHref = (r: HangVeRow) =>
-  `/warehouse/nhap/${r.po_id}${r.dot?.ke_tiep ? `?dot=${r.dot.ke_tiep.id}` : ''}`
 
 /**
  * KHO › HÀNG VỀ — Kho lối ERP · B2 (bản vẽ K-2
@@ -274,19 +271,22 @@ export function HangVeScreen({
   const sel = kept.find((r) => r.po_id === chon) ?? null
   // Đơn sắp đặt đang chọn: Nhận hàng khoá, nói ai gỡ được (chỉ xem — không có nút báo).
   const selSap = sel ? null : (sapKept.find((s) => s.po_id === chon) ?? null)
+  /*
+    KHÔNG NHẬN Ở NGOÀI (03/12/2026, chủ dự án: "phải nhấn vào trong đơn hàng xem và
+    nhận"): nút chính / Enter / bấm đúp đều MỞ TRANG ĐƠN — xem dòng hàng rồi bấm
+    Nhận hàng ở đó. Đơn sắp đặt (đã duyệt, NCC chưa xác nhận) cũng mở được và nhận
+    được ở trang đơn — hàng đã về thì Kho không phải chờ Cung ứng bấm xác nhận.
+  */
   const lyDoNhan = (r: HangVeRow | null) =>
-    selSap && !r
-      ? lyDoSapDat(selSap)
-      : !r
-        ? 'Chọn một đơn trong bảng trước'
-        : chiDongTuDo(r)
-          ? 'Đơn chỉ có dòng theo mã SP (gỗ…): không vào tồn kho, Cung ứng nghiệm thu ngoài sổ'
-          : !canEdit
-            ? 'Chỉ phòng Kho ghi phiếu nhập'
-            : null
-  const nhan = (r: HangVeRow) => {
-    if (lyDoNhan(r) == null) router.push(nhanHref(r))
-  }
+    !r
+      ? 'Chọn một đơn trong bảng trước'
+      : chiDongTuDo(r)
+        ? 'Đơn chỉ có dòng theo mã SP (gỗ…): không vào tồn kho, Cung ứng nghiệm thu ngoài sổ'
+        : !canEdit
+          ? 'Chỉ phòng Kho ghi phiếu nhập'
+          : null
+  const nhan = (r: HangVeRow) => moDon(r.po_id)
+  const donChon = sel ?? selSap
   const phim = (e: KeyboardEvent<HTMLTableRowElement>, r: HangVeRow) => {
     if (e.key === 'Enter') {
       e.preventDefault()
@@ -473,15 +473,11 @@ export function HangVeScreen({
             {!dien && (
               <ApNut
                 primary
-                icon={<ArrowDownToLine size={15} aria-hidden />}
-                href={sel && lyDoNhan(sel) == null ? nhanHref(sel) : undefined}
-                why={lyDoNhan(sel)}
+                icon={<FileText size={15} aria-hidden />}
+                onClick={donChon ? () => moDon(donChon.po_id) : undefined}
+                why={donChon ? null : 'Chọn một đơn trong bảng trước'}
               >
-                {sel
-                  ? `Nhận hàng ${sel.po_code}`
-                  : selSap
-                    ? `Nhận hàng ${selSap.po_code}`
-                    : 'Nhận hàng'}
+                {donChon ? `Mở đơn ${donChon.po_code}` : 'Mở đơn'}
               </ApNut>
             )}
             <MenuNut
@@ -490,11 +486,6 @@ export function HangVeScreen({
                 ...(dien
                   ? []
                   : [
-                      {
-                        label: 'Xem đơn',
-                        onClick: sel || selSap ? () => moDon((sel ?? selSap)!.po_id) : undefined, // prettier-ignore
-                        why: sel || selSap ? null : 'Chọn một đơn trong bảng trước',
-                      },
                       {
                         label: 'Báo sự cố giao hàng',
                         onClick: sel ? () => moSuCo(sel.po_id) : undefined,
@@ -529,16 +520,6 @@ export function HangVeScreen({
         />
       )}
 
-      {/* Đơn sắp đặt đang chọn: lý do khoá Nhận hàng nói TẠI CHỖ, không chỉ trong tooltip. */}
-      {selSap && (
-        <div className="kh-note mut">
-          <span className="tag">Sắp đặt</span>
-          <span>
-            Chưa nhận được <b className="kh-num">{selSap.po_code}</b>:{' '}
-            {lyDoSapDat(selSap)}.
-          </span>
-        </div>
-      )}
 
       <LichHangVe
         lich={lich}
@@ -686,7 +667,7 @@ export function HangVeScreen({
           sapKept={sapKept}
           today={today}
           nhanDuoc={(r) => lyDoNhan(r) == null}
-          onNhan={(r) => router.push(nhanHref(r))}
+          onNhan={(r) => moDon(r.po_id)}
           onXem={moDon}
         />
       ) : (
@@ -769,7 +750,7 @@ export function HangVeScreen({
       )}
 
       <ThanhTT
-        left="Enter / bấm đúp = Nhận hàng đơn đang chọn · bấm mã đơn mở trang đơn · “Về kho” = dòng đã nhận đủ hoặc đã chốt thiếu / tổng dòng"
+        left="Enter / bấm đúp / bấm mã đơn = mở trang đơn, nhận hàng ở đó · “Về kho” = dòng đã nhận đủ hoặc đã chốt thiếu / tổng dòng"
         right={
           <b>
             {kept.length} / {rows.length} đơn

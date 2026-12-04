@@ -818,6 +818,21 @@ export const ACTIONS: Action[] = [
     domain: 'accounting',
     rule: perm('accounting.member'),
   },
+  /*
+   * SỐ HOÁ ĐƠN NCC TRÊN PHIẾU NHẬP (0306, Q1 duyệt 26/11/2026): Kho ghi lúc
+   * nhận nếu hoá đơn đi kèm hàng, Kế toán ghi bù ở Công nợ NCC. Quyền này CHỈ
+   * chạm ba ô hoá đơn — không đổi tồn, không sửa phiếu — nên vẫn đúng chốt
+   * "Kế toán chỉ giám sát Kho" (26/11).
+   */
+  {
+    key: 'accounting.receipt_invoice.write',
+    label: 'Ghi số hoá đơn NCC lên phiếu nhập kho',
+    domain: 'accounting',
+    rule: anyOf(
+      perm('accounting.member'),
+      memberEdit('warehouse.member', 'warehouse.edit'),
+    ),
+  },
   {
     key: 'accounting.payable.manage',
     label: 'Ghi / xoá thanh toán NCC',

@@ -28,6 +28,8 @@ vi.mock('@/modules/core/departments/departments.repo', () => ({
 vi.mock('@/modules/dept/production/production.repo', () => ({
   productionRepo: { findById: vi.fn() },
 }))
+// Giá bình quân cho phần thừa (giá trị tồn B3) đọc sổ — mặc định sổ rỗng = chưa có giá.
+vi.mock('./nxt.repo', () => ({ nxtRepo: { dongSoDen: vi.fn().mockResolvedValue([]) } }))
 
 import { stocktakesService } from './stocktakes.service'
 import { stockService } from './stock.service'
@@ -286,6 +288,26 @@ describe('duyệt — chênh áp là DELTA, không phải đặt tồn = số đ
     expect(rows.map((r) => [r.direction, r.qty, r.reason_code])).toEqual([
       ['in', 4, 'N4'],
       ['out', 3, 'X5'],
+    ])
+  })
+
+  it('phần thừa N4 mang đơn giá: giá gõ ở đợt thắng, không gõ thì bình quân; X5 không giá', async () => {
+    const { nxtRepo } = await import('./nxt.repo')
+    vi.mocked(nxtRepo.dongSoDen).mockResolvedValueOnce([
+      { id: 'mv', material_id: 'm2', direction: 'in', qty: 10, unit_cost: 330, currency: null, fx_rate: null, reason_code: 'N1', ref_type: null, po_line_id: 'l', production_order_id: null, ngay: '2026-12-01', doc_id: null, doc_code: null, doc_kind: 'receipt', la_dao: false, dien_giai: null }, // prettier-ignore
+    ])
+    vi.mocked(stocktakesRepo.findById).mockResolvedValue(take({ status: 'review', scope_ref: { gia: { m1: 12500 } } }))
+    vi.mocked(stocktakesRepo.listLines).mockResolvedValue([
+      line({ id: 'l1', material_id: 'm1', book_qty_frozen: 100, counted_qty: 104 }),
+      line({ id: 'l2', material_id: 'm2', book_qty_frozen: 5, counted_qty: 8 }),
+      line({ id: 'l3', material_id: 'm3', book_qty_frozen: 50, counted_qty: 47 }),
+    ])
+    await stocktakesService.approve(admin, 'dot1')
+    const rows = vi.mocked(insertMovements).mock.calls[0][0]
+    expect(rows.map((r) => [r.material_id, r.reason_code, r.unit_cost])).toEqual([
+      ['m1', 'N4', 12500],
+      ['m2', 'N4', 330],
+      ['m3', 'X5', undefined],
     ])
   })
 

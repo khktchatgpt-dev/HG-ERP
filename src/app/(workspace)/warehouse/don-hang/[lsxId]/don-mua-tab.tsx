@@ -19,7 +19,8 @@ export const NGAN_TEN: Record<NganLoc, string> = {
   du: 'Về đủ',
   all: 'Tất cả',
 }
-export const NGAN: readonly NganLoc[] = ['cho', 'chua_dat', 'du', 'all']
+// Không ngăn "Chưa đặt": Kho không thấy đơn nháp / chờ duyệt (03/12/2026).
+export const NGAN: readonly NganLoc[] = ['cho', 'du', 'all']
 const NGAN_RONG: Record<NganLoc, string> = {
   cho: 'Không còn đơn nào đang chờ hàng cho lệnh này.',
   chua_dat: 'Không có đơn nháp hay chờ duyệt nào.',
@@ -31,7 +32,7 @@ export const khopNgan = (r: KdDonLenh, n: NganLoc) =>
 
 /**
  * Tab ĐƠN MUA — tab đầu của trang một lệnh (bản vẽ 3, Q14). Thanh lọc một dòng:
- * tìm · nút ngăn có số · NCC. Bấm dòng = chọn đơn (nút chính "Nhận hàng <đơn>");
+ * tìm · nút ngăn có số · NCC. Bấm dòng = chọn đơn (nút chính "Mở đơn <đơn>", nhận hàng ở trang đơn);
  * bấm mã / Enter / bấm đúp → trang đơn mua. Đơn của người Kho khác chữ nhạt
  * (phụ trách nhóm, 0305). Khung < 1.000px bỏ cột Dòng đủ / Phiếu nhập; < 600px là thẻ.
  */
@@ -162,7 +163,7 @@ export function DonMuaTab({
       {rows.length === 0 ? (
         <Rong
           tieuDe="Lệnh này chưa có đơn mua nào"
-          lyDo="Cung ứng chưa lập đơn mua cho lệnh này nên chưa có gì để nhận. Khi có đơn, nó hiện ở ngăn Chưa đặt rồi sang Chờ hàng khi NCC xác nhận."
+          lyDo="Cung ứng chưa lập đơn mua cho lệnh này nên chưa có gì để nhận. Khi đơn được duyệt, nó hiện ở ngăn Chờ hàng."
         />
       ) : ds.length === 0 ? (
         <Rong
