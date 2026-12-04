@@ -23,6 +23,7 @@ import {
 } from '@/lib/kho-hoan-kho'
 import { ApNhom, ApNut, DauTrang, KhoKhung, Rong, ThanhTT } from '../../_erp/khung'
 import { GoiY, HopThoai, OChu, ONgay, OSo, docSoVn } from '../../_erp/o-nhap'
+import { NutTraNhanh } from '../../_erp/tra-nhanh'
 import { ChonMot, OTim } from '../../_erp/o-tim'
 import { useCtrlEnter } from '../../_erp/useCtrlEnter'
 
@@ -283,6 +284,7 @@ export function HoanKhoScreen({
         <div key={r.material_id} className="kh-pl-dong">
           <span style={{ minWidth: 0 }}>
             <span className="kh-ma">{r.code}</span>
+            <NutTraNhanh vt={{ ...r, id: r.material_id }} />
             <span style={{ display: 'block', fontWeight: 600 }}>{r.name}</span>
             <span className="kh-mut kh-num" style={{ display: 'block', fontSize: 12 }}>
               đã lĩnh còn {fmt(r.issued)} {r.unit}
@@ -330,7 +332,10 @@ export function HoanKhoScreen({
           {rows.map((r, i) => (
             <tr key={r.material_id} className="d f">
               <td className="kh-num kh-mut">{i + 1}</td>
-              <td className="kh-ma">{r.code}</td>
+              <td className="kh-ma">
+                {r.code}
+                <NutTraNhanh vt={{ ...r, id: r.material_id }} />
+              </td>
               <td title={r.name}>{r.name}</td>
               <td className="kh-mut">{r.unit}</td>
               <td className="r kh-num kh-mut">{fmt(r.issued)}</td>

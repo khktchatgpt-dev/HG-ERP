@@ -208,6 +208,22 @@ export const supplyRepo = {
      */
     const stockLines = lines.filter((l) => l.material_id != null)
     if (stockLines.length === 0) return null
+    /*
+     * CHƯA VỀ GÌ (đảo hết phiếu nhập — 05/12/2026): sổ kho không còn hàng nào
+     * của đơn thì 'partial' là nói dối. Đơn đang 'partial' lùi về 'confirmed'
+     * (NCC đã xác nhận, chờ giao) để lại hạ về nháp / sửa dòng / huỷ được như
+     * trước khi nhận; trạng thái khác giữ nguyên (không đoán).
+     */
+    const veGi = stockLines.some((l) => l.qty_received > 0 || l.qty_rejected > 0)
+    if (!veGi) {
+      const { error } = await db()
+        .from('supply_purchase_orders')
+        .update({ status: 'confirmed' })
+        .eq('id', poId)
+        .eq('status', 'partial')
+      if (error) throw new Error(error.message)
+      return null
+    }
     const done = stockLines.every((l) => l.qty_open <= 0)
     const status = done ? 'received' : 'partial'
     const { error } = await db()

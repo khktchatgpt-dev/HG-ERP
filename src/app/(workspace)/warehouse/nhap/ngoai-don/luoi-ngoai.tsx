@@ -10,6 +10,7 @@ import {
 import { CHO_GHI_HANG_KHOA } from '@/lib/kho-phieu-nhap'
 import { useBeRong } from '@/lib/use-be-rong'
 import { GoiY, OChu, OSo, docSoVn } from '../../_erp/o-nhap'
+import { NutTraNhanh } from '../../_erp/tra-nhanh'
 
 const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 })
 /** Ô giá / tiền bỏ trống là CHƯA CÓ GIÁ, không phải 0. */
@@ -191,6 +192,7 @@ export function LuoiNgoai({
             <div key={r.id} className="kh-pl-dong">
               <span style={{ minWidth: 0 }}>
                 <span className="kh-ma">{r.code}</span>
+                <NutTraNhanh vt={{ ...r, qty_ok: r.ton }} />
                 <span style={{ display: 'block', fontWeight: 600 }}>{r.name}</span>
                 <span
                   className="kh-mut kh-num"
@@ -295,7 +297,10 @@ export function LuoiNgoai({
                   .join(' ')}
               >
                 <td className="kh-num kh-mut">{i + 1}</td>
-                <td className="kh-ma">{r.code}</td>
+                <td className="kh-ma">
+                  {r.code}
+                  <NutTraNhanh vt={{ ...r, qty_ok: r.ton }} />
+                </td>
                 <td title={r.name}>{r.name}</td>
                 <td className="kh-mut">{r.unit}</td>
                 <td className="r kh-num kh-mut">

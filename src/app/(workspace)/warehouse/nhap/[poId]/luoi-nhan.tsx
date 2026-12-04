@@ -13,6 +13,7 @@ import {
 import { kgDuKien, lechKg } from '@/lib/can-kg'
 import { useBeRong } from '@/lib/use-be-rong'
 import { GoiY, OChu, OSo, docSoVn } from '../../_erp/o-nhap'
+import { NutTraNhanh } from '../../_erp/tra-nhanh'
 
 const TINH_TRANG: { value: TinhTrang; label: string }[] = [
   { value: 'ok', label: 'Đạt' },
@@ -151,7 +152,8 @@ export function LuoiNhan({
           return (
             <div key={r.po_line_id} className="kh-pl-dong">
               <span style={{ minWidth: 0 }}>
-                <span className="kh-ma">{r.code}</span>{' '}
+                <span className="kh-ma">{r.code}</span>
+                <NutTraNhanh vt={{ ...r, id: r.material_id }} />{' '}
                 <span style={{ fontSize: 11.5 }}>{oDot(r)}</span>
                 <span style={{ display: 'block', fontWeight: 600 }}>{r.name}</span>
                 <span
@@ -275,7 +277,10 @@ export function LuoiNhan({
               <Fragment key={r.po_line_id}>
                 <tr className="d f">
                   <td className="kh-num kh-mut">{i + 1}</td>
-                  <td className="kh-ma">{r.code}</td>
+                  <td className="kh-ma">
+                    {r.code}
+                    <NutTraNhanh vt={{ ...r, id: r.material_id }} />
+                  </td>
                   <td style={{ fontSize: 11.5 }}>{oDot(r)}</td>
                   <td
                     title={[

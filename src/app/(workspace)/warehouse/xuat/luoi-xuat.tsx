@@ -4,6 +4,7 @@ import { useRef, type KeyboardEvent } from 'react'
 import { thieuTon, type DongXuat } from '@/lib/kho-phieu-xuat'
 import { useBeRong } from '@/lib/use-be-rong'
 import { GoiY, OChu, OSo, docSoVn } from '../_erp/o-nhap'
+import { NutTraNhanh } from '../_erp/tra-nhanh'
 
 const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 })
 
@@ -55,6 +56,7 @@ export function LuoiXuat({
             <div key={r.id} className="kh-pl-dong">
               <span style={{ minWidth: 0 }}>
                 <span className="kh-ma">{r.code}</span>
+                <NutTraNhanh vt={r} />
                 <span style={{ display: 'block', fontWeight: 600 }}>{r.name}</span>
                 <span
                   className="kh-mut kh-num"
@@ -128,7 +130,10 @@ export function LuoiXuat({
             return (
               <tr key={r.id} className="d f">
                 <td className="kh-num kh-mut">{i + 1}</td>
-                <td className="kh-ma">{r.code}</td>
+                <td className="kh-ma">
+                  {r.code}
+                  <NutTraNhanh vt={r} />
+                </td>
                 <td title={r.name}>{r.name}</td>
                 <td className="kh-mut">{r.unit}</td>
                 <td className="r kh-num">

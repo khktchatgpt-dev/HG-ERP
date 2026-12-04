@@ -123,7 +123,9 @@ describe('Xuất hàng · chọn vật tư', () => {
     // Con trỏ phải sang ô số NGAY sau lượt vẽ, không chờ hẹn giờ — gõ số liền tay
     // từng rơi vào ô tìm (bắt được khi thử bằng bàn phím 27/10).
     expect(document.activeElement?.id).toBe('xuat-qty-0')
-    const ma = [...document.querySelectorAll('tr.d td.kh-ma')].map((x) => x.textContent)
+    const ma = [...document.querySelectorAll('tr.d td.kh-ma')].map((x) =>
+      x.firstChild?.textContent?.trim(),
+    )
     expect(ma).toEqual(['SAT0352', 'VIT0012'])
     expect(screen.getByText(/Đã thêm 2 dòng — gõ số Lần này/)).toBeTruthy()
     // Gõ số rồi Enter xuống dòng dưới, dòng cuối về ô tìm.
