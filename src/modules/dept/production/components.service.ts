@@ -335,6 +335,8 @@ export const componentsService = {
     opts: {
       seedProfile?: boolean
       syncProfileRoutes?: boolean
+      /** Người dùng đã xác nhận: dòng bỏ đi mà đã có số thì xoá kèm số (03/12/2026). */
+      deleteNumbers?: boolean
       /** Số cụm / SP thống kê khai trên lệnh — ghi ngược hồ sơ (13/11/2026). */
       clusterQty?: { production_order_line_id: string; cluster: string; qty: number }[]
     } = {},
@@ -378,13 +380,19 @@ export const componentsService = {
       productionRepo.listStages(),
     ])
     const nhan = (s: string) => (catalog ?? []).find((x) => x.code === s)?.label ?? s
-    const ke = ghepBangChiTiet(cu, input, daDung, nhan, (r) =>
-      componentRoute(undefined, {
-        group_code: r.group_code ?? null,
-        stages: r.stages ?? null,
-        first_stage: r.first_stage ?? null,
-        final_stage: r.final_stage ?? null,
-      }),
+    const ke = ghepBangChiTiet(
+      cu,
+      input,
+      daDung,
+      nhan,
+      (r) =>
+        componentRoute(undefined, {
+          group_code: r.group_code ?? null,
+          stages: r.stages ?? null,
+          first_stage: r.first_stage ?? null,
+          final_stage: r.final_stage ?? null,
+        }),
+      opts.deleteNumbers === true,
     )
     if (ke.chan.length) {
       const dau = ke.chan.slice(0, 3).map((c) => `"${c.name}" ${c.ly_do}`)
@@ -392,7 +400,27 @@ export const componentsService = {
         `${ke.chan.length} dòng không sửa được: ${dau.join('; ')}${ke.chan.length > 3 ? '…' : ''}`,
       )
     }
+    // 03/12/2026: xoá dòng đã có số = xoá kèm số (DB cascade). Dòng nằm trong phiếu
+    // giao ĐÃ NHẬN thì chặn — tổ nhận đã nhận hàng, phải đảo bằng phiếu ngược.
+    let phieuLien: Awaited<ReturnType<typeof componentsRepo.phieuCuaDong>> | null = null
+    if (ke.xoaSo.length) {
+      phieuLien = await componentsRepo.phieuCuaDong(
+        lsxId,
+        ke.xoaSo.map((x) => x.id),
+      )
+      const vuong = ke.xoaSo.filter((x) => phieuLien!.daNhan.has(x.id))
+      if (vuong.length) {
+        const dau = vuong
+          .slice(0, 3)
+          .map((x) => `"${x.name}" (phiếu giao ${phieuLien!.daNhan.get(x.id)} đã nhận)`)
+        throw BadRequest(
+          `${vuong.length} dòng không xoá kèm số được: ${dau.join('; ')} — đảo phiếu giao đó bằng phiếu ngược trước`,
+        )
+      }
+    }
     await componentsRepo.saveMerged(lsxId, ke)
+    if (phieuLien)
+      await componentsRepo.donPhieuRong(phieuLien.entryDocIds, phieuLien.transferDocIds)
 
     // ── Ghi ngược LỘ TRÌNH CỤM lên hồ sơ SP (chủ dự án chốt 04/11/2026) ──────
     // Người làm kế hoạch định hình trên LỆNH là đường chính; hồ sơ SP đi theo

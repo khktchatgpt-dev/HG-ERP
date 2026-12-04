@@ -193,9 +193,25 @@ export function useDinhHinh(p: DinhHinhProps) {
     const t = setTimeout(() => setXoaCho(null), 4000)
     return () => clearTimeout(t)
   }, [xoaCho])
+  /**
+   * Dòng ĐÃ CÓ SỐ bị bỏ khỏi bản nháp (03/12/2026): Lưu sẽ xoá kèm số đã ghi của nó
+   * (sổ sản lượng, gia công, giao nhận) để thống kê không còn số của dòng không tồn tại.
+   * Hoàn tác tới khi Lưu; tên + công đoạn đã có số để câu cảnh báo nói đúng.
+   */
+  const boCoSo = useMemo(() => {
+    const con = new Set(rowsLuu.map((r) => r.id).filter((x): x is string => !!x))
+    return p.initialRows
+      .filter((r) => r.id && p.usedIds.includes(r.id) && !con.has(r.id))
+      .map((r) => ({
+        id: r.id!,
+        name: r.name || '(chưa tên)',
+        kind: r.kind,
+        stages: (p.usedStages[r.id!] ?? []).map(
+          (s) => p.stageCfg.find((x) => x.code === s)?.label ?? s,
+        ),
+      }))
+  }, [rowsLuu, p.initialRows, p.usedIds, p.usedStages, p.stageCfg])
   const xinXoa = (k: string) => {
-    const r0 = rows.find((r) => r.key === k)
-    if (r0 && coSo(r0)) return
     if (xoaCho !== k) {
       setXoaCho(k)
       return
@@ -371,12 +387,12 @@ export function useDinhHinh(p: DinhHinhProps) {
     : p.lsxClosed
       ? 'Lệnh đã kết thúc — bảng chỉ để tra cứu'
       : rowsLuu.length === 0
-          ? 'chưa có dòng nào'
-          : first
-            ? `dòng ${first.line}${first.name ? ` (${first.name})` : ''} ${first.msg}`
-            : !dirty
-              ? 'Chưa đổi gì'
-              : null
+        ? 'chưa có dòng nào'
+        : first
+          ? `dòng ${first.line}${first.name ? ` (${first.name})` : ''} ${first.msg}`
+          : !dirty
+            ? 'Chưa đổi gì'
+            : null
   const goFirst = () => {
     if (!first) return
     setTab('chi_tiet')
@@ -454,6 +470,8 @@ export function useDinhHinh(p: DinhHinhProps) {
         body: {
           seed_profile: seedProfile,
           sync_profile_routes: syncProfile,
+          // Dòng đã có số bị bỏ khỏi bản nháp → xoá kèm số (đã cảnh báo trên màn).
+          delete_numbers: boCoSo.length > 0,
           // Số cụm / SP thống kê đã GÕ (ô "chưa có" để trống thì không gửi) —
           // server ghi ngược hồ sơ SP để màn ghi hết báo "chưa có" (13/11/2026).
           cluster_qty: rowsLuu
@@ -660,6 +678,7 @@ export function useDinhHinh(p: DinhHinhProps) {
     coSo,
     soO,
     boVua,
+    boCoSo,
     hoanTac,
     lineThem,
     setStages,

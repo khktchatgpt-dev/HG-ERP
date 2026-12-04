@@ -49,6 +49,8 @@ export const componentsSaveSchema = z.object({
    *  kế hoạch định hình trên lệnh là đường chính, hồ sơ SP đi theo). Mặc định
    *  bật; tắt khi lệnh là ngoại lệ một lần. */
   sync_profile_routes: z.boolean().default(true),
+  /** Đã xác nhận xoá kèm số (sổ / gia công / giao nhận) của dòng bị bỏ — 03/12/2026. */
+  delete_numbers: z.boolean().default(false),
   /**
    * SỐ CỤM / SP thống kê khai trên lệnh (13/11/2026, chủ dự án: "chưa có định
    * mức từ BOM thì thống kê có tự tạo để nhập liệu được không"). Đi cùng cờ

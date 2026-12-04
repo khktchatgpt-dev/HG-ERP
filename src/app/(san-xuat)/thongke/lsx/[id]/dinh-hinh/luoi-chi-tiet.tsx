@@ -205,8 +205,8 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
         <tfoot>
           <tr>
             <td colSpan={Math.min(4, cols.length)}>
-              {d.rowsHien.length} dòng · {d.linesHien.length} {d.gomDuoc ? 'nhóm' : 'SP'} ·{' '}
-              {d.linesHien.filter((l) => (byLine.get(l.id) ?? []).length === 0).length}{' '}
+              {d.rowsHien.length} dòng · {d.linesHien.length} {d.gomDuoc ? 'nhóm' : 'SP'}{' '}
+              · {d.linesHien.filter((l) => (byLine.get(l.id) ?? []).length === 0).length}{' '}
               chưa định hình
             </td>
             {cols.slice(4).map((c) => (
@@ -299,20 +299,7 @@ function Dong({ d, r, route }: { d: DinhHinhCtx; r: Draft; route: string | null 
       >
         {route ?? 'hàng mua'}
       </td>
-      {editable && coSo && (
-        <td className="xo">
-          <button
-            type="button"
-            className="sx-xo"
-            disabled
-            aria-label={`Dòng ${r.name || rIdx + 1} đã có số — không bỏ được`}
-            title="Đã có số (sổ sản lượng, gia công hoặc phiếu giao) — sửa được, không bỏ được. Muốn bỏ thì gỡ số đó trước."
-          >
-            có sổ
-          </button>
-        </td>
-      )}
-      {editable && !coSo && (
+      {editable && (
         <td className="xo">
           <button
             type="button"
@@ -324,12 +311,16 @@ function Dong({ d, r, route }: { d: DinhHinhCtx; r: Draft; route: string | null 
                 : `Xoá dòng ${r.name || rIdx + 1}`
             }
             title={
-              hoi
-                ? 'Bấm lần nữa để bỏ dòng khỏi bản nháp (vẫn Hoàn tác được tới khi Lưu)'
-                : 'Xoá dòng — sẽ hỏi lại'
+              coSo
+                ? hoi
+                  ? 'Bấm lần nữa để bỏ dòng — khi Lưu sẽ xoá luôn số đã ghi của dòng này (Hoàn tác được tới khi Lưu)'
+                  : 'Dòng đã có số (sổ sản lượng, gia công hoặc phiếu giao) — xoá sẽ xoá luôn số đó, sẽ hỏi lại'
+                : hoi
+                  ? 'Bấm lần nữa để bỏ dòng khỏi bản nháp (vẫn Hoàn tác được tới khi Lưu)'
+                  : 'Xoá dòng — sẽ hỏi lại'
             }
           >
-            {hoi ? 'Xoá?' : 'Xoá'}
+            {hoi ? (coSo ? 'Xoá cả số?' : 'Xoá?') : coSo ? 'Xoá + số' : 'Xoá'}
           </button>
         </td>
       )}

@@ -20,10 +20,8 @@ export const GET = handle(async (_req: Request, { params }: Params) => {
 export const PUT = handle(async (req: Request, { params }: Params) => {
   const user = await authService.requireUser()
   const { id } = await params
-  const { lines, seed_profile, sync_profile_routes, cluster_qty } = await parseJson(
-    req,
-    componentsSaveSchema,
-  )
+  const { lines, seed_profile, sync_profile_routes, cluster_qty, delete_numbers } =
+    await parseJson(req, componentsSaveSchema)
   // Q5 (15/11/2026): ô "Khởi tạo hồ sơ SP" ẩn với thống kê — máy chủ cũng không
   // nhận cờ này từ người không được ghi định mức (gửi tay thì lặng lẽ bỏ qua).
   const seed = seed_profile ? await canSeedProfile(user) : false
@@ -31,6 +29,7 @@ export const PUT = handle(async (req: Request, { params }: Params) => {
     seedProfile: seed,
     syncProfileRoutes: sync_profile_routes,
     clusterQty: cluster_qty,
+    deleteNumbers: delete_numbers,
   })
   return NextResponse.json({ ok: true, ...result })
 })

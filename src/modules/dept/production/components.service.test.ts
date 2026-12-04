@@ -6,6 +6,8 @@ vi.mock('./components.repo', () => ({
     replaceAll: vi.fn(),
     usedStages: vi.fn(async () => new Map<string, Set<string>>()),
     saveMerged: vi.fn(),
+    phieuCuaDong: vi.fn(),
+    donPhieuRong: vi.fn(),
   },
 }))
 vi.mock('./entries.repo', () => ({
@@ -547,5 +549,48 @@ describe('khoá bảng khi lệnh có phiếu giao nhận (15/11/2026)', () => {
       ] as never),
     ).rejects.toThrow('"Chân" đã có số')
     expect(componentsRepo.saveMerged).not.toHaveBeenCalled()
+  })
+
+  describe('xoá dòng kèm số (03/12/2026)', () => {
+    const cuCoSo = () => {
+      vi.mocked(componentsRepo.saveMerged).mockClear()
+      vi.mocked(componentsRepo.donPhieuRong).mockClear()
+      vi.mocked(componentsRepo.listByLsx).mockResolvedValue([
+        { id: 'c1', production_order_line_id: 'line1', kind: 'part', cluster: null, name: 'Chân' },
+      ] as never)
+      vi.mocked(componentsRepo.usedStages).mockResolvedValue(new Map([['c1', new Set(['phoi'])]]))
+    }
+
+    it('không xác nhận → vẫn chặn, không ghi gì', async () => {
+      cuCoSo()
+      await expect(componentsService.save(thongKe, 'lsx1', [] as never)).rejects.toThrow(/không sửa được/)
+      expect(componentsRepo.saveMerged).not.toHaveBeenCalled()
+    })
+
+    it('xác nhận → xoá dòng, rồi dọn phiếu rỗng', async () => {
+      cuCoSo()
+      vi.mocked(componentsRepo.phieuCuaDong).mockResolvedValue({
+        entryDocIds: ['pbs1'],
+        transferDocIds: ['pgt1'],
+        daNhan: new Map(),
+      })
+      await componentsService.save(thongKe, 'lsx1', [] as never, { deleteNumbers: true })
+      const ke = vi.mocked(componentsRepo.saveMerged).mock.calls.at(-1)![1]
+      expect(ke.xoa).toEqual(['c1'])
+      expect(componentsRepo.donPhieuRong).toHaveBeenCalledWith(['pbs1'], ['pgt1'])
+    })
+
+    it('dòng nằm trong phiếu giao ĐÃ NHẬN → chặn dù đã xác nhận', async () => {
+      cuCoSo()
+      vi.mocked(componentsRepo.phieuCuaDong).mockResolvedValue({
+        entryDocIds: [],
+        transferDocIds: ['pgt1'],
+        daNhan: new Map([['c1', 'PGT-2026-0002']]),
+      })
+      await expect(
+        componentsService.save(thongKe, 'lsx1', [] as never, { deleteNumbers: true }),
+      ).rejects.toThrow(/PGT-2026-0002/)
+      expect(componentsRepo.saveMerged).not.toHaveBeenCalled()
+    })
   })
 })

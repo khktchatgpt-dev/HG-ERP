@@ -81,7 +81,7 @@ export type DinhHinhProps = {
   stageCfg: StageConfig[]
   /** Lệnh đã có số (sổ / phiếu giao) — chỉ để BÁO; từ 30/11/2026 bảng vẫn sửa được. */
   lockedByEntries: boolean
-  /** id dòng đã có số — dòng đó không bỏ được (lưu theo dòng, lib/ghep-bang-chi-tiet). */
+  /** id dòng đã có số — bỏ dòng đó = xoá kèm số, phải xác nhận (03/12/2026, lib/ghep-bang-chi-tiet). */
   usedIds: string[]
   /** id dòng → công đoạn đã có số — màn Lộ trình khoá ô ✓ đó (01/12/2026). */
   usedStages: Record<string, string[]>

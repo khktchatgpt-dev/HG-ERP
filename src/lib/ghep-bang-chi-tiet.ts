@@ -47,6 +47,8 @@ export type KeHoachGhep<R> = {
   sua: { id: string; row: R; thuTu: number }[]
   them: { row: R; thuTu: number }[]
   xoa: string[]
+  /** Tập con của `xoa`: dòng ĐÃ CÓ SỐ được xoá kèm số (chỉ khi `choXoaSo`). */
+  xoaSo: { id: string; name: string }[]
   /** Không làm được — service báo lỗi, KHÔNG ghi gì. */
   chan: { name: string; ly_do: string }[]
 }
@@ -80,10 +82,24 @@ export function ghepBangChiTiet<R extends DongMoi>(
    * Mặc định: chỉ xét lộ trình khai rõ trên dòng.
    */
   tuyen: TuyenCua = (r) => r.stages ?? null,
+  /**
+   * 03/12/2026 (chủ dự án: "xoá chi tiết / cụm thì xoá luôn phần của nó trong phiếu
+   * ghi, để thống kê chính xác"): `true` = dòng đã có số mà bị bỏ khỏi bảng thì XOÁ
+   * (DB cascade kéo theo dòng sổ / gia công / giao), ghi tên vào `xoaSo` để service
+   * kiểm phiếu đã nhận và dọn phiếu rỗng. Chỉ bật khi người dùng đã xác nhận.
+   * Đổi loại / bỏ công đoạn đã có số vẫn chặn.
+   */
+  choXoaSo = false,
 ): KeHoachGhep<Omit<R, 'id'>> {
   const byId = new Map(cu.map((c) => [c.id, c]))
   const lay = new Set<string>()
-  const ketQua: KeHoachGhep<Omit<R, 'id'>> = { sua: [], them: [], xoa: [], chan: [] }
+  const ketQua: KeHoachGhep<Omit<R, 'id'>> = {
+    sua: [],
+    them: [],
+    xoa: [],
+    xoaSo: [],
+    chan: [],
+  }
   const boId = (r: R): Omit<R, 'id'> => {
     const rest: Partial<R> = { ...r }
     delete rest.id
@@ -147,10 +163,14 @@ export function ghepBangChiTiet<R extends DongMoi>(
   })
   for (const c of cu) {
     if (lay.has(c.id)) continue
-    if (daDung.has(c.id))
+    if (daDung.has(c.id) && choXoaSo) {
+      ketQua.xoa.push(c.id)
+      ketQua.xoaSo.push({ id: c.id, name: c.name })
+    } else if (daDung.has(c.id))
       ketQua.chan.push({
         name: c.name,
-        ly_do: 'đã có số (sổ sản lượng, gia công hoặc phiếu giao nhận) — gỡ số đó trước khi bỏ dòng này',
+        ly_do:
+          'đã có số (sổ sản lượng, gia công hoặc phiếu giao nhận) — cần xác nhận xoá kèm số mới bỏ được dòng này',
       })
     else ketQua.xoa.push(c.id)
   }

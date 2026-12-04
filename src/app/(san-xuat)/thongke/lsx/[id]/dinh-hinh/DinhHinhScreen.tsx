@@ -57,7 +57,10 @@ export function DinhHinhScreen(props: DinhHinhProps) {
               {p.lsxClosed ? (
                 <span className="pill m">lệnh đã kết thúc</span>
               ) : p.lockedByEntries ? (
-                <>đã có {nhanKhoa(p.pbsCount, p.pgtNos?.length ?? 0)} — vẫn thêm / sửa được</>
+                <>
+                  đã có {nhanKhoa(p.pbsCount, p.pgtNos?.length ?? 0)} — vẫn thêm / sửa
+                  được
+                </>
               ) : (
                 'chưa có sổ — sửa được'
               )}
@@ -149,6 +152,21 @@ export function DinhHinhScreen(props: DinhHinhProps) {
             <button type="button" className="lnk" onClick={d.hoanTac}>
               Hoàn tác
             </button>
+          </div>
+        )}
+        {d.boCoSo.length > 0 && (
+          <div className="sx-note">
+            <span>
+              <b>Lưu sẽ xoá luôn số đã ghi</b> của {d.boCoSo.length} dòng đã bỏ:{' '}
+              {d.boCoSo
+                .slice(0, 4)
+                .map(
+                  (x) => `${x.name}${x.stages.length ? ` (${x.stages.join(', ')})` : ''}`,
+                )
+                .join('; ')}
+              {d.boCoSo.length > 4 ? '…' : ''} — số này biến khỏi sổ theo ngày, giao nhận
+              và báo cáo, không khôi phục được sau khi Lưu.
+            </span>
           </div>
         )}
         {p.lsxClosed && (
@@ -280,7 +298,7 @@ export function DinhHinhScreen(props: DinhHinhProps) {
             p.lsxClosed
               ? 'Lệnh đã kết thúc'
               : p.lockedByEntries
-                ? `Đã có ${nhanKhoa(p.pbsCount, p.pgtNos?.length ?? 0)} — dòng "có sổ" sửa được, không bỏ được`
+                ? `Đã có ${nhanKhoa(p.pbsCount, p.pgtNos?.length ?? 0)} — dòng "Xoá + số" sẽ xoá luôn số đã ghi khi Lưu`
                 : 'Lệnh chưa có sổ'
           }
           right="Lưu cập nhật theo dòng · lộ trình công đoạn khai ở màn Lộ trình công đoạn"

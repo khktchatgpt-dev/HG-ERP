@@ -200,13 +200,14 @@ export const componentsRepo = {
       'production_outsource_entries',
       'production_transfers',
     ] as const) {
-      const rows = await docHet<{ component_id: string | null; stage: string | null }>((from, to) =>
-        db()
-          .from(t)
-          .select('component_id, stage')
-          .eq('production_order_id', productionOrderId)
-          .order('id')
-          .range(from, to),
+      const rows = await docHet<{ component_id: string | null; stage: string | null }>(
+        (from, to) =>
+          db()
+            .from(t)
+            .select('component_id, stage')
+            .eq('production_order_id', productionOrderId)
+            .order('id')
+            .range(from, to),
       )
       for (const r of rows) {
         if (!r.component_id) continue
@@ -216,6 +217,101 @@ export const componentsRepo = {
       }
     }
     return out
+  },
+
+  /**
+   * Phiếu (PBS ghi sổ / PGT giao nhận) mà các dòng chi tiết này đang nằm trong, cộng
+   * mã phiếu giao ĐÃ NHẬN — dòng nằm trong phiếu đã nhận thì không xoá kèm số được
+   * (tổ nhận đã nhận hàng; sửa bằng phiếu đảo). Gọi TRƯỚC khi xoá dòng.
+   */
+  async phieuCuaDong(
+    productionOrderId: string,
+    componentIds: string[],
+  ): Promise<{
+    entryDocIds: string[]
+    transferDocIds: string[]
+    daNhan: Map<string, string>
+  }> {
+    const entryDocs = new Set<string>()
+    const transferDocs = new Set<string>()
+    const compOfDoc = new Map<string, string>() // doc PGT → component_id
+    for (let i = 0; i < componentIds.length; i += 200) {
+      const ids = componentIds.slice(i, i + 200)
+      const [e, t] = await Promise.all([
+        db()
+          .from('production_entries')
+          .select('doc_id')
+          .eq('production_order_id', productionOrderId)
+          .in('component_id', ids)
+          .not('doc_id', 'is', null)
+          .limit(20000),
+        db()
+          .from('production_transfers')
+          .select('doc_id, component_id')
+          .eq('production_order_id', productionOrderId)
+          .in('component_id', ids)
+          .not('doc_id', 'is', null)
+          .limit(20000),
+      ])
+      if (e.error) throw new Error(e.error.message)
+      if (t.error) throw new Error(t.error.message)
+      for (const r of (e.data ?? []) as { doc_id: string }[]) entryDocs.add(r.doc_id)
+      for (const r of (t.data ?? []) as { doc_id: string; component_id: string }[]) {
+        transferDocs.add(r.doc_id)
+        compOfDoc.set(r.doc_id, r.component_id)
+      }
+    }
+    const daNhan = new Map<string, string>() // component_id → mã phiếu đã nhận
+    const dsT = [...transferDocs]
+    for (let i = 0; i < dsT.length; i += 200) {
+      const { data, error } = await db()
+        .from('production_transfer_docs')
+        .select('id, doc_no, status')
+        .in('id', dsT.slice(i, i + 200))
+      if (error) throw new Error(error.message)
+      for (const d of (data ?? []) as { id: string; doc_no: string; status: string }[])
+        if (d.status === 'da_nhan') daNhan.set(compOfDoc.get(d.id)!, d.doc_no)
+    }
+    return { entryDocIds: [...entryDocs], transferDocIds: dsT, daNhan }
+  },
+
+  /**
+   * Sau khi xoá dòng kèm số: phiếu ghi sổ hết dòng thì xoá vỏ, phiếu giao (chưa nhận)
+   * hết dòng thì chuyển "đã huỷ" — không để phiếu rỗng nằm trong sổ.
+   */
+  async donPhieuRong(entryDocIds: string[], transferDocIds: string[]): Promise<void> {
+    for (const id of entryDocIds) {
+      const { count, error } = await db()
+        .from('production_entries')
+        .select('id', { count: 'exact', head: true })
+        .eq('doc_id', id)
+      if (error) throw new Error(error.message)
+      if ((count ?? 0) === 0) {
+        const { error: e2 } = await db()
+          .from('production_entry_docs')
+          .delete()
+          .eq('id', id)
+        if (e2) throw new Error(e2.message)
+      }
+    }
+    for (const id of transferDocIds) {
+      const { count, error } = await db()
+        .from('production_transfers')
+        .select('id', { count: 'exact', head: true })
+        .eq('doc_id', id)
+      if (error) throw new Error(error.message)
+      if ((count ?? 0) === 0) {
+        const { error: e2 } = await db()
+          .from('production_transfer_docs')
+          .update({
+            status: 'da_huy',
+            cancel_reason: 'Dòng chi tiết đã bị xoá khỏi bảng định hình',
+          })
+          .eq('id', id)
+          .eq('status', 'da_giao')
+        if (e2) throw new Error(e2.message)
+      }
+    }
   },
 
   /**

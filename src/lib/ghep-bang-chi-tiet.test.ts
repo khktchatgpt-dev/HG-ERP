@@ -163,4 +163,21 @@ describe('ghepBangChiTiet', () => {
     const so2 = new Map([['m', new Set(['lap_rap'])]])
     expect(ghepBangChiTiet(cu3, [{ ...cu3[0], stages: ['han'] }], so2, undefined, macDinh).chan).toEqual([])
   })
+
+  it('choXoaSo: dòng đã có số bị bỏ → xoá kèm số (xoaSo), không chặn (03/12/2026)', () => {
+    const k = ghepBangChiTiet(cu, cu.filter((c) => c.id !== 'a'), dd('a'), undefined, undefined, true)
+    expect(k.chan).toEqual([])
+    expect(k.xoa).toEqual(['a'])
+    expect(k.xoaSo).toEqual([{ id: 'a', name: 'Chân' }])
+  })
+
+  it('choXoaSo: dòng chưa có số không vào xoaSo; đổi loại dòng có số vẫn chặn', () => {
+    const moi = cu
+      .filter((c) => c.id !== 'b')
+      .map((c) => (c.id === 'a' ? { ...c, kind: 'assembly' as const } : c))
+    const k = ghepBangChiTiet(cu, moi, dd('a'), undefined, undefined, true)
+    expect(k.xoa).toEqual(['b'])
+    expect(k.xoaSo).toEqual([])
+    expect(k.chan).toEqual([{ name: 'Chân', ly_do: expect.stringContaining('không đổi loại') }])
+  })
 })
