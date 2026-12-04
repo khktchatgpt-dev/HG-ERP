@@ -31,7 +31,16 @@ export type GiaoToPrint = {
 const vnDate = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/')
 const so = (n: number) => n.toLocaleString('vi-VN')
 
-export function GiaoToSheet({ p, company, tpl }: GiaoToPrint) {
+export function GiaoToSheet(props: GiaoToPrint) {
+  return (
+    <PrintPage orientation="portrait" maxWidth="max-w-3xl" pdfName={props.p.doc_no}>
+      <GiaoToBody {...props} />
+    </PrintPage>
+  )
+}
+
+/** Thân một tờ phiếu (không thanh nút) — `/print/giao-to/ngay` xếp nhiều tờ một lượt in. */
+export function GiaoToBody({ p, company, tpl }: GiaoToPrint) {
   const daNhan = p.status === 'da_nhan'
   // Một dòng mỗi chi tiết / cụm — đợt xuất không in (03/12/2026).
   const lines = gopDong(p.lines)
@@ -46,7 +55,7 @@ export function GiaoToSheet({ p, company, tpl }: GiaoToPrint) {
   }))
 
   return (
-    <PrintPage orientation="portrait" maxWidth="max-w-3xl" pdfName={p.doc_no}>
+    <>
       {p.status === 'da_huy' && (
         <p className="mb-2 border border-black p-1 text-center font-bold">
           ĐÃ HUỶ — {p.cancel_reason}
@@ -144,6 +153,6 @@ export function GiaoToSheet({ p, company, tpl }: GiaoToPrint) {
           timeZone: 'Asia/Ho_Chi_Minh',
         })}
       </p>
-    </PrintPage>
+    </>
   )
 }

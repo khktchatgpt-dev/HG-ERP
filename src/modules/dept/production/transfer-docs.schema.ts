@@ -77,6 +77,12 @@ export const transferDocCreateSchema = z
   })
 export type TransferDocCreateInput = z.infer<typeof transferDocCreateSchema>
 
+/** Nhận ĐỦ nhiều phiếu một lượt (B2, Q3 03/12/2026) — nhận lệch thì mở từng phiếu. */
+export const transferNhanDuSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1, 'Chưa chọn phiếu nào').max(100),
+  receiver_name: z.string().trim().max(100).optional().nullable(),
+})
+
 /** Bốn hành động trên một phiếu — một route, phân biệt bằng `action`. */
 export const transferDocActionSchema = z.discriminatedUnion('action', [
   z.object({

@@ -149,20 +149,24 @@ export function gomNhom<R extends NhomRow>(rows: R[]): SpNhom<R>[] {
  * sổ). Dòng nhận 0 không có mặt (= không tick). total ≤ 0 → {}.
  */
 export function raiSo(
-  rows: Pick<NhomRow, 'component_id' | 'on_hand'>[],
+  rows: (Pick<NhomRow, 'component_id' | 'on_hand'> &
+    Partial<Pick<NhomRow, 'need' | 'shipped'>>)[],
   total: number,
 ): Record<string, number> {
   const out: Record<string, number> = {}
   if (!(total > 0) || rows.length === 0) return out
   let con = total
-  for (const r of rows) {
-    const q = r3(Math.min(Math.max(r.on_hand, 0), con))
+  const lay = (r: (typeof rows)[number], tran: number) => {
+    const q = r3(Math.min(Math.max(tran - (out[r.component_id] ?? 0), 0), con))
     if (q > 0) {
-      out[r.component_id] = q
+      out[r.component_id] = r3((out[r.component_id] ?? 0) + q)
       con = r3(con - q)
     }
-    if (con <= 0) break
   }
+  // Lượt 1: tối đa TỒN. Lượt 2 (giao trước khi ghi sổ — 03/12/2026, thử trên
+  // lệnh TEST tồn 0 thì cả số dồn đợt cuối): tối đa số CÒN CẦN giao của đợt.
+  for (const r of rows) if (con > 0) lay(r, r.on_hand)
+  for (const r of rows) if (con > 0 && r.need != null) lay(r, r.need - (r.shipped ?? 0))
   if (con > 0) {
     const last = rows[rows.length - 1].component_id
     out[last] = r3((out[last] ?? 0) + con)

@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react'
 import { api, apiErrorText } from '@/lib/api'
-import { gopDong, raiTheoGiao, type Muc } from '@/lib/pgt-gop'
+import { cumKey, gopDong, nhomCum, raiTheoGiao, type Muc } from '@/lib/pgt-gop'
 import { useRouterBao } from '@/lib/tai-trang'
 import { num } from '../giao-nhan.shared'
 import type { PgtDetail } from '@/modules/dept/production/transfer-docs.service'
@@ -90,10 +90,34 @@ export function usePhieu(p: PgtDetail) {
         : p.se_nhan_ho && !nguoiNhan.trim()
           ? { msg: 'Nhận hộ tổ nhận — ghi tên người nhận hàng', o: 'pn-nguoi' }
           : null
+  /**
+   * NHẬN THEO CỤM (04/12/2026): chi tiết gom dưới dòng cụm, mặc định GẬP.
+   * Cụm mở khi người dùng bấm, khi có chi tiết lệch, hoặc khi đang sửa số giao.
+   */
+  const nhom = useMemo(() => nhomCum(muc), [muc])
+  /** Người dùng bấm ▸/▾ thì cú bấm thắng mặc định (lệch = mở). */
+  const [mo, setMo] = useState<Map<string, boolean>>(new Map())
+  const chenhCum = (ms: typeof muc) => ms.filter((m) => chenh(m) !== 0).length
+  const moCum = (key: string, ms: typeof muc) =>
+    suaGiao != null || (mo.get(key) ?? chenhCum(ms) > 0)
+  const batCum = (key: string, ms: typeof muc) =>
+    setMo((x) => new Map(x).set(key, !(x.get(key) ?? chenhCum(ms) > 0)))
+  /** Cả cụm về "nhận đủ": bỏ số đã gõ của mọi chi tiết trong cụm. */
+  const nhanDuCum = (ms: typeof muc) => {
+    const ids = new Set(ms.map((m) => m.id))
+    setNhap((n) => Object.fromEntries(Object.entries(n).filter(([k]) => !ids.has(k))))
+    setLoi(null)
+  }
   const diToi = (o: string) => {
-    const el = document.getElementById(o)
-    el?.focus()
-    el?.scrollIntoView({ block: 'nearest' })
+    // Ô nằm trong cụm đang gập → mở cụm trước rồi mới focus.
+    const id = o.replace(/^pn-|^pg-g-/, '').replace(/-ld$/, '')
+    const m = muc.find((x) => x.id === id)
+    if (m) setMo((x) => new Map(x).set(cumKey(m), true))
+    setTimeout(() => {
+      const el = document.getElementById(o)
+      el?.focus()
+      el?.scrollIntoView({ block: 'nearest' })
+    })
   }
 
   const goi = async (
@@ -179,6 +203,11 @@ export function usePhieu(p: PgtDetail) {
   return {
     p,
     muc,
+    nhom,
+    moCum,
+    batCum,
+    chenhCum,
+    nhanDuCum,
     oCua,
     sua,
     nhanSo,

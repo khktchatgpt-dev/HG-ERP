@@ -9,13 +9,20 @@ export type Payload = DanhSachPayload
 export type Row = PgtListRow
 export type SourceRow = TransferSourceRow
 
-export const TAB_LABEL: Record<DsTab, string> = {
+/** Tab màn danh sách: 'cho_giao' là việc (lệnh × công đoạn còn tồn), không phải phiếu. */
+export type Tab = DsTab | 'cho_giao' | 'theo_lenh'
+export type ChoGiao = DanhSachPayload['cho_giao'][number]
+
+export const TAB_LABEL: Record<Tab, string> = {
+  cho_giao: 'Chờ giao',
   cho_nhan: 'Chờ tổ nhận',
+  nhan_tre: 'Nhận trễ',
   da_giao: 'Đã giao, chờ tổ khác',
   da_nhan: 'Đã nhận',
   co_chenh: 'Có chênh',
   dao_huy: 'Đã huỷ / đảo',
   tat_ca: 'Tất cả',
+  theo_lenh: 'Theo lệnh',
 }
 
 export const fmt = (n: number) => n.toLocaleString('vi-VN')

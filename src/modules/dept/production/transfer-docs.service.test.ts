@@ -33,7 +33,9 @@ vi.mock('./production.repo', () => ({
 vi.mock('./entries.repo', () => ({
   entriesRepo: { listByLsxWithStatusBulk: vi.fn() },
 }))
-vi.mock('./jobs.repo', () => ({ jobsRepo: { listByLsx: vi.fn() } }))
+vi.mock('./jobs.repo', () => ({
+  jobsRepo: { listByLsx: vi.fn(), listByLsxBulk: vi.fn() },
+}))
 vi.mock('./lsx-lines.repo', () => ({
   lsxLinesRepo: { listLines: vi.fn(), listLinesBulk: vi.fn() },
 }))
@@ -344,6 +346,25 @@ describe('B2 nhận hộ + chi tiết (02/12/2026)', () => {
     vi.mocked(transferDocsRepo.listLines).mockResolvedValue([LINE] as never)
   })
 
+  it('nhận đủ nhiều phiếu: phiếu lỗi không chặn phiếu khác; tên chỉ điền phiếu CHƯA ghi (B2 03/12/2026)', async () => {
+    const coTen = { ...DOC, id: 'doc8', doc_no: 'PGT-0008', receiver_name: 'Bé' }
+    const daNhan = { ...DOC, id: 'doc7', doc_no: 'PGT-0007', status: 'da_nhan' }
+    const by: Record<string, unknown> = { doc9: DOC, doc8: coTen, doc7: daNhan }
+    vi.mocked(transferDocsRepo.findById).mockImplementation(async (id) => by[id] as never)
+    const r = await transferDocsService.nhanDuNhieu(tk, ['doc7', 'doc8', 'doc9'], 'Alex')
+    expect(r.ok).toEqual(['PGT-0008', 'PGT-0009'])
+    expect(r.loi).toEqual([
+      { doc_no: 'PGT-0007', msg: 'Phiếu không ở trạng thái chờ nhận' },
+    ])
+    const p = vi.mocked(transferDocsRepo.patch).mock.calls
+    expect(p.find((c) => c[0] === 'doc8')?.[1]).not.toHaveProperty('receiver_name')
+    expect(p.find((c) => c[0] === 'doc9')?.[1]).toMatchObject({ receiver_name: 'Alex' })
+    // Nhận ĐỦ: số nhận = số giao mọi dòng.
+    expect(transferDocsRepo.setReceivedMany).toHaveBeenCalledWith([
+      { id: 't1', received_qty: 10, diff_reason: null },
+    ])
+  })
+
   it('người ngoài tổ nhận: không ghi tên → 400; ghi tên → nhận và lưu tên người nhận', async () => {
     // tk thuộc d-han, phiếu về Tổ Nguội → nhận hộ.
     await expect(
@@ -565,5 +586,41 @@ describe('Xem trước phiếu in lúc lập (03/12/2026)', () => {
         createInput([{ component_id: U.p1, qty: 1 }]) as never,
       ),
     ).rejects.toMatchObject({ status: 400 })
+  })
+})
+
+describe('Tab Chờ giao — lệnh × công đoạn còn tồn (03/12/2026)', () => {
+  it('đếm mục + tồn bằng đúng nguồn lưới Lập phiếu; bỏ công đoạn hết tồn', async () => {
+    vi.mocked(productionRepo.listActive).mockResolvedValue([
+      { ...LSX, customer_name: 'KH', ship_date: '2026-12-20' },
+    ] as never)
+    vi.mocked(componentsRepo.listByLsxBulk).mockResolvedValue([
+      part(U.p1, 'Chân', 4),
+      part(U.p2, 'Mê', 2),
+    ] as never)
+    vi.mocked(lsxLinesRepo.listLinesBulk).mockResolvedValue([
+      { ...LINE, production_order_id: U.lsx },
+    ] as never)
+    vi.mocked(jobsRepo.listByLsxBulk).mockResolvedValue([])
+    vi.mocked(entriesRepo.listByLsxWithStatusBulk).mockResolvedValue(
+      [
+        official(U.p1, 'phoi', 40),
+        official(U.p2, 'phoi', 20),
+        official(U.p1, 'han', 40),
+        official(U.p2, 'han', 10),
+      ].map((e, i) => ({
+        ...e,
+        production_order_id: U.lsx,
+        entry_date: `2026-12-0${i + 1}`,
+      })) as never,
+    )
+    vi.mocked(transfersRepo.listRawByLsxBulk).mockResolvedValue([])
+    const rows = await transferDocsService.choGiao()
+    expect(rows.map((r) => [r.stage, r.muc, r.ton, r.next_stage, r.ghi_cuoi])).toEqual([
+      ['phoi', 2, [['cái', 60]], 'han', '2026-12-02'],
+      // Hàn: cụm mặc nhiên suy 5 bộ (chi tiết chậm nhất), chưa giao lần nào.
+      ['han', 1, [['bộ', 5]], 'nguoi', '2026-12-04'],
+    ])
+    expect(rows[0]).toMatchObject({ lsx_code: 'LSX-01', giao_cuoi: null })
   })
 })

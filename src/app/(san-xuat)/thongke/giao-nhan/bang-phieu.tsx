@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { soNgay } from '@/lib/pgt-list'
 import { cx, dmy, fmt, theoDv, type Row } from './giao-nhan.shared'
 import type { GiaoNhanCtx } from './useGiaoNhan'
 
@@ -11,6 +12,8 @@ import type { GiaoNhanCtx } from './useGiaoNhan'
  */
 export function BangPhieu({ d }: { d: GiaoNhanCtx }) {
   const { rows, tab } = d
+  const ck = d.coChon && d.chonDuoc.length > 0
+  const cot = ck ? 12 : 11
   const giao = new Map<string, number>()
   const nhan = new Map<string, number>()
   let dong = 0
@@ -24,6 +27,7 @@ export function BangPhieu({ d }: { d: GiaoNhanCtx }) {
     <div className="sx-grid">
       <table className="sx-tb sx-ds" style={{ minWidth: 1000 }}>
         <colgroup>
+          {ck && <col style={{ width: 30 }} />}
           <col style={{ width: 112 }} />
           <col style={{ width: 58 }} />
           <col style={{ width: 120 }} />
@@ -38,6 +42,16 @@ export function BangPhieu({ d }: { d: GiaoNhanCtx }) {
         </colgroup>
         <thead>
           <tr>
+            {ck && (
+              <th>
+                <input
+                  type="checkbox"
+                  aria-label="Chọn mọi phiếu nhận được"
+                  checked={d.daChon.length === d.chonDuoc.length}
+                  onChange={(e) => d.chonHet(e.target.checked)}
+                />
+              </th>
+            )}
             <th>Số phiếu</th>
             <th>Ngày</th>
             <th>Lệnh</th>
@@ -55,15 +69,17 @@ export function BangPhieu({ d }: { d: GiaoNhanCtx }) {
           {rows.length === 0 && (
             <tr>
               <td
-                colSpan={11}
+                colSpan={cot}
                 className="mut"
                 style={{ height: 60, textAlign: 'center' }}
               >
                 {tab === 'cho_nhan'
                   ? `Không có phiếu nào chờ ${d.team?.name ?? 'tổ nào'} nhận — tổ giao chưa lập phiếu, hoặc đổi tổ ở thanh lọc`
-                  : tab === 'co_chenh'
-                    ? 'Không phiếu nào nhận lệch số giao trong kỳ này'
-                    : 'Không có phiếu trong kỳ / bộ lọc này — nới kỳ "Từ" hoặc chọn "mọi tổ"'}
+                  : tab === 'nhan_tre'
+                    ? 'Không phiếu nào chờ nhận quá 1 ngày — tổ nhận đang theo kịp'
+                    : tab === 'co_chenh'
+                      ? 'Không phiếu nào nhận lệch số giao trong kỳ này'
+                      : 'Không có phiếu trong kỳ / bộ lọc này — nới kỳ "Từ" hoặc chọn "mọi tổ"'}
               </td>
             </tr>
           )}
@@ -73,7 +89,7 @@ export function BangPhieu({ d }: { d: GiaoNhanCtx }) {
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={5}>
+            <td colSpan={ck ? 6 : 5}>
               {rows.length} phiếu
               <span className="mut" style={{ fontWeight: 400 }}>
                 {' '}
@@ -94,8 +110,13 @@ export function BangPhieu({ d }: { d: GiaoNhanCtx }) {
 function trangThai(d: GiaoNhanCtx, r: Row): { txt: string; tone?: string } {
   if (r.status === 'da_huy') return { txt: 'Đã huỷ', tone: 'mut' }
   if (r.reverses_doc_no) return { txt: `Đảo ${r.reverses_doc_no}`, tone: 'mut' }
-  if (r.status === 'da_giao')
-    return { txt: `Chờ ${d.teamName(r.to_team_id)} nhận`, tone: 'warn' }
+  if (r.status === 'da_giao') {
+    const n = soNgay(r.entry_date, d.p.today)
+    return {
+      txt: `Chờ ${d.teamName(r.to_team_id)} nhận${n > 1 ? ` · trễ ${n} ngày` : ''}`,
+      tone: n > 1 ? 'stop' : 'warn',
+    }
+  }
   if (r.reversed_by_no) return { txt: `Đã đảo bởi ${r.reversed_by_no}`, tone: 'mut' }
   if (r.chenh_dong > 0) {
     const am = r.chenh.some(([, q]) => q < 0)
@@ -107,13 +128,23 @@ function trangThai(d: GiaoNhanCtx, r: Row): { txt: string; tone?: string } {
 
 function Hang({ d, r }: { d: GiaoNhanCtx; r: Row }) {
   const st = trangThai(d, r)
-  const nhanDuoc =
-    r.status === 'da_giao' &&
-    !r.reverses_doc_id &&
-    (!d.teamId || r.to_team_id === d.teamId)
+  const nhanDuoc = d.nhanDuoc(r)
+  const ck = d.coChon && d.chonDuoc.length > 0
   const href = `/thongke/giao-nhan/${encodeURIComponent(r.doc_no)}`
   return (
     <tr className="d" onClick={() => d.moPhieu(r)} style={{ cursor: 'pointer' }}>
+      {ck && (
+        <td onClick={(e) => e.stopPropagation()}>
+          {nhanDuoc && (
+            <input
+              type="checkbox"
+              aria-label={`Chọn ${r.doc_no}`}
+              checked={d.chon.has(r.id)}
+              onChange={() => d.boChon(r.id)}
+            />
+          )}
+        </td>
+      )}
       <td className="ma">
         <Link className="lnk" href={href} onClick={(e) => e.stopPropagation()}>
           {r.doc_no}

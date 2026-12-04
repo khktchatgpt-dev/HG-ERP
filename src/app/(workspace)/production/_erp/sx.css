@@ -3024,7 +3024,11 @@
 .sx.sx .sx-ds-tb td.dsO.trung,
 .sx.sx .sx-ds-tb td.dsO.khac,
 .sx.sx .sx-ds-tb td.dsO.chot {
-  background: repeating-linear-gradient(135deg, var(--sx-raised) 0 4px, var(--sx-card) 4px 8px);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--sx-raised) 0 4px,
+    var(--sx-card) 4px 8px
+  );
   color: var(--sx-ink3);
   text-decoration: line-through;
 }
@@ -3630,4 +3634,43 @@
   padding: 0 6px;
   font: inherit;
   color: var(--sx-ink);
+}
+
+/* Giao nhận · tab Theo lệnh (B3 03/12/2026): ô lệnh × công đoạn giao, mỗi phần một
+   nút sang tab việc. Cần `.sx-tb.sx-tl` để thắng nowrap của `.sx-tb tr.d td`. */
+.sx.sx .sx-tb.sx-tl tbody tr.d td.o {
+  white-space: normal;
+  vertical-align: top;
+  line-height: 1.35;
+  font-size: 12px;
+}
+.sx.sx .sx-tl td.o .lnk {
+  display: block;
+  text-align: left;
+  padding: 0;
+}
+.sx.sx .sx-tl td.o b {
+  font-family: var(--sx-mono);
+}
+.sx.sx .sx-tb.sx-tl tbody tr.d td.o-warn {
+  background: var(--sx-warn-wash);
+}
+.sx.sx .sx-tb.sx-tl tbody tr.d td.o-stop {
+  background: var(--sx-stop-wash);
+}
+.sx.sx .sx-tl td.done {
+  color: var(--sx-done);
+  font-weight: 600;
+}
+
+/* Phiếu giao · NHẬN THEO CỤM (04/12/2026): dòng cụm gập, chi tiết thụt dưới nó. */
+.sx.sx .sx-tb.sx-pg tbody tr.pg-cum td {
+  background: var(--sx-raised);
+  border-top: 1px solid var(--sx-line);
+}
+.sx.sx .sx-tb.sx-pg tbody tr.pg-cum .lnk {
+  padding: 0;
+}
+.sx.sx .sx-tb.sx-pg tbody tr.pg-con td:nth-child(3) {
+  padding-left: 22px;
 }

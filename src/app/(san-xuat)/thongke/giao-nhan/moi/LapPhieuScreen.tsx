@@ -22,8 +22,14 @@ import { useLapPhieu } from './useLapPhieu'
  * SP → cụm → đợt · thanh gửi một hàng (cảnh báo + câu chặn bấm được).
  * v2: bản vẽ https://claude.ai/artifact/CS3hYfLiUC4cRT3DyRWD7c (duyệt Q1–Q5 03/12/2026).
  */
-export function LapPhieuScreen({ data }: { data: LapPhieuPayload }) {
-  const d = useLapPhieu(data)
+export function LapPhieuScreen({
+  data,
+  chon,
+}: {
+  data: LapPhieuPayload
+  chon?: { tu?: string; cd?: string }
+}) {
+  const d = useLapPhieu(data, chon)
   const { p } = d
   const lenh = p.lsx.find((l) => l.id === d.lsxId) ?? null
   const tuTeam = d.team(d.tuTo)

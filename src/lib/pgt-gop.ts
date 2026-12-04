@@ -48,7 +48,15 @@ export function gopDong<L extends GopLine>(lines: L[]): Muc<L>[] {
       : r3(parts.reduce((a, l) => a + (l.received_qty ?? 0), 0)),
     diff_reason: noi(parts.map((l) => l.diff_reason)),
     note: noi(parts.map((l) => l.note)),
-    sua_vet: noi(parts.map((l) => l.sua_vet)),
+    // Vết ghi số của TỪNG dòng thật ("16 → 6") — mục nhiều đợt thì số đó
+    // không khớp số người dùng đã sửa (40 → 30), nên bỏ số, giữ ngày + lý do.
+    sua_vet: noi(
+      parts.map((l) =>
+        parts.length > 1 && l.sua_vet
+          ? l.sua_vet.replace(/sửa giao [\d.,]+ → [\d.,]+/g, 'sửa số giao')
+          : l.sua_vet,
+      ),
+    ),
     parts,
   }))
 }
@@ -67,4 +75,49 @@ export function raiTheoGiao(
     total,
   )
   return Object.fromEntries(parts.map((p) => [p.id, rai[p.id] ?? 0]))
+}
+
+/**
+ * NHẬN THEO CỤM (04/12/2026, Thống kê: "giao là giao chi tiết nhưng nhận về
+ * sẽ là cụm"): trang phiếu bày chi tiết GOM dưới tên cụm — tổ nhận xác nhận cả
+ * cụm một lượt, thiếu mới mở ra sửa từng chi tiết. Chỉ gom khi một cụm có ≥ 2
+ * chi tiết; dòng là cả cụm (tên = tên cụm) hay chi tiết rời đứng một mình.
+ * Thứ tự theo lần xuất hiện đầu. Thuần, có test.
+ */
+export type NhomCum<M> =
+  | { kind: 'cum'; key: string; product_code: string; cluster: string; muc: M[] }
+  | { kind: 'muc'; muc: M }
+
+export const cumKey = (l: { product_code: string; cluster: string | null }) =>
+  `${l.product_code}|${l.cluster ?? ''}`
+
+export function nhomCum<
+  M extends { product_code: string; cluster: string | null; name: string },
+>(muc: M[]): NhomCum<M>[] {
+  const laChiTiet = (m: M) => !!m.cluster && m.cluster !== m.name
+  const dem = new Map<string, number>()
+  for (const m of muc) if (laChiTiet(m)) dem.set(cumKey(m), (dem.get(cumKey(m)) ?? 0) + 1)
+  const out: NhomCum<M>[] = []
+  const nhom = new Map<string, Extract<NhomCum<M>, { kind: 'cum' }>>()
+  for (const m of muc) {
+    const k = cumKey(m)
+    if (!laChiTiet(m) || (dem.get(k) ?? 0) < 2) {
+      out.push({ kind: 'muc', muc: m })
+      continue
+    }
+    let g = nhom.get(k)
+    if (!g) {
+      g = {
+        kind: 'cum',
+        key: k,
+        product_code: m.product_code,
+        cluster: m.cluster!,
+        muc: [],
+      }
+      nhom.set(k, g)
+      out.push(g)
+    }
+    g.muc.push(m)
+  }
+  return out
 }

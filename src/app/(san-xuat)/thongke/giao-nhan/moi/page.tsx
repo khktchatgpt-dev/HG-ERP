@@ -15,12 +15,12 @@ export const dynamic = 'force-dynamic'
 export default async function LapPhieuPage({
   searchParams,
 }: {
-  searchParams: Promise<{ lsx?: string }>
+  searchParams: Promise<{ lsx?: string; tu?: string; cd?: string }>
 }) {
   const user = await authService.requirePageUser()
   const sp = await searchParams
   const canRecord = user.role === 'admin' || (await isProductionStaff(user))
   if (!canRecord) redirect('/thongke/lenh')
   const data = await transferDocsService.lapPhieuMeta(user, { lsxId: sp.lsx })
-  return <LapPhieuScreen data={data} />
+  return <LapPhieuScreen data={data} chon={{ tu: sp.tu, cd: sp.cd }} />
 }

@@ -30,15 +30,18 @@ const O_DAU = 'pg-o-dau'
 /** id bảng lưới — Enter / câu chặn tìm ô gõ trong đây (không dùng ref: d đi qua mọi khối). */
 export const LUOI = 'pg-luoi'
 
-export function useLapPhieu(p: LapPhieuPayload) {
+/** `chon`: mở từ tab Chờ giao — tổ giao + công đoạn chọn sẵn (`?tu=&cd=`). */
+export function useLapPhieu(p: LapPhieuPayload, chon: { tu?: string; cd?: string } = {}) {
   const router = useRouterBao()
   const team = (id: string) => p.teams.find((t) => t.id === id) ?? null
   const stageLabel = (c: string | null | undefined) =>
     c ? (p.stages.find((s) => s.code === c)?.label ?? c) : '—'
 
-  const tuMacDinh = p.me?.team_id ?? ''
+  const cdChon = chon.cd && p.stages.some((s) => s.code === chon.cd) ? chon.cd : null
+  const tuMacDinh =
+    chon.tu && team(chon.tu) ? chon.tu : cdChon ? '' : (p.me?.team_id ?? '')
   const [tuTo, setTuTo] = useState(tuMacDinh)
-  const [tuCd, setTuCd] = useState(team(tuMacDinh)?.stage_code ?? '')
+  const [tuCd, setTuCd] = useState(cdChon ?? team(tuMacDinh)?.stage_code ?? '')
   const [denTo, setDenTo] = useState('')
   const [denCd, setDenCd] = useState('')
   const [lsxId, setLsxId] = useState(p.lsx_chon ?? '')
@@ -54,7 +57,9 @@ export function useLapPhieu(p: LapPhieuPayload) {
   const [loc, setLoc] = useState('')
   const [chiConTon, setChiConTon] = useState(true)
   // Q5: công đoạn đi theo tổ; ô đổi công đoạn chỉ hiện khi bấm "khác" hoặc tổ chưa gắn.
-  const [tuDoiCd, setTuDoiCd] = useState(false)
+  const [tuDoiCd, setTuDoiCd] = useState(
+    !!cdChon && !!tuMacDinh && team(tuMacDinh)?.stage_code !== cdChon,
+  )
   const [denDoiCd, setDenDoiCd] = useState(false)
   // Q1: SP mở sẵn, cụm gập sẵn.
   const [spDong, setSpDong] = useState<Set<string>>(new Set())

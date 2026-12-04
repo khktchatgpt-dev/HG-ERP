@@ -87,4 +87,26 @@ describe('trongTab', () => {
       expect(trongTab(D({ status: s }), 'tat_ca', 'phoi', 'ca')).toBe(true)
     expect(DS_TABS).toContain('co_chenh')
   })
+  it('nhận trễ: chờ nhận QUÁ 1 ngày (Q2 03/12/2026)', () => {
+    const T = '2026-12-03'
+    expect(trongTab(D({ entry_date: '2026-12-01' }), 'nhan_tre', null, 'ca', T)).toBe(
+      true,
+    )
+    expect(trongTab(D({ entry_date: '2026-12-02' }), 'nhan_tre', null, 'ca', T)).toBe(
+      false,
+    )
+    expect(
+      trongTab(
+        D({ entry_date: '2026-11-20', status: 'da_nhan' }),
+        'nhan_tre',
+        null,
+        'ca',
+        T,
+      ),
+    ).toBe(false)
+    expect(trongTab(D({ entry_date: '2026-11-20' }), 'nhan_tre', 'phoi', 'ca', T)).toBe(
+      false,
+    )
+    expect(trongTab(D({ entry_date: '2026-11-20' }), 'nhan_tre', null, 'ca')).toBe(false)
+  })
 })

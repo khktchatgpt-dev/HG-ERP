@@ -10,7 +10,9 @@ import {
 } from '@/app/(workspace)/production/_erp/khung'
 import type { Chieu } from '@/lib/pgt-list'
 import { TAB_LABEL, type Payload } from './giao-nhan.shared'
+import { BangChoGiao } from './bang-cho-giao'
 import { BangPhieu } from './bang-phieu'
+import { BangTheoLenh } from './bang-theo-lenh'
 import { useGiaoNhan } from './useGiaoNhan'
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/
@@ -26,6 +28,8 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
   const { p } = d
   const choNhan = d.counts.cho_nhan
   const lsxChon = p.ky.lsx
+  const cg = d.tab === 'cho_giao'
+  const tl = d.tab === 'theo_lenh'
 
   return (
     <SxKhung bare label="Giao nhận">
@@ -46,6 +50,9 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
             <>
               <ApNhom>
                 <ApNut href="/thongke/ghi">Ghi sản lượng</ApNut>
+                <ApNut onClick={() => window.open(d.inHomNay, '_blank')}>
+                  In phiếu hôm nay
+                </ApNut>
               </ApNhom>
               <ApNhom>
                 <ApNut
@@ -68,30 +75,32 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
           tabs={d.tabs.map((t) => ({
             key: t,
             label: TAB_LABEL[t],
-            n: d.counts[t],
+            n: t === 'theo_lenh' ? d.ma.rows.length : d.counts[t],
             on: d.tab === t,
             onClick: () => d.setTab(t),
           }))}
         />
 
         <div className="sx-hc">
-          <label className="c">
-            Tổ
-            <select
-              value={d.teamId}
-              onChange={(e) => d.setTeamId(e.target.value)}
-              aria-label="Tổ đang xem"
-            >
-              <option value="">mọi tổ</option>
-              {p.teams.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                  {t.id === p.me?.team_id ? ' (tổ tôi)' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          {d.teamId && (
+          {!tl && (
+            <label className="c">
+              Tổ
+              <select
+                value={d.teamId}
+                onChange={(e) => d.setTeamId(e.target.value)}
+                aria-label="Tổ đang xem"
+              >
+                <option value="">mọi tổ</option>
+                {p.teams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                    {t.id === p.me?.team_id ? ' (tổ tôi)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {d.teamId && !cg && !tl && (
             <label className="c">
               Chiều
               <select
@@ -104,6 +113,19 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
                 <option value="giao">tổ giao</option>
               </select>
             </label>
+          )}
+          {d.locCd && !tl && (
+            <span className="c">
+              Công đoạn giao: <b>{d.stageLabel(d.locCd)}</b>
+              <button
+                type="button"
+                className="lnk mut"
+                onClick={() => d.setLocCd(null)}
+                aria-label="Bỏ lọc công đoạn"
+              >
+                ×
+              </button>
+            </span>
           )}
           <label className="c">
             Lệnh
@@ -121,39 +143,47 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
               ))}
             </select>
           </label>
-          <label className="c">
-            Từ
+          {!cg && (
+            <>
+              <label className="c">
+                Từ
+                <input
+                  type="date"
+                  value={p.ky.tu}
+                  max={p.ky.den}
+                  onChange={(e) =>
+                    ISO.test(e.target.value) && d.doiLoc({ tu: e.target.value })
+                  }
+                  aria-label="Từ ngày"
+                />
+              </label>
+              <label className="c">
+                đến
+                <input
+                  type="date"
+                  value={p.ky.den}
+                  min={p.ky.tu}
+                  max={p.today}
+                  onChange={(e) =>
+                    ISO.test(e.target.value) && d.doiLoc({ den: e.target.value })
+                  }
+                  aria-label="Đến ngày"
+                />
+              </label>
+            </>
+          )}
+          {!tl && (
             <input
-              type="date"
-              value={p.ky.tu}
-              max={p.ky.den}
-              onChange={(e) =>
-                ISO.test(e.target.value) && d.doiLoc({ tu: e.target.value })
+              className="sx-in"
+              value={d.tim}
+              onChange={(e) => d.setTim(e.target.value)}
+              placeholder={
+                cg ? 'Tìm mã lệnh, khách…' : 'Tìm số phiếu, mã SP, cụm, người lập…'
               }
-              aria-label="Từ ngày"
+              aria-label="Tìm phiếu"
+              style={{ width: 240 }}
             />
-          </label>
-          <label className="c">
-            đến
-            <input
-              type="date"
-              value={p.ky.den}
-              min={p.ky.tu}
-              max={p.today}
-              onChange={(e) =>
-                ISO.test(e.target.value) && d.doiLoc({ den: e.target.value })
-              }
-              aria-label="Đến ngày"
-            />
-          </label>
-          <input
-            className="sx-in"
-            value={d.tim}
-            onChange={(e) => d.setTim(e.target.value)}
-            placeholder="Tìm số phiếu, mã SP, cụm, người lập…"
-            aria-label="Tìm phiếu"
-            style={{ width: 240 }}
-          />
+          )}
         </div>
 
         {d.thongBao && (
@@ -165,7 +195,37 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
           </div>
         )}
 
-        <BangPhieu d={d} />
+        {d.coChon && d.chonDuoc.length > 0 && (
+          <div className={d.loiNhan ? 'sx-note stop' : 'sx-note ok'}>
+            <span>
+              Đã chọn <b>{d.daChon.length}</b> / {d.chonDuoc.length} phiếu
+            </span>
+            <input
+              className="sx-in"
+              value={d.tenNhan}
+              onChange={(e) => d.setTenNhan(e.target.value)}
+              placeholder="người nhận (khi nhận hộ)"
+              aria-label="Người nhận hàng khi nhận hộ"
+              style={{ width: 180 }}
+            />
+            <button
+              type="button"
+              className="sx-btn p"
+              disabled={!d.daChon.length || d.busy}
+              onClick={d.nhanDu}
+            >
+              {d.busy ? 'Đang nhận…' : `Nhận đủ ${d.daChon.length || ''} phiếu`}
+            </button>
+            <span className="mut">
+              {d.loiNhan ??
+                (d.thieuTen > 0 && !d.tenNhan
+                  ? `${d.thieuTen} phiếu chưa ghi người nhận — nhận hộ thì ghi tên ở ô bên`
+                  : 'Nhận đủ = số nhận bằng số giao mọi dòng; nhận lệch thì mở từng phiếu')}
+            </span>
+          </div>
+        )}
+
+        {cg ? <BangChoGiao d={d} /> : tl ? <BangTheoLenh d={d} /> : <BangPhieu d={d} />}
 
         <ThanhTT
           left={
@@ -186,7 +246,13 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
               )}
             </>
           }
-          right="Không bắt lập phiếu — ghi sổ vẫn được"
+          right={
+            tl
+              ? 'Ô lấy số từ tab Chờ giao + phiếu — bấm phần nào của ô thì sang tab đó'
+              : cg
+                ? 'Tồn = làm xong chưa giao, cùng số lưới Lập phiếu · vàng = nằm quá 2 ngày'
+                : 'Không bắt lập phiếu — ghi sổ vẫn được'
+          }
         />
       </div>
     </SxKhung>

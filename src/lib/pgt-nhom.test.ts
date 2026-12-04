@@ -90,6 +90,15 @@ describe('raiSo', () => {
   it('vượt tổng tồn → dư dồn vào dòng cuối', () => {
     expect(raiSo(rows, 2100)).toEqual({ a: 224, b: 672, d: 1204 })
   })
+  it('hết tồn → rải theo số còn cần, đợt sớm trước', () => {
+    const r2 = [
+      { component_id: 'a', on_hand: 0, need: 24, shipped: 0 },
+      { component_id: 'b', on_hand: 0, need: 16, shipped: 4 },
+    ]
+    expect(raiSo(r2, 30)).toEqual({ a: 24, b: 6 })
+    expect(raiSo(r2, 40)).toEqual({ a: 24, b: 16 })
+    expect(raiSo([{ ...r2[0], on_hand: 5 }, r2[1]], 10)).toEqual({ a: 10 })
+  })
   it('0 / rỗng → không chọn dòng nào', () => {
     expect(raiSo(rows, 0)).toEqual({})
     expect(raiSo([], 5)).toEqual({})

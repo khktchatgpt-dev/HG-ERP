@@ -75,10 +75,23 @@ export type PgtListDoc = {
   from_team_id: string | null
   to_team_id: string | null
   chenh_dong: number
+  /** Ngày giao (ISO) — cho tab Nhận trễ. */
+  entry_date?: string
 }
+
+/** Số ngày từ ngày giao tới hôm nay (ISO yyyy-mm-dd). */
+export function soNgay(tu: string, den: string): number {
+  return Math.round(
+    (Date.parse(`${den}T00:00:00Z`) - Date.parse(`${tu}T00:00:00Z`)) / 86_400_000,
+  )
+}
+
+/** Q2 (bản vẽ KjjNMh9p…, 03/12/2026): chờ nhận QUÁ 1 ngày là nhận trễ. */
+export const NHAN_TRE_NGAY = 1
 
 export const DS_TABS = [
   'cho_nhan',
+  'nhan_tre',
   'da_giao',
   'da_nhan',
   'co_chenh',
@@ -103,6 +116,7 @@ export function trongTab(
   tab: DsTab,
   teamId: string | null,
   chieu: Chieu,
+  today?: string,
 ): boolean {
   if (!dinhToi(d, teamId, chieu)) return false
   const dao = d.reverses_doc_id != null
@@ -110,6 +124,13 @@ export function trongTab(
     case 'cho_nhan':
       // Có tổ: đúng vị từ badge sidebar. Không chọn tổ: mọi phiếu đang chờ nhận.
       return teamId ? choNhan(d, teamId) : d.status === 'da_giao' && !dao
+    case 'nhan_tre':
+      return (
+        trongTab(d, 'cho_nhan', teamId, chieu) &&
+        !!d.entry_date &&
+        !!today &&
+        soNgay(d.entry_date, today) > NHAN_TRE_NGAY
+      )
     case 'da_giao':
       return (
         d.status === 'da_giao' && !dao && (teamId ? d.from_team_id === teamId : false)

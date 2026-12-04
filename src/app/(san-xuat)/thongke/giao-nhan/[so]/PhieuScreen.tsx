@@ -44,6 +44,100 @@ export function PhieuScreen({ data }: { data: PgtDetail }) {
   /** Ô nhận gõ được: phiếu chờ nhận, có quyền nhận, KHÔNG đang sửa số giao. */
   const goNhan = choNhan && p.can.nhan && !dangSua
 
+  /** Một dòng mục (chi tiết / cụm / SP). `trong` = chi tiết nằm dưới dòng cụm. */
+  const hang = (l: (typeof d.muc)[number], trong = false) => {
+    const i = d.muc.indexOf(l)
+    const o = d.oCua(l.id, l.qty)
+    const c = d.chenh(l)
+    return (
+      <tr key={l.id} className={cx('d', trong && 'pg-con')}>
+        <td className="r num mut">{i + 1}</td>
+        <td className="ma">{l.product_code}</td>
+        <td title={l.cluster ? `${l.cluster} · ${l.name}` : l.name}>
+          {l.cluster && l.cluster !== l.name && (
+            <span className="mut">{l.cluster} · </span>
+          )}
+          {l.name}
+        </td>
+        <td className="ma mut" title={l.spec ?? undefined}>
+          {l.spec ?? '—'}
+        </td>
+        <td>{l.unit}</td>
+        {dangSua ? (
+          <td
+            className={cx(
+              'r ed',
+              Math.abs(num(d.suaGiao!.so[l.id]) - l.qty) > 0.0005 && 'warn',
+            )}
+          >
+            <input
+              id={oGiao(l.id)}
+              className="sx-cell num"
+              inputMode="decimal"
+              value={d.suaGiao!.so[l.id] ?? ''}
+              onChange={(e) => d.doiSo(l.id, e.target.value)}
+              aria-label={`Giao ${l.name}`}
+              title={`Đang giao ${fmt(l.qty)} — gõ 0 để bỏ dòng`}
+            />
+          </td>
+        ) : (
+          <td className="r num">{fmt(l.qty)}</td>
+        )}
+        {goNhan ? (
+          <>
+            <td className={cx('r ed', c !== 0 && 'warn')}>
+              <input
+                id={oNhan(l.id)}
+                className="sx-cell num"
+                inputMode="decimal"
+                value={o.received}
+                onChange={(e) => d.sua(l.id, l.qty, { received: e.target.value })}
+                aria-label={`Nhận ${l.name}`}
+              />
+            </td>
+            <td className="ed">
+              {c !== 0 ? (
+                <input
+                  id={`${oNhan(l.id)}-ld`}
+                  className="sx-cell"
+                  value={o.reason}
+                  onChange={(e) => d.sua(l.id, l.qty, { reason: e.target.value })}
+                  placeholder={`${c > 0 ? 'thừa' : 'thiếu'} ${fmt(Math.abs(c))} — lý do`}
+                  maxLength={200}
+                  aria-label={`Lý do chênh ${l.name}`}
+                />
+              ) : (
+                <span className="mut pg-gc" title={l.sua_vet ?? undefined}>
+                  {[l.note, l.sua_vet].filter(Boolean).join(' · ')}
+                </span>
+              )}
+            </td>
+          </>
+        ) : (
+          <>
+            <td className={cx('r num', c !== 0 && 'pg-chenh')}>
+              {choNhan ? '—' : fmt(l.received_qty ?? 0)}
+            </td>
+            <td
+              className={cx(c !== 0 && !choNhan && 'pg-chenh')}
+              title={l.sua_vet ?? undefined}
+            >
+              {!choNhan && c !== 0
+                ? `${c > 0 ? 'thừa' : 'thiếu'} ${fmt(Math.abs(c))} — ${l.diff_reason ?? ''}`
+                : (l.note ?? '')}
+              {l.sua_vet && (
+                <span className="mut">
+                  {l.note || (!choNhan && c !== 0) ? ' · ' : ''}
+                  {l.sua_vet}
+                </span>
+              )}
+            </td>
+          </>
+        )}
+      </tr>
+    )
+  }
+
   return (
     <SxKhung bare label={`Phiếu giao ${p.doc_no}`}>
       <div className="sx-body">
@@ -188,104 +282,81 @@ export function PhieuScreen({ data }: { data: PgtDetail }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {d.muc.map((l, i) => {
-                    const o = d.oCua(l.id, l.qty)
-                    const c = d.chenh(l)
-                    return (
-                      <tr key={l.id} className="d">
-                        <td className="r num mut">{i + 1}</td>
-                        <td className="ma">{l.product_code}</td>
-                        <td title={l.cluster ? `${l.cluster} · ${l.name}` : l.name}>
-                          {l.cluster && l.cluster !== l.name && (
-                            <span className="mut">{l.cluster} · </span>
-                          )}
-                          {l.name}
-                        </td>
-                        <td className="ma mut" title={l.spec ?? undefined}>
-                          {l.spec ?? '—'}
-                        </td>
-                        <td>{l.unit}</td>
-                        {dangSua ? (
-                          <td
-                            className={cx(
-                              'r ed',
-                              Math.abs(num(d.suaGiao!.so[l.id]) - l.qty) > 0.0005 &&
-                                'warn',
-                            )}
+                  {d.nhom.flatMap((g) => {
+                    if (g.kind === 'muc') return [hang(g.muc)]
+                    const mo = d.moCum(g.key, g.muc)
+                    const lech = d.chenhCum(g.muc)
+                    const dv = new Set(g.muc.map((m) => m.unit))
+                    const motDv = dv.size === 1
+                    const giao = g.muc.reduce((x, m) => x + m.qty, 0)
+                    const nhan = g.muc.reduce((x, m) => x + d.nhanSo(m), 0)
+                    return [
+                      <tr key={g.key} className="d pg-cum">
+                        <td className="r">
+                          <button
+                            type="button"
+                            className="lnk"
+                            onClick={() => d.batCum(g.key, g.muc)}
+                            aria-expanded={mo}
+                            aria-label={`${mo ? 'Thu' : 'Mở'} ${g.cluster}`}
                           >
-                            <input
-                              id={oGiao(l.id)}
-                              className="sx-cell num"
-                              inputMode="decimal"
-                              value={d.suaGiao!.so[l.id] ?? ''}
-                              onChange={(e) => d.doiSo(l.id, e.target.value)}
-                              aria-label={`Giao ${l.name}`}
-                              title={`Đang giao ${fmt(l.qty)} — gõ 0 để bỏ dòng`}
-                            />
-                          </td>
-                        ) : (
-                          <td className="r num">{fmt(l.qty)}</td>
-                        )}
-                        {goNhan ? (
-                          <>
-                            <td className={cx('r ed', c !== 0 && 'warn')}>
-                              <input
-                                id={oNhan(l.id)}
-                                className="sx-cell num"
-                                inputMode="decimal"
-                                value={o.received}
-                                onChange={(e) =>
-                                  d.sua(l.id, l.qty, { received: e.target.value })
-                                }
-                                aria-label={`Nhận ${l.name}`}
-                              />
-                            </td>
-                            <td className="ed">
-                              {c !== 0 ? (
-                                <input
-                                  id={`${oNhan(l.id)}-ld`}
-                                  className="sx-cell"
-                                  value={o.reason}
-                                  onChange={(e) =>
-                                    d.sua(l.id, l.qty, { reason: e.target.value })
-                                  }
-                                  placeholder={`${c > 0 ? 'thừa' : 'thiếu'} ${fmt(Math.abs(c))} — lý do`}
-                                  maxLength={200}
-                                  aria-label={`Lý do chênh ${l.name}`}
-                                />
-                              ) : (
-                                <span
-                                  className="mut pg-gc"
-                                  title={l.sua_vet ?? undefined}
-                                >
-                                  {[l.note, l.sua_vet].filter(Boolean).join(' · ')}
-                                </span>
-                              )}
-                            </td>
-                          </>
-                        ) : (
-                          <>
-                            <td className={cx('r num', c !== 0 && 'pg-chenh')}>
-                              {choNhan ? '—' : fmt(l.received_qty ?? 0)}
-                            </td>
-                            <td
-                              className={cx(c !== 0 && !choNhan && 'pg-chenh')}
-                              title={l.sua_vet ?? undefined}
+                            {mo ? '▾' : '▸'}
+                          </button>
+                        </td>
+                        <td className="ma">{g.product_code}</td>
+                        <td>
+                          <b>{g.cluster}</b>
+                          <span className="mut"> · {g.muc.length} chi tiết</span>
+                        </td>
+                        <td />
+                        <td>{motDv ? g.muc[0].unit : ''}</td>
+                        <td className="r num">{motDv ? fmt(giao) : '—'}</td>
+                        <td
+                          className={cx(
+                            'r num',
+                            lech > 0 && (goNhan ? 'warn' : 'pg-chenh'),
+                          )}
+                        >
+                          {choNhan && !goNhan
+                            ? '—'
+                            : lech === 0
+                              ? goNhan
+                                ? 'đủ'
+                                : motDv
+                                  ? fmt(nhan)
+                                  : 'đủ'
+                              : motDv
+                                ? fmt(nhan)
+                                : '—'}
+                        </td>
+                        <td>
+                          {goNhan && lech > 0 ? (
+                            <>
+                              <span className="warn">lệch {lech} chi tiết</span>
+                              {' · '}
+                              <button
+                                type="button"
+                                className="lnk"
+                                onClick={() => d.nhanDuCum(g.muc)}
+                              >
+                                Nhận đủ cụm
+                              </button>
+                            </>
+                          ) : goNhan && !mo ? (
+                            <button
+                              type="button"
+                              className="lnk"
+                              onClick={() => d.batCum(g.key, g.muc)}
                             >
-                              {!choNhan && c !== 0
-                                ? `${c > 0 ? 'thừa' : 'thiếu'} ${fmt(Math.abs(c))} — ${l.diff_reason ?? ''}`
-                                : (l.note ?? '')}
-                              {l.sua_vet && (
-                                <span className="mut">
-                                  {l.note ? ' · ' : ''}
-                                  {l.sua_vet}
-                                </span>
-                              )}
-                            </td>
-                          </>
-                        )}
-                      </tr>
-                    )
+                              thiếu? mở sửa ›
+                            </button>
+                          ) : !choNhan && lech > 0 ? (
+                            <span className="pg-chenh">lệch {lech} chi tiết</span>
+                          ) : null}
+                        </td>
+                      </tr>,
+                      ...(mo ? g.muc.map((m) => hang(m, true)) : []),
+                    ]
                   })}
                 </tbody>
                 <tfoot>
