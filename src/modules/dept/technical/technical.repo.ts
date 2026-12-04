@@ -233,7 +233,7 @@ export type ProductLite = Pick<
  * ~715 kB egress Supabase cho một cái `<select>`. Nay tìm ở server, trả ≤25 dòng.
  */
 const PICK_COLS =
-  'id, code, name, unit, customer_id, customer_name, customer_item_code, bom_status, packing, image_file_id, description_en, length_mm, width_mm, height_mm'
+  'id, code, name, unit, customer_id, customer_name, customer_item_code, bom_status, packing, image_file_id, description_en, length_mm, width_mm, height_mm, tech_spec'
 
 export type ProductPickRow = Pick<
   Product,
@@ -254,6 +254,8 @@ export type ProductPickRow = Pick<
   | 'length_mm'
   | 'width_mm'
   | 'height_mm'
+  // Sơn / đệm — nguồn phân biệt các mã trùng tên trên một lệnh (lib/ten-sp-phan-biet).
+  | 'tech_spec'
 >
 
 export type ProductCounts = {

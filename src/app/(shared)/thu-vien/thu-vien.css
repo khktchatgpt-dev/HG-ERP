@@ -3379,3 +3379,25 @@
   outline: 2px solid var(--act);
   outline-offset: 2px;
 }
+
+/* Chọn SP để xuất file (25/11/2026) — dòng/thẻ đã tick tô nhạt, thanh chọn ngay trên bảng. */
+.tv .bang tr.chon td {
+  background: var(--accent);
+}
+.tv .card.chon {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.tv .chon-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line, #e2e4ea);
+  background: var(--accent);
+  font-size: 13px;
+}
+.tv .chon-bar .muted {
+  color: var(--ink3);
+}

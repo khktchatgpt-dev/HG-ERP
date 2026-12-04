@@ -24,6 +24,8 @@ import {
 } from './thu-vien.shared'
 import { useThuVien } from './useThuVien'
 import { locQuery } from './thu-vien.filters'
+import { dangAn } from './chon-sp'
+import { CATALOG_KEY } from '@/lib/catalog'
 import { useXuatExcel } from '@/components/technical/useXuatExcel'
 
 /**
@@ -59,6 +61,16 @@ function Fact({
 }
 
 const EXPORT_URL = '/api/dept/technical/products/sp-excel/export'
+
+/** Đưa các SP đã tick sang trang catalog (mở tab mới). */
+function inCatalog(ids: string[]) {
+  try {
+    sessionStorage.setItem(CATALOG_KEY, JSON.stringify(ids))
+  } catch {
+    /* private window — trang in sẽ báo chưa có SP */
+  }
+  window.open('/print/catalog', '_blank')
+}
 
 export function ThuVienScreen({
   rows,
@@ -120,7 +132,15 @@ export function ThuVienScreen({
             n={counts.total}
             on={!locTap}
             onClick={() =>
-              d.doiLoc({ thieu: '', kt: '', lenh: '', mau: '', the: '', anh: '', gia: '' })
+              d.doiLoc({
+                thieu: '',
+                kt: '',
+                lenh: '',
+                mau: '',
+                the: '',
+                anh: '',
+                gia: '',
+              })
             }
           />
           <Fact
@@ -442,6 +462,48 @@ export function ThuVienScreen({
         </span>
       </div>
 
+      {d.chon.size > 0 && (
+        <div className="chon-bar" role="region" aria-label="SP đã chọn để xuất">
+          <b>Đã chọn {d.chon.size} SP</b>
+          {dangAn(
+            d.chon,
+            rows.map((r) => r.id),
+          ) > 0 && (
+            <span className="muted">
+              ·{' '}
+              {dangAn(
+                d.chon,
+                rows.map((r) => r.id),
+              )}{' '}
+              SP đang chọn không nằm trên trang này (vẫn được xuất)
+            </span>
+          )}
+          <span style={{ flex: 1 }} />
+          <button type="button" className="btn" onClick={d.boChonHet}>
+            Bỏ chọn tất cả
+          </button>
+          <button
+            type="button"
+            className="btn"
+            title="Mở trang catalog A4 gửi khách (In hoặc Lưu PDF)"
+            onClick={() => inCatalog([...d.chon])}
+          >
+            <span className="t">In catalog</span>
+          </button>
+          <button
+            type="button"
+            className="btn pri"
+            aria-busy={xe.busy}
+            aria-disabled={xe.busy}
+            onClick={() => void xe.xuatIds(EXPORT_URL, [...d.chon])}
+          >
+            <FileSpreadsheet size={14} aria-hidden />
+            <span className="t">
+              {xe.busy ? 'Đang tạo file…' : `Xuất ${d.chon.size} SP đã chọn (kèm ảnh)`}
+            </span>
+          </button>
+        </div>
+      )}
       {fuzzy && rows.length > 0 && (
         <div className="notice" role="status">
           Không có SP nào khớp đúng “{filters.q}” — đây là {rows.length} SP có mã/tên GẦN

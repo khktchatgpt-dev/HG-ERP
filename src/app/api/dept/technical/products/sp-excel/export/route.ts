@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server'
-import { handle, parseQuery } from '@/server/http'
+import { handle, parseJson, parseQuery } from '@/server/http'
 import { authService } from '@/modules/core/auth/auth.service'
 import { spExcelService } from '@/modules/dept/technical/sp-excel.service'
-import { spExcelExportQuerySchema } from '@/modules/dept/technical/sp-excel.schema'
+import {
+  spExcelExportIdsSchema,
+  spExcelExportQuerySchema,
+} from '@/modules/dept/technical/sp-excel.schema'
 
 export const maxDuration = 120
 
@@ -22,4 +25,15 @@ export const GET = handle(async (req: Request) => {
   const { url, count } = await spExcelService.exportToStorage(user, q)
   if (u.searchParams.get('json') === '1') return NextResponse.json({ url, count })
   return NextResponse.redirect(url, 302)
+})
+
+/**
+ * `POST {ids}` (chọn tick trong Thư viện): dựng file các SP đã chọn, trả `{ url, count }`.
+ * POST vì danh sách id dài vượt giới hạn URL; luật xuất y như lối theo bộ lọc.
+ */
+export const POST = handle(async (req: Request) => {
+  const user = await authService.requireUser()
+  const body = await parseJson(req, spExcelExportIdsSchema)
+  const { url, count } = await spExcelService.exportIds(user, body.ids)
+  return NextResponse.json({ url, count })
 })

@@ -58,3 +58,15 @@ export const spExcelExportQuerySchema = z.object({
   showroom: z.enum(['co', 'chua_the']).optional(),
 })
 export type SpExcelExportQuery = z.infer<typeof spExcelExportQuerySchema>
+
+/**
+ * Xuất các SP ĐÃ TICK trong Thư viện (POST, không đặt id trong URL — 500 uuid
+ * vượt giới hạn URL). Trần 500 khớp trang lấy dữ liệu của xuất theo bộ lọc.
+ */
+export const spExcelExportIdsSchema = z.object({
+  ids: z
+    .array(z.string().uuid())
+    .min(1, 'Chưa chọn SP nào')
+    .max(500, 'Chọn tối đa 500 SP mỗi lần xuất'),
+})
+export type SpExcelExportIds = z.infer<typeof spExcelExportIdsSchema>

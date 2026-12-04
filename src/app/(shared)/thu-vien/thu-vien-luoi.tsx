@@ -15,7 +15,18 @@ export function LuoiThuVien({ d, rows }: { d: ThuVienCtx; rows: LibraryRow[] }) 
           const kt = fmtKt(r.length_mm, r.width_mm, r.height_mm)
           const nw = fmtKg(r.net_weight_kg)
           return (
-            <div key={r.id} className="card">
+            <div key={r.id} className={d.chon.has(r.id) ? 'card chon' : 'card'}>
+              <label
+                style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}
+              >
+                <input
+                  type="checkbox"
+                  checked={d.chon.has(r.id)}
+                  onChange={() => d.tickSp(r.id)}
+                  aria-label={`Chọn ${r.code} để xuất`}
+                />
+                <span className="muted">Chọn để xuất</span>
+              </label>
               {r.image_url ? (
                 <button
                   type="button"

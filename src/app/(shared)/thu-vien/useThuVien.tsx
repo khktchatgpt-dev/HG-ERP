@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/Toast'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import type { Product } from '@/modules/dept/technical/technical.repo'
 import { XEM_KEY, type LibraryRow, type ThuVienFilters } from './thu-vien.shared'
+import { boChonHoacThem, themNhom } from './chon-sp'
 
 /**
  * GIỮ BỘ LỌC (20/11/2026, chủ dự án: "giữ phiên filter để tránh load lại làm mất
@@ -123,6 +124,26 @@ export function useThuVien({
       gia: '',
       tt: '',
       trang: '1',
+    })
+
+  /**
+   * SP ĐÃ TICK để xuất file (25/11/2026). Giữ theo ID nên qua trang và đổi bộ lọc
+   * vẫn còn; màn hiện số SP đang ẩn khỏi trang để người dùng không quên.
+   */
+  const [chon, setChon] = useState<Set<string>>(() => new Set())
+  const tickSp = (id: string) => setChon((s) => boChonHoacThem(s, id))
+  const tickTrang = (ids: string[]) => {
+    const { chon: n, boQua } = themNhom(chon, ids)
+    setChon(n)
+    if (boQua > 0)
+      toast.error('Đã đủ 500 SP', 'Bỏ qua ' + boQua + ' SP — xuất tối đa 500 SP mỗi lần.')
+  }
+  const boChonHet = () => setChon(new Set())
+  const boTrang = (ids: string[]) =>
+    setChon((s) => {
+      const n = new Set(s)
+      for (const id of ids) n.delete(id)
+      return n
     })
 
   /*
@@ -295,6 +316,11 @@ export function useThuVien({
     boLoc,
     xem,
     doiXem,
+    chon,
+    tickSp,
+    tickTrang,
+    boChonHet,
+    boTrang,
     fromBom,
     setFromBom,
     taoMoi,

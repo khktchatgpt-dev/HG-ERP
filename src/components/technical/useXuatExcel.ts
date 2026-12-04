@@ -10,20 +10,21 @@ import { api, apiErrorText } from '@/lib/api'
  * thì màn đứng im suốt lúc đó, người dùng tưởng không ăn và bấm lại (mỗi lần bấm
  * là một lượt tạo file). Nay: gọi `?json=1`, bày "Đang tạo file…", chặn bấm lại,
  * xong thì chuyển tới URL ký của file → trình duyệt tải về. Lỗi bày tại chỗ.
+ *
+ * `xuatIds` (25/11/2026): xuất các SP ĐÃ TICK — POST `{ids}` tới cùng route.
  */
 export function useXuatExcel() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [xong, setXong] = useState<number | null>(null)
 
-  async function xuat(href: string) {
+  async function chay(run: () => Promise<{ url: string; count: number }>) {
     if (busy) return
     setBusy(true)
     setErr(null)
     setXong(null)
     try {
-      const sep = href.includes('?') ? '&' : '?'
-      const out = await api<{ url: string; count: number }>(`${href}${sep}json=1`)
+      const out = await run()
       setXong(out.count)
       window.location.href = out.url
     } catch (e) {
@@ -33,5 +34,16 @@ export function useXuatExcel() {
     }
   }
 
-  return { busy, err, xong, xuat } as const
+  const xuat = (href: string) =>
+    chay(() => {
+      const sep = href.includes('?') ? '&' : '?'
+      return api<{ url: string; count: number }>(`${href}${sep}json=1`)
+    })
+
+  const xuatIds = (path: string, ids: string[]) =>
+    chay(() =>
+      api<{ url: string; count: number }>(path, { method: 'POST', body: { ids } }),
+    )
+
+  return { busy, err, xong, xuat, xuatIds } as const
 }

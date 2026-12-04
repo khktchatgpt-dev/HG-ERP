@@ -78,7 +78,17 @@ export function BangThuVien({
       <table aria-label="Thư viện sản phẩm" className="bang">
         <thead>
           <tr>
-            <th style={{ width: 34 }}>
+            <th style={{ width: 58 }}>
+              <input
+                type="checkbox"
+                aria-label="Chọn tất cả SP trên trang"
+                checked={rows.length > 0 && rows.every((r) => d.chon.has(r.id))}
+                onChange={() =>
+                  rows.every((r) => d.chon.has(r.id))
+                    ? d.boTrang(rows.map((r) => r.id))
+                    : d.tickTrang(rows.map((r) => r.id))
+                }
+              />
               <span className="sr">Ảnh</span>
             </th>
             <th style={{ width: 104 }}>Mã HG</th>
@@ -151,8 +161,14 @@ function DongSp({ d, r, cot }: { d: ThuVienCtx; r: LibraryRow; cot: CotHien }) {
   const gw = fmtKg(r.gw_kg)
   return (
     <>
-      <tr>
+      <tr className={d.chon.has(r.id) ? 'chon' : undefined}>
         <td>
+          <input
+            type="checkbox"
+            aria-label={`Chọn ${r.code} để xuất`}
+            checked={d.chon.has(r.id)}
+            onChange={() => d.tickSp(r.id)}
+          />
           {r.image_url ? (
             <button
               type="button"

@@ -6,6 +6,7 @@ import { storage } from '@/modules/core/files/storage'
 import { filesRepo } from '@/modules/core/files/files.repo'
 import { filesService } from '@/modules/core/files/files.service'
 import { fileImageSrc } from '@/server/file-image'
+import { catalogItems, type CatalogItem } from '@/lib/catalog'
 import { buildProductCode, nextSerial, MAX_SERIAL } from '@/lib/product-code'
 import {
   imageRef,
@@ -186,8 +187,10 @@ export const spExcelService = {
               kt: q.kt === '1',
               tt: q.tt === 'inactive' || q.tt === 'all' ? q.tt : 'active',
               lenh: q.lenh === '1',
-              mau: q.mau === '1' || q.mau === 'co' ? 'co' : q.mau === 'chua' ? 'chua' : '',
-              the: q.the === '1' || q.the === 'chua' ? 'chua' : q.the === 'da' ? 'da' : '',
+              mau:
+                q.mau === '1' || q.mau === 'co' ? 'co' : q.mau === 'chua' ? 'chua' : '',
+              the:
+                q.the === '1' || q.the === 'chua' ? 'chua' : q.the === 'da' ? 'da' : '',
               anh: q.anh === 'co' || q.anh === 'chua' ? q.anh : '',
               khu: q.khu ?? '',
               gia: false,
@@ -211,43 +214,22 @@ export const spExcelService = {
         label = q.showroom === 'co' ? 'mau-showroom' : 'chua-treo-the'
       }
     }
-    const images = new Map<string, ImageBytes>()
-    const fileIds = [
-      ...new Set(products.map((p) => p.image_file_id).filter((v): v is string => !!v)),
-    ]
-    const files = fileIds.length ? await filesRepo.getByIds(fileIds) : []
-    const byFile = new Map(files.map((f) => [f.id, f]))
-    await Promise.all(
-      products.map(async (p) => {
-        const f = p.image_file_id ? byFile.get(p.image_file_id) : null
-        if (!f || !['image/png', 'image/jpeg'].includes(f.mime_type)) return
-        const buf = await storage.downloadBuffer(f.bucket, f.path)
-        if (!buf) return
-        // Ảnh THU NHỎ 200 px: cả thư viện với ảnh gốc là 40 MB (đo 09/10). Thu nhỏ hỏng
-        // (file lạ) thì nhúng ảnh gốc, không làm hỏng cả lần xuất.
-        const thumb = await thumbJpeg(buf).catch(() => null)
-        images.set(
-          p.id,
-          thumb
-            ? { buffer: thumb, ext: 'jpeg' }
-            : { buffer: buf, ext: f.mime_type === 'image/png' ? 'png' : 'jpeg' },
-        )
-      }),
+    return writeExport(user, products, label)
+  },
+
+  /** Xuất các SP đã tick (POST) — dựng file như xuất theo bộ lọc, chỉ đổi nguồn SP. */
+  async exportIds(user: User, ids: string[]): Promise<{ url: string; count: number }> {
+    const unique = [...new Set(ids)]
+    const products = (await spExcelRepo.listExisting(unique)).sort((a, b) =>
+      a.code.localeCompare(b.code),
     )
-    const buffer = await buildSpWorkbook(
-      products,
-      images,
-      await spExcelRepo.customerNames(),
-    )
-    const path = `${folderOf(user)}/${randomUUID()}-xuat.xlsx`
-    await storage.uploadBuffer(BUCKET, path, buffer, XLSX)
-    const { url } = await storage.createSignedDownloadUrl(
-      BUCKET,
-      path,
-      15 * 60,
-      `SanPham_${label}.xlsx`,
-    )
-    return { url, count: products.length }
+    return writeExport(user, products, 'chon')
+  },
+
+  /** Dòng catalog gửi khách cho các SP đã tick (trang in), đúng thứ tự mã. */
+  async catalogRows(ids: string[]): Promise<CatalogItem[]> {
+    const sps = await spExcelRepo.listExisting([...new Set(ids)])
+    return catalogItems(sps, fileImageSrc)
   },
 
   /** URL ký để trình duyệt PUT file lên Storage; tiện tay dọn file tạm quá 1 ngày. */
@@ -407,7 +389,10 @@ export const spExcelService = {
       } else {
         const patch: Record<string, unknown> = { ...r.write }
         // Khu showroom ghi qua setShowroom (cùng đường ô chọn trên hồ sơ), không qua update.
-        const khu = 'showroom_zone' in patch ? ((patch.showroom_zone as string | null) ?? null) : undefined
+        const khu =
+          'showroom_zone' in patch
+            ? ((patch.showroom_zone as string | null) ?? null)
+            : undefined
         delete patch.showroom_zone
         if (khu !== undefined) await productsService.setShowroom(user, r.id!, { khu })
         if (tech) patch.tech_spec = tech
@@ -452,4 +437,49 @@ export const spExcelService = {
     const { url } = await storage.createSignedDownloadUrl(BUCKET, outPath, 15 * 60, name)
     return { url }
   },
+}
+
+/** Dựng file Excel (kèm ảnh thu nhỏ), lưu Storage, trả URL ký. Dùng chung cho mọi lối xuất. */
+async function writeExport(
+  user: User,
+  products: ExistingSp[],
+  label: string,
+): Promise<{ url: string; count: number }> {
+  const images = new Map<string, ImageBytes>()
+  const fileIds = [
+    ...new Set(products.map((p) => p.image_file_id).filter((v): v is string => !!v)),
+  ]
+  const files = fileIds.length ? await filesRepo.getByIds(fileIds) : []
+  const byFile = new Map(files.map((f) => [f.id, f]))
+  await Promise.all(
+    products.map(async (p) => {
+      const f = p.image_file_id ? byFile.get(p.image_file_id) : null
+      if (!f || !['image/png', 'image/jpeg'].includes(f.mime_type)) return
+      const buf = await storage.downloadBuffer(f.bucket, f.path)
+      if (!buf) return
+      // Ảnh THU NHỎ 200 px: cả thư viện với ảnh gốc là 40 MB (đo 09/10). Thu nhỏ hỏng
+      // (file lạ) thì nhúng ảnh gốc, không làm hỏng cả lần xuất.
+      const thumb = await thumbJpeg(buf).catch(() => null)
+      images.set(
+        p.id,
+        thumb
+          ? { buffer: thumb, ext: 'jpeg' }
+          : { buffer: buf, ext: f.mime_type === 'image/png' ? 'png' : 'jpeg' },
+      )
+    }),
+  )
+  const buffer = await buildSpWorkbook(
+    products,
+    images,
+    await spExcelRepo.customerNames(),
+  )
+  const path = `${folderOf(user)}/${randomUUID()}-xuat.xlsx`
+  await storage.uploadBuffer(BUCKET, path, buffer, XLSX)
+  const { url } = await storage.createSignedDownloadUrl(
+    BUCKET,
+    path,
+    15 * 60,
+    `SanPham_${label}.xlsx`,
+  )
+  return { url, count: products.length }
 }
