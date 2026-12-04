@@ -3,7 +3,6 @@
 import { useMemo, useState } from 'react'
 import { locChonNhieu, nhomCoTon, type VatTuTon } from '@/lib/kho-chon-vat-tu'
 import { HopThoai } from '../_erp/o-nhap'
-import type { LayHang } from './hang-lenh'
 
 const so = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 })
 /** Số kiểu VN: "1.390" = 1390 · "108,40" = 108,4. Ô trống = 0; chữ lạ = NaN (báo sai). */
@@ -21,6 +20,16 @@ const TRAN = 300
  * không gọi server. Gõ số vào dòng nào là dòng đó tự được tích; Enter ở ô số
  * xuống dòng dưới (đi một mạch như bảng tính); Ctrl+Enter đưa vào phiếu.
  */
+/** Một mã đã chọn + số gợi ý để đưa vào lưới phiếu. */
+export type LayHang = {
+  id: string
+  code: string
+  name: string
+  unit: string
+  qty_ok: number
+  qty: number
+}
+
 export function ChonNhieuHop({
   ds,
   cuaLenh,

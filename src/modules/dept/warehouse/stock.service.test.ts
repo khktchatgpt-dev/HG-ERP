@@ -172,6 +172,33 @@ beforeEach(() => {
 })
 
 describe('createReceiptDoc — phiếu nhập (FR-WMS-02/03, BR-08/10)', () => {
+  describe('hoan_kho — hoàn từ tổ, không lệnh (05/12/2026)', () => {
+    it('thiếu tổ trả → từ chối', async () => {
+      await expect(
+        stockService.createReceiptDoc(admin, {
+          hoan_kho: true,
+          lines: [{ material_id: 'm1', qty: 5 }],
+        }),
+      ).rejects.toThrow(/tổ trả/)
+    })
+    it('không nhận dòng gắn đơn NCC hay hàng loại', async () => {
+      await expect(
+        stockService.createReceiptDoc(admin, {
+          hoan_kho: true,
+          counterparty: 'Tổ Hàn',
+          lines: [{ material_id: 'm1', qty: 5, po_line_id: 'pl1' }],
+        }),
+      ).rejects.toThrow(/dòng đơn đặt/)
+      await expect(
+        stockService.createReceiptDoc(admin, {
+          hoan_kho: true,
+          counterparty: 'Tổ Hàn',
+          lines: [{ material_id: 'm1', qty: 5, qty_rejected: 1 }],
+        }),
+      ).rejects.toThrow(/QC loại/)
+    })
+  })
+
   /*
     TỒN SAU KHI GHI (0193) — trả lời câu người giữ kho hỏi ngay sau khi bấm:
     "tồn đã cộng vào chưa?". Số này đọc lại từ sổ SAU khi ghi movement, nên nó

@@ -308,7 +308,34 @@ describe('materialActiveSchema — ngừng dùng bắt lý do', () => {
     expect(r.error?.issues[0].path).toEqual(['reason'])
   })
   it('ngừng dùng có lý do / dùng lại không lý do → hợp lệ', () => {
-    expect(materialActiveSchema.safeParse({ active: false, reason: 'NCC ngừng SX' }).success).toBe(true)
+    expect(
+      materialActiveSchema.safeParse({ active: false, reason: 'NCC ngừng SX' }).success,
+    ).toBe(true)
     expect(materialActiveSchema.safeParse({ active: true }).success).toBe(true)
+  })
+})
+
+describe('receiptDocSchema — hoàn kho từ tổ (05/12/2026)', () => {
+  const line = { material_id: UUID, qty: '5' }
+  it('hoan_kho không gắn đơn mua / lệnh → hợp lệ', () => {
+    expect(
+      receiptDocSchema.safeParse({
+        hoan_kho: true,
+        counterparty: 'Tổ Hàn',
+        lines: [line],
+      }).success,
+    ).toBe(true)
+  })
+  it('hoan_kho kèm po_id hoặc production_order_id → bị chặn', () => {
+    expect(
+      receiptDocSchema.safeParse({ hoan_kho: true, po_id: UUID, lines: [line] }).success,
+    ).toBe(false)
+    expect(
+      receiptDocSchema.safeParse({
+        hoan_kho: true,
+        production_order_id: UUID,
+        lines: [line],
+      }).success,
+    ).toBe(false)
   })
 })

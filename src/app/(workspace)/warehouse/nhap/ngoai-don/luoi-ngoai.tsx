@@ -10,7 +10,7 @@ import {
 import { CHO_GHI_HANG_KHOA } from '@/lib/kho-phieu-nhap'
 import { useBeRong } from '@/lib/use-be-rong'
 import { GoiY, OChu, OSo, docSoVn } from '../../_erp/o-nhap'
-import { NutTraNhanh } from '../../_erp/tra-nhanh'
+import { NutMa, type MaDangChon } from '../../_erp/ngan-ma'
 
 const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 })
 /** Ô giá / tiền bỏ trống là CHƯA CÓ GIÁ, không phải 0. */
@@ -108,6 +108,8 @@ export function LuoiNgoai({
   busy,
   batGia,
   thieuGia,
+  chon,
+  selId,
 }: {
   rows: DongNhanNgoai[]
   patch: (i: number, p: Partial<DongNhanNgoai>) => void
@@ -125,6 +127,9 @@ export function LuoiNgoai({
   batGia: boolean
   /** Dòng i đang thiếu giá mà người dùng đã bấm Ghi sổ — tô đỏ ô. */
   thieuGia: (i: number) => boolean
+  /** Đứng ở dòng nào thì ngăn phải bày mã đó. */
+  chon: (vt: MaDangChon, mở?: boolean) => void
+  selId: string | null
 }) {
   const khung = useRef<HTMLDivElement>(null)
   const rong = useBeRong(khung)
@@ -192,7 +197,7 @@ export function LuoiNgoai({
             <div key={r.id} className="kh-pl-dong">
               <span style={{ minWidth: 0 }}>
                 <span className="kh-ma">{r.code}</span>
-                <NutTraNhanh vt={{ ...r, qty_ok: r.ton }} />
+                <NutMa vt={{ ...r, qty_ok: r.ton }} chon={chon} />
                 <span style={{ display: 'block', fontWeight: 600 }}>{r.name}</span>
                 <span
                   className="kh-mut kh-num"
@@ -292,14 +297,20 @@ export function LuoiNgoai({
             return (
               <tr
                 key={r.id}
-                className={['d f', thieuGia(i) ? 'thieu-gia' : k != null && 'lech-gia']
+                className={[
+                  'd f',
+                  r.id === selId && 'chon',
+                  thieuGia(i) ? 'thieu-gia' : k != null && 'lech-gia',
+                ]
                   .filter(Boolean)
                   .join(' ')}
+                onClick={() => chon({ ...r, qty_ok: r.ton })}
+                onFocus={() => chon({ ...r, qty_ok: r.ton })}
               >
                 <td className="kh-num kh-mut">{i + 1}</td>
                 <td className="kh-ma">
                   {r.code}
-                  <NutTraNhanh vt={{ ...r, qty_ok: r.ton }} />
+                  <NutMa vt={{ ...r, qty_ok: r.ton }} chon={chon} />
                 </td>
                 <td title={r.name}>{r.name}</td>
                 <td className="kh-mut">{r.unit}</td>

@@ -98,7 +98,6 @@ export function KhungMa({
   const giu = cuaLenh.reduce((s, c) => s + c.qty, 0)
   const chung = Math.max(0, row.qty_ok - giu)
   const ma = encodeURIComponent(row.code)
-  const lenhDau = cuaLenh[0]
   const bd = d ? gopPhieu(d.bienDong) : []
 
   return (
@@ -172,18 +171,9 @@ export function KhungMa({
       <SuaGia key={row.material_id} row={row} coTheSua={coTheSuaGia} onXong={setBao} />
 
       <div className="tm-nut">
-        {lenhDau ? (
-          <Link
-            href={`/warehouse/xuat?lsx=${lenhDau.lsx_id}&ma=${ma}`}
-            className="kh-btn"
-          >
-            Xuất cho lệnh {lenhGon(lenhDau.code)}
-          </Link>
-        ) : (
-          <Link href={`/warehouse/xuat?ma=${ma}`} className="kh-btn">
-            Xuất mã này
-          </Link>
-        )}
+        <Link href={`/warehouse/xuat?ma=${ma}`} className="kh-btn">
+          Xuất mã này
+        </Link>
         {/* Cập nhật NGAY TẠI ĐÂY (28/10/2026) — không sang màn khác cho một mã. */}
         <button
           type="button"

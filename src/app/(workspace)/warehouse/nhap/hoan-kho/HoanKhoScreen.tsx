@@ -1,60 +1,41 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useRouterBao } from '@/lib/tai-trang'
-import { ArrowUpFromLine, Printer, X } from 'lucide-react'
+import { Printer, X } from 'lucide-react'
 import { api, apiErrorText } from '@/lib/api'
 import { isoToVn } from '@/lib/date-vn'
-import { searchMatcher } from '@/lib/search-text'
-import { useBeRong } from '@/lib/use-be-rong'
 import {
   WarehouseDocPrintSheet,
   type WarehousePrintLine,
 } from '@/app/print/warehouse/WarehouseDocPrintSheet'
 import type { PrintCompany } from '@/app/print/PrintSheet'
 import type { DocTemplate } from '@/lib/doc-templates'
+import type { VatTuTon } from '@/lib/kho-chon-vat-tu'
 import {
   kiemTruocGhiSoHoan,
+  themDongHoan,
   tinhTongHoan,
-  vuotDaLinh,
   type DauPhieuHoan,
   type DongHoan,
 } from '@/lib/kho-hoan-kho'
-import { ApNhom, ApNut, DauTrang, KhoKhung, Rong, ThanhTT } from '../../_erp/khung'
+import { ApNhom, ApNut, DauTrang, KhoKhung, ThanhTT } from '../../_erp/khung'
 import { GoiY, HopThoai, OChu, ONgay, OSo, docSoVn } from '../../_erp/o-nhap'
-import { NutTraNhanh } from '../../_erp/tra-nhanh'
 import { ChonMot, OTim } from '../../_erp/o-tim'
 import { useCtrlEnter } from '../../_erp/useCtrlEnter'
+import { NganMa, NutMa, ThanCoNgan, useNganMa } from '../../_erp/ngan-ma'
 
 const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 })
 const tenTo = (n: string) => n.replace(/^tổ\s+/i, '')
 
-type LenhOpt = { id: string; code: string; customer_name: string | null; status: string }
-
-const TRANG_THAI: Record<string, string> = {
-  approved: 'đã duyệt',
-  in_progress: 'đang SX',
-  completed: 'đã xong',
-}
-
 /**
- * HOÀN KHO TỪ SẢN XUẤT — khuôn F. Kho lối ERP · B6 (bản vẽ
- * https://claude.ai/artifact/F2uVKzc4tb28FhHZY6BDiR): viết tay, không kit.
- * Gốc thiết kế: artboard 8 + 8b ở https://claude.ai/artifact/G9Zso3vzCHUYpNGRp9o7Nf
- *
- * KHÁC HẲN hai màn nhập kia: TẬP VẬT TƯ LÀ ĐÓNG. Không ô tìm mã — lưới điền
- * sẵn từ phần lệnh đã lĩnh chưa hoàn, trần từng dòng là chính con số đó.
- * Cũng không có cột Tình trạng: service chặn `qty_rejected` cho phiếu hoàn —
- * hàng lỗi xử ở xưởng, không đẩy sang kho thành "hàng khoá" rồi để đó.
- *
- * Đổi lệnh là đổi URL (page dựng lại màn bằng `key`). Ghi sổ chỉ ở thanh chốt
- * đáy; lỗi ghi hiện TẠI CHỖ, không toast.
+ * HOÀN KHO TỪ TỔ — khuôn F, Kho lối ERP không kit. 05/12/2026 (bản vẽ
+ * https://claude.ai/artifact/4d1QPjdEjUe4bsx4WX37xz, chủ dự án duyệt): KHÔNG chọn
+ * lệnh sản xuất. Tổ trả → tìm vật tư trong CẢ danh mục → gõ số hoàn. Giá hoàn = giá
+ * bình quân hiện tại (phiếu nhập không gõ đơn giá). Ngăn phải "Mã đang chọn" bày
+ * tồn theo kệ + biến động gần nhất. Ghi sổ chỉ ở thanh chốt đáy; lỗi hiện TẠI CHỖ.
  */
 export function HoanKhoScreen({
-  lsx,
-  lsxId,
-  rows: initialRows,
   to,
   today,
   nguoiNhan,
@@ -62,9 +43,6 @@ export function HoanKhoScreen({
   company,
   tpl,
 }: {
-  lsx: LenhOpt[]
-  lsxId: string
-  rows: DongHoan[]
   to: string[]
   today: string
   nguoiNhan: string
@@ -73,21 +51,19 @@ export function HoanKhoScreen({
   tpl: DocTemplate
 }) {
   const router = useRouterBao()
-  const khung = useRef<HTMLDivElement>(null)
-  const rong = useBeRong(khung)
-  const dienThoai = rong > 0 && rong < 600
-
-  const [rows, setRows] = useState(initialRows)
+  const [rows, setRows] = useState<DongHoan[]>([])
   const [head, setHead] = useState<DauPhieuHoan>({
-    lsx_id: lsxId,
     to: '',
+    nguoi_tra: '',
     doc_date: today,
     note: '',
   })
+  const ngan = useNganMa()
   const [xemIn, setXemIn] = useState(false)
   const [busy, setBusy] = useState(false)
   const [daThu, setDaThu] = useState(false)
   const [loiGhi, setLoiGhi] = useState<string | null>(null)
+  const [bao, setBao] = useState<string | null>(null)
 
   const dat = (p: Partial<DauPhieuHoan>) => setHead((h) => ({ ...h, ...p }))
   const patch = (i: number, p: Partial<DongHoan>) =>
@@ -95,12 +71,51 @@ export function HoanKhoScreen({
 
   const tong = useMemo(() => tinhTongHoan(rows), [rows])
   const kiem = useMemo(() => kiemTruocGhiSoHoan(head, rows), [head, rows])
-  const lenh = lsx.find((l) => l.id === head.lsx_id) ?? null
-  const thieu = (o: 'lenh' | 'to') => daThu && !kiem.ok && kiem.focus === o
+  const thieuTo = daThu && !kiem.ok && kiem.focus === 'to'
   const k = (need: boolean) => (need ? 'k need' : 'k')
 
-  const doiLenh = (id: string) =>
-    router.push(id ? `/warehouse/nhap/hoan-kho?lsx=${id}` : '/warehouse/nhap/hoan-kho')
+  const choFocus = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const id = choFocus.current
+    if (!id) return
+    choFocus.current = null
+    const el = document.getElementById(id) as HTMLInputElement | null
+    el?.focus()
+    el?.select()
+  })
+
+  async function timVatTu(q: string): Promise<VatTuTon[]> {
+    const res = await api<{ rows: VatTuTon[] }>(
+      `/api/dept/warehouse/stock/tim?q=${encodeURIComponent(q)}`,
+    )
+    return res.rows
+  }
+
+  function chonVatTu(vt: VatTuTon) {
+    const r = themDongHoan(rows, {
+      id: vt.id,
+      code: vt.code,
+      name: vt.name,
+      unit: vt.unit,
+      ton: vt.qty_ok,
+    })
+    if (r.trung) setBao(`${vt.code} đã có ở dòng ${r.index + 1} — một mã một dòng.`)
+    else {
+      setRows(r.rows)
+      setBao(null)
+    }
+    choFocus.current = `hoan-qty-${r.index}`
+  }
+
+  /** Enter ở ô số: xuống ô số dòng dưới; dòng cuối thì về ô tìm. */
+  const sangO = (i: number) => (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey) return
+    const el = document.getElementById(
+      i + 1 < rows.length ? `hoan-qty-${i + 1}` : 'hoan-tim',
+    ) as HTMLInputElement | null
+    el?.focus()
+    el?.select()
+  }
 
   const nhayToi = () => {
     setDaThu(true)
@@ -120,6 +135,11 @@ export function HoanKhoScreen({
         ? kiem.message
         : undefined
   const ghiDuoc = blocked == null
+  const lyDo = `Hoàn kho từ tổ ${tenTo(head.to)}`.trim()
+  const ghiChu =
+    [head.nguoi_tra.trim() && `Người trả: ${head.nguoi_tra.trim()}`, head.note.trim()] // prettier-ignore
+      .filter(Boolean)
+      .join(' · ')
 
   async function ghiSo() {
     if (!ghiDuoc) return
@@ -131,18 +151,16 @@ export function HoanKhoScreen({
         {
           method: 'POST',
           body: {
-            // Hoàn kho: gắn LỆNH, KHÔNG gắn đơn mua. Service tự đặt mã lý do
-            // N3 và trừ lại phần "đã cấp" của lệnh.
-            po_id: null,
-            production_order_id: head.lsx_id,
+            // Hoàn kho: KHÔNG gắn đơn mua, KHÔNG gắn lệnh. Service đặt mã lý do N3.
+            hoan_kho: true,
             counterparty: head.to.trim(),
-            reason: `Hoàn kho từ sản xuất — ${lenh?.code ?? ''}`.trim(),
+            reason: lyDo,
             doc_date: head.doc_date || null,
-            note: head.note.trim() || null,
+            note: ghiChu || null,
             lines: rows
               .filter((r) => r.qty > 0)
               .map((r) => ({
-                material_id: r.material_id,
+                material_id: r.id,
                 qty: r.qty,
                 note: r.note.trim() || null,
               })),
@@ -164,69 +182,43 @@ export function HoanKhoScreen({
 
   const bamGhi = () => {
     if (!canEdit || busy) return
-    // Lỗi máy chủ lần trước không che câu chặn của lần này (thử 28/10).
     setLoiGhi(null)
     if (ghiDuoc) void ghiSo()
     else nhayToi()
   }
   const phimGhi = useCtrlEnter(bamGhi)
 
+  const sel = ngan.sel
   const dauPhieu = (
     <div className="kh-hc" role="group" aria-label="Đầu phiếu hoàn kho">
-      <div style={{ flex: '1 1 300px' }}>
-        <span className={k(thieu('lenh'))}>
-          <i className="kh-buoc">1</i>Lệnh sản xuất
-        </span>
-        <OTim<LenhOpt>
-          id="hoan-lenh"
-          items={lsx}
-          khop={(l, q) => searchMatcher(q)([l.code, l.customer_name ?? ''])}
-          keyOf={(l) => l.id}
-          textOf={(l) => l.code}
-          value={lenh}
-          giuChu
-          onPick={(l) => doiLenh(l.id)}
-          render={(l) => (
-            <span style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}>
-              <b className="kh-ma">{l.code}</b>
-              <span>{l.customer_name}</span>
-              <span className="kh-mut" style={{ marginLeft: 'auto' }}>
-                {TRANG_THAI[l.status] ?? l.status}
-              </span>
-            </span>
-          )}
-          label="Lệnh sản xuất"
-          placeholder={`gõ số lệnh hoặc tên khách · ${lsx.length} lệnh`}
-          tone={thieu('lenh') ? 'need' : undefined}
-          disabled={busy}
-          rong="Không có lệnh hoàn kho được nào khớp"
-        />
-        {lenh && (
-          <GoiY tone="mut">
-            {lenh.customer_name ?? '—'} · {TRANG_THAI[lenh.status] ?? lenh.status}
-          </GoiY>
-        )}
-      </div>
-
       <div>
-        <span className={k(thieu('to'))}>
-          <i className="kh-buoc">2</i>Tổ trả
+        <span className={k(thieuTo)}>
+          <i className="kh-buoc">1</i>Tổ trả
         </span>
         <span id="hoan-to" tabIndex={-1}>
           <ChonMot<string>
             value={head.to}
             label="Tổ trả"
-            need={thieu('to')}
+            need={thieuTo}
             options={to.map((t) => ({ value: t, label: tenTo(t) }))}
             onChange={(v) => dat({ to: v })}
             disabled={busy}
           />
         </span>
       </div>
-
+      <div style={{ flex: '0 1 190px' }}>
+        <span className="k">Người trả</span>
+        <OChu
+          value={head.nguoi_tra}
+          onCommit={(v) => dat({ nguoi_tra: v })}
+          placeholder="không bắt buộc"
+          label="Người trả"
+          disabled={busy}
+        />
+      </div>
       <div style={{ width: 140 }}>
         <span className="k">
-          <i className="kh-buoc">3</i>Ngày{head.doc_date === today ? ' · hôm nay' : ''}
+          <i className="kh-buoc">2</i>Ngày{head.doc_date === today ? ' · hôm nay' : ''}
         </span>
         <ONgay
           value={head.doc_date}
@@ -238,7 +230,6 @@ export function HoanKhoScreen({
           <GoiY tone="warn">ghi lùi về {isoToVn(head.doc_date)}</GoiY>
         )}
       </div>
-
       <div style={{ flex: '1 1 260px' }}>
         <span className="k">Ghi chú phiếu</span>
         <OChu
@@ -249,7 +240,6 @@ export function HoanKhoScreen({
           disabled={busy}
         />
       </div>
-
       <div>
         <span className="k">Người nhận</span>
         <span className="v">{nguoiNhan}</span>
@@ -257,242 +247,226 @@ export function HoanKhoScreen({
     </div>
   )
 
-  const oHoan = (r: DongHoan, i: number) => {
-    const vuot = vuotDaLinh(r)
-    return (
-      <>
-        <OSo
-          id={`hoan-qty-${i}`}
-          value={String(r.qty)}
-          onCommit={(v) => patch(i, { qty: docSoVn(v) })}
-          label={`Hoàn ${r.code}`}
-          tone={vuot != null ? 'need' : undefined}
-          disabled={busy}
-        />
-        {vuot != null && (
-          <GoiY tone="warn">
-            lệnh chỉ còn ghi đã cấp {fmt(r.issued)} — thừa {fmt(vuot)}
-          </GoiY>
-        )}
-      </>
-    )
-  }
-
-  const luoi = dienThoai ? (
-    <div className="kh-pl" aria-label="Dòng hoàn kho">
-      {rows.map((r, i) => (
-        <div key={r.material_id} className="kh-pl-dong">
-          <span style={{ minWidth: 0 }}>
-            <span className="kh-ma">{r.code}</span>
-            <NutTraNhanh vt={{ ...r, id: r.material_id }} />
-            <span style={{ display: 'block', fontWeight: 600 }}>{r.name}</span>
-            <span className="kh-mut kh-num" style={{ display: 'block', fontSize: 12 }}>
-              đã lĩnh còn {fmt(r.issued)} {r.unit}
-            </span>
-          </span>
-          <span>{oHoan(r, i)}</span>
-          <span className="full">
-            <OChu
-              value={r.note}
-              onCommit={(v) => patch(i, { note: v })}
-              placeholder="ghi chú (không bắt buộc)"
-              label={`Ghi chú ${r.code}`}
-              disabled={busy}
-            />
-          </span>
-        </div>
-      ))}
-    </div>
-  ) : (
-    <div className="kh-grid">
-      <table className="kh-tb" aria-label="Dòng hoàn kho">
-        <colgroup>
-          <col style={{ width: 34 }} />
-          <col style={{ width: 104 }} />
-          <col />
-          <col style={{ width: 56 }} />
-          <col style={{ width: 128 }} />
-          <col style={{ width: 120 }} />
-          <col style={{ width: rong > 0 && rong < 1000 ? 200 : 320 }} />
-        </colgroup>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Mã</th>
-            <th>Tên vật tư</th>
-            <th>ĐVT</th>
-            <th className="r" title="Phần lệnh đã lĩnh chưa hoàn — trần của ô Hoàn">
-              Đã lĩnh còn lại
-            </th>
-            <th className="r">Hoàn</th>
-            <th>Ghi chú</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={r.material_id} className="d f">
-              <td className="kh-num kh-mut">{i + 1}</td>
-              <td className="kh-ma">
-                {r.code}
-                <NutTraNhanh vt={{ ...r, id: r.material_id }} />
-              </td>
-              <td title={r.name}>{r.name}</td>
-              <td className="kh-mut">{r.unit}</td>
-              <td className="r kh-num kh-mut">{fmt(r.issued)}</td>
-              <td className="r go">{oHoan(r, i)}</td>
-              <td className="go">
-                <OChu
-                  value={r.note}
-                  onCommit={(v) => patch(i, { note: v })}
-                  placeholder="ghi chú (không bắt buộc)"
-                  label={`Ghi chú ${r.code}`}
-                  disabled={busy}
-                />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td colSpan={4}>Tổng · {rows.length} dòng</td>
-            <td className="r kh-num">{fmt(tong.tong_da_linh)}</td>
-            <td className="r kh-num">{fmt(tong.tong)}</td>
-            <td style={{ fontWeight: 400 }}>
-              {tong.so_dong} dòng hoàn · giá vốn theo lần cấp
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-  )
-
   return (
-    <KhoKhung label="Hoàn kho từ sản xuất" onKeyDown={phimGhi}>
+    <KhoKhung label="Hoàn kho từ tổ" onKeyDown={phimGhi}>
       <DauTrang
         crumb="Kho › Nhận hàng"
-        title={
-          <>
-            Hoàn kho từ sản xuất
-            {lenh && <span className="kh-num"> · {lenh.code}</span>}
-          </>
-        }
+        title="Hoàn kho từ tổ"
         ctx={
           <>
             Phiếu nhập kho · <span className="kh-tag done">N3</span> nhập lại vật tư thừa
-            từ SX{lenh?.customer_name ? ` · ${lenh.customer_name}` : ''} · số PNK cấp khi
-            ghi sổ
+            từ tổ · số PNK cấp khi ghi sổ
           </>
         }
         actions={
-          <>
-            <ApNhom>
-              <ApNut
-                icon={<Printer size={15} aria-hidden />}
-                onClick={() => setXemIn(true)}
-                why={rows.length === 0 ? 'Chưa có dòng nào để in' : null}
-              >
-                Xem bản in
-              </ApNut>
-              <ApNut
-                icon={<X size={15} aria-hidden />}
-                href={busy ? undefined : '/warehouse/nhap'}
-                why={busy ? 'Đang ghi sổ…' : null}
-              >
-                Huỷ
-              </ApNut>
-            </ApNhom>
-            <ApNhom>
-              <ApNut
-                icon={<ArrowUpFromLine size={15} aria-hidden />}
-                href={head.lsx_id ? `/warehouse/xuat?lsx=${head.lsx_id}` : undefined}
-                why={head.lsx_id ? null : 'Chọn lệnh trước'}
-              >
-                Lập phiếu xuất
-              </ApNut>
-            </ApNhom>
-          </>
+          <ApNhom>
+            <ApNut
+              icon={<Printer size={15} aria-hidden />}
+              onClick={() => setXemIn(true)}
+              why={rows.length === 0 ? 'Chưa có dòng nào để in' : null}
+            >
+              Xem bản in
+            </ApNut>
+            <ApNut
+              icon={<X size={15} aria-hidden />}
+              href={busy ? undefined : '/warehouse/nhap'}
+              why={busy ? 'Đang ghi sổ…' : null}
+            >
+              Huỷ
+            </ApNut>
+          </ApNhom>
         }
       />
 
       {dauPhieu}
-      <div ref={khung} style={{ height: 0, width: '100%' }} aria-hidden />
 
-      {!head.lsx_id ? (
-        <Rong
-          tieuDe="Chọn lệnh sản xuất để xem có gì hoàn được"
-          lyDo={`Chỉ trả lại được thứ lệnh đã lấy ra khỏi kho, nên lưới dựng từ chính lệnh. Đang có ${lsx.length} lệnh hoàn kho được (đã duyệt, đang SX, hoặc đã xong) — chọn ở ô “Lệnh sản xuất” phía trên.`}
-        />
-      ) : rows.length === 0 ? (
-        <Rong
-          tieuDe={`${lenh?.code} chưa lĩnh vật tư nào`}
-          lyDo="Chỉ trả lại được thứ đã lấy ra khỏi kho. Sổ chưa ghi lần cấp nào cho lệnh này, nên không có gì để hoàn. Nếu tổ đang cầm vật tư thật thì lần cấp đó chưa được ghi sổ."
-          tiep={
-            <Link className="kh-btn p" href={`/warehouse/xuat?lsx=${head.lsx_id}`}>
-              Lập phiếu xuất cho lệnh này
-            </Link>
-          }
-        />
-      ) : (
-        <>
-          <div className="kh-them">
-            <span className="lbl">Lưới điền sẵn</span>
-            <span className="kh-mut">
-              từ <b>phần lệnh đã lĩnh chưa hoàn</b> — không có ô tìm mã: chỉ trả được thứ
-              đã lấy
-            </span>
-            <span className="kh-mut" style={{ marginLeft: 'auto' }}>
-              Tab sang ô kế · Ctrl+Enter ghi sổ
-            </span>
-          </div>
-
-          {luoi}
-
-          {/* THANH CHỐT ĐÁY — nói vì sao chưa ghi sổ được bằng câu BẤM ĐƯỢC. */}
-          <div className="kh-commit" role="group" aria-label="Ghi sổ phiếu hoàn kho">
-            <span className="m">
-              <span className="k">Dòng hoàn</span>
-              <span className="v">{tong.so_dong}</span>
-            </span>
-            <span className="m">
-              <span className="k">Đã lĩnh</span>
-              <span className="v">{fmt(tong.tong_da_linh)}</span>
-            </span>
-            <span className="m">
-              <span className="k">Hoàn về kho</span>
-              <span className="v">{fmt(tong.tong)}</span>
-            </span>
-            {loiGhi ? (
-              <span className="why" role="alert">
-                Chưa ghi sổ được: {loiGhi}
+      <div className="kh-them">
+        <span className="lbl">+ Thêm dòng</span>
+        <OTim<VatTuTon>
+          id="hoan-tim"
+          search={timVatTu}
+          onPick={chonVatTu}
+          keyOf={(m) => m.id}
+          render={(m) => (
+            <span className="kh-goi-y-vt">
+              <b className="kh-ma">{m.code}</b>
+              <span className="ten">
+                {m.name}
+                {m.ke && <span className="kh-mut"> · kệ {m.ke}</span>}
               </span>
-            ) : blocked && !busy && (daThu || !canEdit) ? (
-              <button type="button" className="why" onClick={bamGhi}>
-                Chưa lưu được: {blocked}
-              </button>
-            ) : (
-              <span className="why" />
-            )}
-            <span className="ghi">
-              <span className="kh-kbd">Ctrl + Enter</span>
-              <button
-                type="button"
-                className="kh-btn p"
-                aria-disabled={!canEdit || busy || undefined}
-                title={blocked}
-                onClick={bamGhi}
-              >
-                {busy ? 'Đang ghi sổ…' : 'Ghi sổ'}
-              </button>
+              <span className="ton">
+                tồn <b className="kh-num">{fmt(m.qty_ok)}</b>{' '}
+                <span className="kh-mut">{m.unit}</span>
+              </span>
             </span>
-          </div>
-        </>
-      )}
+          )}
+          cuoi={() => 'Tìm trong cả danh mục vật tư · Enter thêm 1 dòng'}
+          placeholder="Gõ mã, tên hoặc kệ · Enter thêm"
+          label="Tìm vật tư để thêm dòng"
+          width={420}
+          disabled={busy}
+          rong="Không có vật tư nào khớp trong cả danh mục"
+        />
+        {bao && (
+          <span className="bao kh-warn" role="status">
+            {bao}
+          </span>
+        )}
+        <span className="kh-mut" style={{ marginLeft: 'auto' }}>
+          Enter ở ô số xuống dòng · Ctrl+Enter ghi sổ
+        </span>
+      </div>
+
+      <ThanCoNgan
+        ngan={
+          <NganMa
+            vt={sel}
+            delta={rows.find((x) => x.id === sel?.id)?.qty ?? 0}
+            mo={ngan.mo}
+            onDong={ngan.dong}
+          />
+        }
+      >
+        <div className="kh-grid">
+          <table className="kh-tb" aria-label="Dòng hoàn kho">
+            <colgroup>
+              <col style={{ width: 34 }} />
+              <col style={{ width: 104 }} />
+              <col />
+              <col style={{ width: 56 }} />
+              <col style={{ width: 108 }} />
+              <col style={{ width: 100 }} />
+              <col style={{ width: 150 }} />
+              <col style={{ width: 56 }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Mã</th>
+                <th>Tên vật tư</th>
+                <th>ĐVT</th>
+                <th className="r">Tồn hiện tại</th>
+                <th className="r">Hoàn lại</th>
+                <th>Ghi chú</th>
+                <th aria-label="Xoá dòng" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => {
+                const vt = { id: r.id, code: r.code, name: r.name, unit: r.unit, qty_ok: r.ton } // prettier-ignore
+                return (
+                  <tr
+                    key={r.id}
+                    className={r.id === sel?.id ? 'd f chon' : 'd f'}
+                    onClick={() => ngan.chon(vt)}
+                    onFocus={() => ngan.chon(vt)}
+                  >
+                    <td className="kh-num kh-mut">{i + 1}</td>
+                    <td className="kh-ma">
+                      {r.code}
+                      <NutMa vt={vt} chon={ngan.chon} />
+                    </td>
+                    <td title={r.name}>{r.name}</td>
+                    <td className="kh-mut">{r.unit}</td>
+                    <td className="r kh-num">
+                      {r.ton == null ? <span className="kh-empty">?</span> : fmt(r.ton)}
+                    </td>
+                    <td className="r go" onKeyDown={sangO(i)}>
+                      <OSo
+                        id={`hoan-qty-${i}`}
+                        value={String(r.qty)}
+                        onCommit={(v) => patch(i, { qty: docSoVn(v) })}
+                        label={`Hoàn ${r.code}`}
+                        disabled={busy}
+                      />
+                    </td>
+                    <td className="go">
+                      <OChu
+                        value={r.note}
+                        onCommit={(v) => patch(i, { note: v })}
+                        placeholder="ghi chú (không bắt buộc)"
+                        label={`Ghi chú ${r.code}`}
+                        disabled={busy}
+                      />
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="mo"
+                        style={{ width: 'auto', color: 'var(--kh-stop)' }}
+                        onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}
+                        aria-label={`Xoá dòng ${r.code}`}
+                      >
+                        Xoá
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+              {rows.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={8}
+                    className="kh-mut"
+                    style={{ textAlign: 'center', padding: 20 }}
+                  >
+                    Chưa có dòng nào — tổ trả vật tư gì thì gõ mã hoặc tên vật tư ở ô
+                    “Thêm dòng” phía trên. Không cần chọn lệnh sản xuất.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={5}>Tổng · {rows.length} dòng</td>
+                <td className="r kh-num">{fmt(tong.tong)}</td>
+                <td colSpan={2} style={{ fontWeight: 400 }}>
+                  {tong.so_dong} dòng có số · nhiều ĐVT, tổng chỉ để đếm
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </ThanCoNgan>
+
+      {/* THANH CHỐT ĐÁY — nói vì sao chưa ghi sổ được bằng câu BẤM ĐƯỢC. */}
+      <div className="kh-commit" role="group" aria-label="Ghi sổ phiếu hoàn kho">
+        <span className="m">
+          <span className="k">Dòng hoàn</span>
+          <span className="v">{tong.so_dong}</span>
+        </span>
+        <span className="m">
+          <span className="k">Hoàn về kho</span>
+          <span className="v">{fmt(tong.tong)}</span>
+        </span>
+        {loiGhi ? (
+          <span className="why" role="alert">
+            Chưa ghi sổ được: {loiGhi}
+          </span>
+        ) : blocked && !busy && (daThu || !canEdit) ? (
+          <button type="button" className="why" onClick={bamGhi}>
+            Chưa lưu được: {blocked}
+          </button>
+        ) : (
+          <span className="why" />
+        )}
+        <span className="ghi">
+          <span className="kh-kbd">Ctrl + Enter</span>
+          <button
+            type="button"
+            className="kh-btn p"
+            aria-disabled={!canEdit || busy || undefined}
+            title={blocked}
+            onClick={bamGhi}
+          >
+            {busy ? 'Đang ghi sổ…' : 'Ghi sổ'}
+          </button>
+        </span>
+      </div>
 
       <ThanhTT
-        left="Mọi dòng mang mã N3 · hàng về khu tiếp nhận · không có cột Tình trạng — hàng lỗi xử ở xưởng · ghi sổ xong, phần “đã cấp” của lệnh giảm đúng bằng số hoàn"
-        right={
-          <b>{head.lsx_id ? `${rows.length} mã lệnh đang giữ` : `${lsx.length} lệnh`}</b>
-        }
+        left="Hoàn tính theo giá BQ hiện tại · không cần lệnh sản xuất · mọi dòng mang mã N3 · không có cột Tình trạng — hàng lỗi xử ở xưởng"
+        right={<b>{rows.length} dòng</b>}
       />
 
       {xemIn && (
@@ -508,20 +482,18 @@ export function HoanKhoScreen({
               code: null,
               date: new Date(head.doc_date),
               counterparty: head.to.trim() || null,
-              reason: `Hoàn kho từ sản xuất — ${lenh?.code ?? ''}`.trim(),
-              note: head.note.trim() || null,
+              reason: lyDo,
+              note: ghiChu || null,
               creator_name: nguoiNhan,
             }}
             lines={rows
               .filter((r) => r.qty > 0)
               .map<WarehousePrintLine>((r) => ({
-                id: r.material_id,
+                id: r.id,
                 material_code: r.code,
                 material_name: r.name,
                 material_unit: r.unit,
-                // "Theo chứng từ" = phần lệnh đã lĩnh, "Thực nhập" = phần trả
-                // lại. Hai cột của mẫu 01-VT ở đây đọc được đúng nghĩa.
-                qty_doc: r.issued,
+                qty_doc: r.qty,
                 qty: r.qty,
                 note: r.note || null,
               }))}

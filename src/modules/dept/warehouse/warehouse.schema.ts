@@ -378,6 +378,11 @@ export const receiptDocSchema = z
      * và `doc_date` đúng bằng ngày phiếu cũ.
      */
     fix_of_doc_id: z.string().uuid().optional().nullable(),
+    /**
+     * HOÀN KHO TỪ TỔ (05/12/2026): tổ trả vật tư thừa về kho, KHÔNG gắn lệnh sản xuất —
+     * Kho không còn đi theo lệnh. Mã lý do N3; `counterparty` là tổ trả. Loại trừ với đơn đặt / lệnh.
+     */
+    hoan_kho: z.boolean().optional(),
     note: z.string().trim().max(2000).optional().nullable(),
     // Nhận VƯỢT số còn thiếu của đơn: mặc định chặn (409 OVER_RECEIPT). NCC giao
     // dư là chuyện có thật — người nhận xác nhận thì gửi lại kèm cờ + lý do
@@ -393,6 +398,10 @@ export const receiptDocSchema = z
   .refine((d) => !d.shipment_id || !!d.po_id, {
     message: 'Nhận theo đợt giao thì phải chọn đơn đặt (PO)',
     path: ['shipment_id'],
+  })
+  .refine((d) => !(d.hoan_kho && (d.po_id || d.production_order_id)), {
+    message: 'Hoàn kho từ tổ không gắn đơn đặt / lệnh sản xuất',
+    path: ['hoan_kho'],
   })
   .refine((d) => !(d.po_id && d.production_order_id), {
     message: 'Một phiếu hoặc nhận từ NCC hoặc hoàn kho từ LSX — không trộn',

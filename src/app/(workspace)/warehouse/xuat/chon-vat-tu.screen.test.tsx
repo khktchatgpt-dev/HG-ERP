@@ -86,7 +86,7 @@ describe('Xuất hàng · chọn vật tư', () => {
     fireEvent.change(so, { target: { value: '200' } })
     fireEvent.keyDown(so, { key: 'Enter' })
     expect(document.activeElement?.id).toBe('xuat-tim')
-    expect(api).not.toHaveBeenCalled()
+    expect(api).not.toHaveBeenCalledWith(expect.stringContaining('stock/tim'))
   })
 
   it('không mã còn tồn nào khớp → hỏi server MỘT lần, gõ lại cùng chữ dùng đệm', async () => {
@@ -135,7 +135,7 @@ describe('Xuất hàng · chọn vật tư', () => {
     expect(document.activeElement?.id).toBe('xuat-qty-1')
     fireEvent.keyDown(document.activeElement!, { key: 'Enter' })
     expect(document.activeElement?.id).toBe('xuat-tim')
-    expect(api).not.toHaveBeenCalled()
+    expect(api).not.toHaveBeenCalledWith(expect.stringContaining('stock/tim'))
   })
 
   it('đang tích: bấm dòng là tích/bỏ (không thêm ngay); mã đã có trong phiếu không tích được', async () => {

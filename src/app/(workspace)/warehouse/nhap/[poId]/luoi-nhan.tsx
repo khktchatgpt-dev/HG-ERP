@@ -13,7 +13,7 @@ import {
 import { kgDuKien, lechKg } from '@/lib/can-kg'
 import { useBeRong } from '@/lib/use-be-rong'
 import { GoiY, OChu, OSo, docSoVn } from '../../_erp/o-nhap'
-import { NutTraNhanh } from '../../_erp/tra-nhanh'
+import { NutMa, type MaDangChon } from '../../_erp/ngan-ma'
 
 const TINH_TRANG: { value: TinhTrang; label: string }[] = [
   { value: 'ok', label: 'Đạt' },
@@ -49,6 +49,8 @@ export function LuoiNhan({
   tong,
   conCho,
   kgCan,
+  chon,
+  selId,
 }: {
   rows: DongNhan[]
   /** Dòng thuộc đợt nào (`nhanDot`). */
@@ -64,6 +66,9 @@ export function LuoiNhan({
   tong: { tong_dat: number; tong_da_ve: number; lan_nay: number; so_dong_nhan: number; vao_khoa: number; dung_duoc: number } // prettier-ignore
   conCho: number
   kgCan: number
+  /** Đứng ở dòng nào thì ngăn phải bày mã đó. */
+  chon: (vt: MaDangChon, mở?: boolean) => void
+  selId: string | null
 }) {
   const khung = useRef<HTMLDivElement>(null)
   const rong = useBeRong(khung)
@@ -153,7 +158,7 @@ export function LuoiNhan({
             <div key={r.po_line_id} className="kh-pl-dong">
               <span style={{ minWidth: 0 }}>
                 <span className="kh-ma">{r.code}</span>
-                <NutTraNhanh vt={{ ...r, id: r.material_id }} />{' '}
+                <NutMa vt={{ ...r, id: r.material_id }} chon={chon} />{' '}
                 <span style={{ fontSize: 11.5 }}>{oDot(r)}</span>
                 <span style={{ display: 'block', fontWeight: 600 }}>{r.name}</span>
                 <span
@@ -275,11 +280,15 @@ export function LuoiNhan({
             const sp = r.editable ? sauPhieu(r) : null
             return (
               <Fragment key={r.po_line_id}>
-                <tr className="d f">
+                <tr
+                  className={r.material_id === selId ? 'd f chon' : 'd f'}
+                  onClick={() => chon({ ...r, id: r.material_id })}
+                  onFocus={() => chon({ ...r, id: r.material_id })}
+                >
                   <td className="kh-num kh-mut">{i + 1}</td>
                   <td className="kh-ma">
                     {r.code}
-                    <NutTraNhanh vt={{ ...r, id: r.material_id }} />
+                    <NutMa vt={{ ...r, id: r.material_id }} chon={chon} />
                   </td>
                   <td style={{ fontSize: 11.5 }}>{oDot(r)}</td>
                   <td

@@ -94,7 +94,16 @@ describe('TonKhoScreen (B3 Tồn kho gọn)', () => {
       within(bang)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Mã', 'Tên vật tư', 'ĐVT', 'Kệ', 'Dùng được', 'Đơn giá', 'Giá trị', 'Của lệnh'])
+    ).toEqual([
+      'Mã',
+      'Tên vật tư',
+      'ĐVT',
+      'Kệ',
+      'Dùng được',
+      'Đơn giá',
+      'Giá trị',
+      'Của lệnh',
+    ])
     expect(within(bang).queryByRole('button')).toBeNull()
     const pane = screen.getByRole('toolbar', { name: 'Thao tác' })
     expect(within(pane).getByRole('button', { name: /Xuất mã này/ }).getAttribute('aria-disabled')).toBe('true') // prettier-ignore
@@ -129,8 +138,8 @@ describe('TonKhoScreen (B3 Tồn kho gọn)', () => {
     expect(within(khung).getByText('02/26-27 - ROSCO')).toBeTruthy()
     // 200 − 150 của lệnh = 50 tồn chung
     expect(within(khung).getByText('Tồn chung').nextSibling?.textContent).toBe('50')
-    // Hàng của lệnh → nút xuất mở sẵn lệnh + mã
-    expect(within(khung).getByRole('link', { name: 'Xuất cho lệnh 02-ROSCO' }).getAttribute('href')).toBe('/warehouse/xuat?lsx=l1&ma=BAO0205') // prettier-ignore
+    // Kho không đi theo lệnh (05/12/2026): chỉ còn nút xuất theo mã
+    expect(within(khung).getByRole('link', { name: 'Xuất mã này' }).getAttribute('href')).toBe('/warehouse/xuat?ma=BAO0205') // prettier-ignore
   })
 })
 
@@ -220,7 +229,8 @@ describe('Tồn kho · nhóm của tôi', () => {
         soNhomToi={6}
       />,
     )
-  const oNhom = () => screen.getByRole('combobox', { name: 'Nhóm vật tư' }) as HTMLSelectElement
+  const oNhom = () =>
+    screen.getByRole('combobox', { name: 'Nhóm vật tư' }) as HTMLSelectElement
 
   it('mở sẵn "Nhóm của tôi (6 nhóm)", không tính là đang lọc', () => {
     dungToi()

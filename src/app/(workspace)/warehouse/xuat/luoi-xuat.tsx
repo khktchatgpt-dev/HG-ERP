@@ -4,7 +4,7 @@ import { useRef, type KeyboardEvent } from 'react'
 import { thieuTon, type DongXuat } from '@/lib/kho-phieu-xuat'
 import { useBeRong } from '@/lib/use-be-rong'
 import { GoiY, OChu, OSo, docSoVn } from '../_erp/o-nhap'
-import { NutTraNhanh } from '../_erp/tra-nhanh'
+import { NutMa, type MaDangChon } from '../_erp/ngan-ma'
 
 const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 })
 
@@ -18,11 +18,16 @@ export function LuoiXuat({
   patch,
   xoa,
   tong,
+  chon,
+  selId,
 }: {
   rows: DongXuat[]
   patch: (i: number, p: Partial<DongXuat>) => void
   xoa: (i: number) => void
   tong: { tong: number; so_dong: number }
+  /** Đứng ở dòng nào thì ngăn phải bày mã đó. */
+  chon: (vt: MaDangChon, mở?: boolean) => void
+  selId: string | null
 }) {
   const khung = useRef<HTMLDivElement>(null)
   const rong = useBeRong(khung)
@@ -56,7 +61,7 @@ export function LuoiXuat({
             <div key={r.id} className="kh-pl-dong">
               <span style={{ minWidth: 0 }}>
                 <span className="kh-ma">{r.code}</span>
-                <NutTraNhanh vt={r} />
+                <NutMa vt={r} chon={chon} />
                 <span style={{ display: 'block', fontWeight: 600 }}>{r.name}</span>
                 <span
                   className="kh-mut kh-num"
@@ -128,11 +133,16 @@ export function LuoiXuat({
           {rows.map((r, i) => {
             const th = thieuTon(r)
             return (
-              <tr key={r.id} className="d f">
+              <tr
+                key={r.id}
+                className={r.id === selId ? 'd f chon' : 'd f'}
+                onClick={() => chon(r)}
+                onFocus={() => chon(r)}
+              >
                 <td className="kh-num kh-mut">{i + 1}</td>
                 <td className="kh-ma">
                   {r.code}
-                  <NutTraNhanh vt={r} />
+                  <NutMa vt={r} chon={chon} />
                 </td>
                 <td title={r.name}>{r.name}</td>
                 <td className="kh-mut">{r.unit}</td>
@@ -182,8 +192,8 @@ export function LuoiXuat({
                 className="kh-mut"
                 style={{ textAlign: 'center', padding: 20 }}
               >
-                Chưa có dòng nào — gõ mã hoặc tên vật tư ở ô “Thêm dòng” phía trên, bấm
-                “Chọn nhiều từ tồn kho”, hoặc “Lấy hàng của lệnh”.
+                Chưa có dòng nào — gõ mã hoặc tên vật tư ở ô “Thêm dòng” phía trên, hoặc
+                bấm “Chọn nhiều từ tồn kho”.
               </td>
             </tr>
           )}

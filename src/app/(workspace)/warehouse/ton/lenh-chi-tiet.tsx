@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { isoToVn } from '@/lib/date-vn'
 import { lenhGon, type LenhDong, type MaChiTiet } from './ton-lenh.shared'
 
@@ -52,11 +51,6 @@ export function LenhChiTiet({ lenh, rows }: { lenh: LenhDong; rows: MaChiTiet[] 
           {lenh.xuat_cuoi
             ? `xuất gần nhất ${isoToVn(lenh.xuat_cuoi)}`
             : 'chưa ghi xuất lần nào'}
-          {con.length > 0 && (
-            <Link href={`/warehouse/xuat?lsx=${lenh.id}`} className="kh-btn p">
-              {lenh.xong ? 'Ghi bù xuất cho lệnh này' : 'Xuất cho lệnh này'}
-            </Link>
-          )}
         </span>
       </div>
 

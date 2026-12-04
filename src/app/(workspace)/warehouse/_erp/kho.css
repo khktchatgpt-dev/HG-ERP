@@ -1883,3 +1883,125 @@
 .kh.kh .kh-tb.kh-tb > tbody > tr.d.thieu-gia > td {
   background: var(--kh-stop-wash);
 }
+
+/* ── NGĂN PHẢI "MÃ ĐANG CHỌN" (05/12/2026) — cạnh lưới phiếu nhập / xuất / hoàn kho ── */
+.kh.kh .kh-than {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.kh.kh .kh-than-chinh {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.kh.kh .kh-ngan {
+  width: 300px;
+  flex: none;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px 12px;
+  border-left: 1px solid var(--kh-line);
+  background: var(--kh-card);
+  font-size: 12.5px;
+}
+@media (min-width: 1100px) {
+  .kh.kh .kh-ngan {
+    display: flex;
+  }
+}
+.kh.kh .kh-ngan.mo {
+  display: flex;
+  position: fixed;
+  z-index: 55;
+  top: 56px;
+  right: 0;
+  bottom: 0;
+  width: min(320px, 92vw);
+  box-shadow: -1px 0 0 var(--kh-line);
+}
+.kh.kh .kh-ngan.rong {
+  justify-content: center;
+  color: var(--kh-ink3);
+}
+.kh.kh .kh-ngan.rong b {
+  color: var(--kh-ink);
+}
+.kh.kh .kh-ngan .dau {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: relative;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--kh-hair);
+}
+.kh.kh .kh-ngan .dau b {
+  font-size: 13px;
+  line-height: 1.3;
+  padding-right: 22px;
+}
+.kh.kh .kh-ngan .dau .dong {
+  position: absolute;
+  top: 0;
+  right: 0;
+  border: 0;
+  background: none;
+  color: var(--kh-ink3);
+  cursor: pointer;
+  font-size: 14px;
+}
+.kh.kh .kh-ngan .kv {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 10px;
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--kh-hair);
+}
+.kh.kh .kh-ngan .kv dt {
+  color: var(--kh-ink3);
+}
+.kh.kh .kh-ngan .kv dd {
+  margin: 0;
+  text-align: right;
+}
+.kh.kh .kh-ngan h4 {
+  margin: 8px 0 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--kh-ink3);
+}
+.kh.kh .kh-ngan .ln {
+  display: flex;
+  gap: 8px;
+  line-height: 1.7;
+  border-bottom: 1px solid var(--kh-hair);
+}
+.kh.kh .kh-ngan .ln > :nth-child(2) {
+  flex: 1;
+}
+.kh.kh .kh-ngan .chan {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kh.kh .kh-ngan-nut {
+  width: auto;
+  margin-left: 6px;
+  color: var(--kh-ink3);
+}
+.kh.kh .kh-tb tr.chon td {
+  background: var(--kh-act-wash);
+}
+.kh.kh .kh-tb tr.chon td:first-child {
+  box-shadow: inset 3px 0 0 var(--kh-act);
+}

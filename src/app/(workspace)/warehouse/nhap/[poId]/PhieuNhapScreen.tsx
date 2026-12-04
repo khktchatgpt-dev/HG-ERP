@@ -34,6 +34,7 @@ import { BaoSuCoSheet } from '../bao-su-co'
 import { DUONG, type NoiNhan } from './duong'
 import { DauPhieu, NhacSoNccSheet, O_LY_DO_LUI, O_SO_NCC } from './dau-phieu'
 import { LuoiNhan } from './luoi-nhan'
+import { NganMa, ThanCoNgan, useNganMa } from '../../_erp/ngan-ma'
 
 export type { NoiNhan }
 
@@ -120,6 +121,7 @@ export function PhieuNhapScreen({
   /** Hộp Báo sự cố ngay trên phiếu — đường của hàng sai quy cách khi "Sai quy cách" tạm ẩn. */
   const [suCo, setSuCo] = useState(false)
   const [busy, setBusy] = useState(false)
+  const ngan = useNganMa()
 
   const patch = (i: number, p: Partial<DongNhan>) =>
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...p } : r)))
@@ -420,20 +422,36 @@ export function PhieuNhapScreen({
         </div>
       )}
 
-      <LuoiNhan
-        rows={rows}
-        nhan={nhan}
-        hasDots={dots.length > 0}
-        dangTheoDot={!!dot}
-        coKg={coKg}
-        busy={busy}
-        patch={patch}
-        moHopLyDo={moHopLyDo}
-        coLyDoVuot={coLyDoVuot}
-        tong={tong}
-        conCho={conCho}
-        kgCan={kgCan}
-      />
+      <ThanCoNgan
+        ngan={
+          <NganMa
+            vt={ngan.sel}
+            delta={(() => {
+              const r = rows.find((x) => x.material_id === ngan.sel?.id)
+              return r && r.status === 'ok' ? r.qty : 0
+            })()}
+            mo={ngan.mo}
+            onDong={ngan.dong}
+          />
+        }
+      >
+        <LuoiNhan
+          rows={rows}
+          nhan={nhan}
+          hasDots={dots.length > 0}
+          dangTheoDot={!!dot}
+          coKg={coKg}
+          busy={busy}
+          patch={patch}
+          moHopLyDo={moHopLyDo}
+          coLyDoVuot={coLyDoVuot}
+          tong={tong}
+          conCho={conCho}
+          kgCan={kgCan}
+          chon={ngan.chon}
+          selId={ngan.sel?.id ?? null}
+        />
+      </ThanCoNgan>
 
       {/* THANH CHỐT ĐÁY — nói vì sao chưa ghi sổ được bằng một câu BẤM ĐƯỢC. */}
       <div className="kh-commit" role="group" aria-label="Ghi sổ phiếu nhập">

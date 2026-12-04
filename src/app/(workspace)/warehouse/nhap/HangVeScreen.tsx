@@ -48,7 +48,13 @@ import { NhomSapDat } from './sap-dat'
 import { DotCell } from './o-dot'
 import { DsDienThoai } from './ds-dien'
 import type { HangCuaDonData } from './tai-hang-cua-don'
-import { cheDoMacDinh, khopGiu, nhomGon, type CheDoGiu, type NguoiKho } from '@/lib/kho-phu-trach'
+import {
+  cheDoMacDinh,
+  khopGiu,
+  nhomGon,
+  type CheDoGiu,
+  type NguoiKho,
+} from '@/lib/kho-phu-trach'
 import { LocGiu, tenGiu } from './loc-giu'
 
 type Gom = 'moc' | 'lsx' | 'ncc'
@@ -137,7 +143,11 @@ export function HangVeScreen({
   // `?hen=` từ trang Hôm nay / thông báo hàng sắp về mở thẳng đúng ô của dải lịch.
   // Q3: nhân viên Kho có đơn của mình mở là "Của tôi"; thủ kho / người ngoài Kho là "Tất cả".
   const [cheDo, setCheDo] = useState<CheDoGiu>(() =>
-    cheDoMacDinh(meId, nguoiKho, rows.map((r) => r.giu ?? [])),
+    cheDoMacDinh(
+      meId,
+      nguoiKho,
+      rows.map((r) => r.giu ?? []),
+    ),
   )
   // Ô lịch mở ra chọn theo đơn ĐANG THẤY (đã lọc người): 25/11 chị Nữ mở màn đứng ở
   // "Quá hẹn" vì cả kho có đơn quá hẹn, trong khi 2 đơn của chị ở T2 30/11 → bảng trống.
@@ -175,7 +185,10 @@ export function HangVeScreen({
 
   // Một hàm khớp, bỏ được MỘT trục — số trong từng ô chọn đếm trên tập đã lọc các trục khác.
   // Đơn đang về VÀ đơn sắp đặt đi qua cùng một bộ lọc.
-  const khop = (r: HangVeRow | SapDatRow, bo?: 'hen' | 'lsx' | 'ncc' | 'loai' | 'giu') => {
+  const khop = (
+    r: HangVeRow | SapDatRow,
+    bo?: 'hen' | 'lsx' | 'ncc' | 'loai' | 'giu',
+  ) => {
     if (bo !== 'giu' && !khopGiu(r.giu ?? [], cheDo, meId)) return false
     if (bo !== 'lsx' && !khopLenh(r.lsx_code, lsx)) return false
     if (bo !== 'ncc' && ncc && r.supplier_name !== ncc) return false
@@ -350,7 +363,10 @@ export function HangVeScreen({
               'Mở trang đơn',
               gon && (poTemplateShort(r.template) ?? r.template),
               hep && r.owner_name && `phụ trách ${r.owner_name}`,
-              !hienGiu && nguoiKho.length > 0 && tenGiu(r.giu, nguoiKho) && `Kho giữ: ${tenGiu(r.giu, nguoiKho)}`,
+              !hienGiu &&
+                nguoiKho.length > 0 &&
+                tenGiu(r.giu, nguoiKho) &&
+                `Kho giữ: ${tenGiu(r.giu, nguoiKho)}`,
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -450,7 +466,8 @@ export function HangVeScreen({
           <>
             {cheDo === 'toi' ? (
               <>
-                <b>{rows.filter((r) => khopGiu(r.giu ?? [], 'toi', meId)).length}</b> đơn của bạn /{' '}
+                <b>{rows.filter((r) => khopGiu(r.giu ?? [], 'toi', meId)).length}</b> đơn
+                của bạn /{' '}
               </>
             ) : null}
             <b>{rows.length}</b> đơn đang về
@@ -519,7 +536,6 @@ export function HangVeScreen({
           onClose={dongVuaGhi}
         />
       )}
-
 
       <LichHangVe
         lich={lich}
@@ -696,7 +712,9 @@ export function HangVeScreen({
                 <th>{gon ? 'Đợt' : 'Đợt · xe tới'}</th>
                 <th>Về kho</th>
                 {!hep && <th title="Người mua bên Cung ứng">Người mua</th>}
-                {hienGiu && <th title="Nhân viên Kho giữ nhóm vật tư của đơn">Kho giữ</th>}
+                {hienGiu && (
+                  <th title="Nhân viên Kho giữ nhóm vật tư của đơn">Kho giữ</th>
+                )}
               </tr>
             </thead>
             <tbody>

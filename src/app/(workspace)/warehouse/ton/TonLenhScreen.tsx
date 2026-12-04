@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { ArrowUpFromLine, BookOpen } from 'lucide-react'
+import { BookOpen } from 'lucide-react'
 import { isoToVn } from '@/lib/date-vn'
 import { RO_LENH, type RoLenh } from '@/lib/kho-ton-lenh'
 import { nhanTrangThaiLenh } from '@/lib/kho-phieu-xuat'
@@ -135,9 +135,6 @@ export function TonLenhScreen({
     for (const c of chiTiet) m.set(c.lsx_id, [...(m.get(c.lsx_id) ?? []), c])
     return m
   }, [chiTiet])
-  const sel = rows.find((l) => l.id === chon) ?? null
-  // Lệnh đã xong vẫn xuất được để GHI BÙ (27/10/2026) — chỉ cần kho còn hàng.
-  const xuatDuoc = sel && sel.con_kho > 0
   const soCot = hep ? 5 : gon ? 9 : 11
 
   return (
@@ -153,25 +150,9 @@ export function TonLenhScreen({
         actions={
           <>
             <ApNhom>
-              <ApNut
-                primary
-                icon={<ArrowUpFromLine size={15} aria-hidden />}
-                href={xuatDuoc ? `/warehouse/xuat?lsx=${sel.id}` : undefined}
-                why={
-                  !sel
-                    ? 'Chọn một lệnh trong bảng trước'
-                    : sel.con_kho === 0
-                      ? 'Kho không còn hàng nào của lệnh này'
-                      : null
-                }
-              >
-                {sel
-                  ? `${sel.xong ? 'Ghi bù' : 'Xuất'} cho ${sel.code}`
-                  : 'Xuất cho lệnh'}
+              <ApNut primary href="/warehouse/xuat">
+                Lập phiếu xuất
               </ApNut>
-            </ApNhom>
-            <ApNhom>
-              <ApNut href="/warehouse/xuat">Lập phiếu xuất</ApNut>
               <ApNut
                 icon={<BookOpen size={15} aria-hidden />}
                 href="/warehouse/phieu-xuat"

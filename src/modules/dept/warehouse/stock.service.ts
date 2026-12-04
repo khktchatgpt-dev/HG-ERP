@@ -721,6 +721,8 @@ export const stockService = {
       shipment_id?: string | null
       /** HOÀN KHO từ LSX (K2) — loại trừ với po_id. */
       production_order_id?: string | null
+      /** HOÀN KHO từ TỔ, không gắn lệnh (05/12/2026) — mã N3, loại trừ với po_id / lệnh. */
+      hoan_kho?: boolean
       counterparty?: string | null
       /** Vì sao có phiếu này — chỉ ghi cho phiếu MUA NGOÀI (A2). */
       reason?: string | null
@@ -791,6 +793,15 @@ export const stockService = {
       throw BadRequest(
         'Một phiếu hoặc nhận từ NCC (theo PO) hoặc hoàn kho từ LSX — không trộn',
       )
+    }
+    if (input.hoan_kho) {
+      if (input.po_id || input.production_order_id)
+        throw BadRequest('Hoàn kho từ tổ không gắn đơn đặt / lệnh sản xuất')
+      if (!input.counterparty?.trim()) throw BadRequest('Hoàn kho phải ghi tổ trả')
+      if (input.lines.some((l) => l.po_line_id))
+        throw BadRequest('Phiếu hoàn kho không gắn dòng đơn đặt NCC')
+      if (input.lines.some((l) => (l.qty_rejected ?? 0) > 0))
+        throw BadRequest('Hoàn kho không có khái niệm QC loại — hàng lỗi xử ở xưởng')
     }
     /*
      * NHẬN NGOÀI ĐƠN PHẢI CÓ GIÁ (30/11/2026, chủ dự án: "phiếu nhập kho cũng phải có
@@ -1056,7 +1067,11 @@ export const stockService = {
            * đúng hơn viết theo phiếu: nếu sau này nới guard cho nhận gộp một
            * chuyến xe, chỗ này không phải sửa.
            */
-          reason_code: l.po_line_id ? 'N1' : input.production_order_id ? 'N3' : 'N2',
+          reason_code: l.po_line_id
+            ? 'N1'
+            : input.production_order_id || input.hoan_kho
+              ? 'N3'
+              : 'N2',
           shelf_location: l.shelf_location ?? null,
           note: tol ? `${l.note ? `${l.note} · ` : ''}${tol}` : (l.note ?? null),
           created_by: user.id,

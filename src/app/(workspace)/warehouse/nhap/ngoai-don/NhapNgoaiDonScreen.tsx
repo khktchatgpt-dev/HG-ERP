@@ -30,6 +30,7 @@ import { useCtrlEnter } from '../../_erp/useCtrlEnter'
 import { DanExcel } from './dan-excel'
 import { DauNgoai } from './dau-ngoai'
 import { LuoiNgoai } from './luoi-ngoai'
+import { NganMa, ThanCoNgan, useNganMa } from '../../_erp/ngan-ma'
 
 const fmt = (n: number) => n.toLocaleString('vi-VN')
 
@@ -77,6 +78,7 @@ export function NhapNgoaiDonScreen({
   const [xemIn, setXemIn] = useState(false)
   const [danMo, setDanMo] = useState(false)
   const [busy, setBusy] = useState(false)
+  const ngan = useNganMa()
   const [dangTra, setDangTra] = useState(false)
   const [daThu, setDaThu] = useState(false)
   const [bao, setBao] = useState<Bao | null>(null)
@@ -349,15 +351,31 @@ export function NhapNgoaiDonScreen({
         </span>
       </div>
 
-      <LuoiNgoai
-        rows={rows}
-        patch={patch}
-        xoa={(i) => setRows((rs) => rs.filter((_, j) => j !== i))}
-        tong={tong}
-        busy={busy}
-        batGia={!!lyDo?.batGia}
-        thieuGia={thieuGia}
-      />
+      <ThanCoNgan
+        ngan={
+          <NganMa
+            vt={ngan.sel}
+            delta={(() => {
+              const r = rows.find((x) => x.id === ngan.sel?.id)
+              return r && r.tinh_trang === 'ok' ? r.qty : 0
+            })()}
+            mo={ngan.mo}
+            onDong={ngan.dong}
+          />
+        }
+      >
+        <LuoiNgoai
+          rows={rows}
+          patch={patch}
+          xoa={(i) => setRows((rs) => rs.filter((_, j) => j !== i))}
+          tong={tong}
+          busy={busy}
+          batGia={!!lyDo?.batGia}
+          thieuGia={thieuGia}
+          chon={ngan.chon}
+          selId={ngan.sel?.id ?? null}
+        />
+      </ThanCoNgan>
 
       {/* THANH CHỐT ĐÁY — nói vì sao chưa ghi sổ được bằng câu BẤM ĐƯỢC. */}
       <div className="kh-commit" role="group" aria-label="Ghi sổ phiếu nhập">

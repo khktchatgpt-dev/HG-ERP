@@ -26,8 +26,8 @@ import { OTim } from '../_erp/o-tim'
 import { useCtrlEnter } from '../_erp/useCtrlEnter'
 import { DauXuat } from './dau-xuat'
 import { LuoiXuat } from './luoi-xuat'
-import type { LayHang } from './hang-lenh'
-import { ChonNhieuHop } from './chon-nhieu'
+import { ChonNhieuHop, type LayHang } from './chon-nhieu'
+import { NganMa, ThanCoNgan, useNganMa } from '../_erp/ngan-ma'
 
 const fmt = (n: number) => n.toLocaleString('vi-VN')
 const fmtSo = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 })
@@ -43,7 +43,8 @@ type Bao = { tone: 'ok' | 'warn' | 'stop'; text: string }
  *
  * Đầu phiếu đi theo thứ tự câu hỏi thật (xuất cho → lệnh / lý do → tổ → ngày).
  * Thêm dòng bằng ô tìm TRÊN lưới (ngoài khung cuộn — danh sách gợi ý không bị
- * cắt); chọn lệnh thì có "Lấy hàng của lệnh" đưa cả loạt vào lưới. Một mã một dòng.
+ * cắt). Một mã một dòng. Ngăn phải "Mã đang chọn" (05/12/2026) bày tồn theo kệ +
+ * biến động gần nhất của dòng đang đứng — kiểm tra khỏi rời phiếu.
  *
  * CHỌN VẬT TƯ (27/10/2026 — "chọn loại vật tư quá chậm"): trang nạp sẵn các mã
  * CÒN TỒN kèm tồn dùng được (`tonSan`). Ô tìm lọc tại máy — gõ không gọi API,
@@ -91,6 +92,7 @@ export function XuatScreen({
   })
   const [rows, setRows] = useState<DongXuat[]>([])
   const [chonNhieu, setChonNhieu] = useState(false)
+  const ngan = useNganMa()
   /** Mã đang TÍCH ở ô gợi ý (Shift+Enter) — theo thứ tự tích; Enter thêm cả loạt. */
   const [tich, setTich] = useState<Map<string, VatTuTon>>(() => new Map())
   /** Đã bấm Ghi sổ ít nhất một lần — từ đó ô thiếu mới đỏ. */
@@ -489,12 +491,25 @@ export function XuatScreen({
         </span>
       </div>
 
-      <LuoiXuat
-        rows={rows}
-        patch={patch}
-        xoa={(i) => setRows((rs) => rs.filter((_, j) => j !== i))}
-        tong={tong}
-      />
+      <ThanCoNgan
+        ngan={
+          <NganMa
+            vt={ngan.sel}
+            delta={-(rows.find((x) => x.id === ngan.sel?.id)?.qty ?? 0)}
+            mo={ngan.mo}
+            onDong={ngan.dong}
+          />
+        }
+      >
+        <LuoiXuat
+          rows={rows}
+          patch={patch}
+          xoa={(i) => setRows((rs) => rs.filter((_, j) => j !== i))}
+          tong={tong}
+          chon={ngan.chon}
+          selId={ngan.sel?.id ?? null}
+        />
+      </ThanCoNgan>
 
       {/* THANH CHỐT ĐÁY — nói vì sao chưa ghi sổ được bằng câu BẤM ĐƯỢC. */}
       <div className="kh-commit" role="group" aria-label="Ghi sổ phiếu xuất">

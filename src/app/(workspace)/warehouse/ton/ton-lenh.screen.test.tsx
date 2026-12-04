@@ -70,10 +70,12 @@ describe('TonLenhScreen (khung Kho lối ERP)', () => {
     expect(within(bang).getByText('quá 2 ngày')).toBeTruthy()
     // Không còn nút trên dòng (K1)
     expect(within(bang).queryByRole('link', { name: /Xuất/ })).toBeNull()
+    // Kho không đi theo lệnh (05/12/2026): không còn nút Xuất cho lệnh
     const pane = screen.getByRole('toolbar', { name: 'Thao tác' })
-    expect(within(pane).getByRole('button', { name: /Xuất cho lệnh/ }).getAttribute('aria-disabled')).toBe('true') // prettier-ignore
-    fireEvent.click(within(bang).getByText('01/26-27 - YOTRIO'))
-    expect(within(pane).getByRole('link', { name: /Xuất cho 01\/26-27 - YOTRIO/ }).getAttribute('href')).toBe('/warehouse/xuat?lsx=yo') // prettier-ignore
+    expect(within(pane).queryByRole('button', { name: /Xuất cho lệnh/ })).toBeNull()
+    expect(
+      within(pane).getByRole('link', { name: 'Lập phiếu xuất' }).getAttribute('href'),
+    ).toBe('/warehouse/xuat')
     expect(screen.getByRole('button', { name: /Tất cả\s*4/ })).toBeTruthy()
   })
 
@@ -83,8 +85,6 @@ describe('TonLenhScreen (khung Kho lối ERP)', () => {
     fireEvent.click(within(bang).getByText('05/26-27 - MX'))
     // Lệnh đã xong vẫn ghi bù được (27/10/2026) — chỉ chặn khi kho hết hàng của lệnh.
     expect(screen.getByText(/Tổ đã lấy thật thì/)).toBeTruthy()
-    const pane = screen.getByRole('toolbar', { name: 'Thao tác' })
-    expect(within(pane).getByRole('button', { name: /Ghi bù cho 05/ }).getAttribute('title')).toMatch(/Kho không còn hàng/) // prettier-ignore
   })
 
   it('chi tiết 06-MX mở dưới dòng: còn 2 mã (1 thiếu, 1 chung), kho hết nói vì sao, đã xuất đủ 1', () => {
@@ -96,7 +96,7 @@ describe('TonLenhScreen (khung Kho lối ERP)', () => {
     expect(within(vung).getByText('Kho còn 824, đang chia cho 01-YOTRIO')).toBeTruthy()
     fireEvent.click(within(vung).getByRole('tab', { name: /Đã xuất đủ/ }))
     expect(within(vung).getByText('BAO0689')).toBeTruthy()
-    expect(within(vung).getByRole('link', { name: /Xuất cho lệnh này/ }).getAttribute('href')).toBe('/warehouse/xuat?lsx=mx6') // prettier-ignore
+    expect(within(vung).queryByRole('link', { name: /Xuất cho lệnh này/ })).toBeNull()
   })
 
   it('tìm không ra lệnh nào → rỗng có lý do + nút xem tất cả', () => {

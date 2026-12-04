@@ -190,13 +190,6 @@ export function HomNayScreen({
                         >
                           {h.tone === 'stop' ? 'quá hạn xuất' : `xuất ${h.chu}`}
                         </span>
-                        <Link
-                          href={`/warehouse/xuat?lsx=${l.id}`}
-                          className="kh-lnk"
-                          aria-label={`Ghi xuất cho lệnh ${l.code}`}
-                        >
-                          Ghi xuất
-                        </Link>
                       </li>
                     )
                   })}
