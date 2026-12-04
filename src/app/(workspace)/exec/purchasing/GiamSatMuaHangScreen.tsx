@@ -113,7 +113,7 @@ export function GiamSatMuaHangScreen({
               href="/exec/approvals?loai=po"
             />
             <WorkTile
-              label="Duyệt rồi, chờ NCC xác nhận"
+              label="Duyệt rồi, chưa sang Chờ giao"
               count={T.unsent}
               hint="Người mua gọi NCC chốt"
               tone="warn"

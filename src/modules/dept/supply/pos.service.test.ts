@@ -448,6 +448,30 @@ describe('posService.decide — GĐ duyệt (BR-05 nửa đầu)', () => {
     expect(evt.name).toBe('po.decided')
   })
 
+  it('approve: có hẹn giao + NCC đặt được → tự sang "Chờ giao" (04/12/2026)', async () => {
+    vi.mocked(posRepo.findById).mockResolvedValue(PO as never)
+    vi.mocked(posRepo.patch).mockResolvedValue({ ...PO, status: 'approved' } as never)
+
+    await posService.decide(boss, 'po1', 'approve')
+
+    const patch2 = vi.mocked(posRepo.patch).mock.calls[1][1] as Record<string, unknown>
+    expect(patch2.status).toBe('confirmed')
+    expect(patch2.confirmed_at).toBe(patch2.ordered_at) // hadSendStep() nhận ra dấu này
+    const names = vi.mocked(emit).mock.calls.map((c) => (c[0] as { name: string }).name)
+    expect(names).toEqual(['po.decided', 'po.ordered', 'po.confirmed'])
+  })
+
+  it('approve: chưa có hẹn giao → ở lại "Đã duyệt", không tự sang Chờ giao', async () => {
+    const noEta = { ...PO, expected_at: null }
+    vi.mocked(posRepo.findById).mockResolvedValue(noEta as never)
+    vi.mocked(posRepo.patch).mockResolvedValue({ ...noEta, status: 'approved' } as never)
+
+    await posService.decide(boss, 'po1', 'approve')
+
+    expect(vi.mocked(posRepo.patch)).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(emit).mock.calls.map((c) => (c[0] as { name: string }).name)).toEqual(['po.decided']) // prettier-ignore
+  })
+
   it('approve: có tỷ giá ≤ hôm nay → ghi cứng fx_rate + fx_date lên đơn (0219)', async () => {
     vi.mocked(posRepo.findById).mockResolvedValue({ ...PO, currency: 'USD' } as never)
     vi.mocked(posRepo.patch).mockResolvedValue({ ...PO, status: 'approved' } as never)
@@ -482,7 +506,7 @@ describe('posService.decide — GĐ duyệt (BR-05 nửa đầu)', () => {
 
   describe('05/11/2026 — duyệt khi trưởng phòng chưa xem', () => {
     const decided = () =>
-      vi.mocked(emit).mock.calls.at(-1)![0] as {
+      vi.mocked(emit).mock.calls.find((c) => (c[0] as { name: string }).name === 'po.decided')![0] as {
         reason?: string
         unreviewed_lead_ids?: string[]
       }

@@ -55,7 +55,7 @@ describe('overdue — ghi việc đã giục', () => {
 
 describe('unsent — đã duyệt, chờ NCC xác nhận (06/10/2026: bỏ bước gửi)', () => {
   it('một lời gọi confirm (không đợt — giữ lịch đề nghị), hỏi lại trước khi ghi', () => {
-    expect(KIND_ACTION.unsent.label).toBe('NCC xác nhận')
+    expect(KIND_ACTION.unsent.label).toBe('Chuyển Chờ giao')
     // Hộp hỏi chứ không bấm-là-chạy: bấm nhầm là ghi một lời hứa NCC chưa nói.
     expect(KIND_ACTION.unsent.kindOfUi).toBe('sheet')
     expect(KIND_ACTION.unsent.needNote).toBeFalsy()

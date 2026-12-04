@@ -558,7 +558,7 @@ export function actionsFor(status: PoStatus, perm: Perm): Action[] {
         */
         {
           id: 'send',
-          label: 'NCC xác nhận',
+          label: 'Chuyển Chờ giao',
           primary: !perm.san,
           ui: 'sheet',
           stakes: 'vua',
@@ -569,9 +569,9 @@ export function actionsFor(status: PoStatus, perm: Perm): Action[] {
               ? 'Chưa có hẹn giao — bấm "Sửa" khai ngày NCC hứa giao trước, không thì không ai đo được NCC trễ hay đúng'
               : undefined),
           consequence:
-            'Ghi nhận nhà cung cấp đã nhận đơn và đồng ý giao. Đơn sang "Chờ giao" — Kho thấy để chờ nhận hàng. Chỉ bấm khi NCC đã thật sự xác nhận.',
-          confirmLabel: 'Ghi NCC xác nhận',
-          done: 'Đã ghi NCC xác nhận — đơn chờ giao',
+            'Đơn sang "Chờ giao" — Kho thấy để chờ nhận hàng. Đơn thường đã TỰ sang Chờ giao ngay khi Giám đốc duyệt; đơn này còn ở "Đã duyệt" vì trước đó chưa có hẹn giao hoặc NCC đang bị khoá đặt.',
+          confirmLabel: 'Chuyển Chờ giao',
+          done: 'Đơn đã sang Chờ giao',
           bulk: true,
           build: ({ id }) => [
             { path: `/api/dept/supply/pos/${id}/confirm`, method: 'POST', body: { shipments: [] } }, // prettier-ignore

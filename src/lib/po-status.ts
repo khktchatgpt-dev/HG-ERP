@@ -70,7 +70,9 @@ export const PO_STATUS_TONE: Record<PoStatus, PoStatusTone> = {
 export const PO_NEXT_HINT: Partial<Record<PoStatus, string>> = {
   draft: 'kiểm tra rồi gửi GĐ duyệt',
   pending_approval: 'chờ GĐ duyệt',
-  approved: 'chờ NCC xác nhận',
+  // Duyệt xong đơn TỰ sang "Chờ giao" (04/12/2026); ở lại "Đã duyệt" là còn vướng
+  // (chưa có hẹn giao, NCC khoá đặt, đơn sàn) — nút "Chuyển Chờ giao" gỡ tay.
+  approved: 'chưa sang Chờ giao — khai hẹn giao rồi chuyển',
   ordered: 'chờ NCC xác nhận',
   confirmed: 'chờ NCC giao hàng',
   in_transit: 'chờ nhận hàng',

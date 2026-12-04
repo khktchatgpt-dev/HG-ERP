@@ -482,6 +482,56 @@ async function emitOrdered(user: User, before: Po) {
   })
 }
 
+/**
+ * DUYỆT XONG TỰ SANG "CHỜ GIAO" (04/12/2026, chủ dự án: "bỏ qua một thao tác xác nhận
+ * với nhà cung cấp, giảm thao tác khi hoàn thành một đơn hàng").
+ *
+ * Người mua gửi đơn qua Zalo/điện thoại ngoài hệ thống; bấm "NCC xác nhận" chỉ để ghi
+ * lại một lời NCC đã nói. Nay Giám đốc duyệt là đơn đi thẳng approved → confirmed,
+ * cùng hàng rào và dấu mốc như `confirm` (ordered_at = confirmed_at, sự kiện
+ * po.ordered / po.confirmed, sổ hẹn giao).
+ *
+ * KHÔNG tự chuyển khi một hàng rào còn vướng — đơn ở lại "Đã duyệt" và nút tay vẫn
+ * còn để gỡ: NCC bị khoá đặt, chưa có hẹn giao (không có ngày thì không đo được
+ * trễ), đơn sàn (phải ghi mã đơn sàn + tiền đã trả). Lỗi ở bước này không được làm
+ * hỏng lượt duyệt — duyệt đã ghi xong, nên nuốt lỗi và để đơn ở "Đã duyệt".
+ */
+async function tuChuyenChoGiao(user: User, po: Po): Promise<Po | null> {
+  try {
+    if (!po.expected_at) return null
+    const supplier = await suppliersRepo.findById(po.supplier_id)
+    if (!supplier || supplier.is_marketplace || supplierOrderBlock(supplier)) return null
+    const now = new Date().toISOString()
+    const next = await posRepo.patch(po.id, {
+      status: 'confirmed',
+      confirmed_at: now,
+      ordered_at: now,
+    })
+    await poTrackingRepo.logCommits([
+      {
+        po_id: po.id,
+        kind: 'ncc_xac_nhan' as const,
+        date_after: po.expected_at.slice(0, 10),
+        reason: 'Tự sang Chờ giao khi duyệt — chưa ghi cam kết riêng của NCC',
+        created_by: user.id,
+      },
+    ])
+    await emitOrdered(user, po)
+    await emit({
+      name: 'po.confirmed',
+      po_id: po.id,
+      code: po.code,
+      supplier_name: supplier.name,
+      expected: po.expected_at.slice(0, 10),
+      confirmed_by: user.id,
+    })
+    return next
+  } catch (e) {
+    console.error(`[po] tự sang Chờ giao thất bại ${po.code}:`, e)
+    return null
+  }
+}
+
 export const posService = {
   /** Đọc: mọi NV đã đăng nhập (Kho nhận hàng, Kế toán xem phải trả…). */
   async list(_user: User, opts: Parameters<typeof posRepo.list>[0]) {
@@ -979,6 +1029,7 @@ export const posService = {
       reason: chuaXem ? [DUYET_KHI_CHUA_XEM, reason?.trim()].filter(Boolean).join(' · ') : reason, // prettier-ignore
       unreviewed_lead_ids: chuaXem ? leads.filter((x) => x !== user.id) : [],
     })
+    if (decision === 'approve') return (await tuChuyenChoGiao(user, po)) ?? po
     return po
   },
 

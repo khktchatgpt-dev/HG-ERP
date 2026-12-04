@@ -124,12 +124,12 @@ export const KIND_ACTION: Record<SupplyTodoKind, ActionSpec> = {
    * hỏi lại, vì bấm nhầm là ghi một lời hứa NCC chưa nói.
    */
   unsent: {
-    label: 'NCC xác nhận',
-    done: 'Đã ghi NCC xác nhận — đơn chờ giao',
+    label: 'Chuyển Chờ giao',
+    done: 'Đơn đã sang Chờ giao',
     kindOfUi: 'sheet',
     stakes: 'vua',
     sheetHint:
-      'Chỉ bấm khi nhà cung cấp đã nhận đơn và đồng ý giao. Đơn sang "Chờ giao"; lịch giao lúc soạn giữ nguyên, NCC hẹn khác thì sửa đợt ở trang Hàng về.',
+      'Đơn duyệt xong thường tự sang "Chờ giao"; đơn nằm ở đây là còn vướng (chưa có hẹn giao, NCC bị khoá đặt). Gỡ vướng rồi bấm — lịch giao lúc soạn giữ nguyên, NCC hẹn khác thì sửa đợt ở trang Hàng về.',
     build: ({ po }) => [
       {
         path: `/api/dept/supply/pos/${po.id}/confirm`,

@@ -497,7 +497,7 @@ describe('trả lại để sửa — từ vựng và mức độ', () => {
 describe('đơn đã duyệt: nút chính "NCC xác nhận" (06/10/2026 — bỏ bước gửi)', () => {
   it('ghi thẳng sang Chờ giao qua route confirm, có hộp hỏi lại', () => {
     const a = actionsFor('approved', { own: true, approve: false }).find((x) => x.id === 'send')! // prettier-ignore
-    expect(a.label).toBe('NCC xác nhận')
+    expect(a.label).toBe('Chuyển Chờ giao')
     expect(a.primary).toBe(true)
     expect(a.ui).toBe('sheet')
     expect(a.consequence).toMatch(/Chờ giao/)

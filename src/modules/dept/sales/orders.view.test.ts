@@ -20,6 +20,7 @@ const base: ProductPickRow = {
   length_mm: null,
   width_mm: null,
   height_mm: null,
+  tech_spec: {},
 }
 
 describe('toQuotePickPayload — bù kích thước từ cột mm', () => {
