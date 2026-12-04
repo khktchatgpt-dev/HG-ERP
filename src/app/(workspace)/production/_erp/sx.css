@@ -3636,21 +3636,15 @@
   color: var(--sx-ink);
 }
 
-/* Giao nhận · tab Theo lệnh (B3 03/12/2026): ô lệnh × công đoạn giao, mỗi phần một
-   nút sang tab việc. Cần `.sx-tb.sx-tl` để thắng nowrap của `.sx-tb tr.d td`. */
-.sx.sx .sx-tb.sx-tl tbody tr.d td.o {
+/* Giao nhận · tab Theo lệnh (vẽ lại 04/12/2026, bản vẽ 97Zyer67…): một hàng một
+   lệnh, ô chữ xuống dòng. Cần `.sx-tb.sx-tl` để thắng nowrap của `.sx-tb tr.d td`. */
+.sx.sx .sx-tb.sx-tl tbody tr.d td.vg {
   white-space: normal;
-  vertical-align: top;
   line-height: 1.35;
-  font-size: 12px;
 }
-.sx.sx .sx-tl td.o .lnk {
-  display: block;
-  text-align: left;
-  padding: 0;
-}
-.sx.sx .sx-tl td.o b {
+.sx.sx .sx-tl td.vg b {
   font-family: var(--sx-mono);
+  font-weight: 600;
 }
 .sx.sx .sx-tb.sx-tl tbody tr.d td.o-warn {
   background: var(--sx-warn-wash);
@@ -3658,9 +3652,109 @@
 .sx.sx .sx-tb.sx-tl tbody tr.d td.o-stop {
   background: var(--sx-stop-wash);
 }
-.sx.sx .sx-tl td.done {
-  color: var(--sx-done);
+
+/* Giao nhận · TRANG MỘT LỆNH (B2 04/12/2026, bản vẽ 97Zyer67… màn 2): dải đường đi
+   mỗi chặng một ô bấm được (lọc bảng), ô vướng vàng / đỏ như tab Theo lệnh. */
+.sx.sx .gl-road {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  border-bottom: 1px solid var(--sx-line);
+  background: var(--sx-card);
+}
+.sx.sx .gl-o {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 7px 12px;
+  border: 0;
+  border-left: 1px solid var(--sx-hair);
+  border-bottom: 1px solid var(--sx-hair);
+  background: var(--sx-card);
+  font: inherit;
+  text-align: left;
+  color: var(--sx-ink);
+  cursor: pointer;
+}
+.sx.sx .gl-o:hover {
+  background: var(--sx-raised);
+}
+.sx.sx .gl-o.w {
+  background: var(--sx-warn-wash);
+}
+.sx.sx .gl-o.s {
+  background: var(--sx-stop-wash);
+}
+.sx.sx .gl-o.z .h {
+  color: var(--sx-ink3);
+}
+.sx.sx .gl-o.on {
+  box-shadow: inset 0 -2px 0 var(--sx-act);
+}
+.sx.sx .gl-o:focus-visible {
+  outline: 2px solid var(--sx-act);
+  outline-offset: -2px;
+}
+.sx.sx .gl-o .h {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sx.sx .gl-o .h small {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--sx-ink3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sx.sx .gl-o .l {
+  font-size: 12px;
+  color: var(--sx-ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sx.sx .gl-o .l b {
+  font-family: var(--sx-mono);
   font-weight: 600;
+  color: var(--sx-ink);
+}
+.sx.sx .gl-o .l.warn {
+  color: var(--sx-warn);
+}
+.sx.sx .gl-o .l.stop {
+  color: var(--sx-stop);
+}
+.sx.sx .sx-tb.gl-tb > tbody > tr.gl-grp > td {
+  background: var(--sx-raised);
+  border-top: 1px solid var(--sx-line);
+  font-weight: 600;
+  color: var(--sx-ink2);
+}
+.sx.sx .sx-tb.gl-tb > tbody > tr > td.gl-rong {
+  height: 60px;
+  text-align: center;
+  white-space: normal;
+}
+.sx.sx .gl-viec {
+  margin: 0;
+  padding-left: 16px;
+  line-height: 1.55;
+}
+.sx.sx .sx-two.gl-two {
+  grid-template-columns: minmax(0, 1fr) 280px;
+}
+.sx.sx .gl-toi {
+  cursor: default;
+}
+.sx.sx .gl-toi .l,
+.sx.sx .gl-o .l:last-child {
+  white-space: normal;
+}
+.sx.sx .pg-ben dl.gl-giu {
+  grid-template-columns: 96px minmax(0, 1fr);
 }
 
 /* Phiếu giao · NHẬN THEO CỤM (04/12/2026): dòng cụm gập, chi tiết thụt dưới nó. */

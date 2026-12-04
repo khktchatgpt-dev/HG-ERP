@@ -9,11 +9,19 @@ import {
   ThanhTT,
 } from '@/app/(workspace)/production/_erp/khung'
 import type { Chieu } from '@/lib/pgt-list'
-import { TAB_LABEL, type Payload } from './giao-nhan.shared'
+import { CHIP_TL, type ChipTL } from '@/lib/pgt-theo-lenh'
+import { cx, TAB_LABEL, type Payload } from './giao-nhan.shared'
 import { BangChoGiao } from './bang-cho-giao'
 import { BangPhieu } from './bang-phieu'
 import { BangTheoLenh } from './bang-theo-lenh'
 import { useGiaoNhan } from './useGiaoNhan'
+
+const CHIP_LABEL: Record<ChipTL, string> = {
+  vuong: 'Đang vướng',
+  deu: 'Chạy đều',
+  chua_phieu: 'Chưa có phiếu',
+  tat_ca: 'Tất cả',
+}
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/
 
@@ -75,7 +83,7 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
           tabs={d.tabs.map((t) => ({
             key: t,
             label: TAB_LABEL[t],
-            n: t === 'theo_lenh' ? d.ma.rows.length : d.counts[t],
+            n: t === 'theo_lenh' ? d.chipN.vuong : d.counts[t],
             on: d.tab === t,
             onClick: () => d.setTab(t),
           }))}
@@ -114,25 +122,13 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
               </select>
             </label>
           )}
-          {d.locCd && !tl && (
-            <span className="c">
-              Công đoạn giao: <b>{d.stageLabel(d.locCd)}</b>
-              <button
-                type="button"
-                className="lnk mut"
-                onClick={() => d.setLocCd(null)}
-                aria-label="Bỏ lọc công đoạn"
-              >
-                ×
-              </button>
-            </span>
-          )}
           <label className="c">
             Lệnh
             <select
               value={lsxChon ?? ''}
               onChange={(e) => d.doiLoc({ lsx: e.target.value || null })}
               aria-label="Lọc lệnh"
+              style={tl ? { width: 120 } : undefined}
             >
               <option value="">tất cả</option>
               {p.lsx.map((l) => (
@@ -172,18 +168,33 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
               </label>
             </>
           )}
-          {!tl && (
-            <input
-              className="sx-in"
-              value={d.tim}
-              onChange={(e) => d.setTim(e.target.value)}
-              placeholder={
-                cg ? 'Tìm mã lệnh, khách…' : 'Tìm số phiếu, mã SP, cụm, người lập…'
-              }
-              aria-label="Tìm phiếu"
-              style={{ width: 240 }}
-            />
-          )}
+          {tl &&
+            CHIP_TL.map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="tab"
+                aria-selected={d.chipTL === c}
+                className={cx('c', d.chipTL === c && 'on', d.chipN[c] === 0 && 'z')}
+                onClick={() => d.setChipTL(c)}
+              >
+                {CHIP_LABEL[c]} <b>{d.chipN[c]}</b>
+              </button>
+            ))}
+          <input
+            className="sx-in"
+            value={d.tim}
+            onChange={(e) => d.setTim(e.target.value)}
+            placeholder={
+              tl
+                ? 'Tìm lệnh, khách…'
+                : cg
+                  ? 'Tìm mã lệnh, khách…'
+                  : 'Tìm số phiếu, mã SP, cụm, người lập…'
+            }
+            aria-label="Tìm phiếu"
+            style={{ width: tl ? 110 : 240 }}
+          />
         </div>
 
         {d.thongBao && (
@@ -248,7 +259,7 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
           }
           right={
             tl
-              ? 'Ô lấy số từ tab Chờ giao + phiếu — bấm phần nào của ô thì sang tab đó'
+              ? 'Số gom từ tab Chờ giao + phiếu · bấm mã lệnh mở Hồ sơ lệnh, Xem › mở mọi phiếu của lệnh'
               : cg
                 ? 'Tồn = làm xong chưa giao, cùng số lưới Lập phiếu · vàng = nằm quá 2 ngày'
                 : 'Không bắt lập phiếu — ghi sổ vẫn được'

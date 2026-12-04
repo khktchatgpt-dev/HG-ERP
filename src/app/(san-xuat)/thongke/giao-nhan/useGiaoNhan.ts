@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from 'react'
 import { api, apiErrorText } from '@/lib/api'
 import { useRouterBao } from '@/lib/tai-trang'
 import { DS_TABS, trongTab, type Chieu } from '@/lib/pgt-list'
-import { theoLenh } from '@/lib/pgt-theo-lenh'
+import { dsTheoLenh, trongChipTL, CHIP_TL, type ChipTL } from '@/lib/pgt-theo-lenh'
 import type { ChoGiao, Payload, Row, Tab } from './giao-nhan.shared'
 
 /**
@@ -21,8 +21,6 @@ export function useGiaoNhan(p: Payload, gui: string | null = null) {
   const [tab, setTab] = useState<Tab>(
     p.vai === 'to_truong' ? 'cho_nhan' : p.vai === 'quan_ly' ? 'theo_lenh' : 'cho_giao',
   )
-  /** Lọc một công đoạn GIAO — đặt khi bấm ô ở tab Theo lệnh, bỏ bằng nút ×. */
-  const [locCd, setLocCd] = useState<string | null>(null)
   const [tim, setTim] = useState('')
   const [thongBao, setThongBao] = useState<string | null>(
     gui ? `Đã gửi phiếu ${gui} — chờ tổ nhận xác nhận` : null,
@@ -35,14 +33,13 @@ export function useGiaoNhan(p: Payload, gui: string | null = null) {
 
   const khop = useMemo(() => {
     const q = tim.trim().toLowerCase()
-    const rs = locCd ? p.rows.filter((r) => r.from_stage === locCd) : p.rows
-    if (!q) return rs
-    return rs.filter((r) =>
+    if (!q) return p.rows
+    return p.rows.filter((r) =>
       `${r.doc_no} ${r.lsx_code} ${r.customer_name} ${r.noi_dung} ${r.created_by_name ?? ''}`
         .toLowerCase()
         .includes(q),
     )
-  }, [p.rows, tim, locCd])
+  }, [p.rows, tim])
 
   /**
    * Tab Chờ giao: hàng lệnh × công đoạn. Lọc tổ = tổ GIAO (công đoạn của tổ
@@ -54,10 +51,9 @@ export function useGiaoNhan(p: Payload, gui: string | null = null) {
     return p.cho_giao.filter(
       (r) =>
         (!teamId || r.stage === cd) &&
-        (!locCd || r.stage === locCd) &&
         (!q || `${r.lsx_code} ${r.customer_name}`.toLowerCase().includes(q)),
     )
-  }, [p.cho_giao, tim, teamId, team, locCd])
+  }, [p.cho_giao, tim, teamId, team])
   /** Tổ làm một công đoạn (Sơn có hai tổ) — tên ghép, cho cột Từ / Đến. */
   const toCua = (stage: string | null) => {
     const ts = p.teams.filter((t) => t.stage_code === stage)
@@ -97,27 +93,43 @@ export function useGiaoNhan(p: Payload, gui: string | null = null) {
   )
 
   /**
-   * Tab Theo lệnh (B3): ma trận lệnh × công đoạn giao, gom từ CHÍNH hàng Chờ
-   * giao + hàng phiếu ở trên — không lọc tổ / tìm (quản lý nhìn cả xưởng).
+   * Tab Theo lệnh (bản vẽ 97Zyer67…, duyệt Q1–Q5 04/12/2026): một hàng một lệnh
+   * đang chạy, nói bằng chữ vướng gì. Gom từ CHÍNH hàng Chờ giao + phiếu ở trên;
+   * không lọc tổ (quản lý nhìn cả xưởng), lọc bằng chip + ô tìm mã / khách.
    */
-  const ma = useMemo(
+  const tlAll = useMemo(
     () =>
-      theoLenh(
-        p.lsx,
+      dsTheoLenh(
+        // Đang lọc một lệnh thì máy chủ chỉ trả phiếu của lệnh đó — bày đúng lệnh đó,
+        // đừng để lệnh khác hiện sai là "0 phiếu".
+        p.ky.lsx ? p.lsx.filter((l) => l.id === p.ky.lsx) : p.lsx,
         p.cho_giao,
         p.rows,
         p.stages.map((s) => s.code),
         p.today,
       ),
-    [p.lsx, p.cho_giao, p.rows, p.stages, p.today],
+    [p.lsx, p.ky.lsx, p.cho_giao, p.rows, p.stages, p.today],
   )
-  /** Bấm ô: sang tab việc đúng lệnh + công đoạn (lệnh lọc ở máy chủ, công đoạn tại chỗ). */
-  const moO = (lsxId: string, stage: string, t: Tab) => {
-    setTeamId('')
-    setLocCd(stage)
-    setTab(t)
-    if (p.ky.lsx !== lsxId) doiLoc({ lsx: lsxId })
-  }
+  const [chipTL, setChipTL] = useState<ChipTL>('vuong')
+  const tlTim = useMemo(() => {
+    const q = tim.trim().toLowerCase()
+    return q
+      ? tlAll.filter((r) =>
+          `${r.lsx.code} ${r.lsx.customer_name}`.toLowerCase().includes(q),
+        )
+      : tlAll
+  }, [tlAll, tim])
+  const chipN = useMemo(
+    () =>
+      Object.fromEntries(
+        CHIP_TL.map((c) => [c, tlTim.filter((r) => trongChipTL(r, c)).length]),
+      ) as Record<ChipTL, number>,
+    [tlTim],
+  )
+  const tlRows = useMemo(
+    () => tlTim.filter((r) => trongChipTL(r, chipTL)),
+    [tlTim, chipTL],
+  )
 
   /** Đổi kỳ / lệnh → URL mới, máy chủ tải lại (lớp chờ chặn bấm đôi). */
   const doiLoc = (patch: { tu?: string; den?: string; lsx?: string | null }) => {
@@ -126,6 +138,7 @@ export function useGiaoNhan(p: Payload, gui: string | null = null) {
     if (k.lsx) qs.set('lsx', k.lsx)
     router.replace(`/thongke/giao-nhan?${qs}`)
   }
+  const moLenh = (id: string) => router.push(`/thongke/giao-nhan/lenh/${id}`)
   const moPhieu = (r: Row) =>
     router.push(`/thongke/giao-nhan/${encodeURIComponent(r.doc_no)}`)
 
@@ -196,10 +209,11 @@ export function useGiaoNhan(p: Payload, gui: string | null = null) {
     counts,
     rows,
     choGiao,
-    ma,
-    moO,
-    locCd,
-    setLocCd,
+    tlAll,
+    tlRows,
+    chipTL,
+    setChipTL,
+    chipN,
     coChon,
     chonDuoc,
     daChon,
@@ -220,6 +234,7 @@ export function useGiaoNhan(p: Payload, gui: string | null = null) {
     setTim,
     doiLoc,
     moPhieu,
+    moLenh,
     ngoaiKy,
     thongBao,
     setThongBao,

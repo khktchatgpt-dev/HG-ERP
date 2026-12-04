@@ -1,8 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { soNgay } from '@/lib/pgt-list'
-import { cx, dmy, fmt, theoDv, type Row } from './giao-nhan.shared'
+import { cx, dmy, fmt, theoDv, trangThaiPhieu, type Row } from './giao-nhan.shared'
 import type { GiaoNhanCtx } from './useGiaoNhan'
 
 /**
@@ -107,27 +106,8 @@ export function BangPhieu({ d }: { d: GiaoNhanCtx }) {
   )
 }
 
-function trangThai(d: GiaoNhanCtx, r: Row): { txt: string; tone?: string } {
-  if (r.status === 'da_huy') return { txt: 'Đã huỷ', tone: 'mut' }
-  if (r.reverses_doc_no) return { txt: `Đảo ${r.reverses_doc_no}`, tone: 'mut' }
-  if (r.status === 'da_giao') {
-    const n = soNgay(r.entry_date, d.p.today)
-    return {
-      txt: `Chờ ${d.teamName(r.to_team_id)} nhận${n > 1 ? ` · trễ ${n} ngày` : ''}`,
-      tone: n > 1 ? 'stop' : 'warn',
-    }
-  }
-  if (r.reversed_by_no) return { txt: `Đã đảo bởi ${r.reversed_by_no}`, tone: 'mut' }
-  if (r.chenh_dong > 0) {
-    const am = r.chenh.some(([, q]) => q < 0)
-    const s = r.chenh.map(([u, q]) => `${fmt(Math.abs(q))} ${u}`).join(' · ')
-    return { txt: `Nhận ${am ? 'thiếu' : 'dư'} ${s}`, tone: am ? 'stop' : 'warn' }
-  }
-  return { txt: 'Đã nhận' }
-}
-
 function Hang({ d, r }: { d: GiaoNhanCtx; r: Row }) {
-  const st = trangThai(d, r)
+  const st = trangThaiPhieu(r, d.p.today, d.teamName)
   const nhanDuoc = d.nhanDuoc(r)
   const ck = d.coChon && d.chonDuoc.length > 0
   const href = `/thongke/giao-nhan/${encodeURIComponent(r.doc_no)}`

@@ -3,7 +3,7 @@ import type {
   PgtListRow,
   TransferSourceRow,
 } from '@/modules/dept/production/transfer-docs.service'
-import type { DsTab } from '@/lib/pgt-list'
+import { soNgay, type DsTab } from '@/lib/pgt-list'
 
 export type Payload = DanhSachPayload
 export type Row = PgtListRow
@@ -43,3 +43,39 @@ export const theoDv = (xs: [string, number][] | null) =>
  */
 export const cx = (...xs: (string | false | null | undefined | 0)[]) =>
   xs.filter(Boolean).join(' ')
+
+/**
+ * Câu trạng thái MỘT phiếu (danh sách + trang lệnh dùng chung): huỷ · đảo · chờ
+ * nhận (trễ > 1 ngày tô đỏ) · đã đảo · nhận thiếu / dư · đã nhận.
+ */
+export function trangThaiPhieu(
+  r: Pick<
+    Row,
+    | 'status'
+    | 'reverses_doc_no'
+    | 'reversed_by_no'
+    | 'entry_date'
+    | 'to_team_id'
+    | 'chenh_dong'
+    | 'chenh'
+  >,
+  today: string,
+  teamName: (id: string | null) => string,
+): { txt: string; tone?: string } {
+  if (r.status === 'da_huy') return { txt: 'Đã huỷ', tone: 'mut' }
+  if (r.reverses_doc_no) return { txt: `Đảo ${r.reverses_doc_no}`, tone: 'mut' }
+  if (r.status === 'da_giao') {
+    const n = soNgay(r.entry_date, today)
+    return {
+      txt: `Chờ ${teamName(r.to_team_id)} nhận${n > 1 ? ` · trễ ${n} ngày` : ''}`,
+      tone: n > 1 ? 'stop' : 'warn',
+    }
+  }
+  if (r.reversed_by_no) return { txt: `Đã đảo bởi ${r.reversed_by_no}`, tone: 'mut' }
+  if (r.chenh_dong > 0) {
+    const am = r.chenh.some(([, q]) => q < 0)
+    const t = r.chenh.map(([u, q]) => `${fmt(Math.abs(q))} ${u}`).join(' · ')
+    return { txt: `Nhận ${am ? 'thiếu' : 'dư'} ${t}`, tone: am ? 'stop' : 'warn' }
+  }
+  return { txt: 'Đã nhận' }
+}

@@ -111,7 +111,11 @@ function Hang({ d, r }: { d: GiaoNhanCtx; r: ChoGiao }) {
   return (
     <tr className="d">
       <td className="ma" title={r.lsx_code}>
-        <Link className="lnk" href={`/thongke/lsx/${r.lsx_id}`}>
+        <Link
+          className="lnk"
+          href={`/thongke/giao-nhan/lenh/${r.lsx_id}`}
+          title="Giao nhận của lệnh"
+        >
           {r.lsx_code}
         </Link>
       </td>
