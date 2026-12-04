@@ -15,12 +15,21 @@ import { Khung, mm, money } from './bang-tinh.shared'
  *
  * Mọi tháng có sẵn trong trang, nên ‹ › đổi tháng TỨC THÌ (không tải lại); URL
  * vẫn ghi `?ky=` để gửi link cho nhau.
+ *
+ * Cột "Có hoá đơn" + tab "Còn phiếu chưa có hoá đơn" (0306, bản vẽ
+ * XrJg473jDFvKXHZfKAX6vA bản 2): đếm PHIẾU NHẬP, không đếm phiếu đảo — cùng số
+ * `in_docs`/`invoiced` của `monthRows` mà sổ một NCC đếm ở dòng tháng.
  */
+
+type Loc = 'all' | 'thieu' | 'du'
+const thieuHd = (r: MonthRow) => r.invoiced < r.in_docs
+const duHd = (r: MonthRow) => r.in_docs > 0 && r.invoiced === r.in_docs
 export function DanhSachThang({ data, ky }: { data: Data; ky?: string }) {
   const months = data.months.map((m) => m.month)
   // Tháng trên URL thắng, kể cả tháng chưa có phiếu (bày trạng thái rỗng có lối về tháng gần nhất).
   const [month, setMonth] = useState(ky ?? months[0] ?? '')
   const [q, setQ] = useState('')
+  const [loc, setLoc] = useState<Loc>('all')
 
   const pick = (m: string) => {
     setMonth(m)
@@ -32,9 +41,20 @@ export function DanhSachThang({ data, ky }: { data: Data; ky?: string }) {
 
   const all = data.byMonth[month] ?? []
   const needle = q.trim().toLowerCase()
-  const rows = needle
-    ? all.filter((r) => r.supplier_name.toLowerCase().includes(needle))
-    : all
+  const rows = all.filter(
+    (r) =>
+      (!needle || r.supplier_name.toLowerCase().includes(needle)) &&
+      (loc === 'all' || (loc === 'thieu' ? thieuHd(r) : duHd(r))),
+  )
+  const soThieu = all.filter(thieuHd).length
+  const soDu = all.filter(duHd).length
+  const phieuNhap = all.reduce((s, r) => s + r.in_docs, 0)
+  const coHd = all.reduce((s, r) => s + r.invoiced, 0)
+  const hdRows = rows.filter((r) => r.currency === 'VND')
+  const hdLoc = {
+    in: hdRows.reduce((s, r) => s + r.in_docs, 0),
+    co: hdRows.reduce((s, r) => s + r.invoiced, 0),
+  }
   const totals = monthTotals(rows)
   const vnd = rows.filter((r) => r.currency === 'VND')
   const other = totals.filter((t) => t.currency !== 'VND')
@@ -107,8 +127,30 @@ export function DanhSachThang({ data, ky }: { data: Data; ky?: string }) {
         </div>
       ) : (
         <>
+          <div className="bt-tabs" role="tablist" aria-label="Lọc theo hoá đơn">
+            {(
+              [
+                ['all', 'Tất cả', `${all.length} NCC`],
+                ['thieu', 'Còn phiếu chưa có hoá đơn', String(soThieu)],
+                ['du', 'Đủ hoá đơn', String(soDu)],
+              ] as const
+            ).map(([k, label, n]) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={loc === k}
+                className={loc === k ? 'on' : undefined}
+                onClick={() => setLoc(k)}
+              >
+                {label}
+                <span className="n">{n}</span>
+              </button>
+            ))}
+          </div>
           <div className="bt-info">
-            Tiền gồm VAT theo đơn mua · tháng {mm(month)} · bấm tên nhà cung cấp để mở sổ của nhà cung cấp đó
+            Tháng {mm(month)}: {phieuNhap} phiếu nhập, {coHd} phiếu có hoá đơn · tiền gồm
+            VAT theo đơn mua · bấm tên nhà cung cấp để mở sổ và ghi hoá đơn
           </div>
           <div className="bt-scroll">
             <table className="xl">
@@ -120,16 +162,52 @@ export function DanhSachThang({ data, ky }: { data: Data; ky?: string }) {
                   <th style={{ width: 170 }}>Thành tiền chưa VAT</th>
                   <th style={{ width: 140 }}>VAT</th>
                   <th style={{ width: 190 }}>Tổng cộng T{mm(month)}</th>
+                  <th style={{ width: 140 }}>Có hoá đơn</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="mut">
-                      Không NCC nào tên chứa “{q.trim()}” trong tháng {mm(month)}.{' '}
-                      <button type="button" className="more" onClick={() => setQ('')}>
-                        Bỏ tìm
-                      </button>
+                    <td colSpan={7} className="mut">
+                      {needle ? (
+                        <>
+                          Không NCC nào tên chứa “{q.trim()}”
+                          {loc !== 'all' ? ' trong tab này' : ''} tháng {mm(month)}.{' '}
+                          <button type="button" className="more" onClick={() => setQ('')}>
+                            Bỏ tìm
+                          </button>
+                        </>
+                      ) : loc === 'thieu' ? (
+                        <>
+                          Tháng {mm(month)} không còn phiếu nhập nào chưa có hoá đơn. Xuất
+                          Excel để đối chiếu với bảng kê hoá đơn mua vào trên MISA
+                          {newer ? (
+                            <>
+                              , hoặc{' '}
+                              <button
+                                type="button"
+                                className="more"
+                                onClick={() => pick(newer)}
+                              >
+                                sang tháng {mm(newer)}
+                              </button>
+                            </>
+                          ) : null}
+                          .
+                        </>
+                      ) : (
+                        <>
+                          Tháng {mm(month)} chưa NCC nào đủ hoá đơn — ghi hoá đơn ở sổ
+                          từng NCC.{' '}
+                          <button
+                            type="button"
+                            className="more"
+                            onClick={() => setLoc('thieu')}
+                          >
+                            Xem NCC còn thiếu
+                          </button>
+                        </>
+                      )}
                     </td>
                   </tr>
                 )}
@@ -150,12 +228,15 @@ export function DanhSachThang({ data, ky }: { data: Data; ky?: string }) {
                   <tr>
                     <td colSpan={2}>
                       Tổng cộng T{mm(month)} · {tVnd.suppliers} NCC
-                      {needle ? ' (đang lọc)' : ''}
+                      {needle || loc !== 'all' ? ' (đang lọc)' : ''}
                     </td>
                     <td className="r">{tVnd.docs}</td>
                     <td className="r">{money(tVnd.net)}</td>
                     <td className="r">{money(tVnd.vat)}</td>
                     <td className="r">{money(tVnd.amount)}</td>
+                    <td className="r">
+                      {hdLoc.co} / {hdLoc.in} phiếu
+                    </td>
                   </tr>
                 </tfoot>
               )}
@@ -189,7 +270,25 @@ function Dong({ r, stt, month }: { r: MonthRow; stt: number; month: string }) {
         {money(r.amount, c)}
         {c !== 'VND' ? ` ${c}` : ''}
       </td>
+      <CoHoaDon r={r} />
     </tr>
+  )
+}
+
+/** "x / y" phiếu nhập có hoá đơn + vạch tiến độ; đủ thì xanh. */
+function CoHoaDon({ r }: { r: MonthRow }) {
+  if (r.in_docs === 0) return <td className="r mut">—</td>
+  const du = r.invoiced === r.in_docs
+  return (
+    <td className={du ? 'hd-du' : undefined}>
+      <span className="hd-bar" aria-hidden="true">
+        <i style={{ width: `${Math.round((r.invoiced / r.in_docs) * 100)}%` }} />
+      </span>
+      <span className={du ? undefined : 'mut'}>
+        {r.invoiced} / {r.in_docs}
+        {du ? ' ✓' : ''}
+      </span>
+    </td>
   )
 }
 
@@ -206,7 +305,7 @@ function GroupOther({
   return (
     <>
       <tr className="band">
-        <td colSpan={6}>Ngoại tệ {t.currency}</td>
+        <td colSpan={7}>Ngoại tệ {t.currency}</td>
       </tr>
       {rows.map((r, k) => (
         <Dong key={r.supplier_id} r={r} stt={k + 1} month={month} />
@@ -220,6 +319,10 @@ function GroupOther({
         <td className="r">{money(t.vat, t.currency)}</td>
         <td className="r">
           {money(t.amount, t.currency)} {t.currency}
+        </td>
+        <td className="r">
+          {rows.reduce((s, r) => s + r.invoiced, 0)} /{' '}
+          {rows.reduce((s, r) => s + r.in_docs, 0)} phiếu
         </td>
       </tr>
     </>

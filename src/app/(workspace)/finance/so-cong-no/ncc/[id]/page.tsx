@@ -26,7 +26,10 @@ export default async function Page({
   const user = await authService.requirePageUser()
   if (!(await canAction(user, 'accounting.payable.view'))) redirect('/finance')
   const [{ id }, sp] = await Promise.all([params, searchParams])
-  const data = await congNoThangService.soNcc(user, id)
+  const [data, canWrite] = await Promise.all([
+    congNoThangService.soNcc(user, id),
+    canAction(user, 'accounting.receipt_invoice.write'),
+  ])
   return (
     <WorkspaceShell
       workspace={WORKSPACES.finance}
@@ -36,6 +39,7 @@ export default async function Page({
         data={data}
         tu={MONTH.test(sp.tu ?? '') ? sp.tu : undefined}
         den={MONTH.test(sp.den ?? '') ? sp.den : undefined}
+        canWrite={canWrite}
       />
     </WorkspaceShell>
   )

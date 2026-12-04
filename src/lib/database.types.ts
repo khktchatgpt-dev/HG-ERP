@@ -10031,6 +10031,11 @@ export type Database = {
           shipment_id: string | null
           status: string
           supplier_doc_no: string | null
+          supplier_invoice_at: string | null
+          supplier_invoice_by: string | null
+          supplier_invoice_date: string | null
+          supplier_invoice_no: string | null
+          supplier_invoice_symbol: string | null
           team_department_id: string | null
           trip_id: string | null
           updated_at: string
@@ -10054,6 +10059,11 @@ export type Database = {
           shipment_id?: string | null
           status?: string
           supplier_doc_no?: string | null
+          supplier_invoice_at?: string | null
+          supplier_invoice_by?: string | null
+          supplier_invoice_date?: string | null
+          supplier_invoice_no?: string | null
+          supplier_invoice_symbol?: string | null
           team_department_id?: string | null
           trip_id?: string | null
           updated_at?: string
@@ -10077,6 +10087,11 @@ export type Database = {
           shipment_id?: string | null
           status?: string
           supplier_doc_no?: string | null
+          supplier_invoice_at?: string | null
+          supplier_invoice_by?: string | null
+          supplier_invoice_date?: string | null
+          supplier_invoice_no?: string | null
+          supplier_invoice_symbol?: string | null
           team_department_id?: string | null
           trip_id?: string | null
           updated_at?: string

@@ -2,7 +2,13 @@ import { db } from '@/server/db'
 import { assertAction } from '@/modules/core/rbac/rbac.service'
 import type { User } from '@/modules/core/users/users.repo'
 import { buildFunnel, type FunnelEntry, type FunnelRow } from '@/lib/finance-funnel'
-import { pareto, paretoCount, singleSource, type SpendRow, type SourceRisk } from '@/lib/spend-analysis'
+import {
+  pareto,
+  paretoCount,
+  singleSource,
+  type SpendRow,
+  type SourceRisk,
+} from '@/lib/spend-analysis'
 import { payablesRepo } from './payables.repo'
 import { summarizePayables, type PayableSupplierRow } from './payables.service'
 import { supplierInvoicesRepo } from './supplier-invoices.repo'

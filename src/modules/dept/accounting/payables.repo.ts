@@ -138,14 +138,14 @@ function unwrapPays(rows: RawPay[] | null): SupplierPayment[] {
 }
 
 const LEDGER_MOVE_SELECT =
-  'id, qty, unit_cost, direction, doc:warehouse_docs(id, code, doc_date, supplier_doc_no, reversal_of_doc_id), line:supply_purchase_order_lines(sort_order, spec, line_name, line_unit, material:warehouse_materials(name, unit), po:supply_purchase_orders(id, code, currency, supplier_id, vat_rate, price_includes_vat, terms_payment, lsx:production_orders!supply_purchase_orders_production_order_id_fkey(code), supplier:supply_suppliers(name, short_name, payment_net_days)))'
+  'id, qty, unit_cost, direction, doc:warehouse_docs(id, code, doc_date, supplier_doc_no, reversal_of_doc_id, supplier_invoice_symbol, supplier_invoice_no, supplier_invoice_date), line:supply_purchase_order_lines(sort_order, spec, line_name, line_unit, material:warehouse_materials(name, unit), po:supply_purchase_orders(id, code, currency, supplier_id, vat_rate, price_includes_vat, terms_payment, lsx:production_orders!supply_purchase_orders_production_order_id_fkey(code), supplier:supply_suppliers(name, short_name, payment_net_days)))'
 
 type RawLedgerMove = {
   id: string
   qty: unknown
   unit_cost: unknown
   direction: string
-  doc: One<{ id: string; code: string; doc_date: string; supplier_doc_no: string | null; reversal_of_doc_id: string | null }> // prettier-ignore
+  doc: One<{ id: string; code: string; doc_date: string; supplier_doc_no: string | null; reversal_of_doc_id: string | null; supplier_invoice_symbol: string | null; supplier_invoice_no: string | null; supplier_invoice_date: string | null }> // prettier-ignore
   line: One<{
     sort_order: number | null
     spec: string | null
@@ -222,6 +222,14 @@ export const payablesRepo = {
         doc_code: doc.code,
         doc_date: doc.doc_date,
         supplier_doc_no: doc.supplier_doc_no,
+        doc_invoice:
+          doc.supplier_invoice_no && doc.supplier_invoice_date
+            ? {
+                symbol: doc.supplier_invoice_symbol,
+                no: doc.supplier_invoice_no,
+                date: doc.supplier_invoice_date,
+              }
+            : null,
         is_reversal: !!doc.reversal_of_doc_id,
         reversal_of_doc_id: doc.reversal_of_doc_id,
         po_id: po.id,

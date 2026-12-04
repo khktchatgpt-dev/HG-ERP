@@ -249,11 +249,30 @@ function sheetSpend(wb: ExcelJS.Workbook, { report, today }: FinanceExcelInput):
 
   titleRow(ws, 'Chi theo NHÓM VẬT TƯ', 11)
   if (report.pareto_group) {
-    noteRow(ws, `${report.pareto_group.count}/${report.pareto_group.of} nhóm đầu đã chiếm 80% tiền mua`)
+    noteRow(
+      ws,
+      `${report.pareto_group.count}/${report.pareto_group.of} nhóm đầu đã chiếm 80% tiền mua`,
+    )
   }
-  const h1 = headerRow(ws, ['Nhóm vật tư', 'Tiền tệ', 'Số tiền', 'Tỉ lệ %', 'Luỹ kế %', 'Số mã', 'Số dòng'])
+  const h1 = headerRow(ws, [
+    'Nhóm vật tư',
+    'Tiền tệ',
+    'Số tiền',
+    'Tỉ lệ %',
+    'Luỹ kế %',
+    'Số mã',
+    'Số dòng',
+  ])
   for (const r of report.by_group) {
-    const row = ws.addRow([r.label, r.currency, r.amount, r.share, r.cumulative, r.material_count, r.line_count])
+    const row = ws.addRow([
+      r.label,
+      r.currency,
+      r.amount,
+      r.share,
+      r.cumulative,
+      r.material_count,
+      r.line_count,
+    ])
     row.getCell(3).numFmt = MONEY_FMT
     for (const c of [4, 5]) row.getCell(c).numFmt = PCT1
     for (const c of [6, 7]) row.getCell(c).numFmt = NUM_FMT
@@ -263,11 +282,30 @@ function sheetSpend(wb: ExcelJS.Workbook, { report, today }: FinanceExcelInput):
 
   titleRow(ws, 'Chi theo NHÀ CUNG CẤP', 11)
   if (report.pareto_supplier) {
-    noteRow(ws, `${report.pareto_supplier.count}/${report.pareto_supplier.of} nhà cung cấp đầu đã chiếm 80% tiền mua`)
+    noteRow(
+      ws,
+      `${report.pareto_supplier.count}/${report.pareto_supplier.of} nhà cung cấp đầu đã chiếm 80% tiền mua`,
+    )
   }
-  const h2 = headerRow(ws, ['Nhà cung cấp', 'Tiền tệ', 'Số tiền', 'Tỉ lệ %', 'Luỹ kế %', 'Số mã', 'Số dòng'])
+  const h2 = headerRow(ws, [
+    'Nhà cung cấp',
+    'Tiền tệ',
+    'Số tiền',
+    'Tỉ lệ %',
+    'Luỹ kế %',
+    'Số mã',
+    'Số dòng',
+  ])
   for (const r of report.by_supplier_spend) {
-    const row = ws.addRow([r.label, r.currency, r.amount, r.share, r.cumulative, r.material_count, r.line_count])
+    const row = ws.addRow([
+      r.label,
+      r.currency,
+      r.amount,
+      r.share,
+      r.cumulative,
+      r.material_count,
+      r.line_count,
+    ])
     row.getCell(3).numFmt = MONEY_FMT
     for (const c of [4, 5]) row.getCell(c).numFmt = PCT1
     for (const c of [6, 7]) row.getCell(c).numFmt = NUM_FMT
@@ -281,9 +319,21 @@ function sheetSpend(wb: ExcelJS.Workbook, { report, today }: FinanceExcelInput):
     `${report.single_source.length}/${report.bought_material_count} mã đã mua chỉ có ĐÚNG MỘT nhà cung cấp — NCC đó nghỉ, tăng giá hay giao trễ thì không có đường lui.`,
     'warn',
   )
-  const h3 = headerRow(ws, ['Mã VT', 'Tên vật tư', 'Nhà cung cấp duy nhất', 'Tiền tệ', 'Đã mua'])
+  const h3 = headerRow(ws, [
+    'Mã VT',
+    'Tên vật tư',
+    'Nhà cung cấp duy nhất',
+    'Tiền tệ',
+    'Đã mua',
+  ])
   for (const r of report.single_source.slice(0, 200)) {
-    const row = ws.addRow([r.code, r.name, r.supplier_names[0] ?? '', r.currency, r.amount])
+    const row = ws.addRow([
+      r.code,
+      r.name,
+      r.supplier_names[0] ?? '',
+      r.currency,
+      r.amount,
+    ])
     row.getCell(5).numFmt = MONEY_FMT
   }
   applyWidths(ws, [30, 40, 30, 10, 18, 12, 12])

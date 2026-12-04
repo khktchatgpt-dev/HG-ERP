@@ -1,12 +1,14 @@
 'use client'
 
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { SoNcc as Data } from '@/modules/dept/accounting/cong-no-thang.service'
 import type { SheetDoc, SheetLine, SheetMonth } from '@/lib/cong-no-thang'
 import { looksLikeHgCode } from '@/lib/ap-receipt-ledger'
+import { nhanHd, type PhieuChon } from '@/lib/hoa-don-ncc'
 import { Khung, dmy, mm, money, qtyFmt } from '../../bang-tinh.shared'
+import { GhiHoaDon } from './ghi-hoa-don'
 
 /** Phiếu nhiều dòng hơn số này thì gập phần đuôi ("▸ N dòng nữa"). */
 const SHOW_LINES = 5
@@ -22,8 +24,23 @@ const SHOW_LINES = 5
  *
  * Mặc định: tháng mới nhất trong khoảng MỞ, tháng cũ gập thành dòng phiếu, phiếu
  * đảo gập, phiếu dài chỉ bày 5 dòng đầu.
+ *
+ * GHI HOÁ ĐƠN NCC (0306, bản vẽ XrJg473jDFvKXHZfKAX6vA bản 2): người có quyền
+ * tích phiếu nhập (hoặc cả tháng ở dòng tháng) → thanh xanh dưới thanh công cụ
+ * ghi MỘT hoá đơn cho các phiếu đó. Sổ đã là của một NCC nên không chọn lẫn NCC.
  */
-export function SoNcc({ data, tu, den }: { data: Data; tu?: string; den?: string }) {
+export function SoNcc({
+  data,
+  tu,
+  den,
+  canWrite,
+}: {
+  data: Data
+  tu?: string
+  den?: string
+  /** `accounting.receipt_invoice.write` — không có thì cột hoá đơn chỉ đọc. */
+  canWrite: boolean
+}) {
   const router = useRouter()
   const allMonths = useMemo(
     () => [...new Set(data.sheet.map((m) => m.month))],
@@ -65,6 +82,61 @@ export function SoNcc({ data, tu, den }: { data: Data; tu?: string; den?: string
   const oneCurrency = new Set(sheet.map((m) => m.currency)).size <= 1
   const cur = sheet[0]?.currency ?? 'VND'
   const backMonth = to || allMonths[0]
+
+  // ── Chọn phiếu để ghi hoá đơn ─────────────────────────────────────────
+  const [chon, setChon] = useState<Set<string>>(new Set())
+  const [xong, setXong] = useState<string | null>(null)
+  const docs = sheet.flatMap((m) => m.docs)
+  const daChon: PhieuChon[] = [
+    ...new Map(
+      docs
+        .filter((d) => d.kind === 'in' && chon.has(d.doc_id))
+        .map((d) => [
+          d.doc_id,
+          { doc_id: d.doc_id, doc_code: d.doc_code, supplier_id: d.supplier_id, supplier_name: d.supplier_name, kind: d.kind, invoice: d.invoice }, // prettier-ignore
+        ]),
+    ).values(),
+  ]
+  const maChon = new Set(daChon.map((d) => d.doc_code))
+  const tong = [
+    ...docs
+      .reduce((acc, d) => {
+        const nhap = d.kind === 'in' && chon.has(d.doc_id)
+        const dao =
+          d.kind === 'reversal' && !!d.reversal_of && maChon.has(d.reversal_of.code)
+        if (!nhap && !dao) return acc
+        const t = acc.get(d.currency) ?? { currency: d.currency, amount: 0, dao: 0 }
+        t.amount += d.amount
+        if (dao) t.dao += d.amount
+        acc.set(d.currency, t)
+        return acc
+      }, new Map<string, { currency: string; amount: number; dao: number }>())
+      .values(),
+  ]
+  const lat = (ids: string[], on: boolean) => {
+    setXong(null)
+    setChon((s) => {
+      const n = new Set(s)
+      for (const id of ids) {
+        if (on) n.add(id)
+        else n.delete(id)
+      }
+      return n
+    })
+  }
+  const tick = (d: SheetDoc): ReactNode =>
+    !canWrite ? null : d.kind === 'in' ? (
+      <td className="tick">
+        <input
+          type="checkbox"
+          aria-label={`Chọn ${d.doc_code}`}
+          checked={chon.has(d.doc_id)}
+          onChange={(e) => lat([d.doc_id], e.target.checked)}
+        />
+      </td>
+    ) : (
+      <td className="tick" />
+    )
 
   return (
     <Khung>
@@ -133,6 +205,18 @@ export function SoNcc({ data, tu, den }: { data: Data; tu?: string; den?: string
         </div>
       </div>
 
+      {canWrite && daChon.length > 0 && (
+        <GhiHoaDon
+          ds={daChon}
+          tong={tong}
+          onBo={(ids) => lat(ids, false)}
+          onXong={(msg) => {
+            setChon(new Set())
+            setXong(msg)
+          }}
+        />
+      )}
+
       {!data.supplier ? (
         <div className="bt-empty">
           <b>Nhà cung cấp này chưa có phiếu nhập nào gắn đơn mua.</b>
@@ -152,13 +236,26 @@ export function SoNcc({ data, tu, den }: { data: Data; tu?: string; den?: string
       ) : (
         <>
           <div className="bt-info">
-            {sheet.length} tháng · {docCount} phiếu nhập · tiền gồm VAT theo đơn mua ·
-            tháng mới nhất ở trên
+            {xong ? (
+              <b style={{ color: 'var(--bt-act)' }}>{xong}</b>
+            ) : (
+              <>
+                {sheet.length} tháng · {docCount} phiếu nhập · tiền gồm VAT theo đơn mua ·
+                tháng mới nhất ở trên
+                {canWrite &&
+                  ' · tích ô đầu dòng để ghi hoá đơn, tích ở dòng tháng để chọn mọi phiếu chưa có hoá đơn'}
+              </>
+            )}
           </div>
           <div className="bt-scroll">
-            <table className="xl" style={{ minWidth: 1040 }}>
+            <table className="xl" style={{ minWidth: canWrite ? 1250 : 1210 }}>
               <thead>
                 <tr>
+                  {canWrite && (
+                    <th style={{ width: 34 }}>
+                      <span className="sr-only">Chọn</span>
+                    </th>
+                  )}
                   <th style={{ width: 82 }}>Ngày giao</th>
                   <th style={{ width: 100 }}>Số phiếu NCC</th>
                   <th style={{ width: 104 }}>Phiếu nhập</th>
@@ -170,14 +267,34 @@ export function SoNcc({ data, tu, den }: { data: Data; tu?: string; den?: string
                   <th style={{ width: 92 }}>Thành tiền</th>
                   <th style={{ width: 78 }}>VAT</th>
                   <th style={{ width: 96 }}>Tổng cộng</th>
+                  <th style={{ width: 170 }}>Hoá đơn NCC</th>
                 </tr>
               </thead>
               <tbody>
                 {sheet.map((m) => {
                   const open = monthOpen(m)
+                  const nhap = [
+                    ...new Set(
+                      m.docs.filter((d) => d.kind === 'in').map((d) => d.doc_id),
+                    ),
+                  ]
+                  const coHd = new Set(m.docs.filter((d) => d.kind === 'in' && d.invoice).map((d) => d.doc_id)) // prettier-ignore
+                  const thieu = nhap.filter((id) => !coHd.has(id))
+                  const caThang = thieu.length > 0 && thieu.every((id) => chon.has(id))
                   return (
                     <Fragment key={`${m.month}-${m.currency}`}>
                       <tr className="band">
+                        {canWrite && (
+                          <td className="tick">
+                            <input
+                              type="checkbox"
+                              aria-label={`Chọn mọi phiếu chưa có hoá đơn tháng ${mm(m.month)}`}
+                              disabled={thieu.length === 0}
+                              checked={caThang}
+                              onChange={(e) => lat(thieu, e.target.checked)}
+                            />
+                          </td>
+                        )}
                         <td colSpan={11}>
                           THÁNG {mm(m.month)}
                           {m.currency !== 'VND' ? ` · ${m.currency}` : ''}{' '}
@@ -192,12 +309,21 @@ export function SoNcc({ data, tu, den }: { data: Data; tu?: string; den?: string
                               ? '▾ gập theo phiếu'
                               : `▸ mở ${m.docs.reduce((s, d) => s + d.lines.length, 0)} dòng hàng`}
                           </button>
+                          <span
+                            className="mut"
+                            style={{ fontWeight: 400, marginLeft: 10 }}
+                          >
+                            · {coHd.size} / {nhap.length} phiếu có hoá đơn
+                          </span>
                         </td>
                       </tr>
                       {m.docs.map((d) =>
                         open && docOpen(d) ? (
                           <DocLines
                             key={d.key}
+                            tick={tick(d)}
+                            blank={canWrite}
+                            sel={chon.has(d.doc_id)}
                             d={d}
                             c={m.currency}
                             showAll={flip.has(`t:${d.key}`)}
@@ -206,6 +332,8 @@ export function SoNcc({ data, tu, den }: { data: Data; tu?: string; den?: string
                         ) : (
                           <DocSummary
                             key={d.key}
+                            tick={tick(d)}
+                            sel={chon.has(d.doc_id)}
                             d={d}
                             c={m.currency}
                             canOpen={open}
@@ -214,7 +342,7 @@ export function SoNcc({ data, tu, den }: { data: Data; tu?: string; den?: string
                         ),
                       )}
                       <tr className="tot">
-                        <td colSpan={8}>
+                        <td colSpan={canWrite ? 9 : 8}>
                           Tổng cộng T{mm(m.month)} ·{' '}
                           {new Set(m.docs.map((d) => d.doc_code)).size} phiếu
                           {m.unpriced ? ` (thiếu ${m.unpriced} dòng chưa giá)` : ''}
@@ -222,6 +350,7 @@ export function SoNcc({ data, tu, den }: { data: Data; tu?: string; den?: string
                         <td className="r">{money(m.net, m.currency)}</td>
                         <td className="r">{money(m.vat, m.currency)}</td>
                         <td className="r">{money(m.amount, m.currency)}</td>
+                        <td />
                       </tr>
                     </Fragment>
                   )
@@ -230,12 +359,13 @@ export function SoNcc({ data, tu, den }: { data: Data; tu?: string; den?: string
               {sheet.length > 1 && oneCurrency && (
                 <tfoot>
                   <tr>
-                    <td colSpan={8}>
+                    <td colSpan={canWrite ? 9 : 8}>
                       Cộng {mm(from)} – {mm(to)}
                     </td>
                     <td className="r">{money(grand.net, cur)}</td>
                     <td className="r">{money(grand.vat, cur)}</td>
                     <td className="r">{money(grand.amount, cur)}</td>
+                    <td />
                   </tr>
                 </tfoot>
               )}
@@ -327,16 +457,38 @@ function LineCells({ l, c }: { l: SheetLine; c: string }) {
 }
 
 /** Phiếu mở: từng dòng hàng; phiếu dài chỉ bày `SHOW_LINES` dòng đầu. */
+/** Ô hoá đơn của phiếu: nhãn + ngày, phiếu đảo "theo phiếu gốc", chưa có thì mờ. */
+function HdCell({ d }: { d: SheetDoc }) {
+  if (d.kind !== 'in') return <td className="mut">{d.kind === 'reversal' ? 'theo phiếu gốc' : '—'}</td> // prettier-ignore
+  if (!d.invoice) return <td className="mut">chưa có</td>
+  return (
+    <td
+      className="hd nw"
+      title={`Hoá đơn ${nhanHd(d.invoice)} ngày ${dmy(d.invoice.date)}`}
+    >
+      {nhanHd(d.invoice)} <span className="mut">· {dmy(d.invoice.date).slice(0, 5)}</span>
+    </td>
+  )
+}
+
 function DocLines({
   d,
   c,
   showAll,
   onMore,
+  tick,
+  blank,
+  sel,
 }: {
   d: SheetDoc
   c: string
   showAll: boolean
   onMore: () => void
+  /** Ô tích của phiếu (dòng đầu); null = không có quyền ghi. */
+  tick: ReactNode
+  /** Dòng sau của phiếu vẫn cần một ô trống ở cột tích. */
+  blank: boolean
+  sel: boolean
 }) {
   const lines = showAll ? d.lines : d.lines.slice(0, SHOW_LINES)
   const hidden = d.lines.length - lines.length
@@ -344,15 +496,20 @@ function DocLines({
   return (
     <>
       {lines.map((l, i) => (
-        <tr key={i} className={neg ? 'neg' : undefined}>
+        <tr
+          key={i}
+          className={[neg && 'neg', sel && 'chon'].filter(Boolean).join(' ') || undefined}
+        >
+          {i === 0 ? tick : blank ? <td className="tick" /> : null}
           <DocHead d={d} first={i === 0} />
           <LineCells l={l} c={c} />
+          {i === 0 ? <HdCell d={d} /> : <td className="rep">″</td>}
         </tr>
       ))}
       {hidden > 0 && (
         <tr>
-          <td className="rep" colSpan={4} />
-          <td colSpan={7}>
+          <td className="rep" colSpan={blank ? 5 : 4} />
+          <td colSpan={8}>
             <button type="button" className="more" onClick={onMore}>
               ▸ {hidden} dòng nữa của {d.doc_code}
             </button>
@@ -361,8 +518,8 @@ function DocLines({
       )}
       {showAll && d.lines.length > SHOW_LINES && (
         <tr>
-          <td className="rep" colSpan={4} />
-          <td colSpan={7}>
+          <td className="rep" colSpan={blank ? 5 : 4} />
+          <td colSpan={8}>
             <button type="button" className="more" onClick={onMore}>
               ▾ gập bớt {d.doc_code}
             </button>
@@ -379,11 +536,15 @@ function DocSummary({
   c,
   canOpen,
   onOpen,
+  tick,
+  sel,
 }: {
   d: SheetDoc
   c: string
   canOpen: boolean
   onOpen: () => void
+  tick: ReactNode
+  sel: boolean
 }) {
   const neg = d.kind === 'reversal' || d.kind === 'return'
   const what =
@@ -396,7 +557,8 @@ function DocSummary({
           : null
   const single = !what && d.lines.length === 1 ? d.lines[0] : null
   return (
-    <tr className={neg ? 'neg' : undefined}>
+    <tr className={[neg && 'neg', sel && 'chon'].filter(Boolean).join(' ') || undefined}>
+      {tick}
       <DocHead d={d} first />
       {single ? (
         <LineCells l={single} c={c} />
@@ -418,6 +580,7 @@ function DocSummary({
           <td className="r">{money(d.amount, c)}</td>
         </>
       )}
+      <HdCell d={d} />
     </tr>
   )
 }

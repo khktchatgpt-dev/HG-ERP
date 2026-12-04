@@ -74,7 +74,14 @@ export const lsxFinanceService = {
       (l) => !opts.activeOnly || ['approved', 'in_progress'].includes(l.status),
     )
     if (lsxs.length === 0) {
-      return { rows: [], total: totalOf([]), unassigned: 0, currency: 'VND', currencies: [], cross: [] }
+      return {
+        rows: [],
+        total: totalOf([]),
+        unassigned: 0,
+        currency: 'VND',
+        currencies: [],
+        cross: [],
+      }
     }
 
     // Đơn ĐÃ HUỶ không còn là cam kết — tính vào là thổi phồng con số của lệnh.
@@ -83,7 +90,13 @@ export const lsxFinanceService = {
       .select('id, production_order_id, currency, status, supplier_id')
       .not('production_order_id', 'is', null)
       .neq('status', 'cancelled')
-    type PoRaw = { id: string; production_order_id: string; currency: string; status: string; supplier_id: string }
+    type PoRaw = {
+      id: string
+      production_order_id: string
+      currency: string
+      status: string
+      supplier_id: string
+    }
     const pos = (poRaw ?? []) as PoRaw[]
     const lsxOfPo = new Map(pos.map((p) => [p.id, p.production_order_id]))
     const ccyOfPo = new Map(pos.map((p) => [p.id, p.currency || 'VND']))
@@ -99,7 +112,9 @@ export const lsxFinanceService = {
     )
     // Đơn NHÁP vẫn TÍNH vào cam kết — chỉ tách ra để bày, không để loại trừ.
     const draftPos = new Set(
-      pos.filter((p) => ['draft', 'pending_approval'].includes(p.status)).map((p) => p.id),
+      pos
+        .filter((p) => ['draft', 'pending_approval'].includes(p.status))
+        .map((p) => p.id),
     )
     const poCountByLsx = new Map<string, number>()
     for (const p of pos) {
@@ -153,7 +168,9 @@ export const lsxFinanceService = {
     const confirmedLines = new Set(
       lines.filter((l) => confirmedPos.has(l.po_id)).map((l) => l.id),
     )
-    const draftLines = new Set(lines.filter((l) => draftPos.has(l.po_id)).map((l) => l.id))
+    const draftLines = new Set(
+      lines.filter((l) => draftPos.has(l.po_id)).map((l) => l.id),
+    )
     const supOfLine = new Map(
       lines.map((l) => [l.id, supOfPo.get(l.po_id) ?? ''] as const),
     )
@@ -188,12 +205,14 @@ export const lsxFinanceService = {
       const l = lsxMeta.get(c.lsx_id)
       if (!l) return []
       const cust = one(l.customer)
-      return [{
-        ...c,
-        lsx_code: l.code,
-        customer_name: cust?.name ?? null,
-        supplier_name: supNames.get(c.supplier_id) ?? '—',
-      }]
+      return [
+        {
+          ...c,
+          lsx_code: l.code,
+          customer_name: cust?.name ?? null,
+          supplier_name: supNames.get(c.supplier_id) ?? '—',
+        },
+      ]
     })
 
     // Tiền tệ nào đang có đơn — màn bày chip theo đây, không hằng số hoá.
@@ -246,7 +265,9 @@ export const lsxFinanceService = {
     return {
       // Lệnh KHÔNG có đơn nào ở tiền tệ đang xem thì không bày — hàng toàn
       // dấu "—" chỉ làm bảng dài ra mà không nói thêm điều gì.
-      rows: rows.filter((r) => r.line_count > 0).sort((a, b) => b.committed - a.committed),
+      rows: rows
+        .filter((r) => r.line_count > 0)
+        .sort((a, b) => b.committed - a.committed),
       total: totalOf(rows.filter((r) => r.line_count > 0)),
       unassigned: Math.round(unassigned * 100) / 100,
       currency: ccy,

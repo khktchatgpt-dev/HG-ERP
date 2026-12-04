@@ -269,3 +269,95 @@
   outline: 2px solid var(--bt-act);
   outline-offset: 1px;
 }
+
+/* ── Hoá đơn NCC trên phiếu nhập (0306, bản vẽ XrJg473jDFvKXHZfKAX6vA bản 2) ── */
+.bt.bt .bt-tabs {
+  display: flex;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--bt-grid);
+}
+.bt.bt .bt-tabs button {
+  font: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 7px 12px;
+  color: var(--bt-ink2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bt.bt .bt-tabs button.on {
+  border-bottom-color: var(--bt-act);
+  color: var(--bt-ink);
+  font-weight: 600;
+}
+.bt.bt .bt-tabs .n {
+  margin-left: 5px;
+  color: var(--bt-ink3);
+  font-variant-numeric: tabular-nums;
+}
+.bt.bt .hd-bar {
+  display: inline-block;
+  width: 56px;
+  height: 6px;
+  margin-right: 8px;
+  background: var(--bt-band);
+  vertical-align: middle;
+}
+.bt.bt .hd-bar i {
+  display: block;
+  height: 6px;
+  background: var(--bt-act);
+}
+.bt.bt .xl td.hd-du {
+  color: var(--bt-act);
+  font-weight: 600;
+}
+/* Thanh ghi hoá đơn — hiện khi đã tích phiếu, ngay dưới thanh công cụ. */
+.bt.bt .bt-ghi {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--bt-grid);
+  background: var(--bt-act-wash);
+}
+.bt.bt .bt-ghi .bt-input {
+  width: auto;
+  font-variant-numeric: tabular-nums;
+}
+.bt.bt .bt-ghi .loi {
+  flex-basis: 100%;
+  color: #b0241a;
+}
+.bt.bt .bt-ghi .loi button,
+.bt.bt .bt-ghi .nhac button {
+  margin-left: 6px;
+}
+.bt.bt .bt-ghi .nhac {
+  flex-basis: 100%;
+  color: var(--bt-warn);
+}
+.bt.bt .bt-ghi .xong {
+  flex-basis: 100%;
+  color: var(--bt-act);
+}
+.bt.bt .xl td.tick {
+  text-align: center;
+  padding: 0;
+}
+.bt.bt .xl td.tick input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  vertical-align: middle;
+  accent-color: var(--bt-act);
+}
+.bt.bt .xl tbody tr.chon td,
+.bt.bt .xl tbody tr.chon:hover td {
+  background: var(--bt-act-wash);
+}
+.bt.bt .xl td.hd {
+  font-variant-numeric: tabular-nums;
+}

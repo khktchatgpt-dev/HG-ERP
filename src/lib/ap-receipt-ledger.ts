@@ -42,6 +42,8 @@ export type ReceiptMove = {
   /** YYYY-MM-DD — ngày phiếu. */
   doc_date: string
   supplier_doc_no: string | null
+  /** Hoá đơn NCC ghi trên phiếu (0306) — null = chưa có. */
+  doc_invoice?: { symbol: string | null; no: string; date: string } | null
   /** Phiếu này là phiếu ĐẢO của một phiếu khác. */
   is_reversal: boolean
   /** Id phiếu gốc mà phiếu này đảo (khi `is_reversal`). */

@@ -1,4 +1,5 @@
 import { splitVat, type ReceiptMove } from './ap-receipt-ledger'
+import type { HoaDon } from './hoa-don-ncc'
 
 /**
  * CÔNG NỢ NCC THEO THÁNG — đúng cách Kế toán đang ghi sổ Excel (bản vẽ
@@ -32,12 +33,16 @@ export type SheetLine = {
 /** Một phiếu × đơn mua — các dòng hàng cùng phiếu, cùng đơn. */
 export type SheetDoc = {
   key: string
+  /** Id phiếu kho — một phiếu có thể sinh nhiều SheetDoc (mỗi đơn một dòng). */
+  doc_id: string
   supplier_id: string
   supplier_name: string
   currency: string
   date: string
   doc_code: string
   party_doc_no: string | null
+  /** Hoá đơn NCC trên phiếu (0306) — null = chưa có. */
+  invoice: HoaDon | null
   po_code: string
   lsx_code: string | null
   /** `in` phiếu nhập · `reversal` đảo phiếu nhập · `return` trả hàng NCC · `unreversal` đảo phiếu trả. */
@@ -76,6 +81,10 @@ export type MonthRow = {
   unpriced: number
   /** Số phiếu đảo / trả hàng trong tháng — dòng NCC nói ra để không ai tưởng số âm là lỗi. */
   reversals: number
+  /** Số PHIẾU NHẬP (không gồm đảo / trả) — mẫu số của cột "Có hoá đơn". */
+  in_docs: number
+  /** Số phiếu nhập đã có hoá đơn NCC. */
+  invoiced: number
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -107,7 +116,11 @@ export function toDocs(
     const sign = m.direction === 'in' ? 1 : -1
     const lines: SheetLine[] = items
       .slice()
-      .sort((a, b) => (a.line_order ?? 1e9) - (b.line_order ?? 1e9) || (a.move_id ?? '').localeCompare(b.move_id ?? ''))
+      .sort(
+        (a, b) =>
+          (a.line_order ?? 1e9) - (b.line_order ?? 1e9) ||
+          (a.move_id ?? '').localeCompare(b.move_id ?? ''),
+      )
       .map((it) => {
         const qty = sign * Math.abs(it.qty)
         if (it.unit_cost == null) {
@@ -132,12 +145,14 @@ export function toDocs(
       r2(lines.reduce((s, l) => s + (f(l) ?? 0), 0))
     out.push({
       key,
+      doc_id: m.doc_id,
       supplier_id: m.supplier_id,
       supplier_name: m.supplier_name,
       currency: m.currency || 'VND',
       date: m.doc_date,
       doc_code: m.doc_code,
       party_doc_no: m.supplier_doc_no,
+      invoice: m.doc_invoice ?? null,
       po_code: m.po_code,
       lsx_code: m.lsx_code ?? null,
       kind: docKind(m),
@@ -173,14 +188,18 @@ export function monthsWithDocs(moves: ReceiptMove[]): { month: string; docs: num
  * cộng giảm dần (NCC lớn nhất ở trên, như cách Kế toán soát).
  */
 export function monthRows(docs: SheetDoc[], month: string): MonthRow[] {
-  const by = new Map<string, MonthRow & { docIds: Set<string> }>()
+  const by = new Map<string, MonthRow & { docIds: Set<string>; inIds: Set<string>; hdIds: Set<string> }>() // prettier-ignore
   for (const d of docs) {
     if (monthOf(d.date) !== month) continue
     const k = `${d.supplier_id}|${d.currency}`
     const cur =
       by.get(k) ??
-      { supplier_id: d.supplier_id, supplier_name: d.supplier_name, currency: d.currency, docs: 0, net: 0, vat: 0, amount: 0, unpriced: 0, reversals: 0, docIds: new Set<string>() } // prettier-ignore
+      { supplier_id: d.supplier_id, supplier_name: d.supplier_name, currency: d.currency, docs: 0, net: 0, vat: 0, amount: 0, unpriced: 0, reversals: 0, in_docs: 0, invoiced: 0, docIds: new Set<string>(), inIds: new Set<string>(), hdIds: new Set<string>() } // prettier-ignore
     cur.docIds.add(d.doc_code)
+    if (d.kind === 'in') {
+      cur.inIds.add(d.doc_id)
+      if (d.invoice) cur.hdIds.add(d.doc_id)
+    }
     cur.net += d.net
     cur.vat += d.vat
     cur.amount += d.amount
@@ -189,9 +208,11 @@ export function monthRows(docs: SheetDoc[], month: string): MonthRow[] {
     by.set(k, cur)
   }
   return [...by.values()]
-    .map(({ docIds, ...r }) => ({
+    .map(({ docIds, inIds, hdIds, ...r }) => ({
       ...r,
       docs: docIds.size,
+      in_docs: inIds.size,
+      invoiced: hdIds.size,
       net: r2(r.net),
       vat: r2(r.vat),
       amount: r2(r.amount),
