@@ -9,6 +9,7 @@ import { transferDocsRepo } from './transfer-docs.repo'
 import { transferDocsService, type PgtDocView } from './transfer-docs.service'
 import { departmentsRepo } from '@/modules/core/departments/departments.repo'
 import { productsRepo } from '@/modules/dept/technical/technical.repo'
+import { tenSpPhanBiet } from '@/lib/ten-sp-phan-biet'
 import { ordersRepo } from '@/modules/dept/sales/orders.repo'
 import { resolveTeamStage } from '@/lib/stage-for-dept'
 import { countingOf, resolveStageConfigs, type CountLevel } from '@/lib/stage-config'
@@ -149,16 +150,23 @@ export const lsxDossierService = {
     const syncedByLine = new Map(summary.synced_by_line.map((s) => [s.order_line_id, s]))
 
     // Ảnh SP: ảnh dòng lệnh thắng, thiếu thì rơi về hồ sơ SP.
-    const productImgs = new Map(
-      (
-        await productsRepo.listPickByIds([
-          ...new Set(
-            lines
-              .filter((l) => !l.image_file_id && l.product_id)
-              .map((l) => l.product_id as string),
-          ),
-        ])
-      ).map((p) => [p.id, p.image_file_id]),
+    const picks = await productsRepo.listPickByIds([
+      ...new Set(lines.filter((l) => l.product_id).map((l) => l.product_id as string)),
+    ])
+    const productImgs = new Map(picks.map((p) => [p.id, p.image_file_id]))
+    // Tên phân biệt: mã trùng tên chỉ khác sơn / mã khách (lệnh GIGA 02/12/2026).
+    const pickById = new Map(picks.map((p) => [p.id, p]))
+    const tenOf = tenSpPhanBiet(
+      lines.map((l) => {
+        const p = l.product_id ? pickById.get(l.product_id) : undefined
+        return {
+          id: l.id,
+          product_code: l.product_code,
+          name: l.name_vi ?? l.product_code,
+          customer_item_code: p?.customer_item_code,
+          paint: p?.tech_spec?.paint,
+        }
+      }),
     )
 
     // "Đã ghi ở công đoạn kế" cho ô CUỐI lộ trình của một dòng (10/11/2026):
@@ -357,7 +365,7 @@ export const lsxDossierService = {
         order_line_id: l.id,
         group_id: l.group_id,
         product_code: l.product_code,
-        product_name: l.name_vi ?? l.product_code,
+        product_name: tenOf.get(l.id) ?? l.name_vi ?? l.product_code,
         qty: l.qty,
         unit: l.unit,
         image_src: fid ? fileImageSrc(fid) : null,
@@ -381,7 +389,7 @@ export const lsxDossierService = {
         id: l.id,
         product_id: l.product_id,
         product_code: l.product_code,
-        product_name: l.name_vi ?? l.product_code,
+        product_name: tenOf.get(l.id) ?? l.name_vi ?? l.product_code,
         qty: l.qty,
         unit: l.unit,
         comps: components

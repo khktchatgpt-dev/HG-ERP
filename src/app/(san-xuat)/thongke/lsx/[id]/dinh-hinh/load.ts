@@ -12,6 +12,7 @@ import {
 } from '@/modules/dept/technical/technical.repo'
 import { resolveStageConfigs } from '@/lib/stage-config'
 import { lineUnit } from '@/lib/finish-stages'
+import { tenSpPhanBiet } from '@/lib/ten-sp-phan-biet'
 import type { User } from '@/modules/core/users/users.repo'
 import type { DinhHinhProps } from './dinh-hinh.shared'
 
@@ -60,6 +61,19 @@ export async function loadDinhHinhProps(
     products.filter((p) => p.bom_status === 'done').map((p) => p.id),
   )
   const groupTitle = new Map(groups.map((g) => [g.id, g.title ?? '']))
+  const pickById = new Map(products.map((p) => [p.id, p]))
+  const tenOf = tenSpPhanBiet(
+    rawLines.map((l) => {
+      const p = l.product_id ? pickById.get(l.product_id) : undefined
+      return {
+        id: l.id,
+        product_code: l.product_code,
+        name: l.name_vi ?? l.product_code,
+        customer_item_code: p?.customer_item_code,
+        paint: p?.tech_spec?.paint,
+      }
+    }),
+  )
 
   return {
     lsx: {
@@ -71,7 +85,7 @@ export async function loadDinhHinhProps(
     orderLines: rawLines.map((l) => ({
       id: l.id,
       product_code: l.product_code,
-      product_name: l.name_vi ?? l.product_code,
+      product_name: tenOf.get(l.id) ?? l.name_vi ?? l.product_code,
       qty: l.qty,
       unit: lineUnit(l.unit),
       group_title: groupTitle.get(l.group_id) ?? '',

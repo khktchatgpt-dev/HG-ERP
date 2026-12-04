@@ -39,8 +39,18 @@ export function registerFeedbackNotificationHandlers(): void {
 
   on('feedback.created', async (e) => {
     const author = await nameOf(e.actor_id)
-    const prefix = e.gate ? '[Chờ xác nhận] ' : e.severity === 'blocking' ? '[Chặn việc] ' : ''
-    await fanOut(e.recipient_ids, e.actor_id, 'feedback_new', e.feedback_id, `${prefix}${e.title} — ${author}`)
+    const prefix = e.gate
+      ? '[Chờ xác nhận] '
+      : e.severity === 'blocking'
+        ? '[Chặn việc] '
+        : ''
+    await fanOut(
+      e.recipient_ids,
+      e.actor_id,
+      'feedback_new',
+      e.feedback_id,
+      `${prefix}${e.title} — ${author}`,
+    )
   })
 
   on('feedback.reviewed', async (e) => {
@@ -82,7 +92,11 @@ export function registerFeedbackNotificationHandlers(): void {
 
   on('feedback.commented', async (e) => {
     const author = await nameOf(e.actor_id)
-    const prefix = e.needs_more ? '[Cần chỉnh thêm] ' : e.is_admin ? 'Admin trả lời: ' : 'Trao đổi mới: '
+    const prefix = e.needs_more
+      ? '[Cần chỉnh thêm] '
+      : e.is_admin
+        ? 'Admin trả lời: '
+        : 'Trao đổi mới: '
     const mentioned = new Set(e.mention_ids)
     await fanOut(
       e.recipient_ids.filter((id) => !mentioned.has(id)),
