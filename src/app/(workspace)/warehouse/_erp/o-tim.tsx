@@ -31,6 +31,7 @@ export function OTim<T>({
   search,
   loc: locTaiMay,
   cuoi,
+  onEnterKhongCo,
   onLat,
   dangTich = false,
   onXongTich,
@@ -59,7 +60,9 @@ export function OTim<T>({
    */
   loc?: (q: string) => T[]
   /** Dòng chú cuối danh sách (không chọn được); `tuServer` = đang bày kết quả của `search`. */
-  cuoi?: (tuServer: boolean) => ReactNode
+  cuoi?: (tuServer: boolean, q: string) => ReactNode
+  /** Enter khi danh sách mở mà KHÔNG có gợi ý nào (và đã gõ chữ) — vd. "Tạo nhanh". */
+  onEnterKhongCo?: (q: string) => void
   /**
    * TÍCH NHIỀU: Shift+Enter tích/bỏ mục đang trỏ, danh sách vẫn mở, con trỏ
    * xuống mục dưới. Đang có mục tích (`dangTich`) thì bấm cả dòng cũng là tích,
@@ -244,6 +247,20 @@ export function OTim<T>({
           } else if (e.key === 'Enter' && hienDs && loc[at] && !e.ctrlKey && !e.metaKey) {
             e.preventDefault()
             chon(loc[at])
+          } else if (
+            e.key === 'Enter' &&
+            hienDs &&
+            onEnterKhongCo &&
+            loc.length === 0 &&
+            !dangTim &&
+            !choServer &&
+            q.trim() &&
+            !e.ctrlKey &&
+            !e.metaKey
+          ) {
+            e.preventDefault()
+            onEnterKhongCo(q.trim())
+            setMo(false)
           } else if (e.key === 'Escape') {
             setMo(false)
           }
@@ -297,7 +314,7 @@ export function OTim<T>({
           )}
           {cuoi && !((dangTim || choServer) && loc.length === 0) && (
             <li className="rong cuoi" role="none">
-              {cuoi(tuServer)}
+              {cuoi(tuServer, q.trim())}
             </li>
           )}
         </ul>

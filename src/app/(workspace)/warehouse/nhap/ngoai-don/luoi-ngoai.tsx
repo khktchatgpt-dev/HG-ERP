@@ -110,6 +110,7 @@ export function LuoiNgoai({
   thieuGia,
   chon,
   selId,
+  moiTao,
 }: {
   rows: DongNhanNgoai[]
   patch: (i: number, p: Partial<DongNhanNgoai>) => void
@@ -130,6 +131,8 @@ export function LuoiNgoai({
   /** Đứng ở dòng nào thì ngăn phải bày mã đó. */
   chon: (vt: MaDangChon, mở?: boolean) => void
   selId: string | null
+  /** Mã vừa tạo nhanh trong phiếu này — gắn nhãn "mới tạo" (chưa đủ hồ sơ). */
+  moiTao?: ReadonlySet<string>
 }) {
   const khung = useRef<HTMLDivElement>(null)
   const rong = useBeRong(khung)
@@ -197,6 +200,7 @@ export function LuoiNgoai({
             <div key={r.id} className="kh-pl-dong">
               <span style={{ minWidth: 0 }}>
                 <span className="kh-ma">{r.code}</span>
+                {moiTao?.has(r.id) && <span className="kh-tag warn">mới tạo</span>}
                 <NutMa vt={{ ...r, qty_ok: r.ton }} chon={chon} />
                 <span style={{ display: 'block', fontWeight: 600 }}>{r.name}</span>
                 <span
@@ -310,6 +314,7 @@ export function LuoiNgoai({
                 <td className="kh-num kh-mut">{i + 1}</td>
                 <td className="kh-ma">
                   {r.code}
+                  {moiTao?.has(r.id) && <span className="kh-tag warn">mới tạo</span>}
                   <NutMa vt={{ ...r, qty_ok: r.ton }} chon={chon} />
                 </td>
                 <td title={r.name}>{r.name}</td>
@@ -371,16 +376,8 @@ export function LuoiNgoai({
                 style={{ textAlign: 'center', padding: 20 }}
               >
                 Chưa có dòng nào — gõ mã hoặc tên vật tư ở ô “Thêm dòng” phía trên, hoặc
-                bấm “Dán từ Excel”. Mã chưa có trong danh mục thì xin mã ở{' '}
-                <a
-                  className="kh-lnk"
-                  href="/warehouse/vat-tu"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Danh mục vật tư ↗
-                </a>{' '}
-                rồi quay lại.
+                bấm “Dán từ Excel”. Mã chưa có trong danh mục thì gõ tên ở ô “Thêm dòng”
+                rồi chọn “＋ Tạo nhanh vật tư” — không phải rời phiếu.
               </td>
             </tr>
           )}

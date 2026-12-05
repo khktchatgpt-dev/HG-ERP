@@ -28,7 +28,7 @@ export const dynamic = 'force-dynamic'
 export default async function NhapNgoaiDonPage() {
   const user = await authService.requirePageUser()
 
-  const [ncc, openPos, company, tpl, canEdit] = await Promise.all([
+  const [ncc, openPos, company, tpl, canEdit, canCreate] = await Promise.all([
     suppliersService.list(user, { active_only: true, page: 1, page_size: 500 }),
     supplyRepo.listOpenPos(),
     // Xem bản in TRƯỚC khi ghi sổ (yêu cầu chủ dự án 16/09): mẫu 01-VT.
@@ -37,6 +37,10 @@ export default async function NhapNgoaiDonPage() {
     user.role === 'admin'
       ? Promise.resolve(true)
       : canAction(user, 'warehouse.stock.write'),
+    // Tạo nhanh vật tư ngay trong phiếu — đúng quyền service kiểm khi tạo mã.
+    user.role === 'admin'
+      ? Promise.resolve(true)
+      : canAction(user, 'warehouse.material.create'),
   ])
 
   return (
@@ -46,6 +50,7 @@ export default async function NhapNgoaiDonPage() {
       today={todayVn()}
       nguoiNhan={user.name ?? user.email}
       canEdit={canEdit}
+      canCreate={canCreate}
       company={company}
       tpl={tpl}
     />

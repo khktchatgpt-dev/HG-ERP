@@ -27,7 +27,9 @@ import { ApNhom, ApNut, DauTrang, KhoKhung, ThanhTT } from '../../_erp/khung'
 import { HopThoai } from '../../_erp/o-nhap'
 import { OTim } from '../../_erp/o-tim'
 import { useCtrlEnter } from '../../_erp/useCtrlEnter'
+import type { Material } from '@/modules/dept/warehouse/warehouse.repo'
 import { DanExcel } from './dan-excel'
+import { TaoNhanhHop } from './tao-nhanh'
 import { DauNgoai } from './dau-ngoai'
 import { LuoiNgoai } from './luoi-ngoai'
 import { NganMa, ThanCoNgan, useNganMa } from '../../_erp/ngan-ma'
@@ -54,6 +56,7 @@ export function NhapNgoaiDonScreen({
   today,
   nguoiNhan,
   canEdit,
+  canCreate,
   company,
   tpl,
 }: {
@@ -62,6 +65,8 @@ export function NhapNgoaiDonScreen({
   today: string
   nguoiNhan: string
   canEdit: boolean
+  /** Quyền `warehouse.material.create` — "Tạo nhanh vật tư" ở ô Thêm dòng. */
+  canCreate: boolean
   company: PrintCompany
   tpl: DocTemplate
 }) {
@@ -83,6 +88,10 @@ export function NhapNgoaiDonScreen({
   const [daThu, setDaThu] = useState(false)
   const [bao, setBao] = useState<Bao | null>(null)
   const [loiGhi, setLoiGhi] = useState<string | null>(null)
+  /** Hộp "Tạo nhanh vật tư" — chữ vừa gõ; null = đóng. */
+  const [taoTen, setTaoTen] = useState<string | null>(null)
+  /** Mã tạo nhanh trong phiếu này — dòng mang nhãn "mới tạo" tới khi lưu phiếu. */
+  const [moiTao, setMoiTao] = useState<ReadonlySet<string>>(new Set())
 
   const dat = (p: Partial<DauPhieuNgoai>) => setHead((h) => ({ ...h, ...p }))
   const patch = (i: number, p: Partial<DongNhanNgoai>) =>
@@ -140,6 +149,28 @@ export function NhapNgoaiDonScreen({
       })
     else setRows(r.rows)
     setTimeout(() => focusQty(r.index), 40)
+  }
+
+  /** Mã vừa tạo → dòng vào phiếu, con trỏ nhảy vào ô Số lượng. */
+  async function taoXong(m: Material) {
+    setTaoTen(null)
+    setMoiTao((s) => new Set(s).add(m.id))
+    setBao({
+      tone: 'ok',
+      text: `Đã tạo ${m.code} — dùng được ngay. Còn thiếu kệ, ngưỡng tồn: điền ở Danh mục vật tư.`,
+    })
+    await chonVatTu({ id: m.id, code: m.code, name: m.name, unit: m.unit })
+  }
+  /** "Dùng mã này" ở khối gần giống: đóng hộp, thêm dòng của mã cũ. */
+  async function dungMaCu(code: string) {
+    setTaoTen(null)
+    try {
+      const vt = (await timVatTu(code)).find((m) => m.code === code)
+      if (vt) await chonVatTu(vt)
+      else setBao({ tone: 'warn', text: `Không tìm thấy mã ${code} để thêm dòng.` })
+    } catch (e) {
+      setBao({ tone: 'warn', text: `Không thêm được ${code}: ${apiErrorText(e)}` })
+    }
   }
 
   const focusQty = (i: number) => {
@@ -329,6 +360,27 @@ export function NhapNgoaiDonScreen({
           disabled={dangTra || busy}
           width={420}
           rong="Không có vật tư nào khớp"
+          cuoi={(_tuServer, q) =>
+            canCreate ? (
+              <button
+                type="button"
+                className="kh-lnk"
+                style={{ fontFamily: 'inherit', fontWeight: 600 }}
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  setTaoTen(q)
+                }}
+              >
+                ＋ Tạo nhanh vật tư “{q}”
+              </button>
+            ) : (
+              <span className="kh-mut">
+                Tài khoản này không tạo được mã vật tư — nhờ Kho trưởng hoặc Kế toán tạo ở
+                Danh mục vật tư
+              </span>
+            )
+          }
+          onEnterKhongCo={canCreate ? (q) => setTaoTen(q) : undefined}
         />
         <button
           type="button"
@@ -374,6 +426,7 @@ export function NhapNgoaiDonScreen({
           thieuGia={thieuGia}
           chon={ngan.chon}
           selId={ngan.sel?.id ?? null}
+          moiTao={moiTao}
         />
       </ThanCoNgan>
 
@@ -428,6 +481,15 @@ export function NhapNgoaiDonScreen({
         left={`Mọi dòng mang mã N2 · hàng đạt vào khu tiếp nhận · ${CHO_GHI_HANG_KHOA ? 'sai quy cách vào kệ khoá' : 'hàng sai quy cách không nhập'} · cất vào kệ thật là bước riêng`} // prettier-ignore
         right={<b>Không gắn đơn mua — Cung ứng KHÔNG đối chiếu công nợ tờ này</b>}
       />
+
+      {taoTen !== null && (
+        <TaoNhanhHop
+          ten={taoTen}
+          onClose={() => setTaoTen(null)}
+          onTao={(m) => void taoXong(m)}
+          onDungMa={(c) => void dungMaCu(c)}
+        />
+      )}
 
       {danMo && (
         <DanExcel
