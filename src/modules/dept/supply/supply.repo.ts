@@ -210,7 +210,7 @@ export const supplyRepo = {
     if (stockLines.length === 0) return null
     /*
      * CHƯA VỀ GÌ (đảo hết phiếu nhập — 05/12/2026): sổ kho không còn hàng nào
-     * của đơn thì 'partial' là nói dối. Đơn đang 'partial' lùi về 'confirmed'
+     * của đơn thì 'partial' là nói dối. Đơn đang 'partial' hoặc 'received' (đã về đủ rồi đảo hết) lùi về 'confirmed'
      * (NCC đã xác nhận, chờ giao) để lại hạ về nháp / sửa dòng / huỷ được như
      * trước khi nhận; trạng thái khác giữ nguyên (không đoán).
      */
@@ -220,7 +220,7 @@ export const supplyRepo = {
         .from('supply_purchase_orders')
         .update({ status: 'confirmed' })
         .eq('id', poId)
-        .eq('status', 'partial')
+        .in('status', ['partial', 'received'])
       if (error) throw new Error(error.message)
       return null
     }
