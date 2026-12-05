@@ -13,6 +13,7 @@ import type { DocTemplate } from '@/lib/doc-templates'
 import {
   LY_DO_XUAT_LE,
   kiemTruocGhiSoXuat,
+  thieuTon,
   themDong,
   themTuLenh,
   tinhTongXuat,
@@ -117,6 +118,11 @@ export function XuatScreen({
 
   const tong = useMemo(() => tinhTongXuat(rows), [rows])
   const kiem = useMemo(() => kiemTruocGhiSoXuat(head, rows), [head, rows])
+  // Vượt tồn hiện NGAY khi gõ số, không đợi bấm Ghi sổ (server cũng chặn).
+  const vuot = useMemo(
+    () => rows.flatMap((r, i) => (thieuTon(r) != null ? [i] : [])),
+    [rows],
+  )
   const thieu = (o: 'ly_do' | 'to') => daThu && !kiem.ok && kiem.focus === o
   const lyDoChon = LY_DO_XUAT_LE.find((x) => x.ma === head.ly_do)
   /** id → số dòng (1-based) — gợi ý và hộp chọn nhiều nói "đã có ở dòng N". */
@@ -388,7 +394,14 @@ export function XuatScreen({
         />
       )}
 
-      <DauXuat head={head} setH={setH} noiNhan={noiNhan} gan={gan} today={today} thieu={thieu} />
+      <DauXuat
+        head={head}
+        setH={setH}
+        noiNhan={noiNhan}
+        gan={gan}
+        today={today}
+        thieu={thieu}
+      />
 
       {/* Ô tìm đứng NGOÀI khung cuộn của lưới — gợi ý rơi xuống lưới, không bị cắt. */}
       <div className="kh-them">
@@ -542,6 +555,16 @@ export function XuatScreen({
         ) : blocked && !busy ? (
           <button type="button" className="why" onClick={ghiSo}>
             Chưa lưu được: {blocked}
+          </button>
+        ) : vuot.length > 0 ? (
+          <button
+            type="button"
+            className="why"
+            onClick={() => focusQty(vuot[0])}
+            title="Server cũng chặn: không xuất quá tồn dùng được"
+          >
+            {vuot.length} dòng xuất quá tồn — Ghi sổ sẽ bị chặn · bấm để tới dòng{' '}
+            {vuot[0] + 1} ({rows[vuot[0]].code})
           </button>
         ) : (
           <span className="why" />

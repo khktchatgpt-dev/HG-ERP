@@ -104,18 +104,20 @@ export function LuoiXuat({
       </div>
     )
 
+  // Khung hẹp (laptop phóng to + ngăn phải): bỏ cột Ghi chú, ghi chú xuống dưới tên.
+  const gon = rong > 0 && rong < 720
   return (
     <div ref={khung} className="kh-grid">
       <table className="kh-tb" aria-label="Dòng hàng xuất">
         <colgroup>
-          <col style={{ width: 34 }} />
-          <col style={{ width: 104 }} />
+          <col style={{ width: gon ? 28 : 34 }} />
+          <col style={{ width: gon ? 96 : 104 }} />
           <col />
-          <col style={{ width: 56 }} />
-          <col style={{ width: 124 }} />
-          <col style={{ width: 120 }} />
-          <col style={{ width: rong > 0 && rong < 1000 ? 180 : 280 }} />
-          <col style={{ width: 56 }} />
+          <col style={{ width: gon ? 44 : 56 }} />
+          <col style={{ width: gon ? 84 : 124 }} />
+          <col style={{ width: gon ? 100 : 120 }} />
+          {!gon && <col style={{ width: rong > 0 && rong < 1000 ? 180 : 280 }} />}
+          <col style={{ width: gon ? 48 : 56 }} />
         </colgroup>
         <thead>
           <tr>
@@ -123,9 +125,9 @@ export function LuoiXuat({
             <th>Mã</th>
             <th>Tên vật tư</th>
             <th>ĐVT</th>
-            <th className="r">Tồn dùng được</th>
+            <th className="r">{gon ? 'Tồn' : 'Tồn dùng được'}</th>
             <th className="r">Lần này</th>
-            <th>Ghi chú</th>
+            {!gon && <th>Ghi chú</th>}
             <th aria-label="Xoá dòng" />
           </tr>
         </thead>
@@ -144,7 +146,17 @@ export function LuoiXuat({
                   {r.code}
                   <NutMa vt={r} chon={chon} />
                 </td>
-                <td title={r.name}>{r.name}</td>
+                <td title={r.name}>
+                  {r.name}
+                  {gon && (
+                    <OChu
+                      value={r.note}
+                      onCommit={(v) => patch(i, { note: v })}
+                      placeholder="ghi chú (không bắt buộc)"
+                      label={`Ghi chú ${r.code}`}
+                    />
+                  )}
+                </td>
                 <td className="kh-mut">{r.unit}</td>
                 <td className="r kh-num">
                   {r.qty_ok == null ? <span className="kh-empty">?</span> : fmt(r.qty_ok)}
@@ -163,14 +175,16 @@ export function LuoiXuat({
                     </GoiY>
                   )}
                 </td>
-                <td className="go">
-                  <OChu
-                    value={r.note}
-                    onCommit={(v) => patch(i, { note: v })}
-                    placeholder="ghi chú (không bắt buộc)"
-                    label={`Ghi chú ${r.code}`}
-                  />
-                </td>
+                {!gon && (
+                  <td className="go">
+                    <OChu
+                      value={r.note}
+                      onCommit={(v) => patch(i, { note: v })}
+                      placeholder="ghi chú (không bắt buộc)"
+                      label={`Ghi chú ${r.code}`}
+                    />
+                  </td>
+                )}
                 <td>
                   <button
                     type="button"
@@ -188,7 +202,7 @@ export function LuoiXuat({
           {rows.length === 0 && (
             <tr>
               <td
-                colSpan={8}
+                colSpan={gon ? 7 : 8}
                 className="kh-mut"
                 style={{ textAlign: 'center', padding: 20 }}
               >
@@ -202,8 +216,10 @@ export function LuoiXuat({
           <tr>
             <td colSpan={5}>Tổng · {rows.length} dòng</td>
             <td className="r kh-num">{fmt(tong.tong)}</td>
-            <td colSpan={2} style={{ fontWeight: 400 }}>
-              {tong.so_dong} dòng có số · nhiều ĐVT, tổng chỉ để đếm
+            <td colSpan={gon ? 1 : 2} style={{ fontWeight: 400 }}>
+              {gon
+                ? `${tong.so_dong} dòng`
+                : `${tong.so_dong} dòng có số · nhiều ĐVT, tổng chỉ để đếm`}
             </td>
           </tr>
         </tfoot>
