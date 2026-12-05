@@ -52,6 +52,8 @@ export function tinhTongHoan(rows: readonly DongHoan[]): {
 export type DauPhieuHoan = {
   /** Tổ trả hàng — vào ô "người giao" của mẫu 01-VT. */
   to: string
+  /** Nơi trả trong danh mục (0311). */
+  recipient_id: string | null
   nguoi_tra: string
   doc_date: string
   note: string

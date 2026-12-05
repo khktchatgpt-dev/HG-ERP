@@ -383,6 +383,8 @@ export const receiptDocSchema = z
      * Kho không còn đi theo lệnh. Mã lý do N3; `counterparty` là tổ trả. Loại trừ với đơn đặt / lệnh.
      */
     hoan_kho: z.boolean().optional(),
+  /** Nơi trả (0311) — hoàn kho ghi vào Sổ xuất của nơi đó dưới dạng dòng âm. */
+  recipient_id: z.string().uuid().optional().nullable(),
     note: z.string().trim().max(2000).optional().nullable(),
     // Nhận VƯỢT số còn thiếu của đơn: mặc định chặn (409 OVER_RECEIPT). NCC giao
     // dư là chuyện có thật — người nhận xác nhận thì gửi lại kèm cờ + lý do
@@ -442,6 +444,8 @@ export const issueDocSchema = z
       "tổ Phôi tháng này lĩnh bao nhiêu". Hai ô này bổ sung nhau, không thay thế.
     */
     team_department_id: z.string().uuid().optional().nullable(),
+    /** NƠI NHẬN (0311): danh mục tổ / khoán / khác — để truy vết "đã xuất gì cho nơi này". */
+    recipient_id: z.string().uuid().optional().nullable(),
     /**
      * MÃ LÝ DO XUẤT — quyết định tiền đi về đâu: cấp SX vào giá thành lệnh,
      * sửa máy / nội bộ là chi phí chung, huỷ là tổn thất.

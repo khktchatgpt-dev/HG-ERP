@@ -37,7 +37,7 @@ const TON: VatTuTon[] = [
 const dung = () =>
   render(
     <XuatScreen
-      phong={['Kho']}
+      noiNhan={[{ id: 'n-kho', name: 'Kho', grp: 'khac', department_id: null }]} gan={[]}
       tonSan={TON}
       today="2026-11-25"
       nguoiLap="Hà Nguyễn Nữ"
@@ -53,7 +53,7 @@ async function ghiMotTo(so: string) {
   fireEvent.change(document.getElementById('xuat-ly_do') as HTMLSelectElement, {
     target: { value: 'X6' },
   })
-  const bp = screen.getByRole('combobox', { name: 'Bộ phận nhận' })
+  const bp = screen.getByRole('combobox', { name: 'Nơi nhận' })
   fireEvent.focus(bp)
   fireEvent.change(bp, { target: { value: 'Kho' } })
   fireEvent.keyDown(bp, { key: 'Enter' })

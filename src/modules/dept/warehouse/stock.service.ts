@@ -723,6 +723,8 @@ export const stockService = {
       production_order_id?: string | null
       /** HOÀN KHO từ TỔ, không gắn lệnh (05/12/2026) — mã N3, loại trừ với po_id / lệnh. */
       hoan_kho?: boolean
+      /** Nơi trả khi hoàn kho (0311). */
+      recipient_id?: string | null
       counterparty?: string | null
       /** Vì sao có phiếu này — chỉ ghi cho phiếu MUA NGOÀI (A2). */
       reason?: string | null
@@ -1005,6 +1007,7 @@ export const stockService = {
       code,
       kind: 'receipt',
       counterparty: input.counterparty ?? null,
+      recipient_id: input.hoan_kho ? (input.recipient_id ?? null) : null,
       // Nhập THEO ĐƠN thì lý do chính là đơn mua — ghi thêm một câu ở đây là
       // dựng hai nguồn cho một sự thật. Chỉ phiếu mua ngoài mới mang lý do.
       reason: input.po_id ? null : input.reason?.trim() || null,
@@ -1162,6 +1165,8 @@ export const stockService = {
       counterparty?: string | null
       /** Tổ NHẬN vật tư (0194) — trỏ `departments`, cùng khái niệm với LSX job. */
       team_department_id?: string | null
+      /** Nơi nhận (0311) — danh mục . */
+      recipient_id?: string | null
       /**
        * MÃ LÝ DO XUẤT. Hai bộ mã đang cùng tồn tại sau lần gộp 16/09/2026 —
        * `lib/ly-do-xuat.ts` (0195) và `lib/kho-ma-ly-do.ts` (0197); zod ở
@@ -1261,6 +1266,7 @@ export const stockService = {
       kind: 'issue',
       counterparty: input.counterparty ?? null,
       team_department_id: input.team_department_id ?? null,
+      recipient_id: input.recipient_id ?? null,
       reason_code: input.reason_code ?? null,
       reason: input.reason ?? null,
       note,

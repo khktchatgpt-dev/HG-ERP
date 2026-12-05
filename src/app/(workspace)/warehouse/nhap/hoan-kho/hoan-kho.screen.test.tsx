@@ -28,7 +28,7 @@ const VT = { id: 'm1', code: 'VIT0012', name: 'Vít tự khoan 4x16', unit: 'Cá
 const dung = () =>
   render(
     <HoanKhoScreen
-      to={['Tổ Hàn']}
+      noiNhan={[{ id: 'n-han', name: 'Tổ Hàn', grp: 'to', department_id: null }]} gan={[]}
       today="2026-12-05"
       nguoiNhan="Thủ kho"
       canEdit
@@ -42,7 +42,7 @@ describe('Hoàn kho · không chọn lệnh', () => {
     dung()
     expect(screen.queryByText('Lệnh sản xuất')).toBeNull()
     expect(screen.queryByText('Lập phiếu xuất')).toBeNull()
-    expect(screen.getByText('Tổ trả')).toBeTruthy()
+    expect(screen.getByText('Nơi trả')).toBeTruthy()
   })
 
   it('tìm vật tư toàn danh mục, thêm dòng, ghi sổ gửi hoan_kho và không gắn lệnh/đơn', async () => {

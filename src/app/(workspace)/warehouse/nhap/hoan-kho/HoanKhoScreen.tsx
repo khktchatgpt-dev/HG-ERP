@@ -21,12 +21,13 @@ import {
 } from '@/lib/kho-hoan-kho'
 import { ApNhom, ApNut, DauTrang, KhoKhung, ThanhTT } from '../../_erp/khung'
 import { GoiY, HopThoai, OChu, ONgay, OSo, docSoVn } from '../../_erp/o-nhap'
-import { ChonMot, OTim } from '../../_erp/o-tim'
+import { OTim } from '../../_erp/o-tim'
+import { NoiNhanTim } from '../../_erp/noi-nhan-tim'
+import type { NoiNhan } from '@/lib/kho-noi-nhan'
 import { useCtrlEnter } from '../../_erp/useCtrlEnter'
 import { NganMa, NutMa, ThanCoNgan, useNganMa } from '../../_erp/ngan-ma'
 
 const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 })
-const tenTo = (n: string) => n.replace(/^tổ\s+/i, '')
 
 /**
  * HOÀN KHO TỪ TỔ — khuôn F, Kho lối ERP không kit. 05/12/2026 (bản vẽ
@@ -36,14 +37,17 @@ const tenTo = (n: string) => n.replace(/^tổ\s+/i, '')
  * tồn theo kệ + biến động gần nhất. Ghi sổ chỉ ở thanh chốt đáy; lỗi hiện TẠI CHỖ.
  */
 export function HoanKhoScreen({
-  to,
+  noiNhan,
+  gan,
   today,
   nguoiNhan,
   canEdit,
   company,
   tpl,
 }: {
-  to: string[]
+  /** Danh mục nơi nhận (0311) + id các nơi dùng gần đây. */
+  noiNhan: NoiNhan[]
+  gan: string[]
   today: string
   nguoiNhan: string
   canEdit: boolean
@@ -54,6 +58,7 @@ export function HoanKhoScreen({
   const [rows, setRows] = useState<DongHoan[]>([])
   const [head, setHead] = useState<DauPhieuHoan>({
     to: '',
+    recipient_id: null,
     nguoi_tra: '',
     doc_date: today,
     note: '',
@@ -135,7 +140,7 @@ export function HoanKhoScreen({
         ? kiem.message
         : undefined
   const ghiDuoc = blocked == null
-  const lyDo = `Hoàn kho từ tổ ${tenTo(head.to)}`.trim()
+  const lyDo = `Hoàn kho từ ${head.to}`.trim()
   const ghiChu =
     [head.nguoi_tra.trim() && `Người trả: ${head.nguoi_tra.trim()}`, head.note.trim()] // prettier-ignore
       .filter(Boolean)
@@ -153,6 +158,7 @@ export function HoanKhoScreen({
           body: {
             // Hoàn kho: KHÔNG gắn đơn mua, KHÔNG gắn lệnh. Service đặt mã lý do N3.
             hoan_kho: true,
+            recipient_id: head.recipient_id,
             counterparty: head.to.trim(),
             reason: lyDo,
             doc_date: head.doc_date || null,
@@ -193,18 +199,18 @@ export function HoanKhoScreen({
     <div className="kh-hc" role="group" aria-label="Đầu phiếu hoàn kho">
       <div>
         <span className={k(thieuTo)}>
-          <i className="kh-buoc">1</i>Tổ trả
+          <i className="kh-buoc">1</i>Nơi trả
         </span>
-        <span id="hoan-to" tabIndex={-1}>
-          <ChonMot<string>
-            value={head.to}
-            label="Tổ trả"
-            need={thieuTo}
-            options={to.map((t) => ({ value: t, label: tenTo(t) }))}
-            onChange={(v) => dat({ to: v })}
-            disabled={busy}
-          />
-        </span>
+        <NoiNhanTim
+          id="hoan-to"
+          label="Tổ trả"
+          list={noiNhan}
+          gan={gan}
+          value={head.recipient_id ? { id: head.recipient_id, name: head.to } : null}
+          onPick={(n) => dat({ to: n.name, recipient_id: n.id })}
+          need={thieuTo}
+          disabled={busy}
+        />
       </div>
       <div style={{ flex: '0 1 190px' }}>
         <span className="k">Người trả</span>

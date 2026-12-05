@@ -2005,3 +2005,25 @@
 .kh.kh .kh-tb tr.chon td:first-child {
   box-shadow: inset 3px 0 0 var(--kh-act);
 }
+
+/* ── Ô chọn Nơi nhận: hàng "Hay dùng" (05/12/2026) ── */
+.kh.kh .kh-chip {
+  height: 22px;
+  padding: 0 8px;
+  margin-right: 4px;
+  border: 1px solid var(--kh-line-2, #c9cdd6);
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.kh.kh .kh-chip:hover {
+  background: #eef1fc;
+}
+.kh.kh .kh-chip.on {
+  background: #eef1fc;
+  border-color: var(--kh-act, #2743c4);
+  color: var(--kh-act, #2743c4);
+  font-weight: 600;
+}

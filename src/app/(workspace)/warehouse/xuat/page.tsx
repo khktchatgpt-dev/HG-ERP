@@ -1,6 +1,6 @@
 import { authService } from '@/modules/core/auth/auth.service'
 import { canAction } from '@/modules/core/rbac/rbac.service'
-import { departmentsRepo } from '@/modules/core/departments/departments.repo'
+import { noiNhanService } from '@/modules/dept/warehouse/noi-nhan.service'
 import { stockRepo } from '@/modules/dept/warehouse/stock.repo'
 import { settingsService } from '@/modules/core/settings/settings.service'
 import { docTemplatesService } from '@/modules/core/doc-templates/doc-templates.service'
@@ -21,8 +21,8 @@ export const dynamic = 'force-dynamic'
  */
 export default async function WarehouseIssuePage() {
   const user = await authService.requirePageUser()
-  const [deps, company, tpl, canEdit, tonSan] = await Promise.all([
-    departmentsRepo.list(),
+  const [noi, company, tpl, canEdit, tonSan] = await Promise.all([
+    noiNhanService.list(user),
     // Xem bản in TRƯỚC khi ghi sổ (yêu cầu 16/09): mẫu 02-VT + khối công ty.
     settingsService.getAll(),
     docTemplatesService.get('PXK'),
@@ -34,7 +34,8 @@ export default async function WarehouseIssuePage() {
 
   return (
     <XuatScreen
-      phong={deps.map((d) => d.name).sort((a, b) => a.localeCompare(b, 'vi'))}
+      noiNhan={noi.rows}
+      gan={noi.gan}
       tonSan={tonSan}
       today={todayVn()}
       nguoiLap={user.name ?? user.email}

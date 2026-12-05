@@ -42,7 +42,7 @@ describe('Xuất hàng · lỗi máy chủ lần trước không che câu chặn
     )
     render(
       <XuatScreen
-        phong={['Kho']}
+        noiNhan={[{ id: 'n-kho', name: 'Kho', grp: 'khac', department_id: null }]} gan={[]}
         tonSan={TON}
         today="2026-10-28"
         nguoiLap="Lê Khắc Hào"
@@ -54,7 +54,7 @@ describe('Xuất hàng · lỗi máy chủ lần trước không che câu chặn
     fireEvent.change(document.getElementById('xuat-ly_do') as HTMLSelectElement, {
       target: { value: 'X6' },
     })
-    const bp = screen.getByRole('combobox', { name: 'Bộ phận nhận' })
+    const bp = screen.getByRole('combobox', { name: 'Nơi nhận' })
     fireEvent.focus(bp)
     fireEvent.change(bp, { target: { value: 'Kho' } })
     fireEvent.keyDown(bp, { key: 'Enter' })

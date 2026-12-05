@@ -1,10 +1,10 @@
 'use client'
 
 import { isoToVn } from '@/lib/date-vn'
-import { searchMatcher } from '@/lib/search-text'
+import type { NoiNhan } from '@/lib/kho-noi-nhan'
 import { LY_DO_XUAT_LE, type DauPhieuXuat } from '@/lib/kho-phieu-xuat'
 import { OChu, ONgay } from '../_erp/o-nhap'
-import { OTim } from '../_erp/o-tim'
+import { NoiNhanTim } from '../_erp/noi-nhan-tim'
 
 /** Lý do chọn được khi xuất — bỏ mã đòi gắn lệnh sản xuất (X2): xuất kho không chọn lệnh. */
 const LY_DO = LY_DO_XUAT_LE.filter((x) => !x.doiUng.includes('lsx'))
@@ -20,13 +20,16 @@ const LY_DO = LY_DO_XUAT_LE.filter((x) => !x.doiUng.includes('lsx'))
 export function DauXuat({
   head,
   setH,
-  phong,
+  noiNhan,
+  gan,
   today,
   thieu,
 }: {
   head: DauPhieuXuat
   setH: (p: Partial<DauPhieuXuat>) => void
-  phong: string[]
+  /** Danh mục nơi nhận (0311) + id các nơi dùng gần đây. */
+  noiNhan: NoiNhan[]
+  gan: string[]
   today: string
   /** Ô còn thiếu sau khi đã bấm Ghi sổ. */
   thieu: (o: 'ly_do' | 'to') => boolean
@@ -58,24 +61,17 @@ export function DauXuat({
 
       <div>
         <span className={k(thieu('to'))}>
-          <i className="kh-buoc">2</i>Bộ phận nhận
+          <i className="kh-buoc">2</i>Nơi nhận
         </span>
-        <span id="xuat-to" tabIndex={-1}>
-          <OTim<string>
-            items={phong}
-            khop={(p, q) => searchMatcher(q)([p])}
-            keyOf={(p) => p}
-            textOf={(p) => p}
-            value={head.to || null}
-            giuChu
-            onPick={(p) => setH({ to: p })}
-            render={(p) => p}
-            label="Bộ phận nhận"
-            placeholder="gõ tên phòng / tổ…"
-            tone={thieu('to') ? 'need' : undefined}
-            width={220}
-          />
-        </span>
+        <NoiNhanTim
+          id="xuat-to"
+          label="Nơi nhận"
+          list={noiNhan}
+          gan={gan}
+          value={head.recipient_id ? { id: head.recipient_id, name: head.to } : null}
+          onPick={(n) => setH({ to: n.name, recipient_id: n.id })}
+          need={thieu('to')}
+        />
       </div>
 
       <div style={{ width: 190 }}>

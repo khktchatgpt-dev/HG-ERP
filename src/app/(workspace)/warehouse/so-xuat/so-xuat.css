@@ -1,0 +1,75 @@
+/* SỔ XUẤT THEO NƠI NHẬN (0311, bản vẽ XPaESqZX…, 05/12/2026). Gốc `.kh.kh` của khu Kho. */
+.kh.kh .sx-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.kh.kh .sx-ds {
+  flex: none;
+  width: 248px;
+  overflow: auto;
+  border-right: 1px solid var(--kh-line);
+  background: var(--kh-card);
+}
+.kh.kh .sx-ds h3 {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--kh-line);
+  background: #eef1f6;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--kh-ink2);
+}
+.kh.kh .sx-ds a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--kh-line);
+  color: var(--kh-ink);
+  text-decoration: none;
+}
+.kh.kh .sx-ds a span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kh.kh .sx-ds a:hover {
+  background: #f0f4fc;
+}
+.kh.kh .sx-ds a[aria-current='true'] {
+  background: #e4ebfb;
+  box-shadow: inset 3px 0 0 var(--kh-act);
+  font-weight: 600;
+}
+.kh.kh .sx-ds a.z {
+  color: var(--kh-ink3);
+}
+.kh.kh .sx-ds a:focus-visible {
+  outline: 2px solid var(--kh-act);
+  outline-offset: -2px;
+}
+.kh.kh .sx-ds .n {
+  font-family: var(--kh-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--kh-ink3);
+}
+.kh.kh .sx-pa {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.kh.kh .kh-tb.kh-tb > tbody > tr.sx-dao > td {
+  color: var(--kh-ink3);
+  text-decoration: line-through;
+}
+.kh.kh .kh-tb.kh-tb > tbody > tr.sx-hoan > td.am {
+  color: var(--kh-nhap);
+}

@@ -22,6 +22,7 @@ const dong = (n: number, p: Partial<DongHoan> = {}): DongHoan => ({
 })
 const head: DauPhieuHoan = {
   to: 'Tổ Hàn',
+  recipient_id: null,
   nguoi_tra: '',
   doc_date: '2026-12-05',
   note: '',

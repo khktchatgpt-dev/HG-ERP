@@ -43,7 +43,7 @@ const TON: VatTuTon[] = [
 function dung() {
   render(
     <XuatScreen
-      phong={['Kho']}
+      noiNhan={[{ id: 'n-kho', name: 'Kho', grp: 'khac', department_id: null }]} gan={[]}
       tonSan={TON}
       today="2026-10-27"
       nguoiLap="Lê Khắc Hào"

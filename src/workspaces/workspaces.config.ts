@@ -497,6 +497,8 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           // hai sổ theo kỳ tháng. Số trên Phiếu nhập = thiếu số phiếu NCC 14 ngày.
           { href: '/warehouse/phieu-nhap', label: 'Phiếu nhập', icon: 'book-open' },
           { href: '/warehouse/phieu-xuat', label: 'Phiếu xuất', icon: 'book-open' },
+          // 05/12/2026 (bản vẽ XPaESqZX…): Kho truy vết đã xuất gì cho từng tổ / khoán.
+          { href: '/warehouse/so-xuat', label: 'Sổ xuất theo nơi nhận', icon: 'book-open' },
           // B7 (19/10/2026): đợt kiểm kê cả nhóm — đếm mù, sổ chốt lúc bắt đầu đếm.
           {
             href: '/warehouse/kiem-ke',

@@ -68,6 +68,7 @@ const head = (p: Partial<DauPhieuXuat> = {}): DauPhieuXuat => ({
   lsx_id: 'lsx-1',
   ly_do: '',
   to: 'Tổ Hàn',
+  recipient_id: null,
   nguoi_lay: '',
   doc_date: '2026-09-16',
   ...p,

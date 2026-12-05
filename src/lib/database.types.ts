@@ -10026,6 +10026,7 @@ export type Database = {
           purchase_request_id: string | null
           reason: string | null
           reason_code: string | null
+          recipient_id: string | null
           reject_reason: string | null
           reversal_of_doc_id: string | null
           shipment_id: string | null
@@ -10054,6 +10055,7 @@ export type Database = {
           purchase_request_id?: string | null
           reason?: string | null
           reason_code?: string | null
+          recipient_id?: string | null
           reject_reason?: string | null
           reversal_of_doc_id?: string | null
           shipment_id?: string | null
@@ -10082,6 +10084,7 @@ export type Database = {
           purchase_request_id?: string | null
           reason?: string | null
           reason_code?: string | null
+          recipient_id?: string | null
           reject_reason?: string | null
           reversal_of_doc_id?: string | null
           shipment_id?: string | null
@@ -11099,6 +11102,42 @@ export type Database = {
           needs_approval?: boolean
           requires?: string[]
           sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      warehouse_recipients: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string | null
+          department_id: string | null
+          grp: string
+          id: string
+          name: string
+          sort: number
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          department_id?: string | null
+          grp?: string
+          id?: string
+          name: string
+          sort?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          department_id?: string | null
+          grp?: string
+          id?: string
+          name?: string
+          sort?: number
           updated_at?: string
         }
         Relationships: []

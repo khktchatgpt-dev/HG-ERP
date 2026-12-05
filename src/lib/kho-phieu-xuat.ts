@@ -101,6 +101,8 @@ export type DauPhieuXuat = {
   ly_do: string
   /** Tổ lấy (cho lệnh) hoặc bộ phận nhận (xuất lẻ). */
   to: string
+  /** Nơi nhận trong danh mục (0311) — null khi chưa chọn. */
+  recipient_id: string | null
   nguoi_lay: string
   doc_date: string
 }

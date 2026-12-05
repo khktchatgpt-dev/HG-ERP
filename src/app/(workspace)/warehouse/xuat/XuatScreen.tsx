@@ -19,6 +19,7 @@ import {
   type DauPhieuXuat,
   type DongXuat,
 } from '@/lib/kho-phieu-xuat'
+import type { NoiNhan } from '@/lib/kho-noi-nhan'
 import { goiYTon, latTich, taoDemTim, type VatTuTon } from '@/lib/kho-chon-vat-tu'
 import { ApNhom, ApNut, DaGhiSo, DauTrang, KhoKhung, ThanhTT } from '../_erp/khung'
 import { HopThoai } from '../_erp/o-nhap'
@@ -61,7 +62,8 @@ type Bao = { tone: 'ok' | 'warn' | 'stop'; text: string }
  * không toast tự tắt.
  */
 export function XuatScreen({
-  phong,
+  noiNhan,
+  gan,
   tonSan,
   today,
   nguoiLap,
@@ -69,8 +71,9 @@ export function XuatScreen({
   company,
   tpl,
 }: {
-  /** Mọi phòng ban / tổ — ô "Bộ phận nhận". */
-  phong: string[]
+  /** Danh mục nơi nhận (0311) — ô "Nơi nhận" — và id các nơi dùng gần đây. */
+  noiNhan: NoiNhan[]
+  gan: string[]
   /** Mã còn tồn dùng được, nạp sẵn — ô thêm dòng + hộp chọn nhiều lọc tại máy. */
   tonSan: VatTuTon[]
   today: string
@@ -87,6 +90,7 @@ export function XuatScreen({
     lsx_id: '',
     ly_do: '',
     to: '',
+    recipient_id: null,
     nguoi_lay: '',
     doc_date: today,
   })
@@ -254,6 +258,7 @@ export function XuatScreen({
       lsx_id: '',
       ly_do: '',
       to: '',
+      recipient_id: null,
       nguoi_lay: '',
       doc_date: giuNgayLui && h.doc_date && h.doc_date !== today ? h.doc_date : today,
     }))
@@ -279,6 +284,7 @@ export function XuatScreen({
             production_order_id: null,
             // Người NHẬN trên mẫu 02-VT: tổ, kèm tên người lấy nếu có khai.
             counterparty: [head.to, head.nguoi_lay.trim()].filter(Boolean).join(' · '),
+            recipient_id: head.recipient_id,
             reason_code: head.ly_do,
             reason: lyDoChon ? `${lyDoChon.ma} · ${lyDoChon.nhan}` : null,
             doc_date: head.doc_date || null,
@@ -382,7 +388,7 @@ export function XuatScreen({
         />
       )}
 
-      <DauXuat head={head} setH={setH} phong={phong} today={today} thieu={thieu} />
+      <DauXuat head={head} setH={setH} noiNhan={noiNhan} gan={gan} today={today} thieu={thieu} />
 
       {/* Ô tìm đứng NGOÀI khung cuộn của lưới — gợi ý rơi xuống lưới, không bị cắt. */}
       <div className="kh-them">
