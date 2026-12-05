@@ -1,5 +1,6 @@
 'use client'
 
+import { useBeRong } from '@/lib/use-be-rong'
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useRouterBao } from '@/lib/tai-trang'
 import { Printer, X } from 'lucide-react'
@@ -80,6 +81,10 @@ export function HoanKhoScreen({
   const k = (need: boolean) => (need ? 'k need' : 'k')
 
   const choFocus = useRef<string | null>(null)
+  // Khung lưới hẹp (có ngăn phải): bỏ cột Ghi chú, ghi chú xuống dưới tên vật tư.
+  const khungLuoi = useRef<HTMLDivElement>(null)
+  const beRong = useBeRong(khungLuoi)
+  const gon = beRong > 0 && beRong < 720
   useLayoutEffect(() => {
     const id = choFocus.current
     if (!id) return
@@ -203,7 +208,7 @@ export function HoanKhoScreen({
         </span>
         <NoiNhanTim
           id="hoan-to"
-          label="Tổ trả"
+          label="Nơi trả"
           list={noiNhan}
           gan={gan}
           value={head.recipient_id ? { id: head.recipient_id, name: head.to } : null}
@@ -333,17 +338,17 @@ export function HoanKhoScreen({
           />
         }
       >
-        <div className="kh-grid">
+        <div className="kh-grid" ref={khungLuoi}>
           <table className="kh-tb" aria-label="Dòng hoàn kho">
             <colgroup>
-              <col style={{ width: 34 }} />
-              <col style={{ width: 104 }} />
+              <col style={{ width: gon ? 28 : 34 }} />
+              <col style={{ width: gon ? 96 : 104 }} />
               <col />
-              <col style={{ width: 56 }} />
-              <col style={{ width: 108 }} />
-              <col style={{ width: 100 }} />
-              <col style={{ width: 150 }} />
-              <col style={{ width: 56 }} />
+              <col style={{ width: gon ? 44 : 56 }} />
+              <col style={{ width: gon ? 100 : 108 }} />
+              <col style={{ width: gon ? 100 : 100 }} />
+              {!gon && <col style={{ width: 150 }} />}
+              <col style={{ width: gon ? 48 : 56 }} />
             </colgroup>
             <thead>
               <tr>
@@ -353,7 +358,7 @@ export function HoanKhoScreen({
                 <th>ĐVT</th>
                 <th className="r">Tồn hiện tại</th>
                 <th className="r">Hoàn lại</th>
-                <th>Ghi chú</th>
+                {!gon && <th>Ghi chú</th>}
                 <th aria-label="Xoá dòng" />
               </tr>
             </thead>
@@ -372,7 +377,26 @@ export function HoanKhoScreen({
                       {r.code}
                       <NutMa vt={vt} chon={ngan.chon} />
                     </td>
-                    <td title={r.name}>{r.name}</td>
+                    <td title={r.name}>
+                      <span
+                        style={{
+                          display: 'block',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {r.name}
+                      </span>
+                      {gon && (
+                        <OChu
+                          value={r.note}
+                          onCommit={(v) => patch(i, { note: v })}
+                          placeholder="ghi chú (không bắt buộc)"
+                          label={`Ghi chú ${r.code}`}
+                          disabled={busy}
+                        />
+                      )}
+                    </td>
                     <td className="kh-mut">{r.unit}</td>
                     <td className="r kh-num">
                       {r.ton == null ? <span className="kh-empty">?</span> : fmt(r.ton)}
@@ -386,15 +410,17 @@ export function HoanKhoScreen({
                         disabled={busy}
                       />
                     </td>
-                    <td className="go">
-                      <OChu
-                        value={r.note}
-                        onCommit={(v) => patch(i, { note: v })}
-                        placeholder="ghi chú (không bắt buộc)"
-                        label={`Ghi chú ${r.code}`}
-                        disabled={busy}
-                      />
-                    </td>
+                    {!gon && (
+                      <td className="go">
+                        <OChu
+                          value={r.note}
+                          onCommit={(v) => patch(i, { note: v })}
+                          placeholder="ghi chú (không bắt buộc)"
+                          label={`Ghi chú ${r.code}`}
+                          disabled={busy}
+                        />
+                      </td>
+                    )}
                     <td>
                       <button
                         type="button"
@@ -412,7 +438,7 @@ export function HoanKhoScreen({
               {rows.length === 0 && (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={gon ? 7 : 8}
                     className="kh-mut"
                     style={{ textAlign: 'center', padding: 20 }}
                   >
@@ -426,8 +452,10 @@ export function HoanKhoScreen({
               <tr>
                 <td colSpan={5}>Tổng · {rows.length} dòng</td>
                 <td className="r kh-num">{fmt(tong.tong)}</td>
-                <td colSpan={2} style={{ fontWeight: 400 }}>
-                  {tong.so_dong} dòng có số · nhiều ĐVT, tổng chỉ để đếm
+                <td colSpan={gon ? 1 : 2} style={{ fontWeight: 400 }}>
+                  {gon
+                    ? `${tong.so_dong} dòng`
+                    : `${tong.so_dong} dòng có số · nhiều ĐVT, tổng chỉ để đếm`}
                 </td>
               </tr>
             </tfoot>

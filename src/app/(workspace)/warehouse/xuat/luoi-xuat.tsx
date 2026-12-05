@@ -147,7 +147,15 @@ export function LuoiXuat({
                   <NutMa vt={r} chon={chon} />
                 </td>
                 <td title={r.name}>
-                  {r.name}
+                  <span
+                    style={{
+                      display: 'block',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {r.name}
+                  </span>
                   {gon && (
                     <OChu
                       value={r.note}
