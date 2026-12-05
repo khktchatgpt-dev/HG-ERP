@@ -2027,3 +2027,20 @@
   color: var(--kh-act, #2743c4);
   font-weight: 600;
 }
+
+/* nút ▾ xổ danh sách của ô chọn kiểu dropdown (OTim moKhiRong) */
+.kh.kh .kh-tim .kh-o:has(~ .kh-tim-mui) {
+  padding-right: 22px;
+}
+.kh.kh .kh-tim-mui {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 100%;
+  color: var(--kh-ink3);
+  font-size: 11px;
+  cursor: pointer;
+}

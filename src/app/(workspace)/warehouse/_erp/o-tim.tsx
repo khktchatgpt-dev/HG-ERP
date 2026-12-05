@@ -46,6 +46,7 @@ export function OTim<T>({
   tone,
   width,
   rong,
+  moKhiRong = false,
 }: {
   id?: string
   items?: readonly T[]
@@ -82,6 +83,11 @@ export function OTim<T>({
   width?: number | string
   /** Câu khi không có gợi ý nào. */
   rong?: string
+  /**
+   * Bấm / focus ô là xổ TOÀN BỘ gợi ý (kiểu dropdown) kể cả khi ô rỗng hoặc đang
+   * hiện mục đã chọn chưa sửa; có nút ▾ ở mép phải. Chỉ dùng với `loc`.
+   */
+  moKhiRong?: boolean
 }) {
   const listId = useId()
   const [q, setQ] = useState(giuChu && value && textOf ? textOf(value) : '')
@@ -105,7 +111,7 @@ export function OTim<T>({
 
   const dangSua = giuChu && value && textOf ? q !== textOf(value) : true
   const coLoc = !!locTaiMay
-  const taiMay = locTaiMay ? locTaiMay(q) : null
+  const taiMay = locTaiMay ? locTaiMay(moKhiRong && !dangSua ? '' : q) : null
   // Đường `loc`: tại máy không ra gì thì mới bày kết quả server (của ĐÚNG chữ đang gõ).
   const tuServer = !!taiMay && taiMay.length === 0
   const choServer = tuServer && !!search && ketQuaQ !== q.trim()
@@ -162,7 +168,7 @@ export function OTim<T>({
     setKetQua([])
     setQ(giuChu && textOf ? textOf(item) : '')
   }
-  const hienDs = mo && (items ? true : q.trim().length > 0)
+  const hienDs = mo && (items || moKhiRong ? true : q.trim().length > 0)
   const oNhap = useRef<HTMLInputElement>(null)
   const [viTri, setViTri] = useState<{ top: number; left: number; w: number } | null>(
     null,
@@ -199,6 +205,7 @@ export function OTim<T>({
         value={q}
         placeholder={placeholder}
         disabled={disabled}
+        onClick={() => moKhiRong && setMo(true)}
         onFocus={(e) => {
           setMo(true)
           if (giuChu) e.currentTarget.select()
@@ -242,6 +249,19 @@ export function OTim<T>({
           }
         }}
       />
+      {moKhiRong && !disabled && (
+        <span
+          className="kh-tim-mui"
+          aria-hidden
+          onMouseDown={(e) => {
+            e.preventDefault()
+            if (mo) setMo(false)
+            else oNhap.current?.focus()
+          }}
+        >
+          ▾
+        </span>
+      )}
       {hienDs && (
         <ul
           id={listId}

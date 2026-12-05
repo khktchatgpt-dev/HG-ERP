@@ -111,11 +111,12 @@ export function NoiNhanTim({
             )
           }
           label={label}
-          placeholder="gõ tên tổ / khoán / phòng…"
+          placeholder="chọn hoặc gõ tên tổ / khoán / phòng…"
           tone={need ? 'need' : undefined}
           disabled={disabled}
           width={width}
           rong="Gõ tên nơi nhận"
+          moKhiRong
         />
       </span>
       {loi && (
