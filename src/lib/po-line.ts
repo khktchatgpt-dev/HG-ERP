@@ -127,6 +127,42 @@ export function qtyTotals(
     .map(([u, v]) => ({ label: u ? `Tổng số ${u.toUpperCase()}` : 'Tổng số', value: v }))
 }
 
+/**
+ * TỔNG m³ CỦA CẢ ĐƠN (05/12/2026 — đơn xốp PO-2026-0315 có "Tổng m³" từng dòng mà cuối
+ * đơn không có số cộng). Chỉ cộng dòng có m³ thật: `qty2` đã lưu với ĐVT quy đổi m³,
+ * hoặc xốp tính theo tấm thì SL × m³/tấm — cùng luật `poFieldText` dùng cho ô Tổng m³
+ * của dòng. Dòng phí bỏ qua. Không dòng nào có m³ → null (đừng in "0").
+ */
+export function tongM3Don(
+  lines: readonly {
+    qty_ordered: number
+    qty2?: number | null
+    unit2?: string | null
+    line_kind?: string | null
+    inner_l_mm?: number | null
+    inner_w_mm?: number | null
+    inner_h_mm?: number | null
+  }[],
+): number | null {
+  let sum = 0
+  let co = false
+  for (const l of lines) {
+    if (l.line_kind === 'phi') continue
+    let v: number | null = null
+    if (l.qty2 != null) {
+      if (/^m[3³]$/i.test((l.unit2 ?? 'm³').trim())) v = Number(l.qty2)
+    } else {
+      const m3 = foamM3PerSheet(l.inner_l_mm, l.inner_w_mm, l.inner_h_mm)
+      if (m3 != null) v = m3 * (Number(l.qty_ordered) || 0)
+    }
+    if (v != null && v > 0) {
+      sum += v
+      co = true
+    }
+  }
+  return co ? Math.round(sum * 1e6) / 1e6 : null
+}
+
 /** Nhãn đơn giá cho UI/in: "Đơn giá/kg" khi tính theo đv2, "Đơn giá" khi thường. */
 export function priceUnitLabel(
   basis: PriceBasis | null | undefined,
@@ -236,3 +272,4 @@ export function poMoneyOf(
   })
 }
 import { laDvtKg } from './dvt-kg'
+import { foamM3PerSheet } from './po-template'

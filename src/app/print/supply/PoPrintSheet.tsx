@@ -7,6 +7,7 @@ import {
   poLineAmount,
   poMoney,
   qtyTotals,
+  tongM3Don,
   roundMoney,
 } from '@/lib/po-line'
 import { poPrintTitle, poTemplateMeta, type PoTemplate } from '@/lib/po-template'
@@ -366,6 +367,9 @@ export function PoPrintSheet({
   const kgBased = template === 'aluminium' || template === 'metal_kg'
   const totals = qtyTotals(kgBased, lines)
   // Ô nhận số tổng: cột "Tổng kg" với mẫu kg, cột số lượng với mẫu còn lại.
+  // Tổng m³ cả đơn (xốp, gỗ): đứng thẳng cột "Tổng m³" — chỉ khi phiếu có cột đó.
+  const m3TotalIdx = cols.findIndex((c) => c.label === 'Tổng m³')
+  const m3Total = m3TotalIdx > 0 ? tongM3Don(lines) : null
   const qtyTotalIdx = kgBased
     ? cols.findIndex((c) => c.label === 'Tổng kg')
     : cols.findIndex((c) => c.label === PO_PRINT_QTY_LABEL[template])
@@ -528,6 +532,21 @@ export function PoPrintSheet({
                 />
               </tr>
             ))}
+
+          {m3Total != null && (
+            <tr className="font-semibold">
+              <td colSpan={m3TotalIdx} className="border border-black px-2 text-right">
+                Tổng m³
+              </td>
+              <td className="border border-black bg-yellow-200 px-1 text-right">
+                {m3Total.toLocaleString('vi-VN', { maximumFractionDigits: 6 })}
+              </td>
+              <td
+                colSpan={cols.length - m3TotalIdx - 1}
+                className="border border-black"
+              />
+            </tr>
+          )}
 
           {/*
             KHỐI TỔNG — bốn dòng, thứ tự và cách gọi tên đúng phiếu đang ký:

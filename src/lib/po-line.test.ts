@@ -7,6 +7,7 @@ import {
   poMoneyOf,
   priceUnitLabel,
   qtyTotals,
+  tongM3Don,
   roundMoney,
 } from './po-line'
 
@@ -359,5 +360,21 @@ describe('poMoney — chiết khấu % và trừ sau VAT (0292, PO-2026-0242)', 
     }
     expect(poMoneyOf({ ...po, discount_percent: 3, discount_after_vat: true }, 45_800_000).grandTotal).toBe(44_426_000) // prettier-ignore
     expect(poMoneyOf(po, 45_800_000).grandTotal).toBe(44_426_000) // giá gồm VAT: trừ thẳng, cùng số
+  })
+})
+
+describe('tongM3Don — tổng m³ cả đơn', () => {
+  it('cộng qty2 m³; xốp theo tấm thì SL × m³/tấm; bỏ dòng phí; không có m³ → null', () => {
+    const ln = (o: object) => ({ qty_ordered: 1, ...o })
+    expect(
+      tongM3Don([
+        ln({ qty2: 4.06752, unit2: 'm³' }),
+        ln({ qty2: 0.29184, unit2: 'm³' }),
+        ln({ qty_ordered: 10, inner_l_mm: 1000, inner_w_mm: 800, inner_h_mm: 50 }),
+        ln({ qty2: 99, unit2: 'm³', line_kind: 'phi' }),
+        ln({ qty2: 50, unit2: 'kg' }),
+      ]),
+    ).toBe(4.75936)
+    expect(tongM3Don([ln({ qty2: 5, unit2: 'kg' })])).toBeNull()
   })
 })

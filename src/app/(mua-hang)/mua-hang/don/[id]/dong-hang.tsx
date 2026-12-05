@@ -9,6 +9,7 @@ import {
   lineQty2,
   lineUnit2Label,
   LSX_DEMAND_TEMPLATES,
+  tongM3,
   type Line,
 } from '@/app/(mua-hang)/mua-hang/don/_lib/po-line'
 import {
@@ -34,7 +35,7 @@ import {
 } from '@/components/kit'
 import { poField } from '@/lib/po-fields'
 import { underDemand } from '@/lib/po-guards'
-import { fmtMoney, packCount, roundMoney, roundUpToPack } from '@/lib/po-line'
+import { fmtMoney, packCount, roundMoney, roundUpToPack, tongM3Don } from '@/lib/po-line'
 import { suggestOrderQty, type PoTemplate } from '@/lib/po-template'
 import { priceDrift } from '@/lib/po-tracking'
 import { NhuCauGrid } from './SoanDonPanels'
@@ -98,6 +99,8 @@ export function DongHang({ d }: { d: DonCtx }) {
   } = d
   // Mẫu có hai cột giá (ĐVT + kg/m³/m²) — xem `HAI_GIA`.
   const haiCot = HAI_GIA[template]
+  // Tổng m³ cả đơn (xốp / gỗ) — cùng số in ở chân phiếu.
+  const m3Don = (template === 'foam' || template === 'wood') ? tongM3Don(lines.map((l) => ({ qty_ordered: Number(l.qty) || 0, qty2: lineQty2(template, l) ?? tongM3(l), unit2: lineQty2(template, l) == null ? 'm³' : lineUnit2Label(template, l), line_kind: l.fee ? 'phi' : null }))) : null // prettier-ignore
   return (
     <>
       {/* ══ 1. LƯỚI DÒNG — mở đầu, nhân vật chính ═══════════════════════ */}
@@ -113,6 +116,7 @@ export function DongHang({ d }: { d: DonCtx }) {
             : [
                 ['Số dòng', <span key="a" className="num">{lines.length}</span>], // prettier-ignore
                 ['Thiếu số', <span key="b" className={issues.length ? 'num k-t-warn' : 'num'}>{issues.length}</span>], // prettier-ignore
+                ...(m3Don == null ? [] : [['Tổng m³', <span key="m" className="num">{m3Don.toLocaleString('vi-VN', { maximumFractionDigits: 6 })}</span>] as [string, React.ReactNode]]), // prettier-ignore
                 ['Tổng', <span key="c" className="num">{money(totals.grandTotal, header.currency)}</span>], // prettier-ignore
               ]
         }
