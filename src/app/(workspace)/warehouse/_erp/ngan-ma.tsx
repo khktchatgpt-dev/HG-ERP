@@ -29,14 +29,22 @@ type ChiTiet = { ke: StockByBin[]; bienDong: BienDongGanDay[] }
 export function useNganMa() {
   const [sel, setSel] = useState<MaDangChon | null>(null)
   const [mo, setMo] = useState(false)
+  // Người dùng đã bấm ✕: ngăn không tự bật lại khi đứng vào dòng khác; bấm ⓘ mới mở lại.
+  const [an, setAn] = useState(false)
   return {
     sel,
     mo,
     chon: (vt: MaDangChon, mở = false) => {
+      if (!mở && an) return
+      if (mở) setAn(false)
       setSel((cu) => (cu?.id === vt.id ? cu : vt))
       if (mở) setMo(true)
     },
-    dong: () => setMo(false),
+    dong: () => {
+      setMo(false)
+      setSel(null)
+      setAn(true)
+    },
   }
 }
 
@@ -144,11 +152,15 @@ export function NganMa({
       <div className="dau">
         <span className="kh-ma">{vt.code}</span>
         <b>{vt.name}</b>
-        {mo && (
-          <button type="button" className="dong" onClick={onDong} aria-label="Đóng ngăn">
-            ✕
-          </button>
-        )}
+        <button
+          type="button"
+          className="dong"
+          onClick={onDong}
+          aria-label="Đóng ngăn"
+          title="Đóng ngăn — bấm ⓘ cạnh mã để mở lại"
+        >
+          ✕
+        </button>
       </div>
       <dl className="kv">
         <dt>Dùng được</dt>

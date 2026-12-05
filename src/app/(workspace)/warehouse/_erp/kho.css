@@ -1947,8 +1947,9 @@
 }
 .kh.kh .kh-ngan .dau .dong {
   position: absolute;
-  top: 0;
-  right: 0;
+  top: -4px;
+  right: -6px;
+  padding: 4px 8px;
   border: 0;
   background: none;
   color: var(--kh-ink3);
