@@ -254,21 +254,41 @@ export function LuoiNgoai({
     )
 
   const hep = rong > 0 && rong < 1000
+  /* Khung hẹp (laptop + ngăn "Mã đang chọn"): bỏ cột Ghi chú, ghi chú xuống dưới
+     tên, co cột số — cùng cách màn Xuất (05/12/2026). Trước đó các cột cố định cộng
+     ~1.070px nên cột Tên (cột co giãn duy nhất) bị ép về 0 và mất hẳn tên. */
+  const gon = rong > 0 && rong < 1100
+  const w = gon
+    ? [28, 96, 44, 72, 88, 116, 116, coTinhTrang ? 112 : 0, 0, 44]
+    : [34, 104, 56, 90, 100, 150, 132, coTinhTrang ? 132 : 0, hep ? 150 : 220, 52]
+  // Cột Tên luôn còn ≥ 200px: thiếu chỗ thì lưới cuộn ngang chứ không nuốt tên.
+  const minBang = w.reduce((a, b) => a + b, 0) + 200
+  const soCot = 9 + (coTinhTrang ? 1 : 0) + (gon ? 0 : 1)
+  const ghiChu = (r: DongNhanNgoai, i: number) => (
+    <OChu
+      id={`nhan-note-${i}`}
+      value={r.note}
+      onCommit={(v) => patch(i, { note: v })}
+      placeholder={ghiChuCho(r)}
+      label={`Ghi chú ${r.code}`}
+      disabled={busy}
+    />
+  )
   return (
     <div ref={khung} className="kh-grid" onKeyDown={enterXuong}>
-      <table className="kh-tb" aria-label="Dòng hàng nhận">
+      <table className="kh-tb" aria-label="Dòng hàng nhận" style={{ minWidth: minBang }}>
         <colgroup>
-          <col style={{ width: 34 }} />
-          <col style={{ width: 104 }} />
+          <col style={{ width: w[0] }} />
+          <col style={{ width: w[1] }} />
           <col />
-          <col style={{ width: 56 }} />
-          <col style={{ width: 90 }} />
-          <col style={{ width: 100 }} />
-          <col style={{ width: 150 }} />
-          <col style={{ width: 132 }} />
-          {coTinhTrang && <col style={{ width: 132 }} />}
-          <col style={{ width: hep ? 150 : 220 }} />
-          <col style={{ width: 52 }} />
+          <col style={{ width: w[2] }} />
+          <col style={{ width: w[3] }} />
+          <col style={{ width: w[4] }} />
+          <col style={{ width: w[5] }} />
+          <col style={{ width: w[6] }} />
+          {coTinhTrang && <col style={{ width: w[7] }} />}
+          {!gon && <col style={{ width: w[8] }} />}
+          <col style={{ width: w[9] }} />
         </colgroup>
         <thead>
           <tr>
@@ -277,20 +297,20 @@ export function LuoiNgoai({
             <th>Tên vật tư</th>
             <th>ĐVT</th>
             <th className="r" title="Chỉ để đối chiếu bằng mắt — nhập không có trần">
-              Tồn nay
+              {gon ? 'Tồn' : 'Tồn nay'}
             </th>
             <th className="r">Nhận</th>
             <th
               className="r"
               title="Đơn giá chưa VAT — mua lẻ không hoá đơn thì giá thực trả"
             >
-              Đơn giá chưa VAT
+              {gon ? 'Đơn giá' : 'Đơn giá chưa VAT'}
             </th>
             <th className="r" title="Gõ thành tiền thì đơn giá tự chia theo số Nhận">
               Thành tiền
             </th>
             {coTinhTrang && <th>Tình trạng</th>}
-            <th>Ghi chú</th>
+            {!gon && <th>Ghi chú</th>}
             <th aria-label="Bỏ dòng" />
           </tr>
         </thead>
@@ -319,6 +339,7 @@ export function LuoiNgoai({
                 <td title={r.name}>
                   {r.name}
                   {moiTao?.has(r.id) && <span className="kh-tag warn">mới tạo</span>}
+                  {gon && ghiChu(r, i)}
                 </td>
                 <td className="kh-mut">{r.unit}</td>
                 <td className="r kh-num kh-mut">
@@ -345,16 +366,7 @@ export function LuoiNgoai({
                     <OTinhTrang r={r} patch={(p) => patch(i, p)} disabled={busy} />
                   </td>
                 )}
-                <td className="go">
-                  <OChu
-                    id={`nhan-note-${i}`}
-                    value={r.note}
-                    onCommit={(v) => patch(i, { note: v })}
-                    placeholder={ghiChuCho(r)}
-                    label={`Ghi chú ${r.code}`}
-                    disabled={busy}
-                  />
-                </td>
+                {!gon && <td className="go">{ghiChu(r, i)}</td>}
                 <td>
                   <button
                     type="button"
@@ -373,7 +385,7 @@ export function LuoiNgoai({
           {rows.length === 0 && (
             <tr>
               <td
-                colSpan={coTinhTrang ? 11 : 10}
+                colSpan={soCot}
                 className="kh-mut"
                 style={{ textAlign: 'center', padding: 20 }}
               >
@@ -392,8 +404,8 @@ export function LuoiNgoai({
               {tong.co_gia}/{tong.so_dong} dòng có giá
             </td>
             <td className="r kh-num">{fmt(tong.tien)}</td>
-            <td colSpan={coTinhTrang ? 3 : 2} style={{ fontWeight: 400 }}>
-              chưa VAT · cột Nhận nhiều ĐVT, chỉ để đếm
+            <td colSpan={soCot - 8} style={{ fontWeight: 400 }}>
+              {gon ? 'chưa VAT' : 'chưa VAT · cột Nhận nhiều ĐVT, chỉ để đếm'}
               {coTinhTrang &&
                 ` · ${fmt(tong.dung_duoc)} dùng được · ${fmt(tong.vao_khoa)} vào khoá`}
             </td>

@@ -64,6 +64,60 @@ export function lyDoCanLenh(ma: string | null): boolean {
   return !!ma && LY_DO_XUAT_LE.some((x) => x.ma === ma && x.doiUng.includes('lsx'))
 }
 
+/** Mã lý do đòi ghi diễn giải (X7 "Xuất khác" — không thì "Khác" nuốt mọi phiếu). */
+export function canDienGiai(ma: string | null): boolean {
+  return !!ma && LY_DO_XUAT_LE.some((x) => x.ma === ma && x.doiUng.includes('reason'))
+}
+
+/**
+ * GỢI Ý DIỄN GIẢI theo mã (05/12/2026, chủ dự án: "cho phép nhập lý do tuỳ ý hoặc
+ * gợi ý"). Mã X* vẫn giữ để báo cáo gom được; diễn giải là chữ tự do, gợi ý chỉ để
+ * gõ nhanh. Câu chính máy này gõ gần đây đứng trước câu soạn sẵn.
+ */
+export const GOI_Y_DIEN_GIAI: Readonly<Record<string, readonly string[]>> = {
+  X6: [
+    'Sửa chữa máy',
+    'Bảo trì máy định kỳ',
+    'Sửa nhà xưởng',
+    'Bảo hộ lao động',
+    'Vệ sinh xưởng',
+    'Dùng chung cho tổ',
+  ],
+  X7: ['Làm mẫu', 'Hàng mẫu gửi khách', 'Dùng văn phòng', 'Cho mượn'],
+}
+
+export function goiYDienGiai(ma: string, ganDay: readonly string[]): string[] {
+  const out: string[] = []
+  const da = new Set<string>()
+  for (const c of [...ganDay, ...(GOI_Y_DIEN_GIAI[ma] ?? [])]) {
+    const t = c.trim()
+    const k = t.toLowerCase()
+    if (t && !da.has(k)) {
+      da.add(k)
+      out.push(t)
+    }
+  }
+  return out
+}
+
+/** Chữ ghi vào `reason` của phiếu: "X6 · Xuất dùng chung · sửa chữa — thay nhám máy chà". */
+export function lyDoGhiSo(ma: string, dienGiai: string): string | null {
+  const x = LY_DO_XUAT_LE.find((l) => l.ma === ma)
+  if (!x) return dienGiai.trim() || null
+  const d = dienGiai.trim()
+  return `${x.ma} · ${x.nhan}${d ? ` — ${d}` : ''}`
+}
+
+/** Nhớ câu vừa ghi lên đầu danh sách gần đây (tối đa `max`, không trùng). */
+export function nhoDienGiai(ganDay: readonly string[], cau: string, max = 12): string[] {
+  const t = cau.trim()
+  if (!t) return [...ganDay]
+  return [t, ...ganDay.filter((c) => c.trim().toLowerCase() !== t.toLowerCase())].slice(
+    0,
+    max,
+  )
+}
+
 /**
  * Thêm một mã vào lưới. MỘT MÃ MỘT DÒNG: chọn lại mã đã có thì không đẻ dòng
  * thứ hai (hai dòng cùng mã là hai lần trừ tồn mà người đọc chỉ thấy một) —
@@ -104,6 +158,8 @@ export type DauPhieuXuat = {
   /** Nơi nhận trong danh mục (0311) — null khi chưa chọn. */
   recipient_id: string | null
   nguoi_lay: string
+  /** Diễn giải gõ tự do kèm mã lý do (05/12/2026) — "thay nhám máy chà 3"… */
+  dien_giai: string
   doc_date: string
 }
 
@@ -114,13 +170,14 @@ export type KiemXuat =
       reason:
         | 'thieu_lenh'
         | 'thieu_ly_do'
+        | 'thieu_dien_giai'
         | 'thieu_to'
         | 'khong_dong'
         | 'so_khong_hop_le'
         | 'vuot_ton'
       message: string
       /** Ô phải sửa: tên ô đầu phiếu, hoặc chỉ số dòng. */
-      focus: 'lenh' | 'ly_do' | 'to' | number
+      focus: 'lenh' | 'ly_do' | 'dien_giai' | 'to' | number
     }
 
 /**
@@ -145,6 +202,14 @@ export function kiemTruocGhiSoXuat(head: DauPhieuXuat, rows: DongXuat[]): KiemXu
         message: 'Chưa chọn lệnh sản xuất',
         focus: 'lenh',
       }
+    }
+  }
+  if (head.loai === 'daily' && canDienGiai(head.ly_do) && !head.dien_giai.trim()) {
+    return {
+      ok: false,
+      reason: 'thieu_dien_giai',
+      message: 'Lý do "Xuất khác" phải ghi diễn giải — gõ hoặc chọn câu gợi ý',
+      focus: 'dien_giai',
     }
   }
   if (!head.to.trim()) {

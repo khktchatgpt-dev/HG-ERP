@@ -383,8 +383,8 @@ export const receiptDocSchema = z
      * Kho không còn đi theo lệnh. Mã lý do N3; `counterparty` là tổ trả. Loại trừ với đơn đặt / lệnh.
      */
     hoan_kho: z.boolean().optional(),
-  /** Nơi trả (0311) — hoàn kho ghi vào Sổ xuất của nơi đó dưới dạng dòng âm. */
-  recipient_id: z.string().uuid().optional().nullable(),
+    /** Nơi trả (0311) — hoàn kho ghi vào Sổ xuất của nơi đó dưới dạng dòng âm. */
+    recipient_id: z.string().uuid().optional().nullable(),
     note: z.string().trim().max(2000).optional().nullable(),
     // Nhận VƯỢT số còn thiếu của đơn: mặc định chặn (409 OVER_RECEIPT). NCC giao
     // dư là chuyện có thật — người nhận xác nhận thì gửi lại kèm cờ + lý do
@@ -489,10 +489,16 @@ export const issueDocSchema = z
     message: 'Xuất vượt khả dụng phải kèm lý do',
     path: ['override_reason'],
   })
-  .refine((d) => !d.reason_code || laMaLyDoXuat(d.reason_code), {
-    message: 'Mã lý do xuất không hợp lệ',
-    path: ['reason_code'],
-  })
+  // Nhận CẢ bộ mã X1–X7 (0197 — màn Xuất gửi bộ này) lẫn bộ mã chữ đời trước,
+  // cùng luật với ô reason_code ở trên. Trước 05/12/2026 refine này chỉ nhận bộ
+  // cũ, nên phiếu X6 bị chặn dù ô reason_code đã cho qua.
+  .refine(
+    (d) =>
+      !d.reason_code ||
+      (laMaLyDo(d.reason_code) && timMaLyDo(d.reason_code)?.huong === 'out') ||
+      laMaLyDoXuat(d.reason_code),
+    { message: 'Mã lý do xuất không hợp lệ', path: ['reason_code'] },
+  )
   // "Khác" mà bỏ trống diễn giải thì nó thành thùng rác nuốt mọi phiếu, và bộ
   // mã mất luôn tác dụng phân loại.
   .refine((d) => !thieuDienGiai(d.reason_code, d.reason), {

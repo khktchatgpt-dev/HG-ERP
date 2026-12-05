@@ -13,6 +13,8 @@ import type { DocTemplate } from '@/lib/doc-templates'
 import {
   LY_DO_XUAT_LE,
   kiemTruocGhiSoXuat,
+  lyDoGhiSo,
+  nhoDienGiai,
   thieuTon,
   themDong,
   themTuLenh,
@@ -34,6 +36,8 @@ import { NganMa, ThanCoNgan, useNganMa } from '../_erp/ngan-ma'
 const fmt = (n: number) => n.toLocaleString('vi-VN')
 const fmtSo = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 })
 const KHONG_CO = new Set<string>()
+/** localStorage: diễn giải lý do xuất gõ gần đây trên máy này. */
+const DIEN_GIAI_GAN = 'kho-xuat-dien-giai'
 
 type Bao = { tone: 'ok' | 'warn' | 'stop'; text: string }
 
@@ -93,8 +97,20 @@ export function XuatScreen({
     to: '',
     recipient_id: null,
     nguoi_lay: '',
+    dien_giai: '',
     doc_date: today,
   })
+  /** Diễn giải máy này gõ gần đây — gợi ý trước câu soạn sẵn (localStorage). */
+  const [ganDay, setGanDay] = useState<string[]>([])
+  useEffect(() => {
+    try {
+      const v: unknown = JSON.parse(localStorage.getItem(DIEN_GIAI_GAN) ?? '[]')
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- đọc localStorage sau hydrate
+      if (Array.isArray(v)) setGanDay(v.filter((x): x is string => typeof x === 'string'))
+    } catch {
+      /* localStorage bị chặn — chỉ còn gợi ý soạn sẵn */
+    }
+  }, [])
   const [rows, setRows] = useState<DongXuat[]>([])
   const [chonNhieu, setChonNhieu] = useState(false)
   const ngan = useNganMa()
@@ -123,7 +139,7 @@ export function XuatScreen({
     () => rows.flatMap((r, i) => (thieuTon(r) != null ? [i] : [])),
     [rows],
   )
-  const thieu = (o: 'ly_do' | 'to') => daThu && !kiem.ok && kiem.focus === o
+  const thieu = (o: 'ly_do' | 'dien_giai' | 'to') => daThu && !kiem.ok && kiem.focus === o
   const lyDoChon = LY_DO_XUAT_LE.find((x) => x.ma === head.ly_do)
   /** id → số dòng (1-based) — gợi ý và hộp chọn nhiều nói "đã có ở dòng N". */
   const trongPhieu = useMemo(() => new Map(rows.map((r, i) => [r.id, i + 1])), [rows])
@@ -266,6 +282,7 @@ export function XuatScreen({
       to: '',
       recipient_id: null,
       nguoi_lay: '',
+      dien_giai: '',
       doc_date: giuNgayLui && h.doc_date && h.doc_date !== today ? h.doc_date : today,
     }))
     setDaThu(false)
@@ -292,7 +309,7 @@ export function XuatScreen({
             counterparty: [head.to, head.nguoi_lay.trim()].filter(Boolean).join(' · '),
             recipient_id: head.recipient_id,
             reason_code: head.ly_do,
-            reason: lyDoChon ? `${lyDoChon.ma} · ${lyDoChon.nhan}` : null,
+            reason: lyDoGhiSo(head.ly_do, head.dien_giai),
             doc_date: head.doc_date || null,
             override_reserved: !!lan,
             override_reason: lan ?? null,
@@ -307,6 +324,15 @@ export function XuatScreen({
         },
       )
       setVuaGhi({ id: res.id, code: res.code, dong: tong.so_dong, to: head.to })
+      if (head.dien_giai.trim()) {
+        const moi = nhoDienGiai(ganDay, head.dien_giai)
+        setGanDay(moi)
+        try {
+          localStorage.setItem(DIEN_GIAI_GAN, JSON.stringify(moi))
+        } catch {
+          /* bỏ qua */
+        }
+      }
       setLanSheet(null)
       setLanDraft('')
       lamMoi(true)
@@ -401,6 +427,7 @@ export function XuatScreen({
         gan={gan}
         today={today}
         thieu={thieu}
+        ganDay={ganDay}
       />
 
       {/* Ô tìm đứng NGOÀI khung cuộn của lưới — gợi ý rơi xuống lưới, không bị cắt. */}
@@ -658,7 +685,7 @@ export function XuatScreen({
               date: new Date(head.doc_date),
               counterparty:
                 [head.to, head.nguoi_lay.trim()].filter(Boolean).join(' · ') || null,
-              reason: lyDoChon ? `${lyDoChon.ma} · ${lyDoChon.nhan}` : null,
+              reason: lyDoGhiSo(head.ly_do, head.dien_giai),
               creator_name: nguoiLap,
             }}
             lines={rows.map<WarehousePrintLine>((r) => ({

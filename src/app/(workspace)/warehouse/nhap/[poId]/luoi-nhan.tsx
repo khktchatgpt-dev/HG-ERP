@@ -240,9 +240,21 @@ export function LuoiNhan({
       </div>
     )
 
+  // Cột Tên là cột co giãn duy nhất: giữ nó ≥ 180px, thiếu chỗ thì lưới cuộn ngang.
+  const minBang =
+    34 +
+    (hep ? 84 : 96) +
+    wDot +
+    (hep ? 46 : 54) +
+    3 * wSo +
+    (hep ? 104 : 120) +
+    (coKg ? (hep ? 120 : 140) : 0) +
+    (coTinhTrang ? (hep ? 112 : 136) : 0) +
+    (gon ? 40 : coKg ? 180 : 210) +
+    180
   return (
     <div ref={khung} className="kh-grid">
-      <table className="kh-tb" aria-label="Dòng hàng nhận">
+      <table className="kh-tb" aria-label="Dòng hàng nhận" style={{ minWidth: minBang }}>
         <colgroup>
           <col style={{ width: 34 }} />
           <col style={{ width: hep ? 84 : 96 }} />

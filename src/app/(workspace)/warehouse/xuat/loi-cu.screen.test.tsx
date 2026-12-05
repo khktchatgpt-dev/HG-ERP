@@ -42,7 +42,8 @@ describe('Xuất hàng · lỗi máy chủ lần trước không che câu chặn
     )
     render(
       <XuatScreen
-        noiNhan={[{ id: 'n-kho', name: 'Kho', grp: 'khac', department_id: null }]} gan={[]}
+        noiNhan={[{ id: 'n-kho', name: 'Kho', grp: 'khac', department_id: null }]}
+        gan={[]}
         tonSan={TON}
         today="2026-10-28"
         nguoiLap="Lê Khắc Hào"

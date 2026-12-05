@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   LY_DO_XUAT_LE,
+  goiYDienGiai,
+  lyDoGhiSo,
+  nhoDienGiai,
   kiemTruocGhiSoXuat,
   type DauPhieuXuat,
   lyDoCanLenh,
@@ -70,6 +73,7 @@ const head = (p: Partial<DauPhieuXuat> = {}): DauPhieuXuat => ({
   to: 'Tổ Hàn',
   recipient_id: null,
   nguoi_lay: '',
+  dien_giai: '',
   doc_date: '2026-09-16',
   ...p,
 })
@@ -144,5 +148,35 @@ describe('themTuLenh', () => {
       ['b', 40, 50],
       ['c', 7, 7],
     ])
+  })
+})
+
+describe('diễn giải tự do + gợi ý (05/12/2026)', () => {
+  it('X7 thiếu diễn giải → chặn tại ô diễn giải; X6 không bắt', () => {
+    const d = { loai: 'daily' as const, lsx_id: '' }
+    expect(kiemTruocGhiSoXuat(head({ ...d, ly_do: 'X7' }), [row('a', 1)])).toMatchObject({
+      reason: 'thieu_dien_giai',
+      focus: 'dien_giai',
+    })
+    expect(
+      kiemTruocGhiSoXuat(head({ ...d, ly_do: 'X7', dien_giai: 'Làm mẫu' }), [row('a', 1)])
+        .ok,
+    ).toBe(true)
+    expect(kiemTruocGhiSoXuat(head({ ...d, ly_do: 'X6' }), [row('a', 1)]).ok).toBe(true)
+  })
+  it('gợi ý: câu gần đây trước, không trùng (không phân biệt hoa thường)', () => {
+    const g = goiYDienGiai('X6', ['thay nhám máy chà', 'sửa chữa máy'])
+    expect(g[0]).toBe('thay nhám máy chà')
+    expect(g.filter((c) => c.toLowerCase() === 'sửa chữa máy')).toHaveLength(1)
+  })
+  it('chữ ghi sổ giữ mã + nhãn, nối diễn giải', () => {
+    expect(lyDoGhiSo('X6', '')).toBe('X6 · Xuất dùng chung · sửa chữa')
+    expect(lyDoGhiSo('X6', ' thay nhám ')).toBe(
+      'X6 · Xuất dùng chung · sửa chữa — thay nhám',
+    )
+  })
+  it('nhớ câu: lên đầu, bỏ trùng, cắt theo max', () => {
+    expect(nhoDienGiai(['a', 'B', 'c'], 'b', 3)).toEqual(['b', 'a', 'c'])
+    expect(nhoDienGiai(['a'], '  ')).toEqual(['a'])
   })
 })

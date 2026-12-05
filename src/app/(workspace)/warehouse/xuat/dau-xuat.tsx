@@ -2,7 +2,12 @@
 
 import { isoToVn } from '@/lib/date-vn'
 import type { NoiNhan } from '@/lib/kho-noi-nhan'
-import { LY_DO_XUAT_LE, type DauPhieuXuat } from '@/lib/kho-phieu-xuat'
+import {
+  LY_DO_XUAT_LE,
+  canDienGiai,
+  goiYDienGiai,
+  type DauPhieuXuat,
+} from '@/lib/kho-phieu-xuat'
 import { OChu, ONgay } from '../_erp/o-nhap'
 import { NoiNhanTim } from '../_erp/noi-nhan-tim'
 
@@ -24,6 +29,7 @@ export function DauXuat({
   gan,
   today,
   thieu,
+  ganDay,
 }: {
   head: DauPhieuXuat
   setH: (p: Partial<DauPhieuXuat>) => void
@@ -32,9 +38,13 @@ export function DauXuat({
   gan: string[]
   today: string
   /** Ô còn thiếu sau khi đã bấm Ghi sổ. */
-  thieu: (o: 'ly_do' | 'to') => boolean
+  thieu: (o: 'ly_do' | 'dien_giai' | 'to') => boolean
+  /** Diễn giải máy này gõ gần đây — gợi ý đứng trước câu soạn sẵn. */
+  ganDay: readonly string[]
 }) {
   const k = (need: boolean) => (need ? 'k need' : 'k')
+  const batBuoc = canDienGiai(head.ly_do)
+  const goiY = goiYDienGiai(head.ly_do, ganDay)
 
   return (
     <div className="kh-hc" role="group" aria-label="Đầu phiếu xuất">
@@ -57,6 +67,29 @@ export function DauXuat({
             </option>
           ))}
         </select>
+      </div>
+
+      {/* Diễn giải TỰ DO kèm mã (05/12/2026): mã giữ để báo cáo gom, chữ thì gõ gì
+          cũng được; bấm vào ô thấy câu gợi ý. "Xuất khác" bắt buộc ghi. */}
+      <div style={{ width: 220 }}>
+        <span className={k(thieu('dien_giai'))}>
+          Diễn giải{batBuoc ? ' · bắt buộc' : ''}
+        </span>
+        <OChu
+          id="xuat-dien_giai"
+          value={head.dien_giai}
+          onCommit={(v) => setH({ dien_giai: v })}
+          placeholder={batBuoc ? 'ghi rõ xuất để làm gì' : 'gõ tự do hoặc chọn gợi ý'}
+          label="Diễn giải lý do xuất"
+          tone={thieu('dien_giai') ? 'need' : undefined}
+          maxLength={300}
+          list="xuat-dien-giai-goi-y"
+        />
+        <datalist id="xuat-dien-giai-goi-y">
+          {goiY.map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
       </div>
 
       <div>

@@ -265,6 +265,16 @@ describe('issueDocSchema — BR-09 ở tầng schema', () => {
     })
     expect(p.kind).toBe('daily')
   })
+
+  // 05/12/2026: refine cấp phiếu chỉ nhận bộ mã chữ cũ → "Mã lý do xuất không hợp lệ" với X6.
+  it('nhận mã xuất X2/X6/X7 lẫn mã chữ đời trước; chặn mã nhập', () => {
+    const base = { kind: 'daily', lines: [{ material_id: UUID, qty: 1 }] }
+    for (const ma of ['X6', 'X2', 'sua-may'])
+      expect(
+        issueDocSchema.safeParse({ ...base, reason_code: ma, reason: 'x' }).success,
+      ).toBe(true)
+    expect(issueDocSchema.safeParse({ ...base, reason_code: 'N1' }).success).toBe(false)
+  })
 })
 
 describe('receiptDocSchema — lùi ngày chứng từ (05/10/2026)', () => {
