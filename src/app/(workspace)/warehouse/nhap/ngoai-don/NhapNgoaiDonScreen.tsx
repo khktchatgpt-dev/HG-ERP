@@ -22,7 +22,7 @@ import {
   type VatTuNhan,
 } from '@/lib/kho-nhap-ngoai-don'
 import { CHO_GHI_HANG_KHOA } from '@/lib/kho-phieu-nhap'
-import { ArrowDownToLine, ClipboardPaste, Printer, X } from 'lucide-react'
+import { ArrowDownToLine, ClipboardPaste, Plus, Printer, X } from 'lucide-react'
 import { ApNhom, ApNut, DauTrang, KhoKhung, ThanhTT } from '../../_erp/khung'
 import { HopThoai } from '../../_erp/o-nhap'
 import { OTim } from '../../_erp/o-tim'
@@ -390,6 +390,17 @@ export function NhapNgoaiDonScreen({
         >
           <ClipboardPaste size={15} aria-hidden /> Dán từ Excel
         </button>
+        {canCreate && (
+          <button
+            type="button"
+            className="kh-btn"
+            onClick={() => setTaoTen('')}
+            disabled={busy}
+            title="Mã chưa có trong danh mục — tạo ngay, không rời phiếu"
+          >
+            <Plus size={15} aria-hidden /> Tạo vật tư mới
+          </button>
+        )}
         {bao && (
           <span
             className={`bao ${bao.tone === 'ok' ? 'kh-ok' : bao.tone === 'warn' ? 'kh-warn' : 'kh-stop'}`}
