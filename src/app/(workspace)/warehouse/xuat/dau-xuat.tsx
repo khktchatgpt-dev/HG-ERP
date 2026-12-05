@@ -48,7 +48,7 @@ export function DauXuat({
           value={head.ly_do}
           onChange={(e) => setH({ ly_do: e.target.value })}
           aria-label="Lý do xuất"
-          style={{ width: 280 }}
+          style={{ width: 230 }}
         >
           <option value="">— chọn lý do —</option>
           {LY_DO.map((x) => (
@@ -71,10 +71,11 @@ export function DauXuat({
           value={head.recipient_id ? { id: head.recipient_id, name: head.to } : null}
           onPick={(n) => setH({ to: n.name, recipient_id: n.id })}
           need={thieu('to')}
+          width={300}
         />
       </div>
 
-      <div style={{ width: 190 }}>
+      <div style={{ width: 150 }}>
         <span className="k">Người lấy</span>
         <OChu
           value={head.nguoi_lay}

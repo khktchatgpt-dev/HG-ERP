@@ -114,6 +114,8 @@ export function NganMa({
   }, [id])
 
   const cls = mo ? 'kh-ngan mo' : 'kh-ngan'
+  // Chưa chọn dòng nào thì KHÔNG chiếm chỗ — ngăn chỉ hiện khi có mã để bày (05/12/2026).
+  if (!vt && !mo) return null
   if (!vt)
     return (
       <aside className={`${cls} rong`} aria-label="Mã đang chọn">
