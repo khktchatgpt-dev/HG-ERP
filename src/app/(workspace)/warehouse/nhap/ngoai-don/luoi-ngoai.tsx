@@ -314,10 +314,12 @@ export function LuoiNgoai({
                 <td className="kh-num kh-mut">{i + 1}</td>
                 <td className="kh-ma">
                   {r.code}
-                  {moiTao?.has(r.id) && <span className="kh-tag warn">mới tạo</span>}
                   <NutMa vt={{ ...r, qty_ok: r.ton }} chon={chon} />
                 </td>
-                <td title={r.name}>{r.name}</td>
+                <td title={r.name}>
+                  {r.name}
+                  {moiTao?.has(r.id) && <span className="kh-tag warn">mới tạo</span>}
+                </td>
                 <td className="kh-mut">{r.unit}</td>
                 <td className="r kh-num kh-mut">
                   {r.ton == null ? <span className="kh-empty">?</span> : fmt(r.ton)}
