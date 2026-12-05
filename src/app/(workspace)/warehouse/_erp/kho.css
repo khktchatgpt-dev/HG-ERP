@@ -1915,15 +1915,20 @@
     display: flex;
   }
 }
+/* Khổ hẹp: ⓘ mở ngăn đè lên lưới. Khổ rộng ngăn luôn nằm cạnh lưới — không đè. */
 .kh.kh .kh-ngan.mo {
   display: flex;
-  position: fixed;
-  z-index: 55;
-  top: 56px;
-  right: 0;
-  bottom: 0;
-  width: min(320px, 92vw);
-  box-shadow: -1px 0 0 var(--kh-line);
+}
+@media (max-width: 1099.98px) {
+  .kh.kh .kh-ngan.mo {
+    position: fixed;
+    z-index: 55;
+    top: 56px;
+    right: 0;
+    bottom: 0;
+    width: min(320px, 92vw);
+    box-shadow: -1px 0 0 var(--kh-line);
+  }
 }
 .kh.kh .kh-ngan.rong {
   justify-content: center;
