@@ -99,7 +99,7 @@ export async function loadDaVe(since: string | null): Promise<{
       db()
         .from('warehouse_movements')
         .select(
-          'id, doc_id, po_line_id, qty, stock_status, qty2_actual, material:warehouse_materials(code, name, unit)',
+          'id, doc_id, po_line_id, material_id, qty, stock_status, qty2_actual, material:warehouse_materials(code, name, unit)',
         )
         .in('doc_id', lo)
         .not('po_line_id', 'is', null),
@@ -180,6 +180,7 @@ export async function loadDaVe(since: string | null): Promise<{
     id: string
     doc_id: string
     po_line_id: string
+    material_id: string | null
     qty: unknown
     stock_status: string | null
     qty2_actual: unknown
@@ -188,6 +189,25 @@ export async function loadDaVe(since: string | null): Promise<{
       | { code: string; name: string; unit: string }[]
       | null
   }[]
+  /*
+    Dòng nhập khoá chỉ còn là việc khi MÃ đó còn hàng ở khu chờ (06/12/2026) — trước
+    đó phiếu nói "Sai / hỏng · ở khu chờ" mãi sau khi Kho đã mở khoá / trả NCC hết.
+    Đọc theo mã (không theo lô): mã có lô khoá của phiếu khác thì vẫn báo — lệch về
+    phía an toàn.
+  */
+  const matKhoa = [...new Set(movements.filter((m) => m.stock_status === 'blocked' && m.material_id).map((m) => m.material_id as string))] // prettier-ignore
+  const conKhoa = new Set<string>()
+  if (matKhoa.length > 0) {
+    const ton = await theoLo<unknown>(matKhoa, (lo) =>
+      db()
+        .from('v_warehouse_stock_by_bin')
+        .select('material_id')
+        .eq('stock_status', 'blocked')
+        .gt('qty', 0)
+        .in('material_id', lo),
+    )
+    for (const t of (ton ?? []) as { material_id: string }[]) conKhoa.add(t.material_id)
+  }
   const revRows = (rev ?? []) as {
     reversal_of_doc_id: string | null
     reason: string | null
@@ -336,6 +356,7 @@ export async function loadDaVe(since: string | null): Promise<{
         unit: mat?.unit ?? '',
         qty: num(m.qty),
         stock_status: m.stock_status ?? 'ok',
+        con_khoa: m.stock_status === 'blocked' ? !!m.material_id && conKhoa.has(m.material_id) : undefined, // prettier-ignore
         qty2_actual: m.qty2_actual == null ? null : num(m.qty2_actual),
         can_kg: pl ? canCanKg(po.template, pl) : false,
         qty_ordered: num(pl?.qty_ordered),

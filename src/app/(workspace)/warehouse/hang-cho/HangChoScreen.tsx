@@ -49,11 +49,20 @@ export function HangChoScreen({
   ke?: KeCat[]
 }) {
   const router = useRouterBao()
-  /* Lô vừa mở khoá / trả: ẩn NGAY, tới khi server trả danh sách mới (refresh có
-     thể chậm vài giây — để nguyên thì nút còn bấm lại được trên số đã cũ). */
-  const [daLam, setDaLam] = useState<{ ds: LoCho[]; keys: Set<string> } | null>(null)
+  /* Lô vừa mở khoá / trả: trừ NGAY lượng vừa làm, tới khi server trả danh sách mới
+     (refresh có thể chậm vài giây — để nguyên thì nút còn bấm lại được trên số đã
+     cũ). Làm HẾT lô thì ẩn; làm MỘT PHẦN thì lô ở lại với lượng còn (06/12/2026 —
+     trước đó ẩn cả lô, Kho tưởng phần còn lại đã xử lý xong). */
+  const [daLam, setDaLam] = useState<{ ds: LoCho[]; tru: Map<string, number> } | null>(
+    null,
+  )
   const rows =
-    daLam && daLam.ds === tatCa ? tatCa.filter((l) => !daLam.keys.has(khoaLo(l))) : tatCa
+    daLam && daLam.ds === tatCa
+      ? tatCa.flatMap((l) => {
+          const con = l.qty - (daLam.tru.get(khoaLo(l)) ?? 0)
+          return con > 1e-6 ? [{ ...l, qty: con }] : []
+        })
+      : tatCa
   const dem = { lam: 0, cho: 0, khac: 0 }
   for (const l of rows) dem[roCua(l)]++
   const [ro, setRo] = useState<Ro>(dem.lam > 0 ? 'lam' : dem.cho > 0 ? 'cho' : 'all')
@@ -264,12 +273,13 @@ export function HangChoScreen({
           ke={ke}
           viec={hop.viec}
           onClose={() => setHop(null)}
-          onXong={(t) => {
+          onXong={(t, sl) => {
             const k = khoaLo(hop.lo)
-            setDaLam((d) => ({
-              ds: tatCa,
-              keys: new Set([...(d?.ds === tatCa ? d.keys : []), k]),
-            }))
+            setDaLam((d) => {
+              const tru = new Map(d?.ds === tatCa ? d.tru : [])
+              tru.set(k, (tru.get(k) ?? 0) + sl)
+              return { ds: tatCa, tru }
+            })
             setHop(null)
             setBao(t)
             router.refresh()
@@ -291,7 +301,7 @@ function HopLam({
   ke: KeCat[]
   viec: 'mo_khoa' | 'xuat_tra'
   onClose: () => void
-  onXong: (bao: string) => void
+  onXong: (bao: string, sl: number) => void
 }) {
   const [qty, setQty] = useState(String(lo.qty))
   const [lyDo, setLyDo] = useState(
@@ -328,6 +338,7 @@ function HopLam({
         viec === 'mo_khoa'
           ? `${r.code}: mở khoá ${so(sl)} ${lo.material_unit ?? ''} ${lo.material_code} — vào tồn dùng được${keDen ? `, cất ở ${ke.find((k) => k.id === keDen)?.code ?? ''}` : ''}`
           : `${r.code}: trả NCC ${so(sl)} ${lo.material_unit ?? ''} ${lo.material_code}`,
+        sl,
       )
     } catch (e) {
       setLoi(apiErrorText(e))
@@ -342,7 +353,7 @@ function HopLam({
       subtitle={
         viec === 'mo_khoa'
           ? 'Lượng chuyển từ khu chờ sang tồn dùng được — xuất được ngay.'
-          : `Xuất trả ${lo.supplier_name ?? 'NCC'} từ khu chờ${lo.po_code ? ` — số đã về của ${lo.po_code} giảm, NCC giao bù / đổi đúng phần này` : ''}.`
+          : `Xuất trả ${lo.supplier_name ?? 'NCC'} từ khu chờ${lo.po_code && lo.po_line_id ? ` — số đã về của ${lo.po_code} giảm, NCC giao bù / đổi đúng phần này` : lo.po_code ? ` — mã ngoài đơn, ${lo.po_code} không đổi` : ''}.`
       }
       onClose={onClose}
       footer={

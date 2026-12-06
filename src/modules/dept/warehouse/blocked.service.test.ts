@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('./blocked.repo', () => ({ blockedLots: vi.fn() }))
+vi.mock('./blocked.repo', () => ({ blockedLots: vi.fn(), goPhieuVuaGhi: vi.fn() }))
 vi.mock('./stock.repo', () => ({
   binsRepo: { findById: vi.fn(), byKind: vi.fn() },
   docsRepo: { nextCode: vi.fn(), insert: vi.fn() },
@@ -14,7 +14,7 @@ vi.mock('@/modules/dept/supply/po-tracking.repo', () => ({
 }))
 
 import { blockedService, mucGap, tuoiNgay } from './blocked.service'
-import { blockedLots } from './blocked.repo'
+import { blockedLots, goPhieuVuaGhi } from './blocked.repo'
 import { poTrackingRepo } from '@/modules/dept/supply/po-tracking.repo'
 import {
   binsRepo,
@@ -140,6 +140,43 @@ describe('đổi trạng thái — đường ghi đầu tiên của C2/C3', () =
       }),
     ).rejects.toMatchObject({ status: 409, code: 'STATUS_SHORT' })
     expect(insertMovements).not.toHaveBeenCalled()
+  })
+
+  /* Đo thật 06/12/2026: hai lượt mở khoá cùng lô 5 cái chạy song song đều qua cửa
+     kiểm → rổ khoá −5, tồn dùng được thừa 5. Ghi xong kiểm lại, âm thì gỡ phiếu. */
+  it('bấm trùng: ghi xong rổ nguồn âm → gỡ phiếu vừa ghi, 409 STATUS_RACE', async () => {
+    const lo = (qty: number) => [{ material_id: 'm1', bin_id: 'b1', bin_code: 'KHOA-01', bin_name: null, bin_kind: 'blocked', stock_status: 'blocked', qty }] // prettier-ignore
+    vi.mocked(stockByBin)
+      .mockResolvedValueOnce(lo(5) as never) // kiểm trước khi ghi: đủ
+      .mockResolvedValueOnce(lo(-5) as never) // đọc lại sau khi ghi: lượt kia đã rút
+    await expect(
+      blockedService.changeStatus(admin, {
+        material_id: 'm1',
+        bin_id: 'b1',
+        qty: 5,
+        from: 'blocked',
+        to: 'ok',
+        reason: 'Theo quyết định Cung ứng',
+      }),
+    ).rejects.toMatchObject({ status: 409, code: 'STATUS_RACE' })
+    expect(insertMovements).toHaveBeenCalledTimes(1)
+    expect(goPhieuVuaGhi).toHaveBeenCalledWith('doc1')
+  })
+
+  it('ghi xong rổ nguồn về đúng 0 → giữ phiếu, không gỡ', async () => {
+    const lo = (qty: number) => [{ material_id: 'm1', bin_id: 'b1', bin_code: 'KHOA-01', bin_name: null, bin_kind: 'blocked', stock_status: 'blocked', qty }] // prettier-ignore
+    vi.mocked(stockByBin)
+      .mockResolvedValueOnce(lo(5) as never)
+      .mockResolvedValueOnce(lo(0) as never)
+    await blockedService.changeStatus(admin, {
+      material_id: 'm1',
+      bin_id: 'b1',
+      qty: 5,
+      from: 'blocked',
+      to: 'ok',
+      reason: 'Theo quyết định Cung ứng',
+    })
+    expect(goPhieuVuaGhi).not.toHaveBeenCalled()
   })
 
   it('trạng thái đi và đến trùng nhau → chặn', async () => {

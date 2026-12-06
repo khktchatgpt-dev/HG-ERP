@@ -3,6 +3,7 @@ import {
   cachHopVoi,
   cauDaGhiNhan,
   laNgoaiDon,
+  lechVuotConCho,
   loiLech,
   moTaLech,
   moTaNgoaiDon,
@@ -79,6 +80,22 @@ describe('Cung ứng quyết → Kho làm gì', () => {
     ])
     expect(cachHopVoi('du_so_luong', true).map((c) => c.key)).toEqual(['tra', 'mien_phi', 'them_don']) // prettier-ignore
     expect(viecKhoTheoQuyet('Thêm vào đơn · đã nối 1 dòng')).toBe('mo_khoa')
+  })
+})
+
+describe('lechVuotConCho — đạt + lệch ≤ còn chờ', () => {
+  it('vừa khít thì được, vượt thì nói tối đa bao nhiêu', () => {
+    expect(
+      lechVuotConCho({ conCho: 30, lanNay: 25, loai: 'hong_loi', qty: 5 }),
+    ).toBeNull()
+    expect(
+      lechVuotConCho({ conCho: 30, lanNay: 0, loai: 'hong_loi', qty: 31, unit: 'Cây' }),
+    ).toBe(
+      'Đạt 0 + hỏng / lỗi 31 vượt số còn chờ 30 Cây — lệch tối đa 30 Cây, hoặc bớt cột Lần này',
+    )
+    expect(
+      lechVuotConCho({ conCho: 50, lanNay: 40, loai: 'thieu_giao_bu', qty: 20 }),
+    ).toMatch(/tối đa 10/)
   })
 })
 

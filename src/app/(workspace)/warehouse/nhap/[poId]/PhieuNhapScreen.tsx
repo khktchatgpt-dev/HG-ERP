@@ -35,7 +35,7 @@ import { DUONG, type NoiNhan } from './duong'
 import { DauPhieu, NhacSoNccSheet, O_LY_DO_LUI, O_SO_NCC } from './dau-phieu'
 import { LuoiNhan } from './luoi-nhan'
 import { PhatSinh, type LechDong, type NgoaiDong } from './phat-sinh'
-import { cauDaGhiNhan, tachDongGui, vaoKhuCho } from '@/lib/kho-lech-nhan'
+import { cauDaGhiNhan, lechVuotConCho, tachDongGui, vaoKhuCho } from '@/lib/kho-lech-nhan'
 import { taiAnhPhieuGiao } from './anh-phieu-giao'
 import { NganMa, ThanCoNgan, useNganMa } from '../../_erp/ngan-ma'
 
@@ -184,15 +184,27 @@ export function PhieuNhapScreen({
     el?.select()
   }
 
+  /* Đổi "Lần này" sau khi đã ghi lệch vẫn phải giữ đạt + lệch ≤ còn chờ (kiểm thử 06/12). */
+  const lechVuot =
+    lech
+      .map((x) => {
+        const r = rows.find((d) => d.po_line_id === x.po_line_id)
+        if (!r) return null
+        const c = lechVuotConCho({ conCho: r.qty_open, lanNay: r.qty, loai: x.loai, qty: x.qty, unit: r.unit }) // prettier-ignore
+        return c ? `${r.code ?? r.name}: ${c}` : null
+      })
+      .find(Boolean) ?? null
   const blocked = !canEdit
     ? 'Tài khoản này không có quyền ghi sổ kho'
     : ngay.muc !== 'ok'
       ? ngay.message
       : !kiem.ok
         ? kiem.message
-        : busy
-          ? 'Đang ghi sổ…'
-          : undefined
+        : lechVuot
+          ? lechVuot
+          : busy
+            ? 'Đang ghi sổ…'
+            : undefined
   const ghiDuoc = blocked == null
 
   /** Nút Ghi sổ / Ctrl+Enter: thiếu số phiếu NCC thì nhắc một lần trước (không chặn). */

@@ -1100,8 +1100,8 @@ export const stockService = {
                 ? 0
                 : // Ngoài đơn (30/11/2026): giá Kho ghi theo hoá đơn lẻ; hoàn kho LSX không giá.
                   ngoaiDon && l.unit_cost != null && l.unit_cost > 0
-                ? l.unit_cost
-                : null,
+                  ? l.unit_cost
+                  : null,
           purchase_request_line_id: l.purchase_request_line_id ?? null,
           qty_rejected: l.qty_rejected ?? 0,
           qc_status: l.qc_status ?? null,
@@ -2124,6 +2124,16 @@ export const stockService = {
         purchase_request_line_id: l.purchase_request_line_id ?? null,
       })),
     )
+
+    // Sự cố Kho ghi kèm phiếu nhập này (lệch / ngoài đơn) không còn hàng để quyết.
+    // Nuốt lỗi: phiếu đảo đã ghi, đừng để người dùng tưởng lượt đảo hỏng rồi bấm lại.
+    if (doc.kind === 'receipt') {
+      try {
+        await poTrackingRepo.closeIssuesOfReversedDoc(doc.code, code, user.id)
+      } catch (e) {
+        console.error('[reverseDoc] đóng sự cố của phiếu đảo', e)
+      }
+    }
 
     // Phiếu gốc nhập theo đề nghị mua (0238) → "đã nhập" lùi → trạng thái phiếu lùi theo.
     const dnmLineIds = gopMa(lines.map((l) => l.purchase_request_line_id))

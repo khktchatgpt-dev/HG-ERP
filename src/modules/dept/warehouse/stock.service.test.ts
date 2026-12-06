@@ -83,12 +83,20 @@ vi.mock('@/modules/dept/supply/suppliers.service', () => ({
 vi.mock('@/lib/reserved-stock', () => ({ computeReservedByMaterial: vi.fn() }))
 vi.mock('@/events/bus', () => ({ emit: vi.fn() }))
 // 0157: notifyStocktake tra người có quyền duyệt; test không cần RBAC thật.
+vi.mock('@/modules/dept/supply/po-tracking.repo', () => ({
+  poTrackingRepo: {
+    insertIssue: vi.fn(),
+    resolveIssue: vi.fn(),
+    closeIssuesOfReversedDoc: vi.fn(async () => 0),
+  },
+}))
 vi.mock('@/modules/core/rbac/rbac.service', () => ({ assertAction: vi.fn() }))
 vi.mock('@/modules/core/rbac/rbac.repo', () => ({
   rbacRepo: { userIdsWithPermission: vi.fn(async () => []) },
 }))
 
 import { stockService, smartLsxNeeds, createTransferDoc } from './stock.service'
+import { poTrackingRepo } from '@/modules/dept/supply/po-tracking.repo'
 import {
   binsRepo,
   docsRepo,
@@ -1189,6 +1197,12 @@ describe('reverseDoc — phiếu đảo (K1)', () => {
     expect(doc.kind).toBe('issue')
     expect(doc.reversal_of_doc_id).toBe('doc-g')
     expect(String(doc.reason)).toContain('Đảo PNK-2026-0009')
+    // E3: sự cố ghi kèm phiếu gốc đóng theo
+    expect(poTrackingRepo.closeIssuesOfReversedDoc).toHaveBeenCalledWith(
+      'PNK-2026-0009',
+      'PXK-2026-0022',
+      admin.id,
+    )
 
     const rows = vi.mocked(insertMovements).mock.calls[0][0]
     expect(rows[0]).toMatchObject({

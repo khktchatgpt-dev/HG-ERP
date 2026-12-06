@@ -223,6 +223,32 @@ export const poTrackingRepo = {
     return (data ?? []).length > 0
   },
 
+  /**
+   * Phiếu nhập bị ĐẢO → sự cố Kho ghi kèm phiếu đó (câu mở đầu `[PNK-…]`) còn mở
+   * thì đóng luôn: hàng đã ghi ngược ra khỏi kho, Cung ứng không còn gì để quyết
+   * (kiểm thử E3, 06/12/2026 — trước đó chúng treo "chờ quyết" mãi). Sửa số lượng
+   * = đảo rồi lập lại, phiếu mới tự ghi lại sự cố của nó.
+   */
+  async closeIssuesOfReversedDoc(
+    docCode: string,
+    revCode: string,
+    userId: string,
+  ): Promise<number> {
+    const { data, error } = await db()
+      .from('supply_po_issues')
+      .update({
+        status: 'da_xu_ly',
+        resolution: `Phiếu ${docCode} đã đảo bởi ${revCode} — hàng không còn trong kho`,
+        resolved_by: userId,
+        resolved_at: new Date().toISOString(),
+      })
+      .eq('status', 'mo')
+      .like('description', `[${docCode}]%`)
+      .select('id')
+    if (error) throw new Error(error.message)
+    return (data ?? []).length
+  },
+
   async issues(poId: string): Promise<PoIssue[]> {
     const { data, error } = await db()
       .from('supply_po_issues')

@@ -121,3 +121,17 @@ export async function blockedLots(): Promise<BlockedLot[]> {
     } satisfies BlockedLot
   })
 }
+
+/**
+ * GỠ LƯỢT GHI VỪA RỒI của chính lời gọi này (06/12/2026) — dùng khi ghi xong
+ * kiểm lại thấy rổ nguồn ÂM: một người khác vừa rút cùng lô giữa lúc mình kiểm
+ * và lúc mình ghi (bấm trùng hai tab / hai người). Không có khoá DB, nên ghi
+ * rồi kiểm lại, sai thì gỡ đúng phiếu mình vừa tạo — như rollback của giao dịch,
+ * không phải sửa sổ: phiếu này chưa từng là trạng thái cuối mà ai đọc được.
+ */
+export async function goPhieuVuaGhi(docId: string): Promise<void> {
+  const { error } = await db().from('warehouse_movements').delete().eq('doc_id', docId)
+  if (error) throw new Error(error.message)
+  const { error: e2 } = await db().from('warehouse_docs').delete().eq('id', docId)
+  if (e2) throw new Error(e2.message)
+}

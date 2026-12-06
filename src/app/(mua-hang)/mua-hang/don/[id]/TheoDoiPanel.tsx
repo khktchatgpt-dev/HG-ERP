@@ -383,6 +383,7 @@ export function DongSuCoSheet({
   onClose,
   onSubmit,
   dongDon = [],
+  dongDaChot = false,
 }: {
   issue: PoIssue
   busy: boolean
@@ -390,6 +391,8 @@ export function DongSuCoSheet({
   onSubmit: (resolution: string, poLineId?: string | null) => Promise<boolean>
   /** Dòng của đơn — cho "Thêm vào đơn" (mã ngoài đơn) chọn dòng để nối dòng nhập của Kho. */
   dongDon?: { id: string; code: string | null; name: string }[]
+  /** Dòng đơn của sự cố đã chốt thiếu — đừng bảo người dùng đi chốt lần nữa. */
+  dongDaChot?: boolean
 }) {
   const [text, setText] = useState('')
   const [dongNoi, setDongNoi] = useState('')
@@ -484,14 +487,17 @@ export function DongSuCoSheet({
           Kho sẽ thấy ở <b>Hàng chờ xử lý</b>:{' '}
           {viec === 'mo_khoa'
             ? 'mở khoá lô này vào tồn dùng được.'
-            : 'xuất trả NCC từ khu chờ — số đã về của dòng đơn giảm tương ứng.'}
+            : laNgoaiDon(issue.description)
+              ? 'xuất trả NCC từ khu chờ (mã ngoài đơn — đơn không đổi).'
+              : 'xuất trả NCC từ khu chờ — số đã về của dòng đơn giảm tương ứng.'}
         </p>
       )}
       {issue.kind === 'thieu_so_luong' &&
         text.trim().toLowerCase().startsWith('đóng dòng thiếu') && (
           <p className="text-k-sm k-t-mut">
-            Đóng sự cố chưa đóng dòng đơn — chốt thiếu dòng ở mục Giao &amp; nhận (nút
-            Chốt thiếu).
+            {dongDaChot
+              ? 'Dòng đơn đã chốt thiếu — đóng sự cố là xong.'
+              : 'Đóng sự cố chưa đóng dòng đơn — chốt thiếu dòng ở mục Giao & nhận (nút Chốt thiếu).'}
           </p>
         )}
       {text.trim().length < 5 && (

@@ -219,6 +219,25 @@ export function cauDaGhiNhan(p: {
     .join(' · ')
 }
 
+/**
+ * Đạt + lệch của MỘT dòng đơn không được quá số còn chờ (kiểm thử 06/12/2026):
+ * hàng sai / hỏng vào khu chờ là hàng NCC đã giao — máy chủ tính nó vào "đã về"
+ * và chặn "Nhận vượt số còn thiếu"; thiếu thì đạt + thiếu > còn chờ là vô nghĩa.
+ * Báo TẠI CHỖ thay vì để người dùng bấm Ghi sổ rồi mới ăn lỗi.
+ */
+export function lechVuotConCho(p: {
+  conCho: number
+  lanNay: number
+  loai: LechLoai
+  qty: number
+  unit?: string | null
+}): string | null {
+  if (p.lanNay + p.qty <= p.conCho + 1e-9) return null
+  const u = p.unit ? ` ${p.unit}` : ''
+  const toiDa = Math.max(0, p.conCho - p.lanNay)
+  return `Đạt ${so(p.lanNay)} + ${LECH_NHAN[p.loai].toLowerCase()} ${so(p.qty)} vượt số còn chờ ${so(p.conCho)}${u} — lệch tối đa ${so(toiDa)}${u}, hoặc bớt cột Lần này`
+}
+
 /** Câu chặn của một dòng lệch (null = ổn). */
 export function loiLech(l: {
   loai: LechLoai

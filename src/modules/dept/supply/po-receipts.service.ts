@@ -49,7 +49,24 @@ export async function loadReceiptBatches(
     qty_rejected: unknown
     created_at: string
   }
-  const mvs = (mvRows ?? []) as Mv[]
+  const tatCa = (mvRows ?? []) as Mv[]
+  if (tatCa.length === 0) return out
+
+  /*
+   * Phiếu đã bị ĐẢO không còn là một đợt về (kiểm thử 06/12/2026: PNK đảo rồi
+   * lập lại hiện thành hai cột, cộng ngang 60+40+38 ≠ "Tổng nhận" 98). Phiếu
+   * đảo là dòng XUẤT nên không lọt vào đây; chỉ cần bỏ phiếu gốc của nó.
+   */
+  const ids0 = [...new Set(tatCa.map((m) => m.doc_id).filter((v): v is string => !!v))]
+  const daDao = new Set<string>()
+  if (ids0.length > 0) {
+    const { data: rev } = await db()
+      .from('warehouse_docs')
+      .select('reversal_of_doc_id')
+      .in('reversal_of_doc_id', ids0)
+    for (const r of (rev ?? []) as { reversal_of_doc_id: string }[]) daDao.add(r.reversal_of_doc_id) // prettier-ignore
+  }
+  const mvs = tatCa.filter((m) => !m.doc_id || !daDao.has(m.doc_id))
   if (mvs.length === 0) return out
 
   const docIds = [...new Set(mvs.map((m) => m.doc_id).filter((v): v is string => !!v))]

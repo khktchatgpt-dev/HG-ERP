@@ -9,7 +9,7 @@ import {
   warehousesRepo,
   type StockStatus,
 } from './stock.repo'
-import { blockedLots, type BlockedLot } from './blocked.repo'
+import { blockedLots, goPhieuVuaGhi, type BlockedLot } from './blocked.repo'
 import { poTrackingRepo } from '@/modules/dept/supply/po-tracking.repo'
 import { supplyRepo } from '@/modules/dept/supply/supply.repo'
 import {
@@ -81,6 +81,29 @@ async function qtyAt(
     (r) => (r.bin_id ?? null) === (binId ?? null) && r.stock_status === status,
   )
   return hit?.qty ?? 0
+}
+
+/**
+ * GHI RỒI KIỂM LẠI (06/12/2026): kiểm "ô còn đủ" rồi mới ghi là hai lượt đọc–ghi
+ * rời nhau — hai người cùng mở khoá một lô 5 cái thì cả hai qua cửa kiểm, rổ khoá
+ * thành −5 và tồn dùng được thừa 5 (đo thật trên PO-2026-0319). Chưa có khoá DB
+ * (cần migration), nên sau khi ghi đọc lại rổ nguồn: âm thì gỡ phiếu mình vừa
+ * ghi và báo 409. Mọi thứ tự chen nhau đều để rổ không âm — tệ nhất cả hai lượt
+ * cùng bị gỡ, người dùng tải lại bấm lần nữa.
+ */
+async function giuKhongAm(
+  doc: { id: string; code: string },
+  materialId: string,
+  binId: string | null,
+  status: StockStatus,
+): Promise<void> {
+  const con = await qtyAt(materialId, binId, status)
+  if (con >= -1e-6) return
+  await goPhieuVuaGhi(doc.id)
+  throw Conflict(
+    'Người khác vừa xử lý cùng lô này — lượt của bạn chưa ghi. Tải lại màn để xem lượng còn.',
+    'STATUS_RACE',
+  )
 }
 
 export const blockedService = {
@@ -227,6 +250,7 @@ export const blockedService = {
       { ...common, direction: 'out' as const, stock_status: input.from },
       { ...common, direction: 'in' as const, stock_status: input.to, bin_id: binDen },
     ])
+    await giuKhongAm(doc, input.material_id, input.bin_id, input.from)
     return { id: doc.id, code: doc.code }
   },
 
@@ -285,6 +309,7 @@ export const blockedService = {
         warehouse_id: warehouseId,
       },
     ])
+    await giuKhongAm(doc, input.material_id, input.bin_id, 'blocked')
     return { id: doc.id, code: doc.code }
   },
 
@@ -375,6 +400,7 @@ export const blockedService = {
         warehouse_id: warehouseId,
       },
     ])
+    await giuKhongAm(doc, input.material_id, input.bin_id, 'blocked')
     if (issue.po_line_id) await supplyRepo.refreshStatusFromReceipts(issue.po_id)
     return { id: doc.id, code: doc.code }
   },

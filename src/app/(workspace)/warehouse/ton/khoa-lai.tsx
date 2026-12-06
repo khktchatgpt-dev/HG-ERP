@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { api, apiErrorText } from '@/lib/api'
 import { docSoVn } from '../_erp/o-nhap'
 
@@ -25,6 +26,9 @@ export function KhoaLai({
   coToi: number
   onXong: (cau: string) => void
 }) {
+  /* Khoá đổi "dùng được" + giá trị của dòng tồn (server tính) — phải nạp lại trang,
+     không thì chỉ danh sách kệ ở khung phải đổi, dòng vẫn số cũ (06/12/2026). */
+  const router = useRouter()
   const [mo, setMo] = useState(false)
   const [qty, setQty] = useState(String(coToi))
   const [lyDo, setLyDo] = useState('')
@@ -61,6 +65,7 @@ export function KhoaLai({
         body: { material_id: materialId, bin_id: binId, qty: sl, reason: lyDo.trim() },
       })
       setMo(false)
+      router.refresh()
       onXong(`${r.code}: khoá ${fmt(sl)} ở ${binCode ?? 'kệ này'} — về kệ hàng khoá, xem ở Hàng chờ xử lý`) // prettier-ignore
     } catch (e) {
       setLoi(apiErrorText(e))

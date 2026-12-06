@@ -71,6 +71,13 @@ describe('ketQuaPhieu — đọc kết quả một lần nhận', () => {
     expect(canXuLy(chenh)).toBe(false)
   })
 
+  it('lô khoá đã mở khoá / trả hết → không còn là việc (06/12/2026)', () => {
+    const p = phieu({ lines: [dong({ stock_status: 'blocked', con_khoa: false })] })
+    expect(kinds(p)).toEqual(['du'])
+    expect(canXuLy(p)).toBe(false)
+    expect(kinds(phieu({ lines: [dong({ stock_status: 'blocked', con_khoa: true })] }))).toEqual(['sai_quy_cach']) // prettier-ignore
+  })
+
   it('lệch kg dưới ngưỡng 3% là sai số cân — không nói', () => {
     const p = phieu({
       lines: [dong({ can_kg: true, qty2_actual: 108.4, kg_don: 110.16 })],
@@ -95,7 +102,9 @@ describe('ketQuaPhieu — đọc kết quả một lần nhận', () => {
 
   it('đảo để SỬA mà chưa lập lại → Cần xử lý; đảo hẳn thì không', () => {
     expect(canXuLy(phieu({ reversed: true, cho_lap_lai: true }))).toBe(true)
-    expect(ketQuaPhieu(phieu({ reversed: true, cho_lap_lai: true }))[0].text).toContain('chưa lập lại')
+    expect(ketQuaPhieu(phieu({ reversed: true, cho_lap_lai: true }))[0].text).toContain(
+      'chưa lập lại',
+    )
     expect(canXuLy(phieu({ reversed: true }))).toBe(false)
   })
 })

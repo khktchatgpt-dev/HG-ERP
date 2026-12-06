@@ -8,6 +8,7 @@ import {
   LECH_NHAN,
   NGOAI_DON_LOAI,
   NGOAI_DON_NHAN,
+  lechVuotConCho,
   loiLech,
   vaoKhuCho,
   type LechLoai,
@@ -221,7 +222,7 @@ export function PhatSinh({
 
       {hop === 'lech' && (
         <HopLech
-          rows={rows}
+          rows={rows.filter((r) => !lech.some((x) => x.po_line_id === r.po_line_id))}
           onClose={() => setHop(null)}
           onThem={(x) => {
             setLech([...lech, x])
@@ -264,7 +265,10 @@ function HopLech({
     ? 'Chọn dòng đơn'
     : !loai
       ? 'Chọn loại lệch'
-      : loiLech({ loai, qty: docSoVn(qty), ghi_chu: ghiChu })
+      : (loiLech({ loai, qty: docSoVn(qty), ghi_chu: ghiChu }) ??
+        (dong
+          ? lechVuotConCho({ conCho: dong.qty_open, lanNay: dong.qty, loai, qty: docSoVn(qty), unit: dong.unit }) // prettier-ignore
+          : null))
   const bam = () => {
     setDaThu(true)
     if (chan || !loai) return

@@ -447,6 +447,7 @@ export function GiaoNhanSheet({
           issue={suCoClose}
           busy={busy}
           dongDon={trackLines}
+          dongDaChot={data.statusLines.some((x) => x.id === suCoClose.po_line_id && !!x.closed_short_at)} // prettier-ignore
           onClose={() => setSuCoClose(null)}
           onSubmit={
             (resolution, po_line_id) =>

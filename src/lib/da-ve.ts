@@ -43,6 +43,11 @@ export type DongNhanVe = {
   qty: number
   /** 'blocked' = sai quy cách, vào kệ khoá. */
   stock_status: string
+  /**
+   * Mã này CÒN hàng ở khu chờ (06/12/2026). false = lô đã mở khoá / trả NCC hết —
+   * phiếu không còn là việc phải làm. Không có = coi như còn (an toàn).
+   */
+  con_khoa?: boolean
   /** Kg cân thực đã ghi; null = chưa cân. */
   qty2_actual: number | null
   /** Dòng phải ghi kg cân (nhôm / thép trả tiền theo kg — `lib/can-kg`). */
@@ -124,7 +129,10 @@ export function ketQuaPhieu(p: PhieuNhanVe): KetQua[] {
       can_xu_ly: true,
       tone: 'stop',
     })
-  const khoa = p.lines.filter((l) => l.stock_status === 'blocked').length
+  // Chỉ dòng mà mã còn hàng ở khu chờ — lô đã mở khoá / trả hết thì xong việc (06/12/2026).
+  const khoa = p.lines.filter(
+    (l) => l.stock_status === 'blocked' && l.con_khoa !== false,
+  ).length
   if (khoa > 0)
     out.push({
       kind: 'sai_quy_cach',
