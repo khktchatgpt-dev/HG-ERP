@@ -384,4 +384,15 @@ describe('Kho › Hàng về · phụ trách nhóm vật tư', () => {
     dung()
     expect(screen.queryByRole('radiogroup', { name: 'Người Kho giữ đơn' })).toBeNull()
   })
+
+  it('B3: tìm theo mã / tên vật tư; không đơn đang về nào chở thì dẫn sang sổ Đơn mua', () => {
+    dung({ rows: ROWS.map((x) => (x.po_code === "PO-2026-0108" ? { ...x, vt: "PKN0395 Nệm mê Ghế xoay" } : x)) }) // prettier-ignore
+    tab(/^Tất cả/)
+    const o = screen.getByRole('searchbox', { name: /mã hoặc tên vật tư/ })
+    fireEvent.change(o, { target: { value: 'nem me ghe xoay' } })
+    expect(screen.getByText('1 / 5 đơn')).toBeTruthy()
+    fireEvent.change(o, { target: { value: 'SON0112' } })
+    const l = screen.getByRole('link', { name: /Tìm “SON0112” trong mọi đơn mua/ })
+    expect(l.getAttribute('href')).toBe('/warehouse/don-mua?q=SON0112')
+  })
 })

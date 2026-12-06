@@ -76,6 +76,7 @@ export async function loadSoPhieuKy(
       created_by: r.created_by,
       created_by_name: r.created_by_name,
       giu: nguoiCuaDon(r.nhom, phan.pc, phan.thuKho),
+      vt: r.vt,
     }
   })
   return {

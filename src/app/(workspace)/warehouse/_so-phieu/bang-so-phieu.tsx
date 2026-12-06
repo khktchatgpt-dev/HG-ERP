@@ -206,7 +206,17 @@ export function BangSoPhieu({
                     <>
                       <OLyDo d={d} />
                       <td className="sp-po">
-                        {d.don?.po_code ?? <span className="kh-empty">—</span>}
+                        {d.don ? (
+                          <Link
+                            href={`/warehouse/don-mua/${d.don.po_id}`}
+                            className="kh-lnk kh-num"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {d.don.po_code}
+                          </Link>
+                        ) : (
+                          <span className="kh-empty">—</span>
+                        )}
                       </td>
                       {d.don ? <OLenh lenh={d.lenh} /> : <td className="kh-empty">—</td>}
                       <td title={d.counterparty ?? undefined}>

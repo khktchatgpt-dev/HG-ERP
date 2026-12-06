@@ -47,6 +47,7 @@ import { LichHangVe } from './lich-hang-ve'
 import { NhomSapDat } from './sap-dat'
 import { DotCell } from './o-dot'
 import { DsDienThoai } from './ds-dien'
+import { TimMoiDon } from '../don-mua/tim-moi-don'
 import type { HangCuaDonData } from './tai-hang-cua-don'
 import {
   cheDoMacDinh,
@@ -197,7 +198,7 @@ export function HangVeScreen({
     // đó lọc theo mẫu đơn mua (Mút xốp, Carton, Gia công…), hai cách gọi một thứ.
     if (bo !== 'loai' && loai !== MOI && !(r.nhom_vt ?? []).includes(loai)) return false
     if (bo !== 'hen' && !khopO(hen, r)) return false
-    return searchMatcher(q)([r.po_code, r.supplier_name, r.lsx_code, ...r.extra_lsx])
+    return searchMatcher(q)([r.po_code, r.supplier_name, r.lsx_code, ...r.extra_lsx, r.vt]) // prettier-ignore
   }
   const kept = rows.filter((r) => khop(r))
   const theoHen = rows.filter((r) => khop(r, 'hen'))
@@ -563,8 +564,8 @@ export function HangVeScreen({
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Tìm số đơn, NCC, lệnh…"
-          aria-label="Tìm số đơn, NCC, lệnh"
+          placeholder="Tìm số đơn, NCC, lệnh, mã / tên vật tư…"
+          aria-label="Tìm số đơn, NCC, lệnh, mã hoặc tên vật tư"
         />
         <select
           value={lsx}
@@ -670,16 +671,19 @@ export function HangVeScreen({
                 Xem {ganNhat.nhan} · {ganNhat.n} đơn
               </button>
             ) : (
-              <button
-                type="button"
-                className="kh-btn"
-                onClick={() => {
-                  boLoc()
-                  setHen('tat_ca')
-                }}
-              >
-                Xem cả {rows.length} đơn
-              </button>
+              <>
+                <TimMoiDon q={q} className="kh-btn p" />
+                <button
+                  type="button"
+                  className="kh-btn"
+                  onClick={() => {
+                    boLoc()
+                    setHen('tat_ca')
+                  }}
+                >
+                  Xem cả {rows.length} đơn
+                </button>
+              </>
             )
           }
         />

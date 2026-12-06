@@ -122,4 +122,11 @@ describe('tìm', () => {
     expect(khopTim(d, 'kimpack')).toBe(false)
     expect(khopTim(d, '  ')).toBe(true)
   })
+  it('khớp mã / tên vật tư trên dòng (B3)', () => {
+    const d = p({ id: '2', vt: 'PKN0395 Nệm mê Ghế xoay · OC0450 Ốc lục giác' })
+    expect(khopTim(d, 'pkn0395')).toBe(true)
+    expect(khopTim(d, 'nem me ghe xoay')).toBe(true)
+    expect(khopTim(d, 'luc giac')).toBe(true)
+    expect(khopTim(d, 'son0112')).toBe(false)
+  })
 })

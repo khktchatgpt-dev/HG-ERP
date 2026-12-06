@@ -37,6 +37,8 @@ export type SapDatRow = {
   /** Nhân viên Kho giữ đơn (theo nhóm vật tư, 0305). */
   giu?: string[]
   nhom_vt?: string[]
+  /** Mã + tên vật tư trên dòng đơn (B3, 07/12/2026) — ô tìm nhận cả vật tư. */
+  vt?: string
 }
 
 type CoMoc = { bucket: IncomingBucket; expected_at: string | null }

@@ -37,6 +37,8 @@ export type HangVeRow = {
   giu?: string[]
   /** Nhóm vật tư trên dòng của đơn. */
   nhom_vt?: string[]
+  /** Mã + tên vật tư trên dòng đơn (B3, 07/12/2026) — ô tìm nhận cả vật tư. */
+  vt?: string
 }
 
 /** Một đợt giao còn mở (planned/arrived) cùng các dòng đơn nó chở. */

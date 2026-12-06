@@ -41,6 +41,8 @@ export type SoPhieuDong = {
   created_by_name: string | null
   /** Nhân viên Kho giữ phiếu — theo nhóm vật tư trên dòng (0305); không có = chưa phân công. */
   giu?: string[]
+  /** Mã + tên vật tư trên các dòng (B3, 07/12/2026) — ô tìm nhận cả vật tư. */
+  vt?: string
 }
 
 // ── Đường dẫn ──────────────────────────────────────────────────────
@@ -266,6 +268,7 @@ export function khopTim(d: SoPhieuDong, q: string): boolean {
     d.created_by_name,
     d.dao_cua?.code,
     d.dao_boi?.code,
+    d.vt,
   ]
     .filter(Boolean)
     .join(' ')

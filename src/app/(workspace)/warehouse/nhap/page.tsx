@@ -11,6 +11,7 @@ import { redirect } from 'next/navigation'
 import { taiHangCuaDon } from './tai-hang-cua-don'
 import { donHref } from '../don-hang/don-hang.shared'
 import { nguoiGiuTheoDon, taiPhanCong } from '@/modules/dept/warehouse/phu-trach.service'
+import { nplTheoLenhRepo } from '@/modules/dept/supply/npl-theo-lenh.repo'
 
 export const metadata = { title: 'Kho · Nhận hàng' }
 export const dynamic = 'force-dynamic'
@@ -65,13 +66,22 @@ export default async function WarehouseInboundPage({
   const ids = incoming.map((p) => p.id)
   // SẮP ĐẶT (27/10/2026): đơn GĐ đã duyệt, NCC chưa xác nhận — Kho chỉ xem (Q4).
   const duyet = all.filter((p) => p.status === 'approved')
-  const [dotBy, lineOpen, extraBy, suCoMo, giuBy] = await Promise.all([
+  const [dotBy, lineOpen, extraBy, suCoMo, giuBy, dongVt] = await Promise.all([
     hangVeRepo.dotMoTheoDon(ids),
     hangVeRepo.lineOpenByPoIds(ids),
     supplyRepo.extraLsxCodesByPoIds([...ids, ...duyet.map((p) => p.id)]),
     hangVeRepo.suCoMoTheoDon(ids),
     nguoiGiuTheoDon([...ids, ...duyet.map((p) => p.id)], phan.pc, phan.thuKho),
+    // Mã + tên vật tư của dòng — ô tìm nhận cả vật tư (B3, bản vẽ M3, 07/12/2026).
+    nplTheoLenhRepo.dongCuaDon([...ids, ...duyet.map((p) => p.id)]),
   ])
+  const vtBy = new Map<string, Set<string>>()
+  for (const d of dongVt) {
+    const t = [d.mat_code, d.mat_name ?? d.line_name].filter(Boolean).join(' ')
+    if (!t) continue
+    vtBy.set(d.po_id, (vtBy.get(d.po_id) ?? new Set()).add(t))
+  }
+  const vtCua = (id: string) => [...(vtBy.get(id) ?? [])].join(' · ')
 
   const rows: HangVeRow[] = incoming.map((p) => {
     const d = dotBy.get(p.id)
@@ -91,6 +101,7 @@ export default async function WarehouseInboundPage({
       su_co_mo: suCoMo.get(p.id) ?? 0,
       giu: giuBy.get(p.id)?.giu ?? [],
       nhom_vt: giuBy.get(p.id)?.nhom ?? [],
+      vt: vtCua(p.id),
     }
   })
 
@@ -110,6 +121,7 @@ export default async function WarehouseInboundPage({
       approved_at: p.approved_at ? p.approved_at.slice(0, 10) : null,
       giu: giuBy.get(p.id)?.giu ?? [],
       nhom_vt: giuBy.get(p.id)?.nhom ?? [],
+      vt: vtCua(p.id),
     }
   })
 

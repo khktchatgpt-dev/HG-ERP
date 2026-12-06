@@ -27,6 +27,7 @@ import {
 import type { SoPhieuKy } from '@/modules/dept/warehouse/so-phieu.service'
 import { ApNhom, ApNut, DauTrang, KhoKhung, Rong, ThanhLoc, ThanhTT } from '../_erp/khung'
 import { BangSoPhieu } from './bang-so-phieu'
+import { TimMoiDon } from '../don-mua/tim-moi-don'
 import { LocGiu } from '../nhap/loc-giu'
 import { cheDoMacDinh, khopGiu, type CheDoGiu } from '@/lib/kho-phu-trach'
 
@@ -216,13 +217,20 @@ export function SoPhieuKyScreen({
       return (
         <Rong
           tieuDe={`Không ${tenLoai} nào khớp “${q.trim()}” ${trongKy}`}
-          lyDo="Tìm theo số phiếu, đơn mua, lệnh, nhà cung cấp / người nhận, số phiếu NCC, diễn giải, người lập."
+          lyDo="Tìm theo số phiếu, đơn mua, lệnh, nhà cung cấp / người nhận, số phiếu NCC, mã / tên vật tư, diễn giải, người lập."
           tiep={
-            ky !== KY_TAT_CA ? (
-              <button type="button" className="kh-btn" onClick={() => sangKy(KY_TAT_CA)}>
-                Tìm trong mọi tháng
-              </button>
-            ) : undefined
+            <>
+              {ky !== KY_TAT_CA && (
+                <button
+                  type="button"
+                  className="kh-btn"
+                  onClick={() => sangKy(KY_TAT_CA)}
+                >
+                  Tìm trong mọi tháng
+                </button>
+              )}
+              {loai === 'receipt' && <TimMoiDon q={q} className="kh-btn" />}
+            </>
           }
         />
       )
@@ -359,8 +367,8 @@ export function SoPhieuKyScreen({
           value={q}
           placeholder={
             nhap
-              ? 'Tìm số phiếu, đơn, lệnh, NCC, số phiếu NCC…'
-              : 'Tìm số phiếu, lệnh, phiếu gốc, diễn giải…'
+              ? 'Tìm số phiếu, đơn, lệnh, NCC, mã / tên vật tư…'
+              : 'Tìm số phiếu, lệnh, mã / tên vật tư, diễn giải…'
           }
           aria-label="Tìm phiếu"
           onChange={(e) => {
