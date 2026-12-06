@@ -195,7 +195,7 @@ export function BangDongNhap({
                 {d.kg_can != null && <span className="kh-mut"> · {so(d.kg_can)} kg</span>}
               </td>
               <td>
-                {d.khoa ? <span className="kh-warn">Sai quy cách · khoá</span> : 'Đạt'}
+                {d.khoa ? <span className="kh-warn">Khu chờ · khoá</span> : 'Đạt'}
               </td>
               {!hep && <td title={d.note ?? undefined}>{d.note ?? ''}</td>}
             </tr>

@@ -128,7 +128,7 @@ export function ketQuaPhieu(p: PhieuNhanVe): KetQua[] {
   if (khoa > 0)
     out.push({
       kind: 'sai_quy_cach',
-      text: `Sai quy cách ${khoa} dòng · vào kệ khoá`,
+      text: `Sai / hỏng ${khoa} dòng · ở khu chờ`,
       viec: 'NCC đổi hàng, trả lại, hay nhận kèm giảm giá',
       can_xu_ly: true,
       tone: 'warn',

@@ -2051,6 +2051,25 @@ export const stockService = {
           'REVERSAL_STOCK_SHORT',
         )
       }
+      /*
+       * Dòng KHOÁ (khu chờ) đảo ra từ khu chờ — nên khu chờ phải còn đủ. Lô đã mở
+       * khoá / trả NCC (màn Hàng chờ, 06/12/2026) thì tổng tồn vẫn đủ nhưng khu
+       * chờ hết: đảo máy móc là khu chờ âm, tồn dùng được thừa ra.
+       */
+      const khoa = lines.filter((l) => l.stock_status === 'blocked')
+      if (khoa.length > 0) {
+        const o = await stockByBin({ material_ids: [...new Set(khoa.map((l) => l.material_id))] }) // prettier-ignore
+        const thieu = khoa.filter((l) => {
+          const co = o.find((r) => r.material_id === l.material_id && (r.bin_id ?? null) === (l.bin_id ?? null) && r.stock_status === 'blocked')?.qty ?? 0 // prettier-ignore
+          return l.qty > co + 1e-6
+        })
+        if (thieu.length > 0) {
+          throw Conflict(
+            `Hàng khu chờ của phiếu này đã được mở khoá hoặc trả NCC (${thieu.map((l) => l.material_code ?? l.material_id).join(', ')}) — đảo sẽ làm khu chờ âm. Lập phiếu xuất / điều chỉnh thường thay vì đảo.`,
+            'REVERSAL_BLOCKED_SHORT',
+          )
+        }
+      }
     }
 
     const reverseKind = doc.kind === 'receipt' ? ('issue' as const) : ('receipt' as const)

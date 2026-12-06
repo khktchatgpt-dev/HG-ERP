@@ -2152,12 +2152,28 @@ describe('dieuChinhPhieuNhap — điều chỉnh chênh lệch khi hàng đã d�
       bin_id: 'b-khoa',
     })
     vi.mocked(insertMovements).mockClear()
+    vi.mocked(stockByBin).mockResolvedValueOnce([
+      { material_id: 'm2', bin_id: 'b-khoa', stock_status: 'blocked', qty: 50 },
+    ] as never)
     await stockService.reverseDoc(admin, 'doc-53', 'Nhập nhầm đơn')
     const rows = vi.mocked(insertMovements).mock.calls[0][0]
     expect(rows.map((r) => [r.direction, r.stock_status, r.bin_id])).toEqual([
       ['out', 'ok', 'b-tiep'],
       ['out', 'blocked', 'b-khoa'],
     ])
+  })
+
+  it('đảo PNK có dòng khoá mà lô đã mở khoá → chặn, không để khu chờ âm', async () => {
+    vi.mocked(docsRepo.listLines).mockResolvedValue([
+      { ...LINES[1], qty: 5, stock_status: 'blocked', bin_id: 'b-khoa' },
+    ] as never)
+    vi.mocked(onHandMany).mockResolvedValue(new Map([['m2', 5000]]))
+    vi.mocked(stockByBin).mockResolvedValueOnce([
+      { material_id: 'm2', bin_id: 'b-khoa', stock_status: 'ok', qty: 5 },
+    ] as never)
+    await expect(stockService.reverseDoc(admin, 'doc-53', 'Thử')).rejects.toMatchObject({
+      code: 'REVERSAL_BLOCKED_SHORT',
+    })
   })
 
   describe('phiếu nhập NGOÀI ĐƠN — dieuChinhPhieuNhapNgoai (04/12/2026)', () => {

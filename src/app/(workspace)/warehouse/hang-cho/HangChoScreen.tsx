@@ -20,6 +20,7 @@ const RO_NHAN: Record<Ro, string> = {
   khac: 'Không gắn sự cố',
   all: 'Tất cả',
 }
+const khoaLo = (l: LoCho) => `${l.material_id}|${l.bin_id ?? ''}`
 const roCua = (l: LoCho): Exclude<Ro, 'all'> =>
   l.viec_kho ? 'lam' : l.issue ? 'cho' : 'khac'
 
@@ -35,8 +36,13 @@ const roCua = (l: LoCho): Exclude<Ro, 'all'> =>
  * Đây cũng là "màn xử lý hàng khoá" mà `CHO_GHI_HANG_KHOA` chờ từ 26/10 — lô khoá
  * từ trước (không có sự cố đi kèm) nằm tab "Không gắn sự cố", Kho tự mở khoá.
  */
-export function HangChoScreen({ rows, canWrite }: { rows: LoCho[]; canWrite: boolean }) {
+export function HangChoScreen({ rows: tatCa, canWrite }: { rows: LoCho[]; canWrite: boolean }) {
   const router = useRouterBao()
+  /* Lô vừa mở khoá / trả: ẩn NGAY, tới khi server trả danh sách mới (refresh có
+     thể chậm vài giây — để nguyên thì nút còn bấm lại được trên số đã cũ). */
+  const [daLam, setDaLam] = useState<{ ds: LoCho[]; keys: Set<string> } | null>(null)
+  const rows =
+    daLam && daLam.ds === tatCa ? tatCa.filter((l) => !daLam.keys.has(khoaLo(l))) : tatCa
   const dem = { lam: 0, cho: 0, khac: 0 }
   for (const l of rows) dem[roCua(l)]++
   const [ro, setRo] = useState<Ro>(dem.lam > 0 ? 'lam' : dem.cho > 0 ? 'cho' : 'all')
@@ -148,7 +154,7 @@ export function HangChoScreen({ rows, canWrite }: { rows: LoCho[]; canWrite: boo
             </thead>
             <tbody>
               {hien.map((l) => (
-                <tr key={`${l.material_id}|${l.bin_id ?? ''}`}>
+                <tr key={khoaLo(l)}>
                   <td>
                     <b className="kh-ma">{l.material_code}</b>
                   </td>
@@ -247,6 +253,11 @@ export function HangChoScreen({ rows, canWrite }: { rows: LoCho[]; canWrite: boo
           viec={hop.viec}
           onClose={() => setHop(null)}
           onXong={(t) => {
+            const k = khoaLo(hop.lo)
+            setDaLam((d) => ({
+              ds: tatCa,
+              keys: new Set([...(d?.ds === tatCa ? d.keys : []), k]),
+            }))
             setHop(null)
             setBao(t)
             router.refresh()

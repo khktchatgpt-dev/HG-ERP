@@ -300,7 +300,7 @@ export function PhieuNhapChiTietScreen({
                     {d.kg_can != null && <Hint> · {so(d.kg_can)} kg cân</Hint>}
                   </Td>
                   <Td tone={d.khoa ? 'warn' : undefined}>
-                    {d.khoa ? 'Sai quy cách · khoá' : 'Đạt'}
+                    {d.khoa ? 'Khu chờ · khoá' : 'Đạt'}
                   </Td>
                   <Td>{d.note ?? ''}</Td>
                 </GridRow>
