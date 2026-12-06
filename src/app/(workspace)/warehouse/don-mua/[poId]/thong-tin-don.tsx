@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { ngay } from '@/lib/kho-hang-ve'
 import type { HangCuaDonData } from '../../nhap/tai-hang-cua-don'
 
@@ -13,10 +14,13 @@ export function ThongTinDon({
   po,
   today,
   giaoKhac,
+  chuoi,
 }: {
   po: HangCuaDonData['po']
   today: string
   giaoKhac: boolean
+  /** Chuỗi Lệnh → đơn → các PNK (B2 07/12/2026) — đứng cuối dải, sát phải. */
+  chuoi?: ReactNode
 }) {
   return (
     <>
@@ -68,6 +72,12 @@ export function ThongTinDon({
             >
               {po.giao_tai}
             </span>
+          </div>
+        )}
+        {chuoi && (
+          <div className="dm-chuoi-o">
+            <span className="k">Chứng từ</span>
+            <span className="v">{chuoi}</span>
           </div>
         )}
       </div>

@@ -77,3 +77,35 @@ export async function khuChoCuaVatTu(materialId: string): Promise<[string, numbe
   }
   return thuTu.filter((id) => net.has(id)).map((id) => [id, net.get(id)!])
 }
+
+/**
+ * Hàng VÀO khu chờ theo phiếu nhập (trang một đơn của Kho, B2 07/12/2026): mỗi
+ * phiếu nhận bao nhiêu của từng dòng vào sổ `blocked`. Lịch sử, không phải số
+ * đang treo — số đang treo vẫn là `khuChoCuaDong`.
+ */
+export async function khuChoVaoTheoPhieu(
+  lineIds: string[],
+): Promise<Record<string, Record<string, number>>> {
+  const ids = [...new Set(lineIds.filter(Boolean))]
+  const out: Record<string, Record<string, number>> = {}
+  for (let i = 0; i < ids.length; i += 300) {
+    const { data, error } = await db()
+      .from('warehouse_movements')
+      .select('po_line_id, doc_id, qty')
+      .in('po_line_id', ids.slice(i, i + 300))
+      .eq('stock_status', 'blocked')
+      .eq('direction', 'in')
+      .not('doc_id', 'is', null)
+      .limit(10000)
+    if (error) throw new Error(error.message)
+    for (const r of (data ?? []) as {
+      po_line_id: string
+      doc_id: string
+      qty: unknown
+    }[]) {
+      const d = (out[r.doc_id] ??= {})
+      d[r.po_line_id] = (d[r.po_line_id] ?? 0) + (Number(r.qty) || 0)
+    }
+  }
+  return out
+}

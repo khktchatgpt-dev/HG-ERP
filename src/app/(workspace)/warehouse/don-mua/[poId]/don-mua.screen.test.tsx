@@ -23,6 +23,7 @@ const PO100: HangCuaDonData = {
     status: 'partial',
     supplier_name: 'CÔNG TY TNHH SX & TM DV TÂN THÀNH LONG',
     lsx_code: '09/26-27 - MX',
+    lsx_id: 'l09',
     extra_lsx: ['10/26-27 - MX'],
     expected_at: '2026-10-12',
     assignee_name: 'Đặng Thị Thanh Nga',
@@ -36,8 +37,8 @@ const PO100: HangCuaDonData = {
     gom_vat: false,
   },
   lines: [
-    { id: 'l1', code: 'NK-0143', name: 'Pat nhựa gắn sắt', unit: 'Cái', ordered: 816, received: 816, open: 0, closed_short: false, dots: [1], phieu: [], spec: null, line_note: null, unit_price: null }, // prettier-ignore
-    { id: 'l4', code: 'PKN0404', name: 'Nút chân 30x60x10, nâu', unit: 'Cái', ordered: 500, received: 0, open: 500, closed_short: false, dots: [2], phieu: [], spec: null, line_note: null, unit_price: null }, // prettier-ignore
+    { id: 'l1', code: 'NK-0143', name: 'Pat nhựa gắn sắt', unit: 'Cái', ordered: 816, received: 816, open: 0, khu_cho: 0, closed_short: false, dots: [1], phieu: [], spec: null, line_note: null, unit_price: null }, // prettier-ignore
+    { id: 'l4', code: 'PKN0404', name: 'Nút chân 30x60x10, nâu', unit: 'Cái', ordered: 500, received: 0, open: 500, khu_cho: 0, closed_short: false, dots: [2], phieu: [], spec: null, line_note: null, unit_price: null }, // prettier-ignore
   ],
   free_lines: 0,
   shipments: [
@@ -45,7 +46,10 @@ const PO100: HangCuaDonData = {
     { id: 'dot-2', seq: 2, date: '2026-10-22', status: 'planned', note: null, lines: [{ po_line_id: 'l4', qty: 500 }] }, // prettier-ignore
   ],
   issues: [],
-  docs: [{ doc_id: 'd99', code: 'PNK-2026-0099', kind: 'receipt', at: '2026-10-06', qty_total: 4969, reversed_by: null }], // prettier-ignore
+  batches: [],
+  khu_cho_vao: {},
+  anh: [],
+  docs: [{ doc_id: 'd99', code: 'PNK-2026-0099', kind: 'receipt', at: '2026-10-06', qty_total: 4969, units: ['Cái'], reversed_by: null, so_ncc: null, nguoi_lap: 'NV Kho' }], // prettier-ignore
 }
 
 function dung(them: Partial<Parameters<typeof DonMuaScreen>[0]> = {}) {
@@ -88,9 +92,10 @@ describe('Kho · trang một đơn', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Còn chờ/ }))
     expect(screen.queryByText('NK-0143')).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: /Tất cả/ }))
-    expect(screen.getByRole('link', { name: 'PNK-0099' }).getAttribute('href')).toBe(
-      '/warehouse/phieu/d99',
-    )
+    const bang = screen.getByRole('table', { name: /Dòng hàng/ })
+    expect(
+      within(bang).getByRole('link', { name: 'PNK-0099' }).getAttribute('href'),
+    ).toBe('/warehouse/phieu/d99')
   })
 
   it('tab Đợt giao: đợt 1 "đã nhập đủ trước hạn"; tab Phiếu: ngày theo giờ VN', () => {
@@ -118,9 +123,9 @@ describe('Kho · trang một đơn', () => {
     expect(screen.getByRole('columnheader', { name: 'Phần của 09-MX' })).toBeTruthy()
     expect(screen.getByText('cả dòng')).toBeTruthy()
     expect(screen.getByText(/200 đặt · 0 nhận/)).toBeTruthy()
-    expect(screen.getByRole('link', { name: '09/26-27 - MX' }).getAttribute('href')).toBe(
-      '/warehouse/don-hang/l09',
-    )
+    // Crumb và chuỗi chứng từ cùng trỏ trang lệnh.
+    for (const a of screen.getAllByRole('link', { name: '09/26-27 - MX' }))
+      expect(a.getAttribute('href')).toBe('/warehouse/don-hang/l09')
   })
 
   it('bày thông tin đơn, ghi chú đơn, quy cách + giá dòng và giá trị cả đơn', () => {
@@ -167,5 +172,74 @@ describe('Kho · trang một đơn', () => {
     const nut = within(pane()).getByRole('button', { name: /Nhận hàng/ })
     expect(nut.getAttribute('aria-disabled')).toBe('true')
     expect(nut.getAttribute('title')).toMatch(/Chỉ phòng Kho/)
+  })
+
+  it('B2: mỗi phiếu một cột (DCK = Mở khoá), Khu chờ + Dư, bấm dòng bung lịch sử', () => {
+    dung({
+      data: {
+        ...PO100,
+        lines: [
+          { ...PO100.lines[0], id: "s1", code: "SON0112", ordered: 500, received: 420, open: 80, khu_cho: 80 }, // prettier-ignore
+          { ...PO100.lines[1], id: "o1", code: "OC0450", ordered: 2000, received: 2150, open: 0 }, // prettier-ignore
+        ],
+        shipments: [],
+        docs: [
+          { doc_id: "p1", code: "PNK-2026-0240", kind: "receipt", at: "2026-10-01", qty_total: 2530, units: ["kg", "con"], reversed_by: null, so_ncc: "BB-1", nguoi_lap: "NV Kho" }, // prettier-ignore
+          { doc_id: "k1", code: "DCK-2026-0012", kind: "receipt", at: "2026-10-03", qty_total: 40, units: ["kg"], reversed_by: null, so_ncc: null, nguoi_lap: "NV Kho" }, // prettier-ignore
+        ],
+        batches: [
+          { date: "2026-10-01", doc_id: "p1", doc_code: "PNK-2026-0240", supplier_doc_no: "BB-1", by_line: { s1: { qty: 380, rejected: 0 }, o1: { qty: 2150, rejected: 0 } } }, // prettier-ignore
+          { date: "2026-10-03", doc_id: "k1", doc_code: "DCK-2026-0012", supplier_doc_no: null, by_line: { s1: { qty: 40, rejected: 0 } } }, // prettier-ignore
+        ],
+        khu_cho_vao: { p1: { s1: 120 } },
+      },
+    })
+    const cot = screen.getAllByRole('columnheader').map((c) => c.textContent)
+    expect(cot).toContain('PNK-0240 01/10')
+    expect(cot.some((c) => c?.startsWith('Mở khoá'))).toBe(true)
+    expect(cot).toContain('Khu chờ')
+    expect(cot).toContain('Dư')
+    expect(cot).not.toContain('Đã nhận ở phiếu')
+    expect(screen.getByText(/[+]120 K/)).toBeTruthy()
+    const dong = screen
+      .getAllByRole('row')
+      .find((r) => r.textContent?.includes('OC0450'))!
+    expect(dong.textContent).toContain('150')
+    // bung → gập
+    const son = screen
+      .getAllByRole('row')
+      .find((r) => r.textContent?.includes('SON0112'))!
+    fireEvent.click(son)
+    const ls = screen.getByRole('list', { name: /Lịch sử nhận SON0112/ })
+    expect(ls.textContent).toContain('120 vào khu chờ')
+    expect(ls.textContent).toContain('BB-1')
+    expect(ls.textContent).toContain('mở khoá 40')
+    fireEvent.click(son)
+    expect(screen.queryByRole('list', { name: /Lịch sử nhận/ })).toBeNull()
+  })
+
+  it('B2: từ 7 phiếu gộp về một cột Đã nhận ở phiếu', () => {
+    const batches = Array.from({ length: 7 }, (_, i) => ({ date: `2026-10-0${i + 1}`, doc_id: `b${i}`, doc_code: `PNK-2026-010${i}`, supplier_doc_no: null, by_line: { l1: { qty: 1, rejected: 0 } } })) // prettier-ignore
+    dung({ data: { ...PO100, batches } })
+    const cot = screen.getAllByRole('columnheader').map((c) => c.textContent)
+    expect(cot).toContain('Đã nhận ở phiếu')
+    expect(cot.some((c) => c?.startsWith('PNK-0100'))).toBe(false)
+  })
+
+  it('B2: tab Phiếu kho có số NCC (chưa ghi xám), người ghi, Xem · In; crumb về sổ Đơn mua', () => {
+    dung({
+      data: { ...PO100, anh: [{ id: 'a1', filename: 'PNK-2026-0099 · giao.jpg' }] },
+    })
+    expect(screen.getByRole('link', { name: 'Đơn mua' }).getAttribute('href')).toBe(
+      '/warehouse/don-mua',
+    )
+    tab(/^Phiếu kho/)
+    expect(screen.getByText('chưa ghi').className).toContain('kh-empty')
+    expect(screen.getByText('NV Kho')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Xem ảnh' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'In' }).getAttribute('href')).toBe(
+      '/print/warehouse/d99',
+    )
+    expect(document.body.textContent).toContain('4.969 Cái')
   })
 })

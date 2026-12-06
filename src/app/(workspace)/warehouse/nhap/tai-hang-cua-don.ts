@@ -2,6 +2,9 @@ import type { User } from '@/modules/core/users/users.repo'
 import { posService } from '@/modules/dept/supply/pos.service'
 import { poTrackingService } from '@/modules/dept/supply/po-tracking.service'
 import { hangLenhService } from '@/modules/dept/warehouse/hang-lenh.service'
+import { loadReceiptBatches } from '@/modules/dept/supply/po-receipts.service'
+import { khuChoVaoTheoPhieu } from '@/modules/dept/supply/khu-cho.repo'
+import { supplyRepo } from '@/modules/dept/supply/supply.repo'
 import { HttpError } from '@/server/http'
 import { todayVn } from '@/lib/date-vn'
 
@@ -25,15 +28,17 @@ export async function taiHangCuaDon(user: User, poId: string) {
     throw e
   }
   const { po, lines, status_lines, extra_lsx, warehouse_docs } = detail
-  const [shipments, { issues }, phieuDong] = await Promise.all([
+  const lineIds = lines.map((l) => l.id).filter((x): x is string => !!x)
+  const [shipments, { issues }, phieuDong, batches, khuChoVao, anh] = await Promise.all([
     posService.listShipments(user, po.id),
     // Sổ sự cố của đơn (0213) — Kho xem + báo (Bước 3); đóng là việc của Cung ứng.
     poTrackingService.forPo(user, po.id),
     // Cột "Đã nhận ở phiếu" (bản vẽ 3, Q16): phiếu nhập đã ghi cho từng dòng.
-    hangLenhService.phieuTheoDong(
-      user,
-      lines.map((l) => l.id).filter((x): x is string => !!x),
-    ),
+    hangLenhService.phieuTheoDong(user, lineIds),
+    // B2 (07/12/2026): lưới dòng × phiếu — CÙNG nguồn "Đợt n" trang đơn Cung ứng.
+    loadReceiptBatches([po.id]).then((m) => m[po.id] ?? []),
+    khuChoVaoTheoPhieu(lineIds),
+    supplyRepo.anhPhieuGiao(po.id),
   ])
   const st = new Map(status_lines.map((s) => [s.id, s]))
   const dotCuaDong = new Map<string, number[]>()
@@ -52,6 +57,7 @@ export async function taiHangCuaDon(user: User, poId: string) {
       status: po.status as string,
       supplier_name: po.supplier_name ?? '?',
       lsx_code: po.lsx_code ?? null,
+      lsx_id: po.production_order_id ?? null,
       extra_lsx: extra_lsx.map((x) => x.code),
       expected_at: po.expected_at ? po.expected_at.slice(0, 10) : null,
       assignee_name: po.assignee_name ?? null,
@@ -75,6 +81,8 @@ export async function taiHangCuaDon(user: User, poId: string) {
         ordered: Number(s?.qty_ordered ?? l.qty_ordered),
         received: Number(s?.qty_received ?? 0),
         open: Number(s?.qty_open ?? 0),
+        /** Đang ở khu chờ (hỏng / sai chờ xử lý) — không tính là đã nhận. */
+        khu_cho: Number(s?.qty_khu_cho ?? 0),
         closed_short: s?.closed_short_at != null,
         dots: dotCuaDong.get(l.id!) ?? [],
         spec: l.spec ?? null,
@@ -113,8 +121,17 @@ export async function taiHangCuaDon(user: User, poId: string) {
       // PNK-2026-0099 ghi 05/10 23:02 UTC = 06/10 ở xưởng, cắt chuỗi sẽ in 05/10.
       at: d.at.length > 10 ? todayVn(new Date(d.at)) : d.at.slice(0, 10),
       qty_total: d.qty_total,
+      units: d.units,
       reversed_by: d.reversed_by,
+      so_ncc: d.so_ncc,
+      nguoi_lap: d.nguoi_lap,
     })),
+    /** Lần nhận theo phiếu (phiếu đảo bỏ, DCK riêng) — cột của lưới dòng hàng. */
+    batches,
+    /** doc_id → dòng → lượng vào khu chờ ở phiếu đó. */
+    khu_cho_vao: khuChoVao,
+    /** Ảnh phiếu giao NCC; tên tệp mở đầu bằng mã phiếu nhập (`phieuCuaAnh`). */
+    anh,
   }
 }
 

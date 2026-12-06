@@ -1,0 +1,62 @@
+/*
+ * Kho · trang một đơn mua (B2, 07/12/2026) — phần riêng trên nền `_erp/kho.css`
+ * (lớp gốc lặp đôi `.kh.kh`). Lưới dòng × phiếu, hàng lịch sử bung, chuỗi chứng từ.
+ */
+
+/* Ô "Chứng từ" ở dải thông tin: đứng cuối, sát phải, không cắt link. */
+.kh.kh .kh-hc > div.dm-chuoi-o {
+  margin-left: auto;
+  border-right: 0;
+}
+.kh.kh .dm-chuoi {
+  font-weight: 400;
+  color: var(--kh-ink3);
+}
+
+/* Đầu cột phiếu: nền nhạt hơn đầu bảng, hai dòng mã / ngày. */
+.kh.kh .kh-tb th.dm-ph {
+  background: var(--kh-head2);
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.kh.kh .kh-tb th.dm-ph .dm-ng {
+  display: block;
+  font-weight: 400;
+  opacity: 0.85;
+}
+.kh.kh .kh-tb td.dm-ph {
+  white-space: nowrap;
+}
+.kh.kh .dm-k {
+  color: var(--kh-warn);
+  font-size: 11px;
+  font-weight: 600;
+}
+.kh.kh .dm-k.stop {
+  display: block;
+  color: var(--kh-stop);
+}
+
+/* Hàng lịch sử nhận bung dưới dòng (PO History). */
+.kh.kh .dm-ls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  padding: 6px 12px 7px 30px;
+  font-size: 12px;
+  color: var(--kh-ink2);
+}
+.kh.kh .dm-ls > span + span::before {
+  content: '│';
+  margin: 0 10px;
+  color: var(--kh-line);
+}
+
+.kh.kh .dm-goi {
+  margin-left: 10px;
+  font-size: 12px;
+}
+.kh.kh button.dm-anh + button.dm-anh {
+  margin-left: 8px;
+}
