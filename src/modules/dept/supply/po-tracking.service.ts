@@ -7,7 +7,7 @@ import { posRepo } from './pos.repo'
 import { poTrackingRepo, type CommitLogRow, type PoIssue } from './po-tracking.repo'
 import type { IssueInput } from './po-tracking.schema'
 import { laNgoaiDon } from '@/lib/kho-lech-nhan'
-import { noiNgoaiDon } from './noi-ngoai-don'
+import { ghiGiaKhongTien, noiNgoaiDon } from './noi-ngoai-don'
 
 /**
  * THEO DÕI THỰC HIỆN ĐƠN MUA (0213) — sổ hẹn giao (chỉ đọc ở đây; ghi đi kèm
@@ -94,6 +94,15 @@ export const poTrackingService = {
     }
     const ok = await poTrackingRepo.resolveIssue(issueId, user.id, cau, poLineId)
     if (!ok) throw BadRequest('Sự cố đã được xử lý rồi')
+    // Hàng cho không: giá 0 SAU khi đóng (ghi giá chỉ là phụ — hỏng thì sự cố
+    // vẫn đóng đúng, Kho điền giá tay được ở "Điền giá").
+    if (
+      laNgoaiDon(issue.description) &&
+      cau.toLowerCase().startsWith('nhận không tính tiền')
+    )
+      await ghiGiaKhongTien(issue.description).catch((e) =>
+        console.error('ghiGiaKhongTien', e),
+      )
     return { so_dong: soDong }
   },
 }

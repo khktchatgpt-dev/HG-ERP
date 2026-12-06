@@ -1094,8 +1094,12 @@ export const stockService = {
             ? (costByLine.get(l.po_line_id) ?? null)
             : l.purchase_request_line_id
               ? (l.unit_cost ?? null)
-              : // Ngoài đơn (30/11/2026): giá Kho ghi theo hoá đơn lẻ; hoàn kho LSX không giá.
-                ngoaiDon && l.unit_cost != null && l.unit_cost > 0
+              : // NCC giao kèm không tính tiền (06/12/2026): giá 0, KHÔNG để trống —
+                // trống thì bình quân bỏ qua lượng này và định giá nó theo giá mua.
+                l.ngoai_don === 'kem'
+                ? 0
+                : // Ngoài đơn (30/11/2026): giá Kho ghi theo hoá đơn lẻ; hoàn kho LSX không giá.
+                  ngoaiDon && l.unit_cost != null && l.unit_cost > 0
                 ? l.unit_cost
                 : null,
           purchase_request_line_id: l.purchase_request_line_id ?? null,

@@ -17,6 +17,39 @@ import { syncShipmentsFromReceipts } from './po-shipments.sync'
  * lượng, trạng thái, kệ — chỉ gắn dòng đơn + mã lý do N1 + giá đơn cho đúng
  * những dòng nhập của phiếu đó, mã đó, chưa gắn đơn. Vết nằm ở câu xử lý sự cố.
  */
+/**
+ * "NHẬN KHÔNG TÍNH TIỀN" cho mã ngoài đơn (06/12/2026): ghi giá 0 lên dòng nhập
+ * của phiếu đó, mã đó (đọc từ câu sự cố), chưa gắn đơn, CHƯA có giá. Để trống
+ * thì bình quân bỏ qua lượng này — hàng được cho không bị định giá theo giá
+ * mua, giá trị tồn đội lên. Dòng Kho đã ghi giá tay thì không đụng.
+ */
+export async function ghiGiaKhongTien(description: string): Promise<number> {
+  const ma = phieuCuaSuCo(description)
+  if (!ma) return 0
+  const { data: doc } = await db().from('warehouse_docs').select('id').eq('code', ma).maybeSingle() // prettier-ignore
+  if (!doc) return 0
+  const { data: mv, error } = await db()
+    .from('warehouse_movements')
+    .select('id, material:warehouse_materials(code)')
+    .eq('doc_id', (doc as { id: string }).id)
+    .eq('direction', 'in')
+    .is('po_line_id', null)
+    .is('unit_cost', null)
+  if (error) throw new Error(error.message)
+  const ids = (
+    (mv ?? []) as { id: string; material: { code: string } | { code: string }[] | null }[]
+  )
+    .filter((m) => {
+      const c = Array.isArray(m.material) ? m.material[0]?.code : m.material?.code
+      return !!c && description.includes(` ${c} `)
+    })
+    .map((m) => m.id)
+  if (ids.length === 0) return 0
+  const { error: e2 } = await db().from('warehouse_movements').update({ unit_cost: 0 }).in('id', ids) // prettier-ignore
+  if (e2) throw new Error(e2.message)
+  return ids.length
+}
+
 export async function noiNgoaiDon(input: {
   po_id: string
   po_line_id: string

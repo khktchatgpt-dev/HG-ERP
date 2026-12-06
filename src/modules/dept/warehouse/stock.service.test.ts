@@ -330,6 +330,23 @@ describe('createReceiptDoc — phiếu nhập (FR-WMS-02/03, BR-08/10)', () => {
     expect(rows[0].unit_cost).toBeNull()
   })
 
+  /** Hàng NCC cho không (06/12/2026): giá 0 tường minh — để trống thì bình quân
+   *  bỏ qua lượng này và định giá nó theo giá mua, giá trị tồn đội lên. Mã
+   *  "chưa rõ" thì chưa biết giá (Cung ứng còn quyết) → vẫn NULL. */
+  it('mã ngoài đơn giao kèm → giá 0; chưa rõ → NULL', async () => {
+    vi.mocked(docsRepo.nextCode).mockResolvedValue('PNK-2026-0006')
+    vi.mocked(poLineUnitCosts).mockResolvedValue(new Map())
+    await stockService.createReceiptDoc(admin, {
+      po_id: 'po1',
+      lines: [
+        { material_id: 'm1', qty: 2, ngoai_don: 'kem' },
+        { material_id: 'm1', qty: 3, ngoai_don: 'cho' },
+      ],
+    })
+    const rows = vi.mocked(insertMovements).mock.calls[0][0]
+    expect(rows.map((r) => r.unit_cost)).toEqual([0, null])
+  })
+
   it('mua ngoài không tra giá đơn mua — không có đơn nào để tra', async () => {
     vi.mocked(docsRepo.nextCode).mockResolvedValue('PNK-2026-0005')
     await stockService.createReceiptDoc(admin, {
