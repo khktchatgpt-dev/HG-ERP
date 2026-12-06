@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import { apKhuCho } from './khu-cho.repo'
 import type { User } from '@/modules/core/users/users.repo'
 import { productionRepo } from '@/modules/dept/production/production.repo'
 import { stockInfoMany } from '@/modules/dept/warehouse/stock.repo'
@@ -241,7 +242,7 @@ export async function loadLsxBangKe(
           .select('id, po_id, material_id, qty_ordered, qty_received')
           .in('po_id', poIds)
       : { data: [] as L[] }
-  const lines = ((lineRows ?? []) as L[]).filter((l) => l.material_id)
+  const lines = (await apKhuCho((lineRows ?? []) as L[])).filter((l) => l.material_id)
   /*
     CHIA SL THEO LỆNH (0185). Một đơn mua chung cho nhiều lệnh thì mỗi lệnh chỉ
     được tính PHẦN CỦA MÌNH — trước đây cả hai lệnh đều nhận trọn số trên đơn

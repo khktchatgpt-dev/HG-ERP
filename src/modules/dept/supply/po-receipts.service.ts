@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import { dongDonCua, refDongDon } from '@/lib/po-khu-cho'
 
 /**
  * ĐỢT VỀ CỦA ĐƠN — một đợt = một phiếu nhập kho (B3, 05/09/2026). Dùng chung
@@ -8,6 +9,11 @@ import { db } from '@/server/db'
  * Movement không gắn phiếu (dữ liệu cũ) gom theo NGÀY tạo — vẫn là một đợt,
  * chỉ không có số phiếu. Số nhận = đạt + loại QC (BR-08: "đã về" tính cả phần
  * loại, vì NCC đã giao); cột loại tách riêng để người mua thấy phần trả lại.
+ *
+ * HÀNG KHU CHỜ không tính là đã về (06/12/2026, lib/po-khu-cho): dòng nhận
+ * blocked không vào cột đợt (trả NCC từ khu chờ vì thế cũng không làm lệch cột);
+ * phần Kho MỞ KHOÁ thành một đợt riêng mang mã phiếu DCK — cộng ngang các đợt
+ * = "Tổng nhận" của dòng.
  */
 export type ReceiptBatch = {
   /** yyyy-mm-dd */
@@ -41,6 +47,14 @@ export async function loadReceiptBatches(
     .select('po_line_id, doc_id, qty, qty_rejected, created_at')
     .eq('direction', 'in')
     .in('po_line_id', lineIds)
+    .or('stock_status.is.null,stock_status.neq.blocked')
+    .limit(10000)
+  const { data: moKhoa } = await db()
+    .from('warehouse_movements')
+    .select('ref_no, doc_id, qty, created_at')
+    .eq('direction', 'in')
+    .eq('stock_status', 'ok')
+    .in('ref_no', lineIds.map(refDongDon))
     .limit(10000)
   type Mv = {
     po_line_id: string
@@ -49,7 +63,12 @@ export async function loadReceiptBatches(
     qty_rejected: unknown
     created_at: string
   }
-  const tatCa = (mvRows ?? []) as Mv[]
+  const tatCa = [
+    ...((mvRows ?? []) as Mv[]),
+    ...((moKhoa ?? []) as { ref_no: string; doc_id: string | null; qty: unknown; created_at: string }[]).map(
+      (m) => ({ po_line_id: dongDonCua(m) ?? '', doc_id: m.doc_id, qty: m.qty, qty_rejected: 0, created_at: m.created_at }), // prettier-ignore
+    ),
+  ]
   if (tatCa.length === 0) return out
 
   /*

@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import { apKhuCho } from '@/modules/dept/supply/khu-cho.repo'
 import type { DongKiemTra } from '@/lib/bien-ban-kiem-tra'
 
 /**
@@ -100,18 +101,22 @@ export async function dongConChoCuaDon(poId: string): Promise<DongKiemTra[]> {
   const { data } = ok(
     await db()
       .from('supply_po_line_status')
-      .select('id, material_id, qty_open, spec, sort_order')
+      .select('id, material_id, qty_ordered, qty_received, qty_open, closed_short_at, spec, sort_order')
       .eq('po_id', poId)
-      .gt('qty_open', 0)
       .not('material_id', 'is', null)
       .order('sort_order'),
   )
-  const rows = (data ?? []) as {
-    id: string
-    material_id: string
-    qty_open: unknown
-    spec: string | null
-  }[]
+  // Khu chờ không tính đã về (06/12/2026) — lọc còn chờ SAU khi trừ, không ở DB.
+  const rows = (
+    await apKhuCho(
+      (data ?? []) as {
+        id: string
+        material_id: string
+        qty_open: unknown
+        spec: string | null
+      }[],
+    )
+  ).filter((r) => Number(r.qty_open) > 0)
   if (rows.length === 0) return []
   const { data: mats } = ok(
     await db()

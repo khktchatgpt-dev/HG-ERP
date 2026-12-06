@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import { apKhuCho } from './khu-cho.repo'
 import type { DongCungNhom, VtLine } from '@/lib/vat-tu-ho-so'
 
 /**
@@ -79,10 +80,10 @@ export const materialProfileRepo = {
     if (ids.length === 0) return m
     const { data, error } = await db()
       .from('supply_po_line_status')
-      .select('id, qty_received, qty_open')
+      .select('id, qty_ordered, qty_received, qty_open, closed_short_at')
       .in('id', ids)
     if (error) throw error
-    for (const x of data ?? [])
+    for (const x of await apKhuCho((data ?? []).filter((r): r is typeof r & { id: string } => !!r.id)))
       if (x.id) m.set(x.id, { qty_received: Number(x.qty_received ?? 0), qty_open: Number(x.qty_open ?? 0) }) // prettier-ignore
     return m
   },

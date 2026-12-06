@@ -2,6 +2,7 @@ import { assessPoLate } from '@/lib/late-risk'
 import { groupPosByLsx, summarizePos } from '@/lib/lsx-supply'
 import { buildMeeting } from '@/lib/supply-meeting'
 import { db } from '@/server/db'
+import { apKhuCho } from './khu-cho.repo'
 import type { User } from '@/modules/core/users/users.repo'
 import { productionRepo } from '@/modules/dept/production/production.repo'
 import { lsxLinesRepo } from '@/modules/dept/production/lsx-lines.repo'
@@ -99,7 +100,7 @@ export async function loadPoReportDetails(poIds: string[]): Promise<PoReportDeta
   const [lineStatus, lines, payments, totals] = await Promise.all([
     db()
       .from('supply_po_line_status')
-      .select('po_id, qty_ordered, qty_received, qty_missing, last_received_at')
+      .select('id, po_id, qty_ordered, qty_received, qty_missing, last_received_at')
       .in('po_id', poIds),
     db()
       .from('supply_purchase_order_lines')
@@ -162,13 +163,14 @@ export async function loadPoReportDetails(poIds: string[]): Promise<PoReportDeta
     if (d) d.supplier_doc_no = r.supplier_doc_no
   }
 
-  for (const r of (lineStatus.data ?? []) as {
+  for (const r of await apKhuCho((lineStatus.data ?? []) as {
+    id: string
     po_id: string
     qty_ordered: number | null
     qty_received: number | null
     qty_missing: number | null
     last_received_at: string | null
-  }[]) {
+  }[])) {
     const d = out[r.po_id]
     if (!d) continue
     d.qty_ordered += r.qty_ordered ?? 0

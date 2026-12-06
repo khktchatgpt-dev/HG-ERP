@@ -113,21 +113,29 @@ Chạy 06/12/2026 trên PO-2026-0319: 8 phiếu nhập (PNK-2026-0283…0290), 1
 | — | Đã về: phiếu có lô khu chờ đã xử lý vẫn "Sai / hỏng n dòng · ở khu chờ" | `con_khoa` theo tồn khoá thật (test) |
 | B2/C2 | Câu gợi ý sai: "chốt thiếu dòng" khi dòng đã chốt; "số đã về của đơn giảm" với mã ngoài đơn | `dongDaChot`, `laNgoaiDon` / `po_line_id` |
 
-### Điểm cần bàn (chưa sửa — đụng nghiệp vụ / số tiền, chờ chủ dự án chốt)
+### Điểm cần bàn — ĐÃ CHỐT VÀ SỬA (06/12/2026)
 
-1. **Hàng ở khu chờ vẫn tính "đã về"**: dòng hỏng 100% (NH05) hiện "Đủ", đơn sang "Đã về đủ" trong khi chưa có
-   cái nào dùng được; "Đã về … VND" và "Chờ HĐ" cũng gồm tiền hàng khu chờ.
-2. Sự cố "thiếu · giao bù" không tự đóng khi dòng đã nhận đủ (B1).
-3. "Chấp nhận dùng + giảm giá 10%" không đổi giá tồn — giảm giá phải qua Điều chỉnh đơn.
-4. Mở khoá được phép "để nguyên ở KHOA-01" không cảnh báo (D2).
-5. Trang chi tiết phiếu nhập vẫn ghi "Khu chờ · khoá" cho lô đã mở khoá / trả; Chứng từ kho "Tổng số lượng 165" cộng
-   lẫn Kg + Cái + Cây; gợi ý "tồn 5" khi sửa đơn tính cả tồn khoá.
-6. Lưới "Từng dòng": phần đã TRẢ NCC vẫn nằm trong cột đợt (NH05: 20 + 20 ≠ tổng 20).
-7. Đơn đã có phiếu nhập thì menu không cho Huỷ kể cả khi đã trả hết (server cho) — hai nơi hai luật.
-8. **Thông báo**: mỗi phiếu nhập / đảo / trả / chốt thiếu báo cho 8–14 người (192 thông báo trong lượt thử này, ngoài
-   chuông). Muốn thử tiếp trên DB thật thì nên có cờ tắt thông báo cho NCC thử.
-9. `stockService.createReturnDoc` không route nào gọi, và ghi dòng xuất KHÔNG kệ, KHÔNG giá — dùng là tồn theo kệ âm.
-   Nên xoá hoặc vá trước khi ai nối nó vào màn.
+Chủ dự án chốt: **"hàng hỏng không tính là đã về, NCC giao bù khi giao thiếu hoặc hàng hỏng"**.
+
+1. **Hàng khu chờ không tính là đã về** — `lib/po-khu-cho` (thuần, test) + `supply/khu-cho.repo` (`apKhuCho`):
+   khu chờ của dòng = Σ nhập blocked − Σ xuất blocked, trừ khỏi `qty_received` của view ở MỌI chỗ đọc (đơn, Giao
+   nhận, đợt về, công nợ, theo lệnh, NPL, Kho hàng về / đề nghị / biên bản). Dòng còn chờ → NCC giao bù. Mở khoá
+   (DCK) ghi dòng đơn ở `ref_no = 'po_line:<id>'` (KHÔNG gắn `po_line_id` — ~25 chỗ đọc sổ theo dòng đơn sẽ coi
+   nó là phiếu nhận), chia cũ trước (`chiaMoKhoa`), rồi cập nhật trạng thái đơn. Trả NCC từ khu chờ không đổi số
+   đã về. Công nợ: hàng khu chờ không vào "chờ HĐ"; mở khoá vào với giá lô gốc.
+2. Sự cố thiếu / hỏng / sai quy cách tự đóng khi phiếu giao bù làm dòng về đủ (`closeIssuesWhenLineFull`); hỏng
+   mà NCC đã giao bù thì ghi "NCC đổi hàng … Kho trả lô lỗi về NCC" → Hàng chờ ra việc Trả NCC.
+3. Ghi "giảm giá" khi đóng sự cố → cảnh báo tại chỗ: không đổi giá tồn / công nợ, dùng Điều chỉnh đơn.
+4. Mở khoá chọn "Để nguyên ở KHOA-01" → cảnh báo lẫn với hàng khoá.
+5. Chi tiết phiếu nhập (Kho + Cung ứng): lô đã xử lý ghi "Khu chờ · đã xử lý"; Chứng từ kho không cộng lẫn ĐVT.
+6. Lưới "Từng dòng" bỏ phần nhập khu chờ khỏi cột đợt; mở khoá thành cột DCK → cộng ngang = Tổng nhận.
+7. Menu Huỷ dùng cùng luật với server (`hasStock` = đã về + khu chờ).
+8. Thông báo hàng về đã gỡ (b55c22cf, d78fa7dd).
+9. `createReturnDoc` + `returnDocSchema` đã xoá.
+
+Kiểm lại trên PO-2026-0320 (PNK-0291 hỏng NH01 3 / NH04 2 / NH05 1 + thiếu NH02 4 → Trả NCC PXK-0076, mở khoá
+DCK-0018, giao bù PNK-0292, trả lô đổi PXK-0077): đơn "Về một phần" tới khi giao bù, sau đó "Đã về đủ"; ba sự cố tự
+/ tay đóng đúng; mọi dòng đã về = đặt.
 
 ### Dọn dữ liệu
 

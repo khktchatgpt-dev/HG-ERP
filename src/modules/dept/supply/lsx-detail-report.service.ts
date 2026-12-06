@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import { apKhuCho } from './khu-cho.repo'
 import type { User } from '@/modules/core/users/users.repo'
 import { assessMeetingRisk } from '@/lib/supply-meeting'
 import { assessPoLate } from '@/lib/late-risk'
@@ -128,7 +129,7 @@ export async function loadPoLinesAndBatches(poIds: string[]): Promise<{
     sort_order: number
   }
   const num = (v: unknown) => (v == null ? null : Number(v))
-  const sorted = ((statusRows ?? []) as S[]).sort((a, b) => a.sort_order - b.sort_order)
+  const sorted = (await apKhuCho((statusRows ?? []) as S[])).sort((a, b) => a.sort_order - b.sort_order)
   const lineIds: string[] = []
   for (const s of sorted) {
     const n = nameById.get(s.id)

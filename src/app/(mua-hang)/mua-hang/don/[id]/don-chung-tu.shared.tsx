@@ -121,6 +121,8 @@ export type StatusLineLite = {
   qty_received: number
   qty_missing: number
   qty_open: number
+  /** Đang ở khu chờ — đã trừ khỏi qty_received (06/12/2026). */
+  qty_khu_cho?: number
   closed_short_at: string | null
 }
 
@@ -162,6 +164,8 @@ export type Props = {
     code: string
     kind: string
     qty_total: number
+    /** ĐVT các dòng phiếu — nhiều hơn một thì không bày tổng (06/12/2026). */
+    units?: string[]
     /** Ngày hàng về (ngày chứng từ) — xem `supplyRepo.docsByPo`. */
     at: string
     /** Lúc Kho ghi phiếu vào máy. */

@@ -353,7 +353,7 @@ function HopLam({
       subtitle={
         viec === 'mo_khoa'
           ? 'Lượng chuyển từ khu chờ sang tồn dùng được — xuất được ngay.'
-          : `Xuất trả ${lo.supplier_name ?? 'NCC'} từ khu chờ${lo.po_code && lo.po_line_id ? ` — số đã về của ${lo.po_code} giảm, NCC giao bù / đổi đúng phần này` : lo.po_code ? ` — mã ngoài đơn, ${lo.po_code} không đổi` : ''}.`
+          : `Xuất trả ${lo.supplier_name ?? 'NCC'} từ khu chờ${lo.po_code && lo.po_line_id ? ` — hàng khu chờ chưa tính là đã về, ${lo.po_code} không đổi số đã về (còn thiếu thì vẫn chờ NCC giao bù)` : lo.po_code ? ` — mã ngoài đơn, ${lo.po_code} không đổi` : ''}.`
       }
       onClose={onClose}
       footer={
@@ -417,6 +417,12 @@ function HopLam({
               ))}
               <option value="">Để nguyên ở {lo.bin_code ?? 'kệ hiện tại'}</option>
             </select>
+            {!keDen && (
+              <span role="note" style={{ color: "var(--kh-warn)", fontSize: 12 }}>
+                Hàng mở khoá thành DÙNG ĐƯỢC nhưng vẫn nằm ở {lo.bin_code ?? "kệ hiện tại"} — lẫn với
+                hàng khoá, người soạn hàng dễ lấy nhầm. Nên chọn kệ cất.
+              </span>
+            )}
           </label>
         )}
         <label style={COT}>

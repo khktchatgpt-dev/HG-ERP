@@ -32,6 +32,12 @@ export type Perm = {
   /** Đơn đã có phiếu nhập kho: chặn cứng đường hạ về nháp. */
   hasReceipts?: boolean
   /**
+   * Còn hàng của đơn trong kho (đã về + khu chờ, net phiếu đảo) — đúng số
+   * server dùng để chặn huỷ (`cancelBlock`). Khác `hasReceipts`: phiếu nhập đã
+   * đảo hết thì vẫn có phiếu nhưng huỷ được.
+   */
+  hasStock?: boolean
+  /**
    * Đơn CHƯA CÓ HẸN GIAO — chặn đường gửi NCC.
    *
    * Đo 17/09/2026: 44/63 đơn trống `expected_at`, vì ô hẹn giao không bắt
@@ -391,7 +397,7 @@ export function actionsFor(status: PoStatus, perm: Perm): Action[] {
 
   // Đơn đã có hàng về kho: huỷ cả đơn là bỏ lại phiếu nhập treo — chỉ đường chốt thiếu.
   // Cùng câu với server (`cancelBlock`, lib/po-guards).
-  const notCancel = (perm.hasReceipts ? cancelBlock(status, 1) : null) ?? notOwn
+  const notCancel = (perm.hasStock ? cancelBlock(status, 1) : null) ?? notOwn
 
   switch (status) {
     case 'draft': {

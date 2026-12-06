@@ -4,6 +4,7 @@ import { poLineAmount, type PriceBasis } from '@/lib/po-line'
 import { docEventAt } from '@/lib/date-vn'
 import { DAU_SUA_PHIEU, dieuChinhCua, suaLaiTu } from '@/lib/da-ve'
 import { phieuCuaSuCo } from '@/lib/kho-lech-nhan'
+import { apKhuCho } from './khu-cho.repo'
 
 /**
  * Repo phần giao Kho ↔ Cung ứng: đọc PO đang mở để nhập theo đơn (FR-WMS-02)
@@ -39,6 +40,12 @@ export type PoLineStatus = {
    * đọc cột này, KHÔNG đọc qty_missing.
    */
   qty_open: number
+  /**
+   * Đang ở KHU CHỜ (hỏng / sai / dư chờ Cung ứng quyết — 06/12/2026). ĐÃ TRỪ
+   * khỏi qty_received / qty_missing / qty_open: hàng hỏng không tính là đã về,
+   * NCC còn nợ phần đó. Hàng thật đang nằm trong kho = qty_received + qty_khu_cho.
+   */
+  qty_khu_cho: number
   /** Mốc Cung ứng chốt "phần thiếu không giao nữa" — null = dòng còn mở. */
   closed_short_at: string | null
   material_code: string
@@ -96,10 +103,11 @@ export const supplyRepo = {
     // qty_open (0154): dòng ĐÃ CHỐT THIẾU đếm là "xong" — không còn ai chờ nó về.
     const { data } = await db()
       .from('supply_po_line_status')
-      .select('po_id, qty_open')
+      .select('id, po_id, qty_ordered, qty_received, qty_open, closed_short_at')
       .in('po_id', ids.slice(0, 400))
       .limit(10000)
-    for (const r of (data ?? []) as { po_id: string; qty_open: unknown }[]) {
+    type R = { id: string; po_id: string; qty_open: number }
+    for (const r of await apKhuCho((data ?? []) as R[])) {
       const cur = out.get(r.po_id) ?? { done: 0, total: 0 }
       cur.total++
       if (Number(r.qty_open ?? 0) <= 0) cur.done++
@@ -140,6 +148,17 @@ export const supplyRepo = {
     return [...new Set(((data ?? []) as { po_id: string }[]).map((r) => r.po_id))]
   },
 
+  /** Đơn chứa các dòng đơn này (không trùng). */
+  async poIdsOfLines(lineIds: string[]): Promise<string[]> {
+    if (lineIds.length === 0) return []
+    const { data, error } = await db()
+      .from('supply_purchase_order_lines')
+      .select('po_id')
+      .in('id', lineIds)
+    if (error) throw new Error(error.message)
+    return [...new Set(((data ?? []) as { po_id: string }[]).map((r) => r.po_id))]
+  },
+
   /** Dòng PO + đã nhận/còn thiếu — từ view supply_po_line_status (BR-08). */
   async lineStatus(poId: string): Promise<PoLineStatus[]> {
     const { data } = await db()
@@ -149,10 +168,16 @@ export const supplyRepo = {
       )
       .eq('po_id', poId)
       .order('sort_order')
-    const lines = (data ?? []) as Omit<
-      PoLineStatus,
-      'material_code' | 'material_name' | 'material_unit'
-    >[]
+    const lines = await apKhuCho(
+      (data ?? []) as Omit<
+        PoLineStatus,
+        | 'material_code'
+        | 'material_name'
+        | 'material_unit'
+        | 'qty_khu_cho'
+        | 'over_tolerance_pct'
+      >[],
+    )
     if (lines.length === 0) return []
 
     // Dòng tự do (material_id null) không có gì để tra trong danh mục.
@@ -215,7 +240,10 @@ export const supplyRepo = {
      * (NCC đã xác nhận, chờ giao) để lại hạ về nháp / sửa dòng / huỷ được như
      * trước khi nhận; trạng thái khác giữ nguyên (không đoán).
      */
-    const veGi = stockLines.some((l) => l.qty_received > 0 || l.qty_rejected > 0)
+    // Hàng chỉ nằm ở khu chờ vẫn là NCC ĐÃ GIAO tới (đơn "đang về", không lùi về chờ giao).
+    const veGi = stockLines.some(
+      (l) => l.qty_received > 0 || l.qty_rejected > 0 || l.qty_khu_cho > 0,
+    )
     if (!veGi) {
       const { error } = await db()
         .from('supply_purchase_orders')
@@ -306,6 +334,11 @@ export const supplyRepo = {
       /** `reversal` = phiếu ĐẢO một phiếu khác (xuất ngược) — KHÔNG phải trả NCC. */
       kind: 'receipt' | 'return' | 'reversal' | 'adjustment'
       qty_total: number
+      /**
+       * ĐVT của các dòng phiếu. Nhiều hơn một thì qty_total là phép cộng VÔ NGHĨA
+       * (kg + cái + cây) — màn không bày tổng mà nói số ĐVT (06/12/2026).
+       */
+      units: string[]
       at: string
       entered_at: string
       /** Phiếu đảo: mã phiếu bị nó đảo. */
@@ -331,7 +364,7 @@ export const supplyRepo = {
     const lineIds = ((lineRows ?? []) as { id: string }[]).map((r) => r.id)
     if (lineIds.length === 0) return []
     const COT =
-      'doc_id, direction, qty, qty_rejected, created_at, doc:warehouse_docs(code, doc_date, note, reason, reversal_of_doc_id, supplier_doc_no, actor:users!warehouse_docs_created_by_fkey(name))'
+      'doc_id, direction, qty, qty_rejected, created_at, material:warehouse_materials(unit), doc:warehouse_docs(code, doc_date, note, reason, reversal_of_doc_id, supplier_doc_no, actor:users!warehouse_docs_created_by_fkey(name))'
     const { data: theoDong } = await db()
       .from('warehouse_movements')
       .select(COT)
@@ -358,14 +391,18 @@ export const supplyRepo = {
     ]
     let ngoaiDon: unknown[] = []
     if (maNgoai.length > 0) {
-      const { data: goc } = await db().from('warehouse_docs').select('id').in('code', maNgoai)
+      const { data: goc } = await db()
+        .from('warehouse_docs')
+        .select('id')
+        .in('code', maNgoai)
       const gocIds = ((goc ?? []) as { id: string }[]).map((d) => d.id)
       const { data: dao } = gocIds.length
         ? await db().from('warehouse_docs').select('id').in('reversal_of_doc_id', gocIds)
         : { data: [] }
-      const ids = [...gocIds, ...((dao ?? []) as { id: string }[]).map((d) => d.id)].filter(
-        (id) => !daCo.has(id),
-      )
+      const ids = [
+        ...gocIds,
+        ...((dao ?? []) as { id: string }[]).map((d) => d.id),
+      ].filter((id) => !daCo.has(id))
       if (ids.length > 0) {
         const { data: mv } = await db()
           .from('warehouse_movements')
@@ -391,6 +428,7 @@ export const supplyRepo = {
       qty: unknown
       qty_rejected: unknown
       created_at: string
+      material: { unit: string | null } | { unit: string | null }[] | null
       doc: Doc | Doc[] | null
     }
     const byDoc = new Map<
@@ -400,6 +438,7 @@ export const supplyRepo = {
         code: string
         kind: 'receipt' | 'return' | 'reversal' | 'adjustment'
         qty_total: number
+        units: string[]
         doc_date: string | null
         entered_at: string
         reversal_of_id: string | null
@@ -424,6 +463,7 @@ export const supplyRepo = {
               ? ('receipt' as const)
               : ('return' as const),
         qty_total: 0,
+        units: [] as string[],
         doc_date: d?.doc_date ?? null,
         entered_at: r.created_at,
         reversal_of_id: d?.reversal_of_doc_id ?? null,
@@ -441,6 +481,8 @@ export const supplyRepo = {
           : adjustOf
             ? -Number(r.qty ?? 0)
             : Number(r.qty ?? 0)
+      const dvt = (Array.isArray(r.material) ? r.material[0] : r.material)?.unit?.trim()
+      if (dvt && !cur.units.includes(dvt)) cur.units.push(dvt)
       if (r.created_at < cur.entered_at) cur.entered_at = r.created_at
       byDoc.set(r.doc_id, cur)
     }
@@ -657,7 +699,7 @@ export const supplyRepo = {
         )
         .in('line.po_id', ids),
       committed.length
-        ? db().from('supply_po_line_status').select('id, po_id, material_id, qty_ordered, qty_open').in('po_id', committed) // prettier-ignore
+        ? db().from('supply_po_line_status').select('id, po_id, material_id, qty_ordered, qty_received, qty_open, closed_short_at').in('po_id', committed) // prettier-ignore
         : Promise.resolve({ data: [] }),
       pending.length
         ? db().from('supply_purchase_order_lines').select('id, po_id, material_id, qty_ordered').in('po_id', pending) // prettier-ignore
@@ -691,7 +733,7 @@ export const supplyRepo = {
     // qty_open (0154): dòng đã CHỐT THIẾU không còn "đang đặt" — phần NCC bỏ phải
     // được đề xuất mua lại chỗ khác, không để số ảo đè lên suggest.
     type St = { id: string; po_id: string; material_id: string; qty_ordered: number; qty_open: number } // prettier-ignore
-    for (const r of (statusRes.data as St[] | null) ?? []) {
+    for (const r of await apKhuCho((statusRes.data as St[] | null) ?? [])) {
       const open = Math.max(Number(r.qty_open) || 0, 0)
       bump(
         r.material_id,
@@ -736,10 +778,10 @@ export const supplyRepo = {
       // phải được đề xuất mua lại chỗ khác, không để số ảo đè lên suggest.
       const { data } = await db()
         .from('supply_po_line_status')
-        .select('material_id, qty_open')
+        .select('id, material_id, qty_ordered, qty_received, qty_open, closed_short_at')
         .in('po_id', committed)
-      for (const r of (data as { material_id: string; qty_open: number }[] | null) ??
-        []) {
+      type R = { id: string; material_id: string; qty_open: number }
+      for (const r of await apKhuCho((data as R[] | null) ?? [])) {
         bump(r.material_id, 'ordered', Math.max(Number(r.qty_open) || 0, 0))
       }
     }
@@ -832,13 +874,14 @@ export const supplyRepo = {
     if (committed.length > 0) {
       let q = db()
         .from('supply_po_line_status')
-        .select('material_id, po_id, qty_open')
+        .select(
+          'id, material_id, po_id, qty_ordered, qty_received, qty_open, closed_short_at',
+        )
         .in('po_id', committed.slice(0, 400))
       if (materialIds) q = q.in('material_id', materialIds)
       const { data } = await q.limit(10000)
-      for (const r of (data as
-        { material_id: string | null; po_id: string; qty_open: unknown }[] | null) ??
-        []) {
+      type R = { id: string; material_id: string | null; po_id: string; qty_open: number }
+      for (const r of await apKhuCho((data as R[] | null) ?? [])) {
         if (!r.material_id) continue // dòng tự do (gõ tay) không gắn mã nào
         const open = Math.max(Number(r.qty_open) || 0, 0)
         if (open <= 0) continue // đã về đủ / đã chốt thiếu — không còn đang về

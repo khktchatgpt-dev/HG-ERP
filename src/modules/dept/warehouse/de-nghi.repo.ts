@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import { apKhuCho } from '@/modules/dept/supply/khu-cho.repo'
 import { theoLo } from '@/server/theo-lo'
 import { RECEIVABLE } from '@/modules/dept/supply/supply.repo'
 import type { DeNghiStatus } from '@/lib/de-nghi'
@@ -449,14 +450,18 @@ export const deNghiRepo = {
   async dangVe(
     materialIds: string[],
   ): Promise<Map<string, { po_code: string; qty_open: number }[]>> {
-    type L = { po_id: string; material_id: string; qty_open: unknown }
-    const lines = await theoLo<L>(materialIds, (lo) =>
-      db()
-        .from('supply_po_line_status')
-        .select('po_id, material_id, qty_open')
-        .in('material_id', lo)
-        .gt('qty_open', 0),
-    )
+    type L = { id: string; po_id: string; material_id: string; qty_open: unknown }
+    // Không lọc qty_open > 0 ở DB: dòng có hàng ở khu chờ còn chờ NCC giao bù.
+    const lines = (
+      await apKhuCho(
+        await theoLo<L>(materialIds, (lo) =>
+          db()
+            .from('supply_po_line_status')
+            .select('id, po_id, material_id, qty_ordered, qty_received, qty_open, closed_short_at')
+            .in('material_id', lo),
+        ),
+      )
+    ).filter((l) => Number(l.qty_open) > 0)
     const poIds = [...new Set(lines.map((l) => l.po_id))]
     const pos = await theoLo<{ id: string; code: string }>(poIds, (lo) =>
       db()

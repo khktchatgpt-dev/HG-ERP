@@ -135,7 +135,7 @@ export function SoHenGiaoGrid({
   commits: CommitLogRow[]
   /** Phiếu nhập thật — vế "thực tế" của sổ. */
   /** `at` = ngày hàng về, `entered_at` = lúc ghi máy (cột "Ghi lúc"). */
-  receipts: { code: string; at: string; entered_at: string; qty_total: number }[]
+  receipts: { code: string; at: string; entered_at: string; qty_total: number; units?: string[] }[]
   linesById: Map<string, TrackLine>
   /** Ngày đợt còn sống sớm nhất hiện tại — để tính NCC đã dời bao nhiêu ngày. */
   currentEarliest: string | null
@@ -163,7 +163,8 @@ export function SoHenGiaoGrid({
       what: 'Nhập kho thực tế',
       tone: 'done' as const,
       dates: dmy(r.at.slice(0, 10)),
-      goods: `${r.code} · ${num(r.qty_total)} đơn vị`,
+      // Nhiều ĐVT thì không cộng chung (kg + cái + cây là con số vô nghĩa).
+      goods: (r.units?.length ?? 0) > 1 ? `${r.code} · ${r.units!.join(", ")}` : `${r.code} · ${num(r.qty_total)} ${r.units?.[0] ?? "đơn vị"}`, // prettier-ignore
       reason: '',
       who: 'Kho',
     })),
@@ -486,10 +487,20 @@ export function DongSuCoSheet({
         <p className="text-k-sm k-t-mut">
           Kho sẽ thấy ở <b>Hàng chờ xử lý</b>:{' '}
           {viec === 'mo_khoa'
-            ? 'mở khoá lô này vào tồn dùng được.'
+            ? laNgoaiDon(issue.description)
+              ? 'mở khoá lô này vào tồn dùng được.'
+              : 'mở khoá lô này vào tồn dùng được — lúc đó mới tính là đã về.'
             : laNgoaiDon(issue.description)
               ? 'xuất trả NCC từ khu chờ (mã ngoài đơn — đơn không đổi).'
-              : 'xuất trả NCC từ khu chờ — số đã về của dòng đơn giảm tương ứng.'}
+              : dongDaChot
+                ? 'xuất trả NCC từ khu chờ — dòng đã chốt thiếu, NCC không giao bù.'
+                : 'xuất trả NCC từ khu chờ. Hàng ở khu chờ chưa tính là đã về — dòng vẫn chờ NCC giao bù; không giao nữa thì Chốt thiếu dòng.'}
+        </p>
+      )}
+      {/(giảm|chiết khấu|bớt giá)/i.test(text) && (
+        <p className="text-k-sm k-t-warn" role="note">
+          Ghi giảm giá ở đây KHÔNG đổi giá tồn kho hay công nợ — đổi đơn giá dòng bằng{' '}
+          <b>Điều chỉnh đơn</b> (menu ⋯ của đơn).
         </p>
       )}
       {issue.kind === 'thieu_so_luong' &&

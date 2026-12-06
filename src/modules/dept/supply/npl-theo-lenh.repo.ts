@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import { apKhuCho } from './khu-cho.repo'
 
 /**
  * NPL THEO LỆNH — data access. Thuần truy vấn; xếp tab / chia hàng về / gộp dòng
@@ -197,8 +198,14 @@ export const nplTheoLenhRepo = {
           .order('id')
           .range(from, to),
       )
-      for (const r of rows) {
-        out.set(String(r.id), {
+      for (const r of await apKhuCho(
+        rows.map((x) => ({ ...x, id: String(x.id) })) as {
+          id: string
+          qty_received: unknown
+          closed_short_at: string | null
+        }[],
+      )) {
+        out.set(r.id, {
           received: Number(r.qty_received) || 0,
           closed: r.closed_short_at != null,
         })

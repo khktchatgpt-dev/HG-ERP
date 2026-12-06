@@ -68,7 +68,7 @@ export function ChungTuKhoGrid({
         <Th width={170}>Người nhận · số phiếu NCC</Th>
         <Th width={190}>Lệch · ảnh phiếu giao</Th>
         <Th num width={110}>
-          Tổng số lượng
+          Số lượng
         </Th>
         <Th num width={96}>
           Ngày chứng từ
@@ -122,8 +122,20 @@ export function ChungTuKhoGrid({
                 <span
                   className={tt.dead ? 'text-[var(--ink-3)] line-through' : undefined}
                 >
-                  {d.kind === 'adjustment' && d.qty_total > 0 ? '+' : ''}
-                  {num(d.qty_total)}
+                  {(d.units?.length ?? 0) > 1 ? (
+                    <span
+                      className="k-t-mut"
+                      title={`Phiếu có ${d.units!.length} ĐVT (${d.units!.join(', ')}) — không cộng chung được; xem từng dòng ở Xem.`}
+                    >
+                      {d.units!.length} ĐVT
+                    </span>
+                  ) : (
+                    <>
+                      {d.kind === 'adjustment' && d.qty_total > 0 ? '+' : ''}
+                      {num(d.qty_total)}
+                      {d.units?.[0] ? <span className="k-t-mut"> {d.units[0]}</span> : null}
+                    </>
+                  )}
                 </span>
               </Td>
               <Td num>{dmy(d.at.slice(0, 10))}</Td>

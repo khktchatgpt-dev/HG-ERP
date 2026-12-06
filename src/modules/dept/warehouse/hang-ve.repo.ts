@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import { apKhuCho } from '@/modules/dept/supply/khu-cho.repo'
 import type { DotMo } from '@/lib/kho-hang-ve'
 
 /**
@@ -88,11 +89,11 @@ export const hangVeRepo = {
     if (poIds.length === 0) return out
     const { data, error } = await db()
       .from('supply_po_line_status')
-      .select('id, qty_open')
+      .select('id, qty_ordered, qty_received, qty_open, closed_short_at')
       .in('po_id', poIds)
       .limit(10000)
     if (error) throw new Error(`hangVeRepo.lineOpenByPoIds: ${error.message}`)
-    for (const r of (data ?? []) as { id: string; qty_open: unknown }[])
+    for (const r of await apKhuCho((data ?? []) as { id: string; qty_open: unknown }[]))
       out.set(r.id, Number(r.qty_open ?? 0))
     return out
   },

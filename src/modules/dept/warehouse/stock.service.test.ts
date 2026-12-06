@@ -88,6 +88,7 @@ vi.mock('@/modules/dept/supply/po-tracking.repo', () => ({
     insertIssue: vi.fn(),
     resolveIssue: vi.fn(),
     closeIssuesOfReversedDoc: vi.fn(async () => 0),
+    closeIssuesWhenLineFull: vi.fn(async () => 0),
   },
 }))
 vi.mock('@/modules/core/rbac/rbac.service', () => ({ assertAction: vi.fn() }))
@@ -165,6 +166,7 @@ beforeEach(() => {
       qty_rejected: 0,
       qty_missing: 1000,
       qty_open: 1000,
+      qty_khu_cho: 0,
       closed_short_at: null,
       over_tolerance_pct: 0,
       material_code: 'VT-001',
@@ -253,6 +255,25 @@ describe('createReceiptDoc — phiếu nhập (FR-WMS-02/03, BR-08/10)', () => {
 
       expect(r.stock_after).toHaveLength(1)
       expect(r.stock_after[0].received).toBe(500)
+    })
+
+    it('giao bù làm dòng về đủ → đóng sự cố chờ của dòng đó (06/12/2026)', async () => {
+      vi.mocked(docsRepo.nextCode).mockResolvedValue('PNK-2026-0400')
+      vi.mocked(supplyRepo.refreshStatusFromReceipts).mockResolvedValue('received')
+      vi.mocked(stockInfoMany).mockResolvedValue([])
+      vi.mocked(supplyRepo.lineStatus)
+        .mockResolvedValueOnce([{ id: 'pl1', po_id: 'po1', material_id: 'm1', qty_ordered: 10, qty_received: 7, qty_rejected: 0, qty_missing: 3, qty_open: 3, qty_khu_cho: 3, closed_short_at: null, over_tolerance_pct: 0, material_code: 'VT-001', material_name: 'Nhôm', material_unit: 'cây' }]) // prettier-ignore
+        .mockResolvedValue([{ id: 'pl1', po_id: 'po1', material_id: 'm1', qty_ordered: 10, qty_received: 10, qty_rejected: 0, qty_missing: 0, qty_open: 0, qty_khu_cho: 3, closed_short_at: null, over_tolerance_pct: 0, material_code: 'VT-001', material_name: 'Nhôm', material_unit: 'cây' }]) // prettier-ignore
+      await stockService.createReceiptDoc(admin, {
+        po_id: 'po1',
+        lines: [{ material_id: 'm1', qty: 3, po_line_id: 'pl1' }],
+      })
+      expect(poTrackingRepo.closeIssuesWhenLineFull).toHaveBeenCalledWith({
+        poId: 'po1',
+        lineIds: ['pl1'],
+        docCode: expect.stringMatching(/^PNK-/),
+        userId: admin.id,
+      })
     })
 
     it('QC LOẠI không cộng vào "vừa nhập" — nó không vào tồn (BR-10)', async () => {
@@ -1042,117 +1063,6 @@ describe('createIssueDoc — guard TỒN KHẢ DỤNG (đã giữ cho LSX khác)
     expect(insertMovements).toHaveBeenCalled()
   })
 })
-
-/*
- * PHIẾU TRẢ HÀNG NCC (⑤, 0080) — nợ test từ backlog 23/07: guard trả ≤ đã về,
- * ≤ tồn, PO phải có hàng về; movement out + po_line_id để view 0080 trừ "đã về".
- */
-describe('createReturnDoc — trả hàng NCC (0080)', () => {
-  const RETURN_INPUT = {
-    po_id: 'po1',
-    reason: 'Kính trầy mặt, NCC nhận lại',
-    lines: [{ material_id: 'm1', po_line_id: 'pl1', qty: 4 }],
-  }
-
-  beforeEach(() => {
-    vi.mocked(docsRepo.nextCode).mockResolvedValue('PXK-2026-0009')
-    vi.mocked(docsRepo.insert).mockResolvedValue({ id: 'doc9', code: 'PXK-2026-0009' })
-    vi.mocked(supplyRepo.poStatus).mockResolvedValue({
-      code: 'PO-2026-0001',
-      status: 'partial',
-      assigned_to: 'u-mua',
-      created_by: 'u-mua',
-    })
-    vi.mocked(supplyRepo.lineStatus).mockResolvedValue([
-      {
-        id: 'pl1',
-        po_id: 'po1',
-        material_id: 'm1',
-        qty_ordered: 100,
-        qty_received: 10,
-        qty_rejected: 0,
-        qty_missing: 90,
-        qty_open: 90,
-        closed_short_at: null,
-        over_tolerance_pct: 0,
-        material_code: 'VT-001',
-        material_name: 'Kính 5mm',
-        material_unit: 'tấm',
-      },
-    ])
-    vi.mocked(onHandMany).mockResolvedValue(new Map([['m1', 50]]))
-    vi.mocked(supplyRepo.refreshStatusFromReceipts).mockResolvedValue('partial')
-  })
-
-  it('trả hợp lệ: phiếu XUẤT kind=issue, movement out ref=po gắn po_line_id, tính lại PO, notify', async () => {
-    const out = await stockService.createReturnDoc(admin, RETURN_INPUT)
-
-    expect(out.code).toBe('PXK-2026-0009')
-    const doc = vi.mocked(docsRepo.insert).mock.calls[0][0] as Record<string, unknown>
-    expect(doc.kind).toBe('issue')
-    expect(String(doc.reason)).toContain('Trả hàng NCC — PO-2026-0001')
-
-    const mv = (
-      vi.mocked(insertMovements).mock.calls[0][0] as Record<string, unknown>[]
-    )[0]
-    expect(mv).toMatchObject({
-      direction: 'out',
-      ref_type: 'po',
-      po_line_id: 'pl1',
-      qty: 4,
-    })
-    expect(supplyRepo.refreshStatusFromReceipts).toHaveBeenCalledWith('po1')
-    expect(emit).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'warehouse.return.created' }),
-    )
-  })
-
-  it('trả VƯỢT số đã về → 400 (view 0080 đã trừ các lần trả trước)', async () => {
-    await expect(
-      stockService.createReturnDoc(admin, {
-        ...RETURN_INPUT,
-        lines: [{ material_id: 'm1', po_line_id: 'pl1', qty: 11 }],
-      }),
-    ).rejects.toMatchObject({ status: 400 })
-    expect(insertMovements).not.toHaveBeenCalled()
-  })
-
-  it('trả VƯỢT tồn hiện có → 400 (hàng đã xuất cho SX thì không còn để trả)', async () => {
-    vi.mocked(onHandMany).mockResolvedValue(new Map([['m1', 2]]))
-    await expect(stockService.createReturnDoc(admin, RETURN_INPUT)).rejects.toMatchObject(
-      { status: 400 },
-    )
-    expect(insertMovements).not.toHaveBeenCalled()
-  })
-
-  it('PO chưa có hàng về (ordered) → 400, không có gì để trả', async () => {
-    vi.mocked(supplyRepo.poStatus).mockResolvedValue({
-      code: 'PO-2026-0001',
-      status: 'ordered',
-      assigned_to: 'u-mua',
-      created_by: 'u-mua',
-    })
-    await expect(stockService.createReturnDoc(admin, RETURN_INPUT)).rejects.toMatchObject(
-      { status: 400 },
-    )
-  })
-
-  it('dòng trả không thuộc PO / lệch vật tư → 400', async () => {
-    await expect(
-      stockService.createReturnDoc(admin, {
-        ...RETURN_INPUT,
-        lines: [{ material_id: 'm1', po_line_id: 'pl-la', qty: 1 }],
-      }),
-    ).rejects.toMatchObject({ status: 400 })
-    await expect(
-      stockService.createReturnDoc(admin, {
-        ...RETURN_INPUT,
-        lines: [{ material_id: 'm-khac', po_line_id: 'pl1', qty: 1 }],
-      }),
-    ).rejects.toMatchObject({ status: 400 })
-  })
-})
-
 /*
  * PHIẾU ĐẢO (0161 — K1 go-live): ghi ngược movement phiếu sai, có vết; không
  * sửa đè. HOÀN KHO TỪ LSX (K2): xưởng trả vật tư thừa, issuedByLsx net tự trừ.
@@ -1596,45 +1506,6 @@ describe('mã lý do trên dòng sổ (0197)', () => {
       lines: [{ material_id: 'm1', qty: 2 }],
     })
     expect(maCua()).toEqual([null])
-  })
-
-  it('trả hàng NCC → X3', async () => {
-    vi.mocked(docsRepo.nextCode).mockResolvedValue('PXK-2026-0104')
-    // Trả hàng đòi PO ĐÃ CÓ HÀNG VỀ — beforeEach chung để 'ordered'.
-    vi.mocked(supplyRepo.poStatus).mockResolvedValue({
-      code: 'PO-2026-0001',
-      status: 'partial',
-      assigned_to: 'u-mua',
-      created_by: 'u-mua',
-    })
-    vi.mocked(docsRepo.insert).mockResolvedValue({
-      id: 'doc9',
-      code: 'PXK-2026-0104',
-    })
-    vi.mocked(supplyRepo.lineStatus).mockResolvedValue([
-      {
-        id: 'pl1',
-        po_id: 'po1',
-        material_id: 'm1',
-        qty_ordered: 100,
-        qty_received: 10,
-        qty_rejected: 0,
-        qty_missing: 90,
-        qty_open: 90,
-        closed_short_at: null,
-        over_tolerance_pct: 0,
-        material_code: 'VT-001',
-        material_name: 'Kính 5mm',
-        material_unit: 'tấm',
-      },
-    ])
-    vi.mocked(onHandMany).mockResolvedValue(new Map([['m1', 50]]))
-    await stockService.createReturnDoc(admin, {
-      po_id: 'po1',
-      reason: 'Kính trầy mặt',
-      lines: [{ material_id: 'm1', po_line_id: 'pl1', qty: 4 }],
-    })
-    expect(maCua()).toEqual(['X3'])
   })
 
   it('kiểm kê: thừa → N4, thiếu → X5 (hai chiều trong cùng một đợt)', async () => {

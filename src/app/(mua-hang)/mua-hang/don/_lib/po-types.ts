@@ -106,6 +106,8 @@ export type StatusLine = {
   qty_missing: number
   /** Còn CHỜ VỀ (0154): dòng đã chốt thiếu = 0. */
   qty_open: number
+  /** Đang ở khu chờ (hỏng / sai) — ĐÃ trừ khỏi qty_received (06/12/2026). */
+  qty_khu_cho?: number
   /** Mốc chốt "phần thiếu không giao nữa" — null = dòng còn mở. */
   closed_short_at: string | null
   /** Lý do chốt — chỉ trang chi tiết nạp (tooltip badge). */

@@ -249,6 +249,51 @@ export const poTrackingRepo = {
     return (data ?? []).length
   },
 
+  /**
+   * DÒNG ĐÃ VỀ ĐỦ → ĐÓNG SỰ CỐ CHỜ GIAO BÙ (06/12/2026). NCC giao bù đủ (hàng ở
+   * khu chờ không tính là đã về — lib/po-khu-cho) thì sự cố còn MỞ của dòng đó
+   * hết việc chờ: thiếu → "NCC đã giao bù"; hỏng / sai → "NCC đổi hàng" để Kho
+   * thấy việc trả lô lỗi về NCC (`viecKhoTheoQuyet` → xuat_tra). Không đụng sự
+   * cố của chính phiếu vừa ghi (phần lỗi của lượt giao này còn chờ quyết).
+   */
+  async closeIssuesWhenLineFull(input: {
+    poId: string
+    lineIds: string[]
+    docCode: string
+    userId: string
+  }): Promise<number> {
+    if (input.lineIds.length === 0) return 0
+    const { data, error } = await db()
+      .from('supply_po_issues')
+      .select('id, kind, description')
+      .eq('po_id', input.poId)
+      .eq('status', 'mo')
+      .in('po_line_id', input.lineIds)
+      .in('kind', ['thieu_so_luong', 'hong_loi', 'sai_quy_cach'])
+    if (error) throw new Error(error.message)
+    let n = 0
+    for (const i of (data ?? []) as { id: string; kind: string; description: string }[]) {
+      if (i.description.startsWith(`[${input.docCode}]`)) continue
+      const resolution =
+        i.kind === 'thieu_so_luong'
+          ? `NCC đã giao bù — dòng đã về đủ ở ${input.docCode}`
+          : `NCC đổi hàng — đã giao bù đủ ở ${input.docCode}, Kho trả lô lỗi về NCC`
+      const { error: e } = await db()
+        .from('supply_po_issues')
+        .update({
+          status: 'da_xu_ly',
+          resolution,
+          resolved_by: input.userId,
+          resolved_at: new Date().toISOString(),
+        })
+        .eq('id', i.id)
+        .eq('status', 'mo')
+      if (e) throw new Error(e.message)
+      n++
+    }
+    return n
+  },
+
   async issues(poId: string): Promise<PoIssue[]> {
     const { data, error } = await db()
       .from('supply_po_issues')

@@ -199,7 +199,15 @@ export function BangDongNhap({
                 {d.kg_can != null && <span className="kh-mut"> · {so(d.kg_can)} kg</span>}
               </td>
               <td>
-                {d.khoa ? <span className="kh-warn">Khu chờ · khoá</span> : 'Đạt'}
+                {!d.khoa ? (
+                  'Đạt'
+                ) : d.con_khoa ? (
+                  <span className="kh-warn">Khu chờ · khoá</span>
+                ) : (
+                  <span className="kh-mut" title="Lô đã ra khỏi khu chờ — Kho đã mở khoá hoặc trả NCC">
+                    Khu chờ · đã xử lý
+                  </span>
+                )}
               </td>
               {!hep && <td title={d.note ?? undefined}>{d.note ?? ''}</td>}
             </tr>

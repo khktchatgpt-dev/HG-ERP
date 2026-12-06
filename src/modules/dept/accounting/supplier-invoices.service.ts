@@ -6,6 +6,7 @@ import { BadRequest, NotFound } from '@/server/http'
 import type { User } from '@/modules/core/users/users.repo'
 import { posRepo } from '@/modules/dept/supply/pos.repo'
 import { supplyRepo } from '@/modules/dept/supply/supply.repo'
+import { dongDonCua, refDongDon } from '@/lib/po-khu-cho'
 import {
   matchSummary,
   threeWayMatch,
@@ -514,22 +515,57 @@ async function assertFeeLines(
     )
 }
 
-/** Movement gắn dòng đơn — vế "VỀ". Phiếu đảo (`out`) để nguyên chiều, lõi trừ. */
+/**
+ * Movement gắn dòng đơn — vế "VỀ". Phiếu đảo (`out`) để nguyên chiều, lõi trừ.
+ *
+ * Hàng ở KHU CHỜ (hỏng / sai) chưa tính là đã về (06/12/2026, lib/po-khu-cho):
+ * bỏ dòng sổ blocked; phần Kho MỞ KHOÁ (DCK vào 'ok', dòng đơn ở ref_no) thì cộng
+ * lúc đó, đơn giá = giá bình quân của các lần nhận khoá của chính dòng ấy.
+ */
 async function movementsByPoLines(lineIds: string[]): Promise<MatchMovement[]> {
   if (lineIds.length === 0) return []
-  const { data } = await db()
-    .from('warehouse_movements')
-    .select('po_line_id, direction, qty, unit_cost')
-    .in('po_line_id', lineIds)
-  return (data ?? []).map((m) => {
-    const r = m as { po_line_id: string; direction: 'in' | 'out'; qty: unknown; unit_cost: unknown } // prettier-ignore
-    return {
+  const [{ data }, { data: moKhoa }] = await Promise.all([
+    db()
+      .from('warehouse_movements')
+      .select('po_line_id, direction, qty, unit_cost, stock_status')
+      .in('po_line_id', lineIds),
+    db()
+      .from('warehouse_movements')
+      .select('ref_no, direction, qty')
+      .in('ref_no', lineIds.map(refDongDon))
+      .eq('stock_status', 'ok')
+      .eq('direction', 'in'),
+  ])
+  type R = { po_line_id: string; direction: 'in' | 'out'; qty: unknown; unit_cost: unknown; stock_status: string | null } // prettier-ignore
+  const rows = (data ?? []) as R[]
+  const giaKhoa = new Map<string, { q: number; t: number }>()
+  for (const r of rows) {
+    if (r.stock_status !== 'blocked' || r.direction !== 'in' || r.unit_cost == null) continue
+    const g = giaKhoa.get(r.po_line_id) ?? { q: 0, t: 0 }
+    g.q += Number(r.qty ?? 0)
+    g.t += Number(r.qty ?? 0) * Number(r.unit_cost)
+    giaKhoa.set(r.po_line_id, g)
+  }
+  const out: MatchMovement[] = rows
+    .filter((r) => r.stock_status !== 'blocked')
+    .map((r) => ({
       po_line_id: r.po_line_id,
       direction: r.direction,
       qty: Number(r.qty ?? 0),
       unit_cost: r.unit_cost == null ? null : Number(r.unit_cost),
-    }
-  })
+    }))
+  for (const m of (moKhoa ?? []) as { ref_no: string | null; qty: unknown }[]) {
+    const id = dongDonCua({ ref_no: m.ref_no })
+    if (!id) continue
+    const g = giaKhoa.get(id)
+    out.push({
+      po_line_id: id,
+      direction: 'in',
+      qty: Number(m.qty ?? 0),
+      unit_cost: g && g.q > 0 ? g.t / g.q : null,
+    })
+  }
+  return out
 }
 
 async function supplierNames(ids: string[]): Promise<Map<string, string>> {

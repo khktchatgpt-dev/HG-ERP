@@ -655,16 +655,15 @@ export function useDonChungTu(p: Props) {
   /* ── hành động theo bước (chế độ xem) ──────────────────────────────── */
   // `hasReceipts` chặn hạ-về-nháp NGAY TRÊN NÚT (có phiếu kho / đã nhận một phần
   // thì sửa dòng làm phiếu nhập mồ côi). Server vẫn kiểm lại — đây chỉ nói trước.
-  const hasReceipts =
-    p.warehouseDocs.length > 0 ||
-    p.statusLines.some((l) => Number(l.qty_received ?? 0) > 1e-6)
+  const hasReceipts = p.warehouseDocs.length > 0 || p.statusLines.some((l) => Number(l.qty_received ?? 0) > 1e-6) // prettier-ignore
+  const hasStock = p.statusLines.some((l) => l.qty_received + (l.qty_khu_cho ?? 0) > 1e-6) // huỷ: cùng số với server
 
   const docActions = po
     ? actionsFor(po.status as PoStatus, {
         own: perms.canEdit,
         approve: perms.canApprove,
         privileged: perms.privileged,
-        hasReceipts,
+        ...{ hasReceipts, hasStock },
         noEta: !po.expected_at,
         san: sanCua(po, p.suppliers),
         lead: perms.lead,

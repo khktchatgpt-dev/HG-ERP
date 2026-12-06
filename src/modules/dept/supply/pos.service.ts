@@ -1488,7 +1488,7 @@ export const posService = {
     const EPS = 1e-6
     // View đã lọc dòng tự do (0134) — status chỉ gồm dòng vật tư kho.
     const status = await supplyRepo.lineStatus(poId)
-    const anyReceived = status.some((l) => l.qty_received > EPS)
+    const anyReceived = status.some((l) => l.qty_received + (l.qty_khu_cho ?? 0) > EPS)
 
     if (input.action === 'reopen') {
       if (before.status === 'cancelled') {
@@ -2078,7 +2078,8 @@ export const posService = {
     const before = await posRepo.findById(id)
     if (!before) throw NotFound('Đơn đặt không tồn tại')
     await assertPoOwner(user, before)
-    const received = (await supplyRepo.lineStatus(id)).reduce((t, l) => t + Number(l.qty_received ?? 0), 0) // prettier-ignore
+    // Hàng đang ở khu chờ cũng là hàng ĐÃ VÀO KHO — đơn có nó thì không huỷ được.
+    const received = (await supplyRepo.lineStatus(id)).reduce((t, l) => t + Number(l.qty_received ?? 0) + (l.qty_khu_cho ?? 0), 0) // prettier-ignore
     const block = cancelBlock(before.status, received)
     if (block) throw BadRequest(block)
     const po = await posRepo.patch(id, { status: 'cancelled' })

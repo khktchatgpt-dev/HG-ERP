@@ -142,6 +142,13 @@ describe('lỗ hổng màn cũ được lấp', () => {
     expect(c.blocked).toMatch(/người khác phụ trách/)
   })
 
+  it('Huỷ theo hàng CÒN trong kho, không theo có phiếu — phiếu đảo hết thì huỷ được như server', () => {
+    const daDao = actionsFor('partial', { ...own, hasReceipts: true, hasStock: false })
+    expect(daDao.find((a) => a.id === 'cancel')!.blocked ?? null).toBeNull()
+    const conHang = actionsFor('partial', { ...own, hasReceipts: true, hasStock: true })
+    expect(conHang.find((a) => a.id === 'cancel')!.blocked).toMatch(/có hàng về kho/)
+  })
+
   /**
    * Chữ trên phiếu (điều khoản, số HĐ, người ký, ghi chú) sửa được cả sau khi
    * duyệt — đúng phạm vi `posService.updateTerms` mở. Không có nút này thì

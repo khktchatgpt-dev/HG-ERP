@@ -9,6 +9,8 @@ vi.mock('./stock.repo', () => ({
   stockByBin: vi.fn(),
 }))
 vi.mock('@/modules/core/rbac/rbac.service', () => ({ assertAction: vi.fn() }))
+vi.mock('@/modules/dept/supply/khu-cho.repo', () => ({ khuChoCuaVatTu: vi.fn() }))
+vi.mock('@/modules/dept/supply/po-shipments.sync', () => ({ syncShipmentsFromReceipts: vi.fn() }))
 vi.mock('@/modules/dept/supply/po-tracking.repo', () => ({
   poTrackingRepo: { ngoaiDonIssues: vi.fn(), issuesOfPos: vi.fn() },
 }))
@@ -16,6 +18,8 @@ vi.mock('@/modules/dept/supply/po-tracking.repo', () => ({
 import { blockedService, mucGap, tuoiNgay } from './blocked.service'
 import { blockedLots, goPhieuVuaGhi } from './blocked.repo'
 import { poTrackingRepo } from '@/modules/dept/supply/po-tracking.repo'
+import { khuChoCuaVatTu } from '@/modules/dept/supply/khu-cho.repo'
+import { supplyRepo } from '@/modules/dept/supply/supply.repo'
 import {
   binsRepo,
   docsRepo,
@@ -31,6 +35,7 @@ const thuKho = { id: 'u2', role: 'employee', department_id: 'd-kho' } as unknown
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(warehousesRepo.mainId).mockResolvedValue('wh-main')
+  vi.mocked(khuChoCuaVatTu).mockResolvedValue([])
   vi.mocked(docsRepo.nextCode).mockResolvedValue('DCK-2026-0001')
   vi.mocked(docsRepo.insert).mockResolvedValue({ id: 'doc1', code: 'DCK-2026-0001' })
   vi.mocked(stockByBin).mockResolvedValue([
@@ -59,6 +64,25 @@ describe('tuổi và mức gấp', () => {
 })
 
 describe('đổi trạng thái — đường ghi đầu tiên của C2/C3', () => {
+  it('mở khoá chia theo dòng đơn đang có hàng chờ → hàng dùng được tính là đã về', async () => {
+    vi.mocked(khuChoCuaVatTu).mockResolvedValue([['l1', 5], ['l2', 10]])
+    const poIds = vi.spyOn(supplyRepo, 'poIdsOfLines').mockResolvedValue(['po1'])
+    const refresh = vi.spyOn(supplyRepo, 'refreshStatusFromReceipts').mockResolvedValue('received')
+    await blockedService.changeStatus(admin, { material_id: 'm1', bin_id: 'b1', qty: 8, from: 'blocked', to: 'ok', reason: 'Chấp nhận dùng' }) // prettier-ignore
+    const rows = vi.mocked(insertMovements).mock.calls[0][0]
+    // Dòng đơn ở ref_no, KHÔNG ở po_line_id — phiếu DCK không lẫn vào danh sách phiếu của đơn.
+    expect(rows.map((r) => [r.direction, r.po_line_id ?? null, r.ref_no, r.qty])).toEqual([
+      ['out', null, 'po_line:l1', 5],
+      ['in', null, 'po_line:l1', 5],
+      ['out', null, 'po_line:l2', 3],
+      ['in', null, 'po_line:l2', 3],
+    ])
+    expect(poIds).toHaveBeenCalledWith(['l1', 'l2'])
+    expect(refresh).toHaveBeenCalledWith('po1')
+    poIds.mockRestore()
+    refresh.mockRestore()
+  })
+
   it('mở khoá → cặp dòng out blocked + in ok, cùng kệ, mã C2', async () => {
     await blockedService.changeStatus(admin, {
       material_id: 'm1',

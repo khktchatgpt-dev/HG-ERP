@@ -12,6 +12,9 @@ import {
 import { blockedLots, goPhieuVuaGhi, type BlockedLot } from './blocked.repo'
 import { poTrackingRepo } from '@/modules/dept/supply/po-tracking.repo'
 import { supplyRepo } from '@/modules/dept/supply/supply.repo'
+import { khuChoCuaVatTu } from '@/modules/dept/supply/khu-cho.repo'
+import { chiaMoKhoa, refDongDon } from '@/lib/po-khu-cho'
+import { syncShipmentsFromReceipts } from '@/modules/dept/supply/po-shipments.sync'
 import {
   phieuCuaSuCo,
   suCoCuaLo,
@@ -246,11 +249,36 @@ export const blockedService = {
       warehouse_id: warehouseId,
       bin_id: input.bin_id,
     }
-    await insertMovements([
-      { ...common, direction: 'out' as const, stock_status: input.from },
-      { ...common, direction: 'in' as const, stock_status: input.to, bin_id: binDen },
-    ])
+    /*
+     * MỞ KHOÁ mang dòng đơn (06/12/2026): hàng ở khu chờ KHÔNG tính là đã về
+     * (lib/po-khu-cho). Cặp dòng sổ mở khoá ghi dòng đơn đang có hàng chờ ở
+     * ref_no (không ở po_line_id — xem lib) thì phần dùng được mới cộng vào đã về;
+     * chia theo dòng, cũ trước.
+     */
+    const phan =
+      input.from === 'blocked'
+        ? chiaMoKhoa(await khuChoCuaVatTu(input.material_id), input.qty)
+        : [{ po_line_id: null, qty: input.qty }]
+    await insertMovements(
+      phan.flatMap((ph) => [
+        { ...common, qty: ph.qty, ref_no: ph.po_line_id ? refDongDon(ph.po_line_id) : null, direction: 'out' as const, stock_status: input.from },
+        { ...common, qty: ph.qty, ref_no: ph.po_line_id ? refDongDon(ph.po_line_id) : null, direction: 'in' as const, stock_status: input.to, bin_id: binDen },
+      ]),
+    )
     await giuKhongAm(doc, input.material_id, input.bin_id, input.from)
+    // Phần mở khoá giờ là ĐÃ VỀ → đơn có thể vừa về đủ. Lỗi ở đây không làm
+    // hỏng lượt ghi sổ đã thành (giống ghi nhận sự cố khi nhập).
+    const dong = [...new Set(phan.map((p) => p.po_line_id).filter((x): x is string => !!x))]
+    if (dong.length > 0) {
+      try {
+        for (const poId of await supplyRepo.poIdsOfLines(dong)) {
+          await supplyRepo.refreshStatusFromReceipts(poId)
+          await syncShipmentsFromReceipts(poId)
+        }
+      } catch (e) {
+        console.error('[changeStatus] cập nhật trạng thái đơn sau mở khoá', e)
+      }
+    }
     return { id: doc.id, code: doc.code }
   },
 
@@ -336,12 +364,12 @@ export const blockedService = {
 
   /**
    * TRẢ NCC TỪ KHU CHỜ (B2/B3, 06/12/2026) — Kho làm theo quyết định của Cung ứng
-   * trên sự cố ("Trả NCC" / "NCC đổi hàng"). Khác `stockService.createReturnDoc`
-   * ở chỗ rút từ rổ KHOÁ (đúng kệ lô đang nằm) chứ không rút tồn dùng được.
+   * trên sự cố ("Trả NCC" / "NCC đổi hàng"). Rút từ rổ KHOÁ, đúng kệ lô đang nằm.
    *
    * Lô gắn dòng đơn: dòng ra mang `po_line_id` + `ref_type 'po'` (quy ước "out +
-   * po_line_id = trả NCC") nên số đã về của dòng đơn giảm và trạng thái đơn tính
-   * lại — NCC phải giao bù / đổi đúng phần đó. Mã ngoài đơn thì không có dòng đơn.
+   * po_line_id = trả NCC"): view trừ nó, và khu chờ của dòng (lib/po-khu-cho) cũng
+   * trừ — hàng khu chờ vốn chưa tính là đã về nên số đã về KHÔNG đổi, dòng vẫn chờ
+   * NCC giao bù / đổi. Mã ngoài đơn thì không có dòng đơn.
    *
    * Không siết vai như xuất huỷ: hàng về tay NCC chứ không mất, và Cung ứng đã
    * quyết trên đơn (`issue_id` bắt buộc, phải là sự cố đã xử lý của đúng đơn).

@@ -4,6 +4,7 @@ import { canCanKg } from '@/lib/can-kg'
 import { DAU_DIEU_CHINH, DAU_SUA_PHIEU, dieuChinhCua, suaLaiTu } from '@/lib/da-ve'
 import type { DongNhanVe, PhieuNhanVe } from '@/lib/da-ve'
 import { phieuCuaSuCo } from '@/lib/kho-lech-nhan'
+import { apKhuCho, khuChoCuaDong } from './khu-cho.repo'
 
 /** Một lần nhận hàng theo đơn mua — một dòng của màn Theo dõi đơn hàng › Đã về. */
 export type DaVeRow = {
@@ -208,6 +209,10 @@ export async function loadDaVe(since: string | null): Promise<{
     )
     for (const t of (ton ?? []) as { material_id: string }[]) conKhoa.add(t.material_id)
   }
+  // Lô gắn dòng đơn: đọc khu chờ ĐÚNG DÒNG (lib/po-khu-cho) — chính xác hơn theo mã.
+  const khuChoDong = await khuChoCuaDong(
+    movements.filter((m) => m.stock_status === 'blocked' && m.po_line_id).map((m) => m.po_line_id as string),
+  )
   const revRows = (rev ?? []) as {
     reversal_of_doc_id: string | null
     reason: string | null
@@ -301,14 +306,14 @@ export async function loadDaVe(since: string | null): Promise<{
     ((users ?? []) as { id: string; name: string | null }[]).map((u) => [u.id, u.name]),
   )
 
-  const statusRows = (status ?? []) as {
+  const statusRows = await apKhuCho((status ?? []) as {
     id: string
     po_id: string
-    qty_ordered: unknown
-    qty_received: unknown
-    qty_open: unknown
+    qty_ordered: number
+    qty_received: number
+    qty_open: number
     closed_short_at: string | null
-  }[]
+  }[])
   const lsxThem = new Map<string, string[]>()
   for (const e of (extra ?? []) as {
     po_id: string
@@ -356,7 +361,7 @@ export async function loadDaVe(since: string | null): Promise<{
         unit: mat?.unit ?? '',
         qty: num(m.qty),
         stock_status: m.stock_status ?? 'ok',
-        con_khoa: m.stock_status === 'blocked' ? !!m.material_id && conKhoa.has(m.material_id) : undefined, // prettier-ignore
+        con_khoa: m.stock_status !== 'blocked' ? undefined : m.po_line_id ? (khuChoDong.get(m.po_line_id) ?? 0) > 0 : !!m.material_id && conKhoa.has(m.material_id), // prettier-ignore
         qty2_actual: m.qty2_actual == null ? null : num(m.qty2_actual),
         can_kg: pl ? canCanKg(po.template, pl) : false,
         qty_ordered: num(pl?.qty_ordered),

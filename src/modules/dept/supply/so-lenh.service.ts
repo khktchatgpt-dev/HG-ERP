@@ -8,6 +8,7 @@ import { productionRepo } from '@/modules/dept/production/production.repo'
 import type { User } from '@/modules/core/users/users.repo'
 import { buildLsxSupplyRows, loadPoReportDetails } from './lsx-supply.service'
 import { db } from '@/server/db'
+import { apKhuCho } from './khu-cho.repo'
 import { theoLo } from '@/server/theo-lo'
 import { poLineAmount, type PoLineAmountInput } from '@/lib/po-line'
 import type {
@@ -222,7 +223,9 @@ async function loadDong(poInfo: PoInfo[]): Promise<SoLenhDong[]> {
       db().from('supply_po_line_status').select('id, qty_received').in('po_id', lo),
     ),
   ])
-  const ve = new Map(status.map((x) => [x.id, x.qty_received ?? 0]))
+  const ve = new Map(
+    (await apKhuCho(status.filter((x): x is typeof x & { id: string } => !!x.id))).map((x) => [x.id, Number(x.qty_received ?? 0)]),
+  )
   const mats = await theoLo<{ id: string; code: string; name: string; unit: string }>(
     lines.map((l) => l.material_id).filter((v): v is string => !!v),
     (lo) => db().from('warehouse_materials').select('id, code, name, unit').in('id', lo),

@@ -31,6 +31,8 @@ export type ChiTietPhieuNhap = {
     qty: number
     qty_rejected: number
     khoa: boolean
+    /** Lô khoá còn ở khu chờ? false = Kho đã mở khoá / trả NCC (06/12/2026). */
+    con_khoa: boolean
     kg_can: number | null
     note: string | null
     con_noi_don: boolean
@@ -139,6 +141,7 @@ export async function loadChiTietPhieuNhap(
         qty: l.qty,
         qty_rejected: l.qty_rejected,
         khoa: (v?.stock_status ?? l.stock_status) === 'blocked',
+        con_khoa: v?.con_khoa !== false,
         kg_can: v?.qty2_actual ?? null,
         note: l.note,
         con_noi_don: l.po_line_id != null,
