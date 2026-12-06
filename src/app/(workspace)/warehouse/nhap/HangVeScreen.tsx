@@ -137,6 +137,7 @@ export function HangVeScreen({
       p.delete('vua_ghi')
       p.delete('ma')
       p.delete('chi_tiet')
+      p.delete('du')
     })
 
   const [q, setQ] = useState('')
@@ -531,7 +532,11 @@ export function HangVeScreen({
         <DaGhiSo
           code={vuaGhiMa}
           docId={vuaGhi}
-          detail={`${params.get('chi_tiet') ?? 'đã vào sổ'} — tồn đã cộng.`}
+          detail={
+            params.get('du')
+              ? `${params.get('chi_tiet')}.`
+              : `${params.get('chi_tiet') ?? 'đã vào sổ'} — tồn đã cộng.`
+          }
           soPhieuHref="/warehouse/phieu-nhap"
           onClose={dongVuaGhi}
         />

@@ -29,6 +29,8 @@ export const huyHangMacSchema = z.object({
 /** Mở khoá lô ở khu chờ (màn Hàng chờ xử lý, 06/12/2026). */
 export const moKhoaSchema = z.object({
   ...oO,
+  /** Kệ cất hàng sau khi mở khoá — trống thì để nguyên kệ cũ (thường là kệ khoá). */
+  to_bin_id: z.string().uuid().nullable().optional(),
   reason: z.string().trim().min(3, 'Mở khoá phải ghi lý do (ít nhất 3 ký tự)').max(500),
 })
 

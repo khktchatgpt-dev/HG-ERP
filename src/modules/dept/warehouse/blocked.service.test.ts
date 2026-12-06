@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('./blocked.repo', () => ({ blockedLots: vi.fn() }))
 vi.mock('./stock.repo', () => ({
+  binsRepo: { findById: vi.fn() },
   docsRepo: { nextCode: vi.fn(), insert: vi.fn() },
   warehousesRepo: { mainId: vi.fn() },
   insertMovements: vi.fn(),
@@ -10,7 +11,13 @@ vi.mock('./stock.repo', () => ({
 vi.mock('@/modules/core/rbac/rbac.service', () => ({ assertAction: vi.fn() }))
 
 import { blockedService, mucGap, tuoiNgay } from './blocked.service'
-import { docsRepo, insertMovements, stockByBin, warehousesRepo } from './stock.repo'
+import {
+  binsRepo,
+  docsRepo,
+  insertMovements,
+  stockByBin,
+  warehousesRepo,
+} from './stock.repo'
 import type { User } from '@/modules/core/users/users.repo'
 
 const admin = { id: 'u1', role: 'admin', department_id: null } as unknown as User
@@ -64,6 +71,20 @@ describe('đổi trạng thái — đường ghi đầu tiên của C2/C3', () =
     // sau này không biết chúng là một lần chuyển.
     expect(rows[0].transfer_group).toBe(rows[1].transfer_group)
     expect(rows[0].transfer_group).toBeTruthy()
+  })
+
+  it('mở khoá kèm kệ đến → chân vào ở kệ mới; kệ khoá / huỷ bị chặn', async () => {
+    vi.mocked(binsRepo.findById).mockResolvedValueOnce({ id: 'b9', code: 'TN-01', name: null, kind: 'receiving', is_active: true } as never) // prettier-ignore
+    await blockedService.changeStatus(admin, { material_id: 'm1', bin_id: 'b1', qty: 5, from: 'blocked', to: 'ok', reason: 'Dùng được', to_bin_id: 'b9' }) // prettier-ignore
+    const rows = vi.mocked(insertMovements).mock.calls[0][0]
+    expect(rows.map((r) => [r.direction, r.bin_id])).toEqual([
+      ['out', 'b1'],
+      ['in', 'b9'],
+    ])
+    vi.mocked(binsRepo.findById).mockResolvedValueOnce({ id: 'b8', code: 'HUY-01', name: null, kind: 'scrap', is_active: true } as never) // prettier-ignore
+    await expect(
+      blockedService.changeStatus(admin, { material_id: 'm1', bin_id: 'b1', qty: 5, from: 'blocked', to: 'ok', reason: 'Dùng được', to_bin_id: 'b8' }), // prettier-ignore
+    ).rejects.toThrow('kệ khoá / huỷ')
   })
 
   it('khoá lại → mã C3, suy từ CHIỀU chứ không nhận từ client', async () => {

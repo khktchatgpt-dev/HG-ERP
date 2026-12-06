@@ -13,6 +13,8 @@ const dm = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)
 const NHAN = { fontWeight: 600, color: 'var(--kh-ink2)', fontSize: 12.5 } as const
 const COT = { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 } as const
 
+export type KeCat = { id: string; code: string; name: string | null; kind: string }
+
 type Ro = 'lam' | 'cho' | 'khac' | 'all'
 const RO_NHAN: Record<Ro, string> = {
   lam: 'Cung ứng đã quyết — Kho làm',
@@ -36,7 +38,16 @@ const roCua = (l: LoCho): Exclude<Ro, 'all'> =>
  * Đây cũng là "màn xử lý hàng khoá" mà `CHO_GHI_HANG_KHOA` chờ từ 26/10 — lô khoá
  * từ trước (không có sự cố đi kèm) nằm tab "Không gắn sự cố", Kho tự mở khoá.
  */
-export function HangChoScreen({ rows: tatCa, canWrite }: { rows: LoCho[]; canWrite: boolean }) {
+export function HangChoScreen({
+  rows: tatCa,
+  canWrite,
+  ke = [],
+}: {
+  rows: LoCho[]
+  canWrite: boolean
+  /** Kệ cất hàng sau khi mở khoá (khu tiếp nhận trước) — server lọc bỏ kệ khoá / huỷ. */
+  ke?: KeCat[]
+}) {
   const router = useRouterBao()
   /* Lô vừa mở khoá / trả: ẩn NGAY, tới khi server trả danh sách mới (refresh có
      thể chậm vài giây — để nguyên thì nút còn bấm lại được trên số đã cũ). */
@@ -250,6 +261,7 @@ export function HangChoScreen({ rows: tatCa, canWrite }: { rows: LoCho[]; canWri
       {hop && (
         <HopLam
           lo={hop.lo}
+          ke={ke}
           viec={hop.viec}
           onClose={() => setHop(null)}
           onXong={(t) => {
@@ -270,11 +282,13 @@ export function HangChoScreen({ rows: tatCa, canWrite }: { rows: LoCho[]; canWri
 
 function HopLam({
   lo,
+  ke,
   viec,
   onClose,
   onXong,
 }: {
   lo: LoCho
+  ke: KeCat[]
   viec: 'mo_khoa' | 'xuat_tra'
   onClose: () => void
   onXong: (bao: string) => void
@@ -283,6 +297,8 @@ function HopLam({
   const [lyDo, setLyDo] = useState(
     lo.issue?.resolution ? `Theo quyết định Cung ứng: ${lo.issue.resolution}` : '',
   )
+  // Mặc định cất ra khu tiếp nhận (đầu danh sách) — để nguyên kệ khoá là hàng dùng được nằm lẫn hàng hỏng.
+  const [keDen, setKeDen] = useState(ke[0]?.id ?? '')
   const [busy, setBusy] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
   const sl = docSoVn(qty)
@@ -306,11 +322,11 @@ function HopLam({
       }
       const r =
         viec === 'mo_khoa'
-          ? await api<{ code: string }>('/api/dept/warehouse/hang-cho/mo-khoa', { method: 'POST', body: base }) // prettier-ignore
+          ? await api<{ code: string }>('/api/dept/warehouse/hang-cho/mo-khoa', { method: 'POST', body: { ...base, to_bin_id: keDen || null } }) // prettier-ignore
           : await api<{ code: string }>('/api/dept/warehouse/hang-cho/tra-ncc', { method: 'POST', body: { ...base, issue_id: lo.issue!.id } }) // prettier-ignore
       onXong(
         viec === 'mo_khoa'
-          ? `${r.code}: mở khoá ${so(sl)} ${lo.material_unit ?? ''} ${lo.material_code} — vào tồn dùng được`
+          ? `${r.code}: mở khoá ${so(sl)} ${lo.material_unit ?? ''} ${lo.material_code} — vào tồn dùng được${keDen ? `, cất ở ${ke.find((k) => k.id === keDen)?.code ?? ''}` : ''}`
           : `${r.code}: trả NCC ${so(sl)} ${lo.material_unit ?? ''} ${lo.material_code}`,
       )
     } catch (e) {
@@ -373,6 +389,25 @@ function HopLam({
             aria-label="Số lượng"
           />
         </label>
+        {viec === 'mo_khoa' && (
+          <label style={COT}>
+            <span style={NHAN}>Cất vào kệ</span>
+            <select
+              className="kh-o"
+              value={keDen}
+              onChange={(e) => setKeDen(e.target.value)}
+              aria-label="Cất vào kệ"
+            >
+              {ke.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.code}
+                  {k.name ? ` — ${k.name}` : ''}
+                </option>
+              ))}
+              <option value="">Để nguyên ở {lo.bin_code ?? 'kệ hiện tại'}</option>
+            </select>
+          </label>
+        )}
         <label style={COT}>
           <span style={NHAN}>
             Lý do {viec === 'mo_khoa' ? '(bắt buộc — đi theo lô)' : '(không bắt buộc)'}

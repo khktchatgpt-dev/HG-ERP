@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   cachHopVoi,
+  cauDaGhiNhan,
   laNgoaiDon,
   loiLech,
   moTaLech,
@@ -128,5 +129,32 @@ describe('suCoCuaLo — ghép lô chờ với sự cố', () => {
     }
     expect(suCoCuaLo(lo, [i])).toBe(i)
     expect(suCoCuaLo({ ...lo, material_code: 'VT-8' }, [i])).toBeNull()
+  })
+})
+
+describe('cauDaGhiNhan — câu báo sau ghi sổ', () => {
+  const goc = { soDong: 0, lanNay: 0, vaoKhoa: 0, lech: [], ngoai: [], anh: 0, anhLoi: 0 }
+  it('phiếu chỉ có hàng hỏng không nói "0 dòng · 0 đơn vị"', () => {
+    expect(cauDaGhiNhan({ ...goc, lech: [{ loai: 'hong_loi', qty: 1 }] })).toBe(
+      '1 đơn vị vào khu chờ · 1 sự cố gửi Cung ứng',
+    )
+  })
+  it('tách phần dùng được / khu chờ / giao kèm; thiếu không vào khu chờ', () => {
+    expect(
+      cauDaGhiNhan({
+        ...goc,
+        soDong: 2,
+        lanNay: 30,
+        lech: [{ loai: 'thieu_giao_bu', qty: 5 }],
+        ngoai: [
+          { loai: 'kem', qty: 2 },
+          { loai: 'cho', qty: 3 },
+        ],
+        anh: 2,
+        anhLoi: 1,
+      }),
+    ).toBe(
+      '2 dòng · 30 đơn vị vào tồn dùng được · 3 đơn vị vào khu chờ · 1 mã ngoài đơn giao kèm vào tồn · 3 sự cố gửi Cung ứng · 1/2 ảnh phiếu giao đã đính — 1 ảnh lỗi, đính lại ở đơn mua',
+    )
   })
 })

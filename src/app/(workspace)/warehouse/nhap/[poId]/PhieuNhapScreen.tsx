@@ -35,7 +35,7 @@ import { DUONG, type NoiNhan } from './duong'
 import { DauPhieu, NhacSoNccSheet, O_LY_DO_LUI, O_SO_NCC } from './dau-phieu'
 import { LuoiNhan } from './luoi-nhan'
 import { PhatSinh, type LechDong, type NgoaiDong } from './phat-sinh'
-import { tachDongGui, vaoKhuCho } from '@/lib/kho-lech-nhan'
+import { cauDaGhiNhan, tachDongGui, vaoKhuCho } from '@/lib/kho-lech-nhan'
 import { taiAnhPhieuGiao } from './anh-phieu-giao'
 import { NganMa, ThanCoNgan, useNganMa } from '../../_erp/ngan-ma'
 
@@ -268,7 +268,8 @@ export function PhieuNhapScreen({
       const q = new URLSearchParams({
         vua_ghi: res.id,
         ma: res.code,
-        chi_tiet: [`${tong.so_dong_nhan} dòng · ${fmt(tong.lan_nay)} đơn vị${tong.vao_khoa > 0 ? ` · ${fmt(tong.vao_khoa)} vào khoá` : ''}`, lech.length + ngoai.length ? `${lech.length + ngoai.length} sự cố gửi Cung ứng` : '', anh.length ? (anhLoi ? `${anh.length - anhLoi}/${anh.length} ảnh phiếu giao đã đính — ${anhLoi} ảnh lỗi, đính lại ở đơn mua` : `${anh.length} ảnh phiếu giao`) : ''].filter(Boolean).join(' · '), // prettier-ignore
+        chi_tiet: cauDaGhiNhan({ soDong: tong.so_dong_nhan, lanNay: tong.lan_nay, vaoKhoa: tong.vao_khoa, lech, ngoai, anh: anh.length, anhLoi }), // prettier-ignore
+        du: '1', // câu đã nói đủ phần nào vào tồn — màn Hàng về không nối "tồn đã cộng"
       })
       const tiep = new URLSearchParams(window.location.search).get('tiep') // nhận LẦN LƯỢT nhiều đơn
       if (tiep) q.set('tiep', tiep)

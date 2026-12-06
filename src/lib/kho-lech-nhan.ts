@@ -181,6 +181,43 @@ export function tachDongGui<T extends DongNhanLech>(
   return out
 }
 
+/**
+ * Câu báo sau khi ghi sổ phiếu nhận theo đơn — nói RIÊNG phần vào tồn dùng được,
+ * phần vào khu chờ, phần giao kèm. Trước đây gộp "n dòng · x đơn vị — tồn đã
+ * cộng", nên phiếu chỉ có hàng hỏng báo "0 dòng · 0 đơn vị — tồn đã cộng".
+ */
+export function cauDaGhiNhan(p: {
+  soDong: number
+  lanNay: number
+  /** Dòng chọn trạng thái khoá trên lưới (đường cũ, đang ẩn). */
+  vaoKhoa: number
+  lech: { loai: LechLoai; qty: number }[]
+  ngoai: { loai: NgoaiDonLoai; qty: number }[]
+  anh: number
+  anhLoi: number
+}): string {
+  const cho = [
+    ...p.lech.filter((x) => vaoKhuCho(x.loai)),
+    ...p.ngoai.filter((x) => x.loai === 'cho'),
+  ]
+  const kem = p.ngoai.filter((x) => x.loai === 'kem')
+  const choQty = cho.reduce((s, x) => s + x.qty, 0) + p.vaoKhoa
+  const suCo = p.lech.length + p.ngoai.length
+  return [
+    p.soDong > 0 ? `${p.soDong} dòng · ${so(p.lanNay)} đơn vị vào tồn dùng được` : '',
+    choQty > 0 ? `${so(choQty)} đơn vị vào khu chờ` : '',
+    kem.length > 0 ? `${kem.length} mã ngoài đơn giao kèm vào tồn` : '',
+    suCo > 0 ? `${suCo} sự cố gửi Cung ứng` : '',
+    p.anh > 0
+      ? p.anhLoi
+        ? `${p.anh - p.anhLoi}/${p.anh} ảnh phiếu giao đã đính — ${p.anhLoi} ảnh lỗi, đính lại ở đơn mua`
+        : `${p.anh} ảnh phiếu giao`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 /** Câu chặn của một dòng lệch (null = ổn). */
 export function loiLech(l: {
   loai: LechLoai

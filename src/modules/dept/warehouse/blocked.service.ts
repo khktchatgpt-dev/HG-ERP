@@ -2,6 +2,7 @@ import { BadRequest, Conflict, Forbidden } from '@/server/http'
 import type { User } from '@/modules/core/users/users.repo'
 import { assertAction } from '@/modules/core/rbac/rbac.service'
 import {
+  binsRepo,
   docsRepo,
   insertMovements,
   stockByBin,
@@ -128,6 +129,11 @@ export const blockedService = {
       from: StockStatus
       to: StockStatus
       reason: string
+      /**
+       * Kệ đến (06/12/2026): mở khoá mà để nguyên ở "Kệ hàng khoá" thì hàng dùng
+       * được vẫn nằm lẫn hàng hỏng — Kho chọn kệ cất ngay trong lượt mở khoá.
+       */
+      to_bin_id?: string | null
     },
   ): Promise<{ id: string; code: string }> {
     await assertWrite(user)
@@ -153,6 +159,18 @@ export const blockedService = {
      * "mở khoá" mang mã "khoá hàng".
      */
     const reasonCode = input.to === 'blocked' ? 'C3' : 'C2'
+
+    let binDen = input.bin_id
+    if (input.to_bin_id && input.to_bin_id !== input.bin_id) {
+      const ke = await binsRepo.findById(input.to_bin_id)
+      if (!ke || !ke.is_active) throw BadRequest('Kệ đến không còn dùng — chọn kệ khác')
+      if (input.to === 'ok' && (ke.kind === 'blocked' || ke.kind === 'scrap')) {
+        throw BadRequest(
+          `Hàng mở khoá không cất vào ${ke.code} (kệ khoá / huỷ) — chọn kệ thường hoặc khu tiếp nhận`,
+        )
+      }
+      binDen = ke.id
+    }
 
     const [code, warehouseId] = await Promise.all([
       docsRepo.nextCode('DCK'),
@@ -180,7 +198,7 @@ export const blockedService = {
     }
     await insertMovements([
       { ...common, direction: 'out' as const, stock_status: input.from },
-      { ...common, direction: 'in' as const, stock_status: input.to },
+      { ...common, direction: 'in' as const, stock_status: input.to, bin_id: binDen },
     ])
     return { id: doc.id, code: doc.code }
   },
