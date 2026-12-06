@@ -20,7 +20,6 @@ import {
 import {
   Btn,
   Cell,
-  Chip,
   Code,
   Combobox,
   Empty,
@@ -46,7 +45,7 @@ import { PickVua } from '../DangVeScreen'
 import { searchMatcher } from '@/lib/search-text'
 
 const ngay = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/')
-/** '0' = hôm nay (B1 06/12/2026 — link "Hàng về hôm nay" ở Bàn làm việc). */
+/** '0' = hôm nay. */
 const KHOANG = ['0', '7', '14', '30', 'tat'] as const
 export type Khoang = (typeof KHOANG)[number]
 const tenKhoang = (k: Khoang) =>
@@ -108,8 +107,6 @@ export function DaVeScreen({
   const [khoang, setKhoang] = useState<Khoang>(initialKhoang)
   /** "Phiếu tôi lập" (04/10/2026, bản vẽ J2) — theo NGƯỜI LẬP, khác "Đơn tôi phụ trách". */
   const [toiLap, setToiLap] = useState(false)
-  /** Chỉ phiếu có lệch Kho ghi còn chờ quyết — "Vướng ở Kho". */
-  const [vuong, setVuong] = useState(false)
   const [lsx, setLsx] = useState<string>(MOI)
   const [ncc, setNcc] = useState('')
   const [nguoiId, setNguoiId] = useState<string | null>(null)
@@ -149,10 +146,7 @@ export function DaVeScreen({
       r.supplier_doc_no,
     ])
   }
-  const coLech = (r: DaVeRow) => (lechMo[r.code] ?? 0) > 0
-  const keptAll = inRange.filter((r) => khop(r))
-  const demVuong = keptAll.filter(coLech).length
-  const kept = vuong ? keptAll.filter(coLech) : keptAll
+  const kept = inRange.filter((r) => khop(r))
   const demCanXl = kept.filter((r) => canXuLy(r.phieu)).length
   const demKhoang = (d: Khoang) => {
     const t = tuNgay(today, d)
@@ -172,12 +166,11 @@ export function DaVeScreen({
     (r) => r.supplier_name,
   )
   const nguoi = demTheo(allRows, (r) => (r.owner_id ? `${r.owner_id}|${r.owner_name ?? '—'}` : null)) // prettier-ignore
-  const dangLoc = !!q.trim() || lsx !== MOI || !!ncc || vuong
+  const dangLoc = !!q.trim() || lsx !== MOI || !!ncc
   const boLoc = () => {
     setQ('')
     setLsx(MOI)
     setNcc('')
-    setVuong(false)
     setTrang(0)
   }
 
@@ -395,16 +388,6 @@ export function DaVeScreen({
             label: `${tenKhoang(d)} (${demKhoang(d)})`,
           }))}
         />
-        <Chip
-          on={vuong}
-          count={demVuong}
-          onClick={() => {
-            setVuong(!vuong)
-            setTrang(0)
-          }}
-        >
-          Vướng ở Kho
-        </Chip>
         <span className="ml-auto">
           <Btn
             icon="boLoc"

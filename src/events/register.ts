@@ -12,7 +12,6 @@ import { registerMaterialAuditHandlers } from './handlers/material.audit'
 import { registerFeedbackNotificationHandlers } from './handlers/feedback.notifications'
 import { registerWarehouseAuditHandlers } from './handlers/warehouse.audit'
 import { registerDeNghiNotificationHandlers } from './handlers/de-nghi.notifications'
-import { registerKhoHangVeNotificationHandlers } from './handlers/kho-hang-ve.notifications'
 import { registerLuongNotificationHandlers } from './handlers/luong.notifications'
 import { registerAssetNotificationHandlers } from './handlers/asset.notifications'
 import { registerLenhDoiNotificationHandlers } from './handlers/lenh-doi.notifications'
@@ -41,7 +40,6 @@ export function registerEventHandlers(): void {
   registerFeedbackNotificationHandlers()
   registerWarehouseAuditHandlers()
   registerDeNghiNotificationHandlers()
-  registerKhoHangVeNotificationHandlers()
   registerLuongNotificationHandlers()
   registerAssetNotificationHandlers()
   registerLenhDoiNotificationHandlers()

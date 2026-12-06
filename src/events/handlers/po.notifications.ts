@@ -216,6 +216,6 @@ export function registerPoNotificationHandlers(): void {
   /*
    * Sự cố giao hàng (po.issue_recorded) và chốt thiếu (po.closed_short): KHÔNG báo
    * nữa (06/12/2026, chủ dự án: "bỏ phần thông báo, chỉ cần Cung ứng xem hiện
-   * trạng hàng về và nhập kho"). Sự cố hiện ở đơn / Giao nhận / chip "Vướng ở Kho".
+   * trạng hàng về và nhập kho"). Sự cố hiện ở mục Giao nhận của đơn.
    */
 }

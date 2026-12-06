@@ -122,9 +122,9 @@ export const poTrackingRepo = {
     return (data as Awaited<ReturnType<typeof poTrackingRepo.findIssueFull>>) ?? null
   },
 
-  /** Sự cố của nhiều đơn một lượt — màn Hàng chờ / lọc "Vướng ở Kho". */
+  /** Sự cố của nhiều đơn một lượt — màn Hàng chờ. */
   /**
-   * Câu mô tả của mọi sự cố CÒN MỞ (lọc "Vướng ở Kho" của Đã về, 06/12/2026) —
+   * Câu mô tả của mọi sự cố CÒN MỞ (cột Lệch của Đã về, 06/12/2026) —
    * không lọc theo đơn bằng `.in` vì Đã về nạp tới 500 đơn (URL quá dài);
    * sự cố mở toàn hệ thống chỉ vài chục.
    */
