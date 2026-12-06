@@ -46,7 +46,7 @@ export type PhanLenh = {
 const so = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 3 })
 const TAB_TEN: Record<DonTab, string> = {
   dong: 'Dòng hàng',
-  phieu: 'Phiếu nhập',
+  phieu: 'Phiếu kho',
   dot: 'Đợt giao',
   su_co: 'Sự cố',
 }

@@ -216,3 +216,12 @@ export function receiveActions(i: {
 }
 
 const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 })
+
+/**
+ * Tên cột của lưới "Từng dòng": phiếu nhập đánh "Đợt 1, 2…"; phiếu DCK là Kho MỞ
+ * KHOÁ hàng khu chờ (lúc đó hàng mới tính là đã về), không phải NCC giao thêm đợt.
+ */
+export function tenCotNhan(batches: { doc_code: string | null }[]): string[] {
+  let dot = 0
+  return batches.map((b) => (b.doc_code?.startsWith('DCK') ? 'Mở khoá' : `Đợt ${++dot}`))
+}

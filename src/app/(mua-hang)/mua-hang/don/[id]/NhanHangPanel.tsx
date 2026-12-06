@@ -37,6 +37,7 @@ import {
   receiptVerdict,
   scheduleRows,
   shipmentBadge,
+  tenCotNhan,
   type Batch,
   type ShipmentLineRef,
   type ShipmentLite,
@@ -48,7 +49,6 @@ import {
  * = Kho THỰC NHẬN gì (ma trận dòng × phiếu, B3) · Chứng từ kho. Hai sổ khác nhau —
  * trộn làm một là người mua không còn biết NCC trễ hay Kho chưa ghi.
  */
-
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 const num = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 })
 
@@ -304,7 +304,7 @@ export function NhanTheoDotGrid({
         <Th num>Đặt</Th>
         {batches.map((b, i) => (
           <Th key={b.doc_id ?? `day:${b.date}`} num>
-            Đợt {i + 1} · {dmy(b.date).slice(0, 5)}
+            {tenCotNhan(batches)[i]} · {dmy(b.date).slice(0, 5)}
             <div className="text-k-label font-normal tracking-normal text-[var(--ink-3)]">
               {b.doc_code ?? 'không phiếu'}
               {b.supplier_doc_no ? ` · NCC ${b.supplier_doc_no}` : ''}

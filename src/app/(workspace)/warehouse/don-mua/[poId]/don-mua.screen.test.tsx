@@ -97,7 +97,7 @@ describe('Kho · trang một đơn', () => {
     dung()
     tab(/^Đợt giao/)
     expect(screen.getByText('đã nhập đủ trước hạn')).toBeTruthy()
-    tab(/^Phiếu nhập/)
+    tab(/^Phiếu kho/)
     expect(screen.getByRole('link', { name: 'PNK-2026-0099' })).toBeTruthy()
     expect(screen.getByText('06/10')).toBeTruthy()
   })

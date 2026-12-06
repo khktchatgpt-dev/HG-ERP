@@ -7,6 +7,7 @@ import {
   shipmentBadge,
   shipmentEmptyHint,
   lineShortAction,
+  tenCotNhan,
 } from './nhan-hang'
 
 describe('batchesToShipments', () => {
@@ -153,5 +154,13 @@ describe('lineShortAction — việc chốt thiếu của TỪNG dòng', () => {
 
   it('dòng không có trong sổ kho (dòng tự do) thì không có việc gì', () => {
     expect(lineShortAction(undefined, sent).kind).toBe('none')
+  })
+})
+
+describe('tenCotNhan — cột mở khoá không phải đợt giao', () => {
+  it('đợt đánh số bỏ qua phiếu DCK', () => {
+    expect(
+      tenCotNhan([{ doc_code: 'PNK-1' }, { doc_code: 'DCK-1' }, { doc_code: null }]),
+    ).toEqual(['Đợt 1', 'Mở khoá', 'Đợt 2'])
   })
 })

@@ -44,6 +44,10 @@ export function GiaoNhan({ d }: { d: DonCtx }) {
   } = d
   // Lịch giao CHỈ XEM ở trang đơn, kể cả lúc bấm Sửa (07/10/2026, "một nơi"):
   // lưới sửa đợt tại chỗ (B2) đã gỡ — đợt sửa ở hộp Giao nhận của Theo dõi.
+  const dongKho = p.statusLines.filter((l) => l.material_id != null)
+  const dongVeDu = dongKho.length
+    ? `${dongKho.filter((l) => Number(l.qty_open ?? 0) <= 1e-6).length}/${dongKho.length} dòng`
+    : '—'
   const giaoNhanHref = po ? `/mua-hang/theo-doi?don=${po.id}` : '#'
   const coLichGiao = !!po && ['approved', 'ordered', 'confirmed', 'in_transit', 'partial', 'received'].includes(po.status) // prettier-ignore
   return (
@@ -73,7 +77,15 @@ export function GiaoNhan({ d }: { d: DonCtx }) {
               : [
                   // prettier-ignore
                   ['Đợt giao', <span key="a" className="num">{liveShipments.length}</span>], // prettier-ignore
-                  ['Đã nhận', <span key="b" className="num">{liveShipments.length > 0 ? `${shipmentsDone}/${liveShipments.length}` : '—'}</span>], // prettier-ignore
+                  // Không chia đợt thì đếm DÒNG về đủ — trước đây ra "—" cả khi hàng đã về
+                  liveShipments.length > 0
+                    ? ['Đã nhận', <span key="b" className="num">{`${shipmentsDone}/${liveShipments.length} đợt`}</span>] // prettier-ignore
+                    : [
+                        'Về đủ',
+                        <span key="b" className="num">
+                          {dongVeDu}
+                        </span>,
+                      ],
                   ['Phiếu kho', <span key="c" className="num">{p.warehouseDocs.length}</span>], // prettier-ignore
                 ]
           }
