@@ -2,50 +2,16 @@ import { on } from '../bus'
 import { notificationsService } from '@/modules/core/notifications/notifications.service'
 
 /**
- * Notify nghiệp vụ Kho: hàng về (phiếu nhập) + tồn dưới mức tối thiểu
+ * Notify nghiệp vụ Kho: kiểm kê + tồn dưới mức tối thiểu
  * (FR-WMS-08 — đề xuất mua gửi Cung ứng). Đăng ký 1 lần ở boot.
  */
 export function registerWarehouseNotificationHandlers(): void {
-  on('warehouse.receipt.created', async (e) => {
-    await Promise.all(
-      e.notify_ids.map((rid) =>
-        notificationsService.notify({
-          recipientId: rid,
-          actorId: e.created_by,
-          type: 'wh_receipt',
-          payload: { title: e.po_code ? `${e.code} (theo ${e.po_code})` : e.code },
-        }),
-      ),
-    )
-  })
-
-  // Trả hàng NCC (⑤, 0080) — báo GĐ/QL: PO có thể quay lại partial chờ giao bù.
-  on('warehouse.return.created', async (e) => {
-    await Promise.all(
-      e.notify_ids.map((rid) =>
-        notificationsService.notify({
-          recipientId: rid,
-          actorId: e.created_by,
-          type: 'wh_return',
-          payload: { title: `${e.code} — trả hàng NCC theo ${e.po_code}: ${e.reason}` },
-        }),
-      ),
-    )
-  })
-
-  // Phiếu đảo (0161/K1): sổ vừa lùi một phiếu — quản lý Kho (+ owner đơn) phải biết.
-  on('warehouse.doc.reversed', async (e) => {
-    await Promise.all(
-      e.notify_ids.map((rid) =>
-        notificationsService.notify({
-          recipientId: rid,
-          actorId: e.reversed_by,
-          type: 'wh_doc_reversed',
-          payload: { title: `${e.reversal_code} đảo ${e.original_code}: ${e.reason}` },
-        }),
-      ),
-    )
-  })
+  /*
+   * Hàng về / trả NCC / đảo phiếu KHÔNG báo nữa (06/12/2026, chủ dự án: "bỏ phần
+   * thông báo, chỉ cần Cung ứng xem hiện trạng hàng về và nhập kho"). Mỗi phiếu
+   * từng báo 8–14 người (30 ngày: 682 `wh_receipt`, 0 người đọc). Cung ứng xem ở
+   * Hàng về › Đã về, dải Kho đã nhận + Chứng từ kho trên đơn. Sự kiện vẫn emit.
+   */
 
   // Vòng duyệt kiểm kê (0157): lập → báo người duyệt; duyệt/từ chối → báo người lập.
   on('warehouse.stocktake.pending', async (e) => {
