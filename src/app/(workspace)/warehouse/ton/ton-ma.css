@@ -168,6 +168,23 @@
   line-height: 1.7;
   border-bottom: 1px solid var(--kh-hair);
 }
+/* Nút Khoá trên dòng kệ (06/12/2026): mở form một dòng ngay dưới, chiếm trọn hàng. */
+.kh.kh .tm-khung .ln.ke {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.kh.kh .tm-khung .ln.ke .kh-lnk {
+  font-size: 11.5px;
+}
+.kh.kh .tm-khung .tm-khoa {
+  order: 9;
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0 6px;
+  font-family: inherit;
+}
 .kh.kh .tm-khung .ln > :last-child {
   margin-left: auto;
   font-family: var(--kh-mono);

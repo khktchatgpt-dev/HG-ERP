@@ -138,6 +138,47 @@ export const poTrackingRepo = {
     return (data ?? []).map((r) => (r as { description: string }).description)
   },
 
+  /**
+   * Sự cố MÃ NGOÀI ĐƠN (B2, 06/12/2026) kèm mã đơn + NCC — lô ngoài đơn không có
+   * dòng đơn nên Hàng chờ chỉ nối được lô ↔ đơn qua câu mô tả (mã phiếu đầu câu).
+   */
+  async ngoaiDonIssues(): Promise<
+    {
+      po_id: string
+      description: string
+      po_code: string | null
+      supplier_name: string | null
+    }[]
+  > {
+    const { data, error } = await db()
+      .from('supply_po_issues')
+      .select(
+        'po_id, description, po:supply_purchase_orders(code, supplier:supply_suppliers(name))',
+      )
+      .like('description', '[%] Mã ngoài đơn %')
+      .order('created_at', { ascending: false })
+      .limit(3000)
+    if (error) throw new Error(error.message)
+    type P = { code: string; supplier: { name: string } | { name: string }[] | null }
+    const one = <T>(v: T | T[] | null | undefined): T | null =>
+      Array.isArray(v) ? (v[0] ?? null) : (v ?? null)
+    return (
+      (data ?? []) as unknown as {
+        po_id: string
+        description: string
+        po: P | P[] | null
+      }[]
+    ).map((r) => {
+      const po = one(r.po)
+      return {
+        po_id: r.po_id,
+        description: r.description,
+        po_code: po?.code ?? null,
+        supplier_name: one(po?.supplier)?.name ?? null,
+      }
+    })
+  },
+
   async issuesOfPos(poIds: string[]): Promise<PoIssue[]> {
     if (poIds.length === 0) return []
     const { data, error } = await db()
@@ -160,7 +201,12 @@ export const poTrackingRepo = {
   },
 
   /** Đóng sự cố — chỉ khi đang mở (điều kiện ở WHERE: hai người bấm cùng lúc không ghi đè nhau). */
-  async resolveIssue(id: string, userId: string, resolution: string): Promise<boolean> {
+  async resolveIssue(
+    id: string,
+    userId: string,
+    resolution: string,
+    poLineId?: string,
+  ): Promise<boolean> {
     const { data, error } = await db()
       .from('supply_po_issues')
       .update({
@@ -168,6 +214,7 @@ export const poTrackingRepo = {
         resolution,
         resolved_by: userId,
         resolved_at: new Date().toISOString(),
+        ...(poLineId ? { po_line_id: poLineId } : {}),
       }) // prettier-ignore
       .eq('id', id)
       .eq('status', 'mo')

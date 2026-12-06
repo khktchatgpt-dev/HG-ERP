@@ -77,7 +77,8 @@ describe('Cung ứng quyết → Kho làm gì', () => {
       'tra',
       'doi',
     ])
-    expect(cachHopVoi('du_so_luong', true).map((c) => c.key)).toEqual(['tra', 'mien_phi'])
+    expect(cachHopVoi('du_so_luong', true).map((c) => c.key)).toEqual(['tra', 'mien_phi', 'them_don']) // prettier-ignore
+    expect(viecKhoTheoQuyet('Thêm vào đơn · đã nối 1 dòng')).toBe('mo_khoa')
   })
 })
 

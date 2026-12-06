@@ -3,6 +3,7 @@ import { theoLo } from '@/server/theo-lo'
 import { canCanKg } from '@/lib/can-kg'
 import { DAU_DIEU_CHINH, DAU_SUA_PHIEU, dieuChinhCua, suaLaiTu } from '@/lib/da-ve'
 import type { DongNhanVe, PhieuNhanVe } from '@/lib/da-ve'
+import { phieuCuaSuCo } from '@/lib/kho-lech-nhan'
 
 /** Một lần nhận hàng theo đơn mua — một dòng của màn Theo dõi đơn hàng › Đã về. */
 export type DaVeRow = {
@@ -93,7 +94,7 @@ export async function loadDaVe(since: string | null): Promise<{
     `theoLo` chứ không `.in()` trần: 12/10/2026 màn sập "fetch failed" khi
     `in('id', 410 dòng đơn)` vượt độ dài URL (xem `server/theo-lo.ts`).
   */
-  const [mvs, rev, { data: adjDocs }] = await Promise.all([
+  const [mvs, rev, { data: adjDocs }, { data: ngoaiIs }] = await Promise.all([
     theoLo<unknown>(docIds, (lo) =>
       db()
         .from('warehouse_movements')
@@ -117,7 +118,22 @@ export async function loadDaVe(since: string | null): Promise<{
       .like('note', `${DAU_DIEU_CHINH} PNK-%`)
       .limit(1000)
       .then(ok),
+    /*
+      Phiếu theo đơn CHỈ có mã ngoài đơn (B2, 06/12/2026) không có dòng sổ gắn
+      dòng đơn — nối phiếu ↔ đơn qua sự cố ngoài đơn (câu mở đầu bằng mã phiếu).
+    */
+    db()
+      .from('supply_po_issues')
+      .select('po_id, description')
+      .like('description', '[%] Mã ngoài đơn %')
+      .limit(3000)
+      .then(ok),
   ])
+  const poNgoaiDon = new Map<string, string>()
+  for (const i of (ngoaiIs ?? []) as { po_id: string; description: string }[]) {
+    const c = phieuCuaSuCo(i.description)
+    if (c) poNgoaiDon.set(c, i.po_id)
+  }
   const adjRows = ((adjDocs ?? []) as { id: string; code: string; note: string | null }[])
     .map((a) => ({ ...a, goc: dieuChinhCua(a.note) }))
     .filter((a): a is typeof a & { goc: string } => !!a.goc)
@@ -187,7 +203,14 @@ export async function loadDaVe(since: string | null): Promise<{
     if (goc) thayBoi.set(goc, d.code)
   }
   const lineIds = [...new Set(movements.map((m) => m.po_line_id))]
-  if (lineIds.length === 0) return { rows: [], truncatedAt: null }
+  const coPoLine = new Set(movements.map((m) => m.doc_id))
+  const chiNgoaiDon = new Map(
+    docRows
+      .filter((d) => !coPoLine.has(d.id) && poNgoaiDon.has(d.code))
+      .map((d) => [d.id, poNgoaiDon.get(d.code)!]),
+  )
+  if (lineIds.length === 0 && chiNgoaiDon.size === 0)
+    return { rows: [], truncatedAt: null }
 
   const pls = await theoLo<unknown>(lineIds, (lo) =>
     db()
@@ -207,7 +230,9 @@ export async function loadDaVe(since: string | null): Promise<{
       }[]
     ).map((l) => [l.id, l]),
   )
-  const poIds = [...new Set([...poLines.values()].map((l) => l.po_id))]
+  const poIds = [
+    ...new Set([...[...poLines.values()].map((l) => l.po_id), ...chiNgoaiDon.values()]),
+  ]
 
   const [pos, status, extra] = await Promise.all([
     theoLo<unknown>(poIds, (lo) =>
@@ -286,7 +311,7 @@ export async function loadDaVe(since: string | null): Promise<{
   const latestOfPo = new Map<string, string>()
   for (const d of docRows) {
     const first = mvByDoc.get(d.id)?.[0]
-    const poId = first ? poLines.get(first.po_line_id)?.po_id : undefined
+    const poId = first ? poLines.get(first.po_line_id)?.po_id : chiNgoaiDon.get(d.id)
     if (poId && !reversed.has(d.id) && !adjIds.has(d.id) && !latestOfPo.has(poId))
       latestOfPo.set(poId, d.id)
   }
@@ -294,9 +319,10 @@ export async function loadDaVe(since: string | null): Promise<{
   const rows: DaVeRow[] = []
   for (const d of docRows) {
     const ms = mvByDoc.get(d.id) ?? []
-    if (ms.length === 0) continue // nhập ngoài đơn / hoàn kho — không thuộc màn này
+    // nhập ngoài đơn / hoàn kho — không thuộc màn này; trừ phiếu theo đơn chỉ có mã ngoài đơn
+    if (ms.length === 0 && !chiNgoaiDon.has(d.id)) continue
     if (adjIds.has(d.id)) continue // phiếu điều chỉnh (C) — hiện trên dòng phiếu gốc, không phải một lần nhận
-    const poId = poLines.get(ms[0].po_line_id)?.po_id
+    const poId = ms.length ? poLines.get(ms[0].po_line_id)?.po_id : chiNgoaiDon.get(d.id)
     const po = poId ? poById.get(poId) : undefined
     if (!po) continue
     const lines = ms.map((m) => {

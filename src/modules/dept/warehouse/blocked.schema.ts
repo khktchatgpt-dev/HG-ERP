@@ -34,6 +34,12 @@ export const moKhoaSchema = z.object({
   reason: z.string().trim().min(3, 'Mở khoá phải ghi lý do (ít nhất 3 ký tự)').max(500),
 })
 
+/** Khoá lại hàng dùng được → khu chờ (khung mã ở Tồn kho, 06/12/2026). */
+export const khoaLaiSchema = z.object({
+  ...oO,
+  reason: z.string().trim().min(3, 'Khoá hàng phải ghi lý do (ít nhất 3 ký tự)').max(500),
+})
+
 /** Trả NCC từ khu chờ — phải theo một sự cố Cung ứng đã quyết. */
 export const traNccSchema = z.object({
   ...oO,

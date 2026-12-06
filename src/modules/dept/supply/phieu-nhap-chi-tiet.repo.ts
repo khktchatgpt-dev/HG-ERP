@@ -138,7 +138,7 @@ export async function loadChiTietPhieuNhap(
         qty_ordered: l.qty_ordered,
         qty: l.qty,
         qty_rejected: l.qty_rejected,
-        khoa: v?.stock_status === 'blocked',
+        khoa: (v?.stock_status ?? l.stock_status) === 'blocked',
         kg_can: v?.qty2_actual ?? null,
         note: l.note,
         con_noi_don: l.po_line_id != null,

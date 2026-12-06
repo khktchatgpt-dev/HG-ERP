@@ -12,4 +12,6 @@ export type IssueInput = z.infer<typeof issueSchema>
 
 export const resolveIssueSchema = z.object({
   resolution: z.string().trim().min(5, 'Ghi cách xử lý ít nhất 5 ký tự').max(1000),
+  /** "Thêm vào đơn" (mã ngoài đơn): dòng đơn Cung ứng vừa thêm — nối dòng sổ của phiếu vào đó. */
+  po_line_id: z.string().uuid().nullable().optional(),
 })

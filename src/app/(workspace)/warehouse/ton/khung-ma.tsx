@@ -9,6 +9,7 @@ import { lenhGon, type CuaLenh } from './ton-lenh.shared'
 import type { TonRow } from './TonKhoScreen'
 import { CapNhatNhanh } from './cap-nhat-nhanh'
 import { SuaGia } from './sua-gia'
+import { KhoaLai } from './khoa-lai'
 import { nhanNguon } from '@/lib/kho-gia-tri-ton'
 
 const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 3 })
@@ -245,7 +246,7 @@ export function KhungMa({
           <span className="kh-mut">Không còn hàng ở kệ nào.</span>
         ) : (
           d.ke.map((k, i) => (
-            <div key={i} className="ln">
+            <div key={i} className="ln ke">
               <span className={k.bin_code ? undefined : 'kh-mut'}>
                 {k.bin_code ?? (k.qty < 0 ? 'xuất chưa ghi kệ' : 'chưa xếp kệ')}
               </span>
@@ -253,6 +254,18 @@ export function KhungMa({
                 <span className={k.stock_status === 'qc' ? 'kh-warn' : 'kh-stop'}>
                   {TT_NHAN[k.stock_status] ?? k.stock_status}
                 </span>
+              )}
+              {canEdit && k.stock_status === 'ok' && k.qty > 0 && (
+                <KhoaLai
+                  materialId={row.material_id}
+                  binId={k.bin_id ?? null}
+                  binCode={k.bin_code ?? null}
+                  coToi={k.qty}
+                  onXong={(cau) => {
+                    setBao(cau)
+                    setLan((n) => n + 1)
+                  }}
+                />
               )}
               <span>{fmt(k.qty)}</span>
             </div>

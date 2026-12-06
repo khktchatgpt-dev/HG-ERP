@@ -3,6 +3,7 @@ import { tiLeChoBo, type LsxSplit } from '@/lib/po-lsx-split'
 import { poLineAmount, type PriceBasis } from '@/lib/po-line'
 import { docEventAt } from '@/lib/date-vn'
 import { DAU_SUA_PHIEU, dieuChinhCua, suaLaiTu } from '@/lib/da-ve'
+import { phieuCuaSuCo } from '@/lib/kho-lech-nhan'
 
 /**
  * Repo phần giao Kho ↔ Cung ứng: đọc PO đang mở để nhập theo đơn (FR-WMS-02)
@@ -329,14 +330,52 @@ export const supplyRepo = {
       .eq('po_id', poId)
     const lineIds = ((lineRows ?? []) as { id: string }[]).map((r) => r.id)
     if (lineIds.length === 0) return []
-    const { data } = await db()
+    const COT =
+      'doc_id, direction, qty, qty_rejected, created_at, doc:warehouse_docs(code, doc_date, note, reason, reversal_of_doc_id, supplier_doc_no, actor:users!warehouse_docs_created_by_fkey(name))'
+    const { data: theoDong } = await db()
       .from('warehouse_movements')
-      .select(
-        'doc_id, direction, qty, qty_rejected, created_at, doc:warehouse_docs(code, doc_date, note, reason, reversal_of_doc_id, supplier_doc_no, actor:users!warehouse_docs_created_by_fkey(name))',
-      )
+      .select(COT)
       .in('po_line_id', lineIds)
       .not('doc_id', 'is', null)
       .limit(2000)
+    /*
+      Phiếu theo đơn CHỈ có mã ngoài đơn (B2, 06/12/2026) không có dòng sổ gắn
+      dòng đơn — tìm qua sự cố ngoài đơn của đơn (câu mở đầu bằng mã phiếu), kèm
+      phiếu đảo của chúng. Phiếu đã có dòng đơn thì đã nằm ở trên, không cộng lại.
+    */
+    const daCo = new Set(((theoDong ?? []) as { doc_id: string }[]).map((r) => r.doc_id))
+    const { data: suCoNgoai } = await db()
+      .from('supply_po_issues')
+      .select('description')
+      .eq('po_id', poId)
+      .like('description', '[%] Mã ngoài đơn %')
+    const maNgoai = [
+      ...new Set(
+        ((suCoNgoai ?? []) as { description: string }[])
+          .map((i) => phieuCuaSuCo(i.description))
+          .filter((c): c is string => !!c),
+      ),
+    ]
+    let ngoaiDon: unknown[] = []
+    if (maNgoai.length > 0) {
+      const { data: goc } = await db().from('warehouse_docs').select('id').in('code', maNgoai)
+      const gocIds = ((goc ?? []) as { id: string }[]).map((d) => d.id)
+      const { data: dao } = gocIds.length
+        ? await db().from('warehouse_docs').select('id').in('reversal_of_doc_id', gocIds)
+        : { data: [] }
+      const ids = [...gocIds, ...((dao ?? []) as { id: string }[]).map((d) => d.id)].filter(
+        (id) => !daCo.has(id),
+      )
+      if (ids.length > 0) {
+        const { data: mv } = await db()
+          .from('warehouse_movements')
+          .select(COT)
+          .in('doc_id', ids)
+          .limit(500)
+        ngoaiDon = mv ?? []
+      }
+    }
+    const data = [...(theoDong ?? []), ...ngoaiDon]
     type Doc = {
       code: string
       doc_date: string | null

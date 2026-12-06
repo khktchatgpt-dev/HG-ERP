@@ -160,7 +160,9 @@ export function ketQuaPhieu(p: PhieuNhanVe): KetQua[] {
       text:
         p.po_status === 'received'
           ? `Đủ · ${p.lines.length} dòng`
-          : `Nhận ${p.lines.length} dòng · đơn còn chờ`,
+          : p.lines.length === 0
+            ? 'Chỉ mã ngoài đơn · chưa nhận dòng đơn nào'
+            : `Nhận ${p.lines.length} dòng · đơn còn chờ`,
       viec: '',
       can_xu_ly: false,
       tone: p.po_status === 'received' ? 'done' : 'neutral',

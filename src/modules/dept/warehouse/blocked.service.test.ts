@@ -2,15 +2,20 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('./blocked.repo', () => ({ blockedLots: vi.fn() }))
 vi.mock('./stock.repo', () => ({
-  binsRepo: { findById: vi.fn() },
+  binsRepo: { findById: vi.fn(), byKind: vi.fn() },
   docsRepo: { nextCode: vi.fn(), insert: vi.fn() },
   warehousesRepo: { mainId: vi.fn() },
   insertMovements: vi.fn(),
   stockByBin: vi.fn(),
 }))
 vi.mock('@/modules/core/rbac/rbac.service', () => ({ assertAction: vi.fn() }))
+vi.mock('@/modules/dept/supply/po-tracking.repo', () => ({
+  poTrackingRepo: { ngoaiDonIssues: vi.fn(), issuesOfPos: vi.fn() },
+}))
 
 import { blockedService, mucGap, tuoiNgay } from './blocked.service'
+import { blockedLots } from './blocked.repo'
+import { poTrackingRepo } from '@/modules/dept/supply/po-tracking.repo'
 import {
   binsRepo,
   docsRepo,
@@ -207,5 +212,40 @@ describe('xuất huỷ — X4', () => {
         reason: '',
       }),
     ).rejects.toMatchObject({ status: 400 })
+  })
+})
+
+describe('Hàng chờ — lô mã ngoài đơn (06/12/2026)', () => {
+  it('lô không có dòng đơn vẫn ghép được sự cố qua mã phiếu + mã vật tư', async () => {
+    const moTa =
+      '[PNK-2026-0300] Mã ngoài đơn 2 kg — VT-9 Ốc · đang ở khu chờ, chờ Cung ứng quyết'
+    vi.mocked(blockedLots).mockResolvedValue([
+      { material_id: 'm9', material_code: 'VT-9', doc_code: 'PNK-2026-0300', po_id: null, po_line_id: null, po_code: null, supplier_name: null, qty: 2, blocked_at: null } as never, // prettier-ignore
+    ])
+    vi.mocked(poTrackingRepo.ngoaiDonIssues).mockResolvedValue([
+      { po_id: 'p1', description: moTa, po_code: 'PO-1', supplier_name: 'NCC A' },
+    ])
+    vi.mocked(poTrackingRepo.issuesOfPos).mockResolvedValue([
+      { id: 'i1', po_id: 'p1', po_line_id: null, status: 'da_xu_ly', resolution: 'Nhận không tính tiền', description: moTa, created_at: '2026-12-06T01:00:00Z' } as never, // prettier-ignore
+    ])
+    const [lo] = await blockedService.listVoiQuyet(admin)
+    expect(lo).toMatchObject({ po_id: 'p1', po_code: 'PO-1', supplier_name: 'NCC A', viec_kho: 'mo_khoa' }) // prettier-ignore
+    expect(lo.issue?.id).toBe('i1')
+  })
+
+  it('khoá lại: ok → blocked, dời về kệ hàng khoá', async () => {
+    vi.mocked(stockByBin).mockResolvedValue([
+      { material_id: 'm1', bin_id: 'b-tn', bin_code: 'TN-01', bin_name: null, bin_kind: 'receiving', stock_status: 'ok', qty: 5 }, // prettier-ignore
+    ])
+    vi.mocked(binsRepo.byKind).mockResolvedValue({ id: 'b-khoa', code: 'KHOA-01', name: null, kind: 'blocked', is_active: true } as never) // prettier-ignore
+    vi.mocked(binsRepo.findById).mockResolvedValue({ id: 'b-khoa', code: 'KHOA-01', name: null, kind: 'blocked', is_active: true } as never) // prettier-ignore
+    await blockedService.khoaLai(admin, { material_id: 'm1', bin_id: 'b-tn', qty: 2, reason: 'Mở khoá nhầm' }) // prettier-ignore
+    const rows = vi.mocked(insertMovements).mock.calls[0][0]
+    expect(
+      rows.map((r) => [r.direction, r.stock_status, r.bin_id, r.reason_code]),
+    ).toEqual([
+      ['out', 'ok', 'b-tn', 'C3'],
+      ['in', 'blocked', 'b-khoa', 'C3'],
+    ])
   })
 })

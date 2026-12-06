@@ -283,9 +283,13 @@ export function PhieuNhapChiTietScreen({
                   <Td num>
                     {d.qty_ordered != null ? (
                       so(d.qty_ordered)
-                    ) : (
+                    ) : d.con_noi_don ? (
                       <Hint title="Dòng đơn mua của dòng này đã bị gỡ khỏi đơn">
                         dòng đơn đã gỡ
+                      </Hint>
+                    ) : (
+                      <Hint title="Mã không có trong đơn — xem sự cố, quyết Thêm vào đơn / Trả NCC / Nhận không tính tiền">
+                        ngoài đơn
                       </Hint>
                     )}
                   </Td>

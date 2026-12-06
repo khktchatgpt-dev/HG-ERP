@@ -116,6 +116,7 @@ export const CACH_XU_LY = [
   { key: 'tra', label: 'Trả NCC', viecKho: 'xuat_tra' },
   { key: 'doi', label: 'NCC đổi hàng', viecKho: 'xuat_tra' },
   { key: 'mien_phi', label: 'Nhận không tính tiền', viecKho: 'mo_khoa' },
+  { key: 'them_don', label: 'Thêm vào đơn', viecKho: 'mo_khoa' },
   { key: 'dong_dong', label: 'Đóng dòng thiếu', viecKho: null },
   { key: 'giao_bu', label: 'NCC đã giao bù', viecKho: null },
 ] as const
@@ -134,7 +135,7 @@ export function viecKhoTheoQuyet(resolution: string | null): ViecKho | null {
 /** Nút gợi ý theo loại sự cố — thiếu thì không có "trả NCC", hỏng thì không có "đóng dòng". */
 export function cachHopVoi(kind: IssueKind, ngoaiDon: boolean): CachXuLy[] {
   const k = (keys: string[]) => CACH_XU_LY.filter((c) => keys.includes(c.key))
-  if (ngoaiDon) return k(['mien_phi', 'tra'])
+  if (ngoaiDon) return k(['them_don', 'mien_phi', 'tra'])
   if (kind === 'thieu_so_luong') return k(['giao_bu', 'dong_dong'])
   if (kind === 'sai_quy_cach' || kind === 'hong_loi') return k(['dung', 'tra', 'doi'])
   return []

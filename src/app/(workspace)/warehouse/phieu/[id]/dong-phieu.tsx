@@ -173,12 +173,16 @@ export function BangDongNhap({
               <td className="r kh-num">
                 {d.qty_ordered != null ? (
                   so(d.qty_ordered)
-                ) : (
+                ) : d.con_noi_don ? (
                   <span
                     className="kh-mut"
                     title="Dòng đơn mua của dòng này đã bị gỡ khỏi đơn"
                   >
                     đã gỡ
+                  </span>
+                ) : (
+                  <span className="kh-mut" title="Mã không có trong đơn — sự cố gửi Cung ứng">
+                    ngoài đơn
                   </span>
                 )}
               </td>

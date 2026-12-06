@@ -10,7 +10,7 @@ type Params = { params: Promise<{ id: string }> }
 export const POST = handle(async (req: Request, { params }: Params) => {
   const user = await authService.requireUser()
   const { id } = await params
-  const { resolution } = await parseJson(req, resolveIssueSchema)
-  await poTrackingService.resolveIssue(user, id, resolution)
-  return NextResponse.json({ ok: true })
+  const { resolution, po_line_id } = await parseJson(req, resolveIssueSchema)
+  const r = await poTrackingService.resolveIssue(user, id, resolution, po_line_id ?? undefined)
+  return NextResponse.json({ ok: true, ...r })
 })

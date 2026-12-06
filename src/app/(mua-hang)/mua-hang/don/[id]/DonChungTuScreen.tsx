@@ -840,14 +840,10 @@ export function DonChungTuScreen(p: Props) {
         <DongSuCoSheet
           issue={suCoClose}
           busy={busy}
+          dongDon={trackLines}
           onClose={() => setSuCoClose(null)}
-          onSubmit={(resolution) =>
-            call(
-              `/api/dept/supply/po-issues/${suCoClose.id}/resolve`,
-              'POST',
-              { resolution },
-              'Đã đóng sự cố',
-            )
+          onSubmit={(resolution, po_line_id) =>
+            call(`/api/dept/supply/po-issues/${suCoClose.id}/resolve`, 'POST', { resolution, po_line_id }, 'Đã đóng sự cố') // prettier-ignore
           }
         />
       )}

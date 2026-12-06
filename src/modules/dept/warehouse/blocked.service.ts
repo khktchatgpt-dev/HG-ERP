@@ -12,7 +12,12 @@ import {
 import { blockedLots, type BlockedLot } from './blocked.repo'
 import { poTrackingRepo } from '@/modules/dept/supply/po-tracking.repo'
 import { supplyRepo } from '@/modules/dept/supply/supply.repo'
-import { suCoCuaLo, viecKhoTheoQuyet, type ViecKho } from '@/lib/kho-lech-nhan'
+import {
+  phieuCuaSuCo,
+  suCoCuaLo,
+  viecKhoTheoQuyet,
+  type ViecKho,
+} from '@/lib/kho-lech-nhan'
 
 /** Một lô ở khu chờ + chuyện của nó bên Cung ứng (màn Hàng chờ xử lý). */
 export type LoCho = BlockedLot & {
@@ -91,6 +96,28 @@ export const blockedService = {
   async listVoiQuyet(user: User): Promise<LoCho[]> {
     await assertAction(user, 'warehouse.material.view')
     const lots = await blockedLots()
+    /*
+      Lô MÃ NGOÀI ĐƠN không có dòng đơn nên không có po_id — nối với đơn qua sự cố
+      ngoài đơn: cùng mã phiếu ở đầu câu + câu nêu mã vật tư. Thiếu bước này lô
+      rơi vào "Không gắn sự cố" dù Cung ứng đã quyết (bắt khi thử 06/12/2026).
+    */
+    if (lots.some((l) => !l.po_id && l.doc_code)) {
+      const ngoai = await poTrackingRepo.ngoaiDonIssues()
+      for (const l of lots) {
+        if (l.po_id || !l.doc_code) continue
+        const i = ngoai.find(
+          (x) =>
+            phieuCuaSuCo(x.description) === l.doc_code &&
+            !!l.material_code &&
+            x.description.includes(` ${l.material_code} `),
+        )
+        if (i) {
+          l.po_id = i.po_id
+          l.po_code = l.po_code ?? i.po_code
+          l.supplier_name = l.supplier_name ?? i.supplier_name
+        }
+      }
+    }
     const poIds = [...new Set(lots.map((l) => l.po_id).filter((x): x is string => !!x))]
     const issues = await poTrackingRepo.issuesOfPos(poIds)
     return lots.map((l) => {
@@ -259,6 +286,27 @@ export const blockedService = {
       },
     ])
     return { id: doc.id, code: doc.code }
+  },
+
+  /**
+   * KHOÁ LẠI (C3) — hàng đang dùng được về khu chờ, dời sang kệ hàng khoá để
+   * không nằm lẫn hàng tốt (đối xứng với Mở khoá chọn kệ cất). Lô khoá lại
+   * không gắn sự cố — hiện ở Hàng chờ, tab "Không gắn sự cố", Kho tự quyết.
+   */
+  async khoaLai(
+    user: User,
+    input: { material_id: string; bin_id?: string | null; qty: number; reason: string },
+  ): Promise<{ id: string; code: string }> {
+    const ke = await binsRepo.byKind(await warehousesRepo.mainId(), 'blocked')
+    return blockedService.changeStatus(user, {
+      material_id: input.material_id,
+      bin_id: input.bin_id ?? null,
+      qty: input.qty,
+      from: 'ok',
+      to: 'blocked',
+      reason: input.reason,
+      to_bin_id: ke?.id ?? null,
+    })
   },
 
   /**

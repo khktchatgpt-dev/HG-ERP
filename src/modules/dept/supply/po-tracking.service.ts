@@ -6,6 +6,8 @@ import { ISSUE_KIND_LABEL } from '@/lib/po-tracking'
 import { posRepo } from './pos.repo'
 import { poTrackingRepo, type CommitLogRow, type PoIssue } from './po-tracking.repo'
 import type { IssueInput } from './po-tracking.schema'
+import { laNgoaiDon } from '@/lib/kho-lech-nhan'
+import { noiNgoaiDon } from './noi-ngoai-don'
 
 /**
  * THEO DÕI THỰC HIỆN ĐƠN MUA (0213) — sổ hẹn giao (chỉ đọc ở đây; ghi đi kèm
@@ -66,11 +68,32 @@ export const poTrackingService = {
     return { id }
   },
 
-  async resolveIssue(user: User, issueId: string, resolution: string): Promise<void> {
+  /**
+   * Đóng sự cố. Có `poLineId` = "Thêm vào đơn" cho mã ngoài đơn (06/12/2026):
+   * nối dòng sổ của phiếu vào dòng đơn Cung ứng vừa thêm TRƯỚC, rồi mới đóng —
+   * nối hỏng thì sự cố còn mở, bấm lại được.
+   */
+  async resolveIssue(
+    user: User,
+    issueId: string,
+    resolution: string,
+    poLineId?: string,
+  ): Promise<{ so_dong?: number }> {
     await assertAction(user, 'supply.po_issue.manage')
-    const issue = await poTrackingRepo.findIssue(issueId)
+    const issue = await poTrackingRepo.findIssueFull(issueId)
     if (!issue) throw NotFound('Sự cố không tồn tại')
-    const ok = await poTrackingRepo.resolveIssue(issueId, user.id, resolution.trim())
+    if (issue.status !== 'mo') throw BadRequest('Sự cố đã được xử lý rồi')
+    let cau = resolution.trim()
+    let soDong: number | undefined
+    if (poLineId) {
+      if (!laNgoaiDon(issue.description))
+        throw BadRequest('Chỉ sự cố mã ngoài đơn mới nối được vào dòng đơn')
+      const r = await noiNgoaiDon({ po_id: issue.po_id, po_line_id: poLineId, description: issue.description }) // prettier-ignore
+      soDong = r.so_dong
+      cau = `${cau} · đã nối ${r.so_dong} dòng của ${r.ma_phieu} vào dòng đơn`
+    }
+    const ok = await poTrackingRepo.resolveIssue(issueId, user.id, cau, poLineId)
     if (!ok) throw BadRequest('Sự cố đã được xử lý rồi')
+    return { so_dong: soDong }
   },
 }

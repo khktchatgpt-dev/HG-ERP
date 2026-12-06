@@ -382,14 +382,28 @@ export function DongSuCoSheet({
   busy,
   onClose,
   onSubmit,
+  dongDon = [],
 }: {
   issue: PoIssue
   busy: boolean
   onClose: () => void
-  onSubmit: (resolution: string) => Promise<boolean>
+  onSubmit: (resolution: string, poLineId?: string | null) => Promise<boolean>
+  /** Dòng của đơn — cho "Thêm vào đơn" (mã ngoài đơn) chọn dòng để nối dòng nhập của Kho. */
+  dongDon?: { id: string; code: string | null; name: string }[]
 }) {
   const [text, setText] = useState('')
-  const ok = text.trim().length >= 5
+  const [dongNoi, setDongNoi] = useState('')
+  /* "Thêm vào đơn": Cung ứng sửa đơn thêm dòng mã đó trước, rồi chọn dòng ở đây —
+     server nối dòng nhập của Kho vào dòng đơn (noi-ngoai-don.ts). Dòng hợp = cùng
+     mã vật tư với câu sự cố. */
+  const themDon = text.trim().toLowerCase().startsWith('thêm vào đơn')
+  const dongHop = dongDon.filter(
+    (d) => d.code && issue.description.includes(` ${d.code} `),
+  )
+  const chonDong = dongHop.some((d) => d.id === dongNoi)
+    ? dongNoi
+    : (dongHop[0]?.id ?? '')
+  const ok = text.trim().length >= 5 && (!themDon || !!chonDong)
   /* Nút quyết nhanh (B2/B3, 06/12/2026): câu đầu là thứ màn Hàng chờ của Kho đọc
      để biết phải mở khoá hay trả NCC — `viecKhoTheoQuyet` (lib/kho-lech-nhan). */
   const nhanh = cachHopVoi(issue.kind, laNgoaiDon(issue.description))
@@ -407,7 +421,12 @@ export function DongSuCoSheet({
           disabled={!ok || busy}
           onCancel={onClose}
           confirmLabel="Đóng sự cố"
-          onConfirm={() => ok && void onSubmit(text.trim()).then((r) => r && onClose())}
+          onConfirm={() =>
+            ok &&
+            void onSubmit(text.trim(), themDon ? chonDong : null).then(
+              (r) => r && onClose(),
+            )
+          }
         />
       }
     >
@@ -437,6 +456,29 @@ export function DongSuCoSheet({
           placeholder="Ví dụ: NCC đổi hàng 15/10 · trả NCC phiếu XT-… · NCC giao bù đợt 3"
         />
       </FieldGroup>
+      {themDon &&
+        (dongHop.length > 0 ? (
+          <FieldGroup title="Nối vào dòng đơn">
+            <Pick
+              label="Dòng đơn"
+              value={chonDong}
+              onChange={setDongNoi}
+              options={dongHop.map((d) => ({
+                value: d.id,
+                label: `${d.code} · ${d.name}`,
+              }))}
+            />
+            <p className="text-k-sm k-t-mut">
+              Dòng nhập của Kho gắn vào dòng này — đơn tính là đã về, phiếu nhập lấy giá
+              đơn.
+            </p>
+          </FieldGroup>
+        ) : (
+          <p className="text-k-sm k-t-stop" role="alert">
+            Đơn chưa có dòng mã này — bấm Sửa đơn thêm dòng trước, rồi quay lại đóng sự
+            cố.
+          </p>
+        ))}
       {viec && (
         <p className="text-k-sm k-t-mut">
           Kho sẽ thấy ở <b>Hàng chờ xử lý</b>:{' '}
@@ -452,7 +494,9 @@ export function DongSuCoSheet({
             Chốt thiếu).
           </p>
         )}
-      {!ok && <p className="text-k-sm k-t-mut">Ghi cách xử lý ít nhất 5 ký tự.</p>}
+      {text.trim().length < 5 && (
+        <p className="text-k-sm k-t-mut">Ghi cách xử lý ít nhất 5 ký tự.</p>
+      )}
     </Sheet>
   )
 }
