@@ -20,6 +20,7 @@ import {
 import {
   Btn,
   Cell,
+  Chip,
   Code,
   Combobox,
   Empty,
@@ -45,9 +46,11 @@ import { PickVua } from '../DangVeScreen'
 import { searchMatcher } from '@/lib/search-text'
 
 const ngay = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/')
-const KHOANG = ['7', '14', '30', 'tat'] as const
-type Khoang = (typeof KHOANG)[number]
-const tenKhoang = (k: Khoang) => (k === 'tat' ? 'Mọi ngày' : `${k} ngày qua`)
+/** '0' = hôm nay (B1 06/12/2026 — link "Hàng về hôm nay" ở Bàn làm việc). */
+const KHOANG = ['0', '7', '14', '30', 'tat'] as const
+export type Khoang = (typeof KHOANG)[number]
+const tenKhoang = (k: Khoang) =>
+  k === 'tat' ? 'Mọi ngày' : k === '0' ? 'Hôm nay' : `${k} ngày qua`
 /** Ngày bắt đầu của khoảng; "tat" = không chặn dưới (04/10/2026, bản vẽ J2). */
 const tuNgay = (today: string, k: Khoang) =>
   k === 'tat' ? '0000-00-00' : new Date(Date.parse(today + 'T00:00:00Z') - Number(k) * 86_400_000).toISOString().slice(0, 10) // prettier-ignore
@@ -71,7 +74,13 @@ export function DaVeScreen({
   urlScope,
   giaoNhan,
   initialSua = null,
+  initialKhoang = '14',
+  lechMo = {},
 }: {
+  /** Mã phiếu → số lệch Kho ghi khi nhận còn chờ Cung ứng quyết (B5, 06/12/2026). */
+  lechMo?: Record<string, number>
+  /** `?khoang=` — khoảng ngày mở sẵn (Bàn làm việc gửi '0' = hôm nay). */
+  initialKhoang?: Khoang
   /** `?sua=` — mở sẵn hộp Sửa phiếu của phiếu này (link từ hộp Giao nhận). */
   initialSua?: string | null
   /** Hộp Giao nhận đang mở (`?don=`). */
@@ -96,9 +105,11 @@ export function DaVeScreen({
   }
   const hop = (poId: string) => `/mua-hang/theo-doi/da-ve?don=${poId}`
   const [q, setQ] = useState('')
-  const [khoang, setKhoang] = useState<Khoang>('14')
+  const [khoang, setKhoang] = useState<Khoang>(initialKhoang)
   /** "Phiếu tôi lập" (04/10/2026, bản vẽ J2) — theo NGƯỜI LẬP, khác "Đơn tôi phụ trách". */
   const [toiLap, setToiLap] = useState(false)
+  /** Chỉ phiếu có lệch Kho ghi còn chờ quyết — "Vướng ở Kho". */
+  const [vuong, setVuong] = useState(false)
   const [lsx, setLsx] = useState<string>(MOI)
   const [ncc, setNcc] = useState('')
   const [nguoiId, setNguoiId] = useState<string | null>(null)
@@ -138,7 +149,10 @@ export function DaVeScreen({
       r.supplier_doc_no,
     ])
   }
-  const kept = inRange.filter((r) => khop(r))
+  const coLech = (r: DaVeRow) => (lechMo[r.code] ?? 0) > 0
+  const keptAll = inRange.filter((r) => khop(r))
+  const demVuong = keptAll.filter(coLech).length
+  const kept = vuong ? keptAll.filter(coLech) : keptAll
   const demCanXl = kept.filter((r) => canXuLy(r.phieu)).length
   const demKhoang = (d: Khoang) => {
     const t = tuNgay(today, d)
@@ -158,11 +172,12 @@ export function DaVeScreen({
     (r) => r.supplier_name,
   )
   const nguoi = demTheo(allRows, (r) => (r.owner_id ? `${r.owner_id}|${r.owner_name ?? '—'}` : null)) // prettier-ignore
-  const dangLoc = !!q.trim() || lsx !== MOI || !!ncc
+  const dangLoc = !!q.trim() || lsx !== MOI || !!ncc || vuong
   const boLoc = () => {
     setQ('')
     setLsx(MOI)
     setNcc('')
+    setVuong(false)
     setTrang(0)
   }
 
@@ -191,7 +206,8 @@ export function DaVeScreen({
     const kq = ketQuaPhieu(r.phieu)
     const xl = kq.filter((k) => k.can_xu_ly)
     const motDon = kq.some((k) => k.kind === 'thieu' || k.kind === 'sai_quy_cach')
-    const viec = (xl.length > 0 ? xl : kq).map((k) => k.viec).filter(Boolean).join(' · ') || '—' // prettier-ignore
+    const nLech = lechMo[r.code] ?? 0
+    const viec = [nLech > 0 ? `${nLech} lệch Kho ghi chờ quyết` : '', ...(xl.length > 0 ? xl : kq).map((k) => k.viec)].filter(Boolean).join(' · ') || '—' // prettier-ignore
     return (
       <Row key={r.doc_id}>
         <Cell pin>
@@ -278,7 +294,7 @@ export function DaVeScreen({
                 Sửa phiếu
               </button>
             )}
-            {motDon && (
+            {(motDon || nLech > 0) && (
               <Link
                 href={hop(r.po_id)}
                 className="text-k-sm font-semibold text-[var(--act)] hover:underline"
@@ -379,6 +395,16 @@ export function DaVeScreen({
             label: `${tenKhoang(d)} (${demKhoang(d)})`,
           }))}
         />
+        <Chip
+          on={vuong}
+          count={demVuong}
+          onClick={() => {
+            setVuong(!vuong)
+            setTrang(0)
+          }}
+        >
+          Vướng ở Kho
+        </Chip>
         <span className="ml-auto">
           <Btn
             icon="boLoc"

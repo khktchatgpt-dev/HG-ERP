@@ -25,3 +25,16 @@ export const huyHangMacSchema = z.object({
   ...oO,
   reason: z.string().trim().min(1, 'Xuất huỷ bắt buộc ghi rõ nguyên nhân').max(500),
 })
+
+/** Mở khoá lô ở khu chờ (màn Hàng chờ xử lý, 06/12/2026). */
+export const moKhoaSchema = z.object({
+  ...oO,
+  reason: z.string().trim().min(3, 'Mở khoá phải ghi lý do (ít nhất 3 ký tự)').max(500),
+})
+
+/** Trả NCC từ khu chờ — phải theo một sự cố Cung ứng đã quyết. */
+export const traNccSchema = z.object({
+  ...oO,
+  issue_id: z.string().uuid(),
+  reason: z.string().trim().max(500).default(''),
+})

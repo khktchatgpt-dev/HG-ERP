@@ -461,11 +461,22 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           { href: '/warehouse/nhap', label: 'Nhận hàng', icon: 'arrow-down-to-line' },
           // Trang riêng theo dõi vật tư từng đơn hàng (01/12/2026, bản vẽ
           // 8itZyQ2axRhoGZU59peai1) — thay tab "Theo lệnh" dưới Nhận hàng.
-          { href: '/warehouse/don-hang', label: 'Đơn mua theo lệnh', icon: 'folder-kanban' },
+          {
+            href: '/warehouse/don-hang',
+            label: 'Đơn mua theo lệnh',
+            icon: 'folder-kanban',
+          },
           // Bước 2 (16/09/2026): xuất theo thực tế lấy, không theo định mức.
           { href: '/warehouse/xuat', label: 'Xuất hàng', icon: 'arrow-up-from-line' },
           // Bước 3 (16/09/2026): tra tồn — màn hay mở nhất sau hai màn việc.
           { href: '/warehouse/ton', label: 'Tồn kho', icon: 'boxes' },
+          // B2/B3 nhận hàng (06/12/2026): khu chờ — sai quy cách / hỏng / ngoài đơn chưa rõ,
+          // Cung ứng quyết trên sự cố của đơn, Kho mở khoá hoặc trả NCC.
+          {
+            href: '/warehouse/hang-cho',
+            label: 'Hàng chờ xử lý',
+            icon: 'triangle-alert',
+          },
           // B1 (27/10/2026): gõ số đếm được của vài mã, máy ghi phần thừa/thiếu
           // thành một đợt kiểm kê — trưởng kho đổi tồn ngay.
           {
@@ -498,7 +509,11 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           { href: '/warehouse/phieu-nhap', label: 'Phiếu nhập', icon: 'book-open' },
           { href: '/warehouse/phieu-xuat', label: 'Phiếu xuất', icon: 'book-open' },
           // 05/12/2026 (bản vẽ XPaESqZX…): Kho truy vết đã xuất gì cho từng tổ / khoán.
-          { href: '/warehouse/so-xuat', label: 'Sổ xuất theo nơi nhận', icon: 'book-open' },
+          {
+            href: '/warehouse/so-xuat',
+            label: 'Sổ xuất theo nơi nhận',
+            icon: 'book-open',
+          },
           // B7 (19/10/2026): đợt kiểm kê cả nhóm — đếm mù, sổ chốt lúc bắt đầu đếm.
           {
             href: '/warehouse/kiem-ke',

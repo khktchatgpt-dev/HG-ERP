@@ -176,7 +176,12 @@ export type Props = {
     adjust_of?: string | null
     /** Phiếu đảo trong hộp "Sửa phiếu" (A) — chờ lập lại phiếu nhập mới. */
     for_fix?: boolean
+    /** Người ghi phiếu + số phiếu giao NCC (B5 "Kho đã nhận", 06/12/2026). */
+    nguoi_lap?: string | null
+    so_ncc?: string | null
   }[]
+  /** Ảnh phiếu giao NCC Kho đính lúc nhận (B4) — tên tệp mở đầu mã phiếu nhập. */
+  anhPhieuGiao?: { id: string; filename: string }[]
   stock: Record<string, number>
   position: { index: number; total: number } | null
   /** Mục menu mở sẵn — từ `?muc=` của đường dẫn. Sai / trống = Tổng quan. */

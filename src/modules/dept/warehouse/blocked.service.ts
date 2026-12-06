@@ -9,6 +9,24 @@ import {
   type StockStatus,
 } from './stock.repo'
 import { blockedLots, type BlockedLot } from './blocked.repo'
+import { poTrackingRepo } from '@/modules/dept/supply/po-tracking.repo'
+import { supplyRepo } from '@/modules/dept/supply/supply.repo'
+import { suCoCuaLo, viecKhoTheoQuyet, type ViecKho } from '@/lib/kho-lech-nhan'
+
+/** Một lô ở khu chờ + chuyện của nó bên Cung ứng (màn Hàng chờ xử lý). */
+export type LoCho = BlockedLot & {
+  tuoi: number | null
+  issue: {
+    id: string
+    status: 'mo' | 'da_xu_ly'
+    resolution: string | null
+    resolved_by_name: string | null
+    resolved_at: string | null
+    description: string
+  } | null
+  /** Kho phải làm gì theo quyết định (null = chưa quyết / không có sự cố). */
+  viec_kho: ViecKho | null
+}
 
 /**
  * HÀNG MẮC (Đợt 3 §2.3) — và ĐƯỜNG GHI ĐẦU TIÊN cho C2/C3.
@@ -61,8 +79,37 @@ async function qtyAt(
 
 export const blockedService = {
   async list(user: User): Promise<BlockedLot[]> {
-    await assertAction(user, 'warehouse.stock.read')
+    await assertAction(user, 'warehouse.material.view')
     return blockedLots()
+  },
+
+  /**
+   * HÀNG CHỜ XỬ LÝ (B2/B3, 06/12/2026): lô khoá + sự cố đi kèm (nếu có) + việc
+   * Kho phải làm theo quyết định của Cung ứng. Ghép bằng `suCoCuaLo` (lib, có test).
+   */
+  async listVoiQuyet(user: User): Promise<LoCho[]> {
+    await assertAction(user, 'warehouse.material.view')
+    const lots = await blockedLots()
+    const poIds = [...new Set(lots.map((l) => l.po_id).filter((x): x is string => !!x))]
+    const issues = await poTrackingRepo.issuesOfPos(poIds)
+    return lots.map((l) => {
+      const su = suCoCuaLo(l, issues)
+      return {
+        ...l,
+        tuoi: tuoiNgay(l.blocked_at),
+        issue: su
+          ? {
+              id: su.id,
+              status: su.status,
+              resolution: su.resolution,
+              resolved_by_name: su.resolved_by_name,
+              resolved_at: su.resolved_at,
+              description: su.description,
+            }
+          : null,
+        viec_kho: su?.status === 'da_xu_ly' ? viecKhoTheoQuyet(su.resolution) : null,
+      }
+    })
   },
 
   /**
@@ -193,6 +240,76 @@ export const blockedService = {
         warehouse_id: warehouseId,
       },
     ])
+    return { id: doc.id, code: doc.code }
+  },
+
+  /**
+   * TRẢ NCC TỪ KHU CHỜ (B2/B3, 06/12/2026) — Kho làm theo quyết định của Cung ứng
+   * trên sự cố ("Trả NCC" / "NCC đổi hàng"). Khác `stockService.createReturnDoc`
+   * ở chỗ rút từ rổ KHOÁ (đúng kệ lô đang nằm) chứ không rút tồn dùng được.
+   *
+   * Lô gắn dòng đơn: dòng ra mang `po_line_id` + `ref_type 'po'` (quy ước "out +
+   * po_line_id = trả NCC") nên số đã về của dòng đơn giảm và trạng thái đơn tính
+   * lại — NCC phải giao bù / đổi đúng phần đó. Mã ngoài đơn thì không có dòng đơn.
+   *
+   * Không siết vai như xuất huỷ: hàng về tay NCC chứ không mất, và Cung ứng đã
+   * quyết trên đơn (`issue_id` bắt buộc, phải là sự cố đã xử lý của đúng đơn).
+   */
+  async traNcc(
+    user: User,
+    input: {
+      material_id: string
+      bin_id: string | null
+      qty: number
+      issue_id: string
+      reason: string
+    },
+  ): Promise<{ id: string; code: string }> {
+    await assertWrite(user)
+    if (input.qty <= 0) throw BadRequest('Lượng trả phải lớn hơn 0')
+    const issue = await poTrackingRepo.findIssueFull(input.issue_id)
+    if (!issue) throw BadRequest('Không thấy sự cố của lô này — tải lại màn')
+    if (issue.status !== 'da_xu_ly')
+      throw Conflict('Cung ứng chưa quyết sự cố này — chưa trả NCC được', 'NOT_DECIDED')
+    if (viecKhoTheoQuyet(issue.resolution) !== 'xuat_tra')
+      throw Conflict(
+        `Cung ứng quyết "${issue.resolution}" — không phải trả NCC`,
+        'NOT_RETURN',
+      )
+    const have = await qtyAt(input.material_id, input.bin_id, 'blocked')
+    if (input.qty > have + 1e-6)
+      throw Conflict(
+        `Khu chờ chỉ còn ${have} — không trả được ${input.qty}`,
+        'STATUS_SHORT',
+      )
+    const po = await supplyRepo.poStatus(issue.po_id)
+    const [code, warehouseId] = await Promise.all([
+      docsRepo.nextCode('PXK'),
+      warehousesRepo.mainId(),
+    ])
+    const doc = await docsRepo.insert({
+      code,
+      kind: 'issue',
+      reason: `Trả hàng NCC — ${po?.code ?? 'đơn'}: ${input.reason.trim() || issue.resolution}`,
+      created_by: user.id,
+    })
+    await insertMovements([
+      {
+        material_id: input.material_id,
+        direction: 'out' as const,
+        qty: input.qty,
+        ref_type: issue.po_line_id ? 'po' : 'adjust',
+        reason_code: 'X3',
+        stock_status: 'blocked' as const,
+        bin_id: input.bin_id,
+        po_line_id: issue.po_line_id,
+        note: input.reason.trim() || issue.resolution,
+        created_by: user.id,
+        doc_id: doc.id,
+        warehouse_id: warehouseId,
+      },
+    ])
+    if (issue.po_line_id) await supplyRepo.refreshStatusFromReceipts(issue.po_id)
     return { id: doc.id, code: doc.code }
   },
 }

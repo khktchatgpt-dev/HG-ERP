@@ -2050,3 +2050,44 @@
   font-size: 11px;
   cursor: pointer;
 }
+
+/* ─── LỆCH & PHÁT SINH dưới lưới phiếu nhận theo đơn (B2–B4, 06/12/2026) ─── */
+.kh.kh .kh-ps {
+  flex: none;
+  border-top: 1px solid var(--kh-line);
+  background: var(--kh-raised);
+  font-size: 12.5px;
+}
+.kh.kh .kh-ps-dau {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 5px 14px;
+}
+.kh.kh .kh-ps-dau .nut {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.kh.kh .kh-ps-tb {
+  width: 100%;
+  border-top: 1px solid var(--kh-line);
+  background: var(--kh-card);
+}
+.kh.kh .kh-ps-tb td {
+  padding: 3px 8px;
+  vertical-align: middle;
+}
+.kh.kh .kh-ps-tb td:first-child {
+  padding-left: 14px;
+}
+
+/* ─── HÀNG CHỜ XỬ LÝ (B2/B3, 06/12/2026) ─── */
+.kh.kh .kh-quyet {
+  display: inline-block;
+  padding: 0 6px;
+  font-weight: 600;
+  background: var(--kh-act-wash);
+  color: var(--kh-act);
+}

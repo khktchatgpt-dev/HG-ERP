@@ -1,8 +1,12 @@
 'use client'
 
 import Link from 'next/link'
+import { api } from '@/lib/api'
 import { Grid, GridBody, GridHead, GridRow, Tag, Td, Th } from '@/components/kit'
 import type { Props } from './don-chung-tu.shared'
+import type { PoIssue } from '@/modules/dept/supply/po-tracking.repo'
+import { phieuCuaSuCo } from '@/lib/kho-lech-nhan'
+import { phieuCuaAnh } from '@/lib/anh-phieu-giao'
 import { choLapLai } from './tong-quan'
 
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
@@ -42,19 +46,27 @@ export function ChungTuKhoGrid({
   docs,
   poId,
   coSua = true,
+  issues = [],
+  anh = [],
 }: {
   docs: Doc[]
+  /** Sự cố của đơn — cột Lệch đếm sự cố mang mã phiếu ở đầu câu (B5, 06/12/2026). */
+  issues?: PoIssue[]
+  /** Ảnh phiếu giao NCC của đơn (B4) — nối theo mã phiếu ở đầu tên tệp. */
+  anh?: { id: string; filename: string }[]
   /** Có thì phiếu đảo-để-sửa còn dở hiện nút "Lập lại phiếu" (mở phiếu nhập điền sẵn). */
   poId?: string
   coSua?: boolean
 }) {
   const doDang = new Set(choLapLai(docs).map((x) => x.doc_id))
   return (
-    <Grid minWidth={720}>
+    <Grid minWidth={980}>
       <GridHead>
         <Th width={124}>Phiếu</Th>
         <Th width={120}>Loại</Th>
         <Th>Tình trạng</Th>
+        <Th width={170}>Người nhận · số phiếu NCC</Th>
+        <Th width={190}>Lệch · ảnh phiếu giao</Th>
         <Th num width={110}>
           Tổng số lượng
         </Th>
@@ -91,6 +103,20 @@ export function ChungTuKhoGrid({
                 >
                   {tt.text}
                 </span>
+              </Td>
+              <Td>
+                <span className="text-k-sm">
+                  {d.nguoi_lap ?? '—'}
+                  <span className={d.so_ncc ? 'num block' : 'block text-[var(--ink-3)]'}>
+                    {d.so_ncc ?? (d.kind === 'receipt' ? 'chưa ghi số NCC' : '')}
+                  </span>
+                </span>
+              </Td>
+              <Td>
+                <LechAnh
+                  issues={issues.filter((i) => phieuCuaSuCo(i.description) === d.code)}
+                  anh={anh.filter((f) => phieuCuaAnh(f.filename) === d.code)}
+                />
               </Td>
               <Td num>
                 <span
@@ -130,4 +156,51 @@ export function ChungTuKhoGrid({
       </GridBody>
     </Grid>
   )
+}
+
+/** Ô Lệch · ảnh của một phiếu: số sự cố còn mở / đã xử lý + link ảnh phiếu giao. */
+function LechAnh({
+  issues,
+  anh,
+}: {
+  issues: PoIssue[]
+  anh: { id: string; filename: string }[]
+}) {
+  const mo = issues.filter((i) => i.status === 'mo').length
+  const xong = issues.length - mo
+  if (issues.length === 0 && anh.length === 0)
+    return <span className="text-k-sm text-[var(--ink-3)]">—</span>
+  return (
+    <span className="text-k-sm flex flex-col">
+      {issues.length > 0 && (
+        <span title={issues.map((i) => i.description).join('\n')}>
+          {mo > 0 && <Tag tone="warn">{mo} lệch chờ quyết</Tag>}
+          {xong > 0 && <span className="ml-1 text-[var(--ink-2)]">{xong} đã xử lý</span>}
+        </span>
+      )}
+      {anh.map((f, i) => (
+        <button
+          key={f.id}
+          type="button"
+          className={`${LINK} text-left`}
+          title={f.filename}
+          onClick={() => void moAnh(f.id)}
+        >
+          Ảnh phiếu giao{anh.length > 1 ? ` ${i + 1}` : ''} ↗
+        </button>
+      ))}
+    </span>
+  )
+}
+
+/** Mở ảnh / PDF phiếu giao ở tab mới — endpoint tệp trả URL ký sẵn, không trả thẳng tệp. */
+async function moAnh(id: string) {
+  const w = window.open('', '_blank')
+  try {
+    const { url } = await api<{ url: string }>(`/api/files/${id}`)
+    if (w) w.location.href = url
+    else window.open(url, '_blank')
+  } catch {
+    w?.close()
+  }
 }

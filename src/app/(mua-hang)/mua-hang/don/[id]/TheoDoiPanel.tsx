@@ -30,6 +30,7 @@ import {
   type IssueKind,
 } from '@/lib/po-tracking'
 import type { CommitLogRow, PoIssue } from '@/modules/dept/supply/po-tracking.repo'
+import { cachHopVoi, laNgoaiDon, viecKhoTheoQuyet } from '@/lib/kho-lech-nhan'
 
 /**
  * THEO DÕI THỰC HIỆN ĐƠN (0213) — ba bảng trong mục "Giao & nhận":
@@ -389,6 +390,10 @@ export function DongSuCoSheet({
 }) {
   const [text, setText] = useState('')
   const ok = text.trim().length >= 5
+  /* Nút quyết nhanh (B2/B3, 06/12/2026): câu đầu là thứ màn Hàng chờ của Kho đọc
+     để biết phải mở khoá hay trả NCC — `viecKhoTheoQuyet` (lib/kho-lech-nhan). */
+  const nhanh = cachHopVoi(issue.kind, laNgoaiDon(issue.description))
+  const viec = viecKhoTheoQuyet(text)
   return (
     <Sheet
       open
@@ -409,6 +414,21 @@ export function DongSuCoSheet({
       <Consequence>
         Sự cố đóng lại vẫn nằm trong sổ, kèm cách xử lý và người đóng.
       </Consequence>
+      {nhanh.length > 0 && (
+        <FieldGroup title="Quyết nhanh">
+          <span className="flex flex-wrap gap-2">
+            {nhanh.map((c) => (
+              <Btn
+                key={c.key}
+                primary={text.trim().toLowerCase().startsWith(c.label.toLowerCase())}
+                onClick={() => setText(c.label)}
+              >
+                {c.label}
+              </Btn>
+            ))}
+          </span>
+        </FieldGroup>
+      )}
       <FieldGroup title="Đã xử lý thế nào">
         <TextArea
           value={text}
@@ -417,6 +437,21 @@ export function DongSuCoSheet({
           placeholder="Ví dụ: NCC đổi hàng 15/10 · trả NCC phiếu XT-… · NCC giao bù đợt 3"
         />
       </FieldGroup>
+      {viec && (
+        <p className="text-k-sm k-t-mut">
+          Kho sẽ thấy ở <b>Hàng chờ xử lý</b>:{' '}
+          {viec === 'mo_khoa'
+            ? 'mở khoá lô này vào tồn dùng được.'
+            : 'xuất trả NCC từ khu chờ — số đã về của dòng đơn giảm tương ứng.'}
+        </p>
+      )}
+      {issue.kind === 'thieu_so_luong' &&
+        text.trim().toLowerCase().startsWith('đóng dòng thiếu') && (
+          <p className="text-k-sm k-t-mut">
+            Đóng sự cố chưa đóng dòng đơn — chốt thiếu dòng ở mục Giao &amp; nhận (nút
+            Chốt thiếu).
+          </p>
+        )}
       {!ok && <p className="text-k-sm k-t-mut">Ghi cách xử lý ít nhất 5 ký tự.</p>}
     </Sheet>
   )

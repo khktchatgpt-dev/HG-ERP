@@ -34,6 +34,9 @@ import { BaoSuCoSheet } from '../bao-su-co'
 import { DUONG, type NoiNhan } from './duong'
 import { DauPhieu, NhacSoNccSheet, O_LY_DO_LUI, O_SO_NCC } from './dau-phieu'
 import { LuoiNhan } from './luoi-nhan'
+import { PhatSinh, type LechDong, type NgoaiDong } from './phat-sinh'
+import { tachDongGui, vaoKhuCho } from '@/lib/kho-lech-nhan'
+import { taiAnhPhieuGiao } from './anh-phieu-giao'
 import { NganMa, ThanCoNgan, useNganMa } from '../../_erp/ngan-ma'
 
 export type { NoiNhan }
@@ -121,6 +124,10 @@ export function PhieuNhapScreen({
   /** Hộp Báo sự cố ngay trên phiếu — đường của hàng sai quy cách khi "Sai quy cách" tạm ẩn. */
   const [suCo, setSuCo] = useState(false)
   const [busy, setBusy] = useState(false)
+  /** Lệch dòng đơn · mã ngoài đơn · ảnh phiếu giao (B2–B4, 06/12/2026) — `./phat-sinh`. */
+  const [lech, setLech] = useState<LechDong[]>([])
+  const [ngoai, setNgoai] = useState<NgoaiDong[]>([])
+  const [anh, setAnh] = useState<File[]>([])
   const ngan = useNganMa()
 
   const patch = (i: number, p: Partial<DongNhan>) =>
@@ -135,7 +142,10 @@ export function PhieuNhapScreen({
     0,
   )
   const coLyDoVuot = overReason.trim() !== ''
-  const kiem = useMemo(() => kiemTruocGhiSo(rows, coLyDoVuot), [rows, coLyDoVuot])
+  const kiemDong = useMemo(() => kiemTruocGhiSo(rows, coLyDoVuot), [rows, coLyDoVuot])
+  /* Phiếu chỉ có phần vào khu chờ / mã ngoài đơn (không dòng đạt nào) vẫn ghi được. */
+  const coPhanKhac = ngoai.length > 0 || lech.some((x) => vaoKhuCho(x.loai))
+  const kiem = !kiemDong.ok && kiemDong.reason === 'khong_dong' && coPhanKhac ? ({ ok: true } as const) : kiemDong // prettier-ignore
   const dongVuot = useMemo(
     () =>
       rows
@@ -225,16 +235,26 @@ export function PhieuNhapScreen({
             note: ghiChuPhieu(suaLai, ghiChu),
             allow_over: dongVuot.length > 0 && coLyDoVuot,
             over_reason: dongVuot.length > 0 && coLyDoVuot ? overReason.trim() : null,
-            lines: rows
-              .filter((r) => r.qty > 0)
-              .map((r) => ({
-                material_id: r.material_id,
-                po_line_id: r.po_line_id,
-                qty: r.qty,
-                stock_status: r.status,
-                note: r.note.trim() || null,
-                qty2_actual: r.can_kg ? r.kg_can : null,
+            lines: [
+              ...tachDongGui(
+                rows.map((r) => ({
+                  material_id: r.material_id,
+                  po_line_id: r.po_line_id,
+                  qty: r.qty,
+                  stock_status: r.status,
+                  note: r.note.trim() || null,
+                  qty2_actual: r.can_kg ? r.kg_can : null,
+                  lech: lech.find((x) => x.po_line_id === r.po_line_id) ?? null,
+                })),
+              ),
+              ...ngoai.map((x) => ({
+                material_id: x.material_id,
+                qty: x.qty,
+                ngoai_don: x.loai,
+                note: x.ghi_chu || null,
               })),
+            ],
+            lech: lech.map((x) => ({ po_line_id: x.po_line_id, loai: x.loai, qty: x.qty, ghi_chu: x.ghi_chu })), // prettier-ignore
           },
         },
       )
@@ -243,10 +263,12 @@ export function PhieuNhapScreen({
         IN: mang mã phiếu về màn Hàng về qua URL, dải "Đã ghi sổ" ở đó có nút
         In phiếu. Toast tự tắt sau vài giây, không đủ để với tới chuột.
       */
+      // Ảnh phiếu giao (B4): đính vào ĐƠN MUA sau khi phiếu đã thành — hỏng thì báo, không ném.
+      const anhLoi = anh.length ? await taiAnhPhieuGiao(po.id, res.code, anh) : 0
       const q = new URLSearchParams({
         vua_ghi: res.id,
         ma: res.code,
-        chi_tiet: `${tong.so_dong_nhan} dòng · ${fmt(tong.lan_nay)} đơn vị${tong.vao_khoa > 0 ? ` · ${fmt(tong.vao_khoa)} vào khoá` : ''}`,
+        chi_tiet: [`${tong.so_dong_nhan} dòng · ${fmt(tong.lan_nay)} đơn vị${tong.vao_khoa > 0 ? ` · ${fmt(tong.vao_khoa)} vào khoá` : ''}`, lech.length + ngoai.length ? `${lech.length + ngoai.length} sự cố gửi Cung ứng` : '', anh.length ? (anhLoi ? `${anh.length - anhLoi}/${anh.length} ảnh phiếu giao đã đính — ${anhLoi} ảnh lỗi, đính lại ở đơn mua` : `${anh.length} ảnh phiếu giao`) : ''].filter(Boolean).join(' · '), // prettier-ignore
       })
       const tiep = new URLSearchParams(window.location.search).get('tiep') // nhận LẦN LƯỢT nhiều đơn
       if (tiep) q.set('tiep', tiep)
@@ -452,6 +474,17 @@ export function PhieuNhapScreen({
           selId={ngan.sel?.id ?? null}
         />
       </ThanCoNgan>
+
+      <PhatSinh
+        rows={rows}
+        lech={lech}
+        setLech={setLech}
+        ngoai={ngoai}
+        setNgoai={setNgoai}
+        anh={anh}
+        setAnh={setAnh}
+        busy={busy}
+      />
 
       {/* THANH CHỐT ĐÁY — nói vì sao chưa ghi sổ được bằng một câu BẤM ĐƯỢC. */}
       <div className="kh-commit" role="group" aria-label="Ghi sổ phiếu nhập">

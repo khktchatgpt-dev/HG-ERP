@@ -22,6 +22,8 @@ import {
 } from '@/lib/supply-watch'
 import { defaultScope, isMyPo, myLsxIds, parseScope, poOwner } from '@/lib/supply-scope'
 import { isPoOfDoneLsx } from '@/lib/po-lsx-done'
+import { loadDaVe, type DaVeRow } from '@/modules/dept/supply/da-ve.repo'
+import { canXuLy } from '@/lib/da-ve'
 import {
   BanLamViecScreen,
   type Agenda,
@@ -63,12 +65,20 @@ export default async function Page({
   const user = await authService.requirePageUser()
   const today = todayIso()
   const canApprove = user.role === 'admin' || (await canAction(user, 'supply.po.approve'))
-  const [{ rows, truncatedAt }, meeting, extraLsx, users] = await Promise.all([
+  const [{ rows, truncatedAt }, meeting, extraLsx, users, daVe] = await Promise.all([
     loadWatchPos(user),
     loadMeeting(user),
     posRepo.listAllExtraLsx(),
     usersRepo.list(),
+    // Hàng về hôm nay (B1 06/12/2026) — CÙNG tập + cùng `canXuLy` màn Đã về
+    // (`?khoang=0`) dùng, để số trên bàn = số dòng màn đích bày.
+    loadDaVe(today),
   ])
+  const daVeHomNay = daVe.rows.filter((r) => r.doc_date.slice(0, 10) >= today)
+  const demVeHomNay = (set: DaVeRow[]) => ({
+    phieu: set.length,
+    canXuLy: set.filter((r) => canXuLy(r.phieu)).length,
+  })
   const nameOf = (id: string | null) => {
     const u = id ? users.find((x) => x.id === id) : null
     return u ? (u.name ?? u.email) : '—'
@@ -95,7 +105,11 @@ export default async function Page({
     extra_lsx_ids: (extraLsx.get(p.id) ?? []).map((x) => x.id),
   }))
 
-  const buildDesk = (set: WatchPo[], lsxFilter: Set<string> | null): Desk => {
+  const buildDesk = (
+    set: WatchPo[],
+    lsxFilter: Set<string> | null,
+    veSet: DaVeRow[],
+  ): Desk => {
     const counts = {} as Record<SupplyTodoKind, number>
     for (const k of SUPPLY_TODO_KINDS) counts[k] = 0
     const todos: Todo[] = []
@@ -140,6 +154,7 @@ export default async function Page({
       counts,
       todos,
       incomingSoon: countIncomingSoon(set, today),
+      veHomNay: demVeHomNay(veSet),
       openTotal: set.length,
       riskCounts,
       issues,
@@ -152,8 +167,9 @@ export default async function Page({
 
   const mineRows = rows.filter((p) => isMyPo(p, subjectId))
   const desks = {
-    toi: buildDesk(mineRows, myLsxIds(withLsx, subjectId)),
-    phong: buildDesk(rows, null),
+    // Đã về `pham_vi=toi` lọc theo người phụ trách đơn (`owner_id`).
+    toi: buildDesk(mineRows, myLsxIds(withLsx, subjectId), daVeHomNay.filter((r) => r.owner_id === subjectId)), // prettier-ignore
+    phong: buildDesk(rows, null, daVeHomNay),
   }
 
   let approver: { pending: PendingRow[]; buyers: BuyerRow[] } | null = null

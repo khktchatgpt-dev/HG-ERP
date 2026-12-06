@@ -76,6 +76,8 @@ export type Desk = {
   counts: Record<SupplyTodoKind, number>
   todos: Todo[]
   incomingSoon: number
+  /** Phiếu nhập theo đơn hôm nay — đếm như màn Đã về `?khoang=0`. */
+  veHomNay: { phieu: number; canXuLy: number }
   openTotal: number
   riskCounts: Record<MeetingRiskLevel, number>
   issues: Issue[]
@@ -314,6 +316,17 @@ export function BanLamViecScreen({
                 title="Việc tôi giao đã báo xong — mở Phân công việc · Việc tôi giao"
               >
                 Việc tôi giao chờ duyệt <b className="num">{viec.toApprove}</b> ↗
+              </a>
+            )}
+            {/* Màn Đã về không nhận `?nguoi=` — xem bàn người khác thì không hứa số. */}
+            {!viewAs && d.veHomNay.phieu > 0 && (
+              <a
+                className={d.veHomNay.canXuLy > 0 ? 'text-[var(--warn)] hover:underline' : 'text-[var(--act-text)] hover:underline'} // prettier-ignore
+                href={`/mua-hang/theo-doi/da-ve?khoang=0&${q}`}
+                title="Phiếu Kho nhập theo đơn hôm nay — mở Theo dõi › Đã về"
+              >
+                Hàng về hôm nay <b className="num">{d.veHomNay.phieu}</b> phiếu
+                {d.veHomNay.canXuLy > 0 ? ` · ${d.veHomNay.canXuLy} cần xử lý` : ''} ↗
               </a>
             )}
             <a

@@ -76,6 +76,15 @@ import {
   soNgayLui,
 } from '@/lib/ngay-chung-tu-nhap'
 import { todayVn } from '@/lib/date-vn'
+import {
+  loaiSuCo,
+  moTaLech,
+  moTaNgoaiDon,
+  NGOAI_DON_NHAN,
+  type LechLoai,
+  type NgoaiDonLoai,
+} from '@/lib/kho-lech-nhan'
+import { poTrackingRepo } from '@/modules/dept/supply/po-tracking.repo'
 import { tinhChenhLech } from '@/lib/dieu-chinh-nhap'
 import { LSX_XUAT_DUOC } from '@/lib/kho-phieu-xuat'
 
@@ -774,7 +783,11 @@ export const stockService = {
         bin_id?: string | null
         /** Kg cân thực — bắt buộc với dòng nhôm / thép trả tiền theo kg. */
         qty2_actual?: number | null
+        /** Mã KHÔNG có trong đơn trên phiếu theo đơn (B2) — kèm sự cố cho Cung ứng. */
+        ngoai_don?: NgoaiDonLoai | null
       }[]
+      /** Lệch ghi trên dòng (B3) — mỗi mục thành một sự cố trên đơn. */
+      lech?: { po_line_id: string; loai: LechLoai; qty: number; ghi_chu?: string }[]
     },
   ): Promise<{
     id: string
@@ -905,14 +918,35 @@ export const stockService = {
     const matIds = [...new Set(input.lines.map((l) => l.material_id))]
     /** material_id → tên nhóm, để biết nhóm nào phải qua kiểm (0194 §4.4). */
     const groupOf = new Map<string, string | null>()
+    /** Mã · tên · ĐVT — câu sự cố lệch / ngoài đơn nêu đúng hàng nào (B2/B3). */
+    const matInfo = new Map<
+      string,
+      { code: string | null; name: string; unit: string | null }
+    >()
     for (const id of matIds) {
       const mat = await materialsRepo.findById(id)
       if (!mat) throw NotFound('Vật tư không tồn tại')
       if (!mat.is_active) throw BadRequest(`Vật tư "${mat.name}" đã ngừng sử dụng`)
       groupOf.set(id, mat.group_name ?? null)
+      matInfo.set(id, { code: mat.code ?? null, name: mat.name, unit: mat.unit ?? null })
     }
-    if (input.po_id && input.lines.some((l) => !l.po_line_id)) {
+    if (input.po_id && input.lines.some((l) => !l.po_line_id && !l.ngoai_don)) {
       throw BadRequest('Nhập theo đơn đặt: mỗi dòng phải gắn dòng PO tương ứng')
+    }
+    /*
+     * MÃ NGOÀI ĐƠN (B2 06/12/2026): dòng không gắn dòng đơn nhưng nằm trên phiếu
+     * theo đơn — gắn đơn + NCC qua phiếu, Cung ứng thấy qua sự cố đi kèm. Trạng
+     * thái do loại quyết, không do người gửi: giao kèm → dùng được; chưa rõ → khoá.
+     */
+    if (input.lines.some((l) => l.ngoai_don && (l.po_line_id || !input.po_id))) {
+      throw BadRequest('Mã ngoài đơn chỉ ghi trên phiếu theo đơn và không gắn dòng đơn')
+    }
+    for (const l of input.lines) {
+      if (l.ngoai_don === 'kem') l.stock_status = 'ok'
+      if (l.ngoai_don === 'cho') {
+        l.stock_status = 'blocked'
+        if (!l.note?.trim()) l.note = MAC_DINH_CHO
+      }
     }
     // Mua ngoài mà vẫn kèm po_line_id: view đối chiếu sẽ ghi có cho một PO nào
     // đó, nhưng không ai tính lại trạng thái của PO ấy — sổ lệch trong im lặng.
@@ -937,9 +971,16 @@ export const stockService = {
       }
       toleranceNotes = await assertReceiptLinesMatchPo(
         input.po_id,
-        input.lines,
+        input.lines.filter((l) => !l.ngoai_don),
         input.allow_over ?? false,
       )
+      if (input.lech?.length) {
+        const cuaDon = new Set(
+          (await supplyRepo.lineStatus(input.po_id)).map((l) => l.id),
+        )
+        if (input.lech.some((x) => !cuaDon.has(x.po_line_id)))
+          throw BadRequest('Có dòng lệch không thuộc đơn này — tải lại phiếu rồi ghi lại')
+      }
       // Kg cân thực KHÔNG bắt buộc (02/10/2026 — xem lib/can-kg): có thì ghi qty2_actual.
     }
 
@@ -1092,6 +1133,7 @@ export const stockService = {
     let poStatus: string | null = null
     if (input.po_id) {
       poStatus = await supplyRepo.refreshStatusFromReceipts(input.po_id)
+      await ghiSuCoLechNhan(user.id, input.po_id, doc.code, input, matInfo)
     }
 
     /*
@@ -2111,6 +2153,87 @@ export const stockService = {
  * thật, người nhận xác nhận kèm lý do thì vẫn ghi được — cùng lối với
  * RESERVED_CONFLICT của phiếu xuất, không bắt người dùng đi cửa sau.
  */
+/**
+ * SỰ CỐ ĐI KÈM PHIẾU NHẬN THEO ĐƠN (B2 + B3, 06/12/2026 — `lib/kho-lech-nhan`).
+ * Mỗi lệch ghi trên dòng và mỗi mã ngoài đơn thành MỘT sự cố trên đơn, câu mô tả
+ * mở đầu `[mã phiếu]`. Hàng NCC giao kèm không tính tiền đã vào tồn nên ghi sẵn
+ * "đã xử lý" — Cung ứng vẫn thấy trong sổ, không phải quyết.
+ *
+ * Chạy SAU khi phiếu đã ghi sổ và NUỐT LỖI (log): phiếu đã thành, ném lỗi ở đây thì
+ * người nhận tưởng hỏng và bấm lại → phiếu trùng. Không phát thông báo — chủ dự án
+ * 06/12: "không cần báo, chỉ cần Cung ứng xem được".
+ */
+async function ghiSuCoLechNhan(
+  userId: string,
+  poId: string,
+  docCode: string,
+  input: {
+    lines: {
+      material_id: string
+      qty: number
+      note?: string | null
+      ngoai_don?: NgoaiDonLoai | null
+    }[]
+    lech?: { po_line_id: string; loai: LechLoai; qty: number; ghi_chu?: string }[]
+  },
+  matInfo: Map<string, { code: string | null; name: string; unit: string | null }>,
+): Promise<void> {
+  try {
+    const lech = input.lech ?? []
+    const ngoai = input.lines.filter((l) => l.ngoai_don)
+    if (lech.length === 0 && ngoai.length === 0) return
+    const dongDon = lech.length ? await supplyRepo.lineStatus(poId) : []
+    const matCuaDong = new Map(dongDon.map((d) => [d.id, d.material_id]))
+    for (const x of lech) {
+      const m = matInfo.get(matCuaDong.get(x.po_line_id) ?? '') ?? null
+      await poTrackingRepo.insertIssue({
+        po_id: poId,
+        po_line_id: x.po_line_id,
+        kind: loaiSuCo(x.loai),
+        qty: x.qty,
+        description: moTaLech({
+          docCode,
+          loai: x.loai,
+          qty: x.qty,
+          unit: m?.unit ?? null,
+          code: m?.code ?? null,
+          name: m?.name ?? 'vật tư',
+          ghiChu: x.ghi_chu ?? '',
+        }),
+        created_by: userId,
+      })
+    }
+    for (const l of ngoai) {
+      const m = matInfo.get(l.material_id)
+      const loai = l.ngoai_don as NgoaiDonLoai
+      const ghiChu = loai === 'cho' && l.note === MAC_DINH_CHO ? '' : (l.note ?? '')
+      const id = await poTrackingRepo.insertIssue({
+        po_id: poId,
+        po_line_id: null,
+        kind: 'du_so_luong',
+        qty: l.qty,
+        description: moTaNgoaiDon({
+          docCode,
+          loai,
+          qty: l.qty,
+          unit: m?.unit ?? null,
+          code: m?.code ?? null,
+          name: m?.name ?? 'vật tư',
+          ghiChu,
+        }),
+        created_by: userId,
+      })
+      if (loai === 'kem')
+        await poTrackingRepo.resolveIssue(id, userId, NGOAI_DON_NHAN.kem)
+    }
+  } catch (e) {
+    console.error('[ghiSuCoLechNhan]', docCode, e instanceof Error ? e.message : e)
+  }
+}
+
+/** Ghi chú mặc định của dòng ngoài đơn chờ quyết khi Kho không ghi gì. */
+const MAC_DINH_CHO = 'Mã ngoài đơn — chờ Cung ứng quyết'
+
 async function assertReceiptLinesMatchPo(
   poId: string,
   lines: {

@@ -317,6 +317,10 @@ export const supplyRepo = {
       adjust_of: string | null
       /** Phiếu ĐẢO trong hộp "Sửa phiếu" (A) — chờ lập lại phiếu nhập mới thay nó. */
       for_fix: boolean
+      /** Người ghi phiếu (B5 "Kho đã nhận", 06/12/2026). */
+      nguoi_lap: string | null
+      /** Số phiếu giao / hoá đơn NCC Kho ghi lúc nhận. */
+      so_ncc: string | null
     }[]
   > {
     const { data: lineRows } = await db()
@@ -328,7 +332,7 @@ export const supplyRepo = {
     const { data } = await db()
       .from('warehouse_movements')
       .select(
-        'doc_id, direction, qty, qty_rejected, created_at, doc:warehouse_docs(code, doc_date, note, reason, reversal_of_doc_id)',
+        'doc_id, direction, qty, qty_rejected, created_at, doc:warehouse_docs(code, doc_date, note, reason, reversal_of_doc_id, supplier_doc_no, actor:users!warehouse_docs_created_by_fkey(name))',
       )
       .in('po_line_id', lineIds)
       .not('doc_id', 'is', null)
@@ -339,6 +343,8 @@ export const supplyRepo = {
       note: string | null
       reason: string | null
       reversal_of_doc_id: string | null
+      supplier_doc_no: string | null
+      actor: { name: string | null } | { name: string | null }[] | null
     }
     type R = {
       doc_id: string
@@ -361,6 +367,8 @@ export const supplyRepo = {
         fix_of: string | null
         adjust_of: string | null
         for_fix: boolean
+        nguoi_lap: string | null
+        so_ncc: string | null
       }
     >()
     for (const r of (data ?? []) as unknown as R[]) {
@@ -383,6 +391,8 @@ export const supplyRepo = {
         fix_of: suaLaiTu(d?.note),
         adjust_of: adjustOf,
         for_fix: !!d?.reversal_of_doc_id && !!d?.reason?.includes(DAU_SUA_PHIEU),
+        nguoi_lap: (Array.isArray(d?.actor) ? d?.actor[0] : d?.actor)?.name ?? null,
+        so_ncc: d?.supplier_doc_no?.trim() || null,
       }
       // "Đã nhận" cùng công thức BR-08: đạt + QC loại (NCC đã giao số đó).
       // Phiếu điều chỉnh mang DẤU — "−270" mới nói đúng là trừ bớt số đã nhận.
@@ -409,6 +419,19 @@ export const supplyRepo = {
       .sort(
         (a, b) => a.at.localeCompare(b.at) || a.entered_at.localeCompare(b.entered_at),
       )
+  },
+
+  /** Ảnh phiếu giao NCC đính vào đơn (B4/B5, 06/12/2026) — tên tệp mở đầu mã phiếu nhập. */
+  async anhPhieuGiao(poId: string): Promise<{ id: string; filename: string }[]> {
+    const { data } = await db()
+      .from('files')
+      .select('id, filename')
+      .eq('purchase_order_id', poId)
+      .eq('doc_type', 'delivery_note')
+      .is('deleted_at', null)
+      .order('created_at')
+      .limit(200)
+    return (data ?? []) as { id: string; filename: string }[]
   },
 
   /**

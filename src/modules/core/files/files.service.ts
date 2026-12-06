@@ -12,7 +12,7 @@ import {
   canEditProducts,
   isTechnicalStaff,
 } from '@/modules/dept/technical/technical.service'
-import { assertAction } from '@/modules/core/rbac/rbac.service'
+import { assertAction, canAction } from '@/modules/core/rbac/rbac.service'
 import { feedbackService } from '@/modules/core/feedback/feedback.service'
 import { MAX_SAMPLE_PHOTOS } from '@/modules/dept/technical/samples.schema'
 import { tasksRepo } from '@/modules/workflow/tasks/tasks.repo'
@@ -115,7 +115,16 @@ async function assertCanWriteParent(user: User, input: InitUploadInput): Promise
     // Hồ sơ mua hàng (FR-SUP-07): phòng KH-Cung ứng hoặc GĐ/Ban quản lý đính.
     const ok =
       user.role === 'admin' || user.role === 'manager' || (await isSupplyStaff(user))
-    if (!ok) throw Forbidden('Chỉ Cung ứng hoặc GĐ/QL đính hồ sơ mua hàng')
+    /*
+     * Kho đính ẢNH PHIẾU GIAO NCC lúc nhận hàng (B4, 06/12/2026) — chỉ loại
+     * `delivery_note`, chỉ người ghi sổ kho được. Hồ sơ khác của đơn vẫn của Cung ứng.
+     */
+    const khoDinhPhieuGiao =
+      !ok &&
+      input.doc_type === 'delivery_note' &&
+      (await canAction(user, 'warehouse.stock.write'))
+    if (!ok && !khoDinhPhieuGiao)
+      throw Forbidden('Chỉ Cung ứng hoặc GĐ/QL đính hồ sơ mua hàng')
     return
   }
   if (input.parent.kind === 'sample') {

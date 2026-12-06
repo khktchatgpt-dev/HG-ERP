@@ -12,6 +12,7 @@ import { laMaLyDoXuat, thieuDienGiai } from '@/lib/ly-do-xuat'
 import { PO_TEMPLATES } from '@/lib/po-template'
 import { kiemNgayChungTu } from '@/lib/ngay-chung-tu-nhap'
 import { todayVn } from '@/lib/date-vn'
+import { LECH_LOAI, NGOAI_DON_LOAI } from '@/lib/kho-lech-nhan'
 
 export const materialCreateSchema = z.object({
   // Bỏ trống → server tự cấp `XX-0000` nối tiếp theo nhóm. Gõ tay mã là một hạng
@@ -306,6 +307,12 @@ export const receiptDocLineSchema = z
      * trường này — giá lấy từ dòng đơn. Lý do mua lẻ / khác bắt buộc (service kiểm).
      */
     unit_cost: z.coerce.number().min(0).max(1_000_000_000_000).optional().nullable(),
+    /**
+     * MÃ KHÔNG CÓ TRONG ĐƠN trên phiếu nhận THEO ĐƠN (B2 06/12/2026, `lib/kho-lech-nhan`):
+     * 'kem' NCC giao kèm không tính tiền → vào tồn; 'cho' chưa rõ → khu chờ (khoá).
+     * Dòng này không gắn dòng đơn; service ghi kèm một sự cố trên đơn cho Cung ứng.
+     */
+    ngoai_don: z.enum(NGOAI_DON_LOAI).optional().nullable(),
   })
   // Lý do đi theo lô suốt đời nó — Cung ứng đọc đúng câu này để quyết trả NCC
   // hay nhận giá giảm. Chặn ở schema LẪN service: form có thể bỏ qua, API thì không.
@@ -392,10 +399,34 @@ export const receiptDocSchema = z
     allow_over: z.coerce.boolean().default(false),
     over_reason: z.string().trim().max(500).optional().nullable(),
     lines: z.array(receiptDocLineSchema).min(1, 'Phiếu phải có ít nhất 1 dòng').max(200),
+    /**
+     * LỆCH GHI TRÊN DÒNG (B3 06/12/2026, `lib/kho-lech-nhan`) — mỗi mục thành một sự
+     * cố trên đơn. Phần sai / hỏng đi kèm một dòng `blocked` cùng dòng đơn trong
+     * `lines` (form tách sẵn bằng `tachDongGui`); phần thiếu không đổi tồn.
+     */
+    lech: z
+      .array(
+        z.object({
+          po_line_id: z.string().uuid(),
+          loai: z.enum(LECH_LOAI),
+          qty: z.coerce.number().positive('Ghi số lượng lệch'),
+          ghi_chu: z.string().trim().max(300).default(''),
+        }),
+      )
+      .max(200)
+      .optional(),
   })
   .refine((d) => !d.allow_over || !!d.over_reason?.trim(), {
     message: 'Nhận vượt số còn thiếu phải kèm lý do',
     path: ['over_reason'],
+  })
+  .refine((d) => !d.lines.some((l) => l.ngoai_don) || !!d.po_id, {
+    message: 'Mã ngoài đơn chỉ ghi trên phiếu nhận theo đơn',
+    path: ['lines'],
+  })
+  .refine((d) => !d.lech?.length || !!d.po_id, {
+    message: 'Lệch chỉ ghi trên phiếu nhận theo đơn',
+    path: ['lech'],
   })
   .refine((d) => !d.shipment_id || !!d.po_id, {
     message: 'Nhận theo đợt giao thì phải chọn đơn đặt (PO)',

@@ -104,6 +104,61 @@ export const poTrackingRepo = {
     return data as { id: string; po_id: string; status: string } | null
   },
 
+  /** Đủ trường để Kho làm theo quyết định (trả NCC từ khu chờ — B2/B3). */
+  async findIssueFull(id: string): Promise<{
+    id: string
+    po_id: string
+    po_line_id: string | null
+    status: string
+    resolution: string | null
+    description: string
+  } | null> {
+    const { data, error } = await db()
+      .from('supply_po_issues')
+      .select('id, po_id, po_line_id, status, resolution, description')
+      .eq('id', id)
+      .maybeSingle()
+    if (error) throw new Error(error.message)
+    return (data as Awaited<ReturnType<typeof poTrackingRepo.findIssueFull>>) ?? null
+  },
+
+  /** Sự cố của nhiều đơn một lượt — màn Hàng chờ / lọc "Vướng ở Kho". */
+  /**
+   * Câu mô tả của mọi sự cố CÒN MỞ (lọc "Vướng ở Kho" của Đã về, 06/12/2026) —
+   * không lọc theo đơn bằng `.in` vì Đã về nạp tới 500 đơn (URL quá dài);
+   * sự cố mở toàn hệ thống chỉ vài chục.
+   */
+  async openIssueDescriptions(): Promise<string[]> {
+    const { data, error } = await db()
+      .from('supply_po_issues')
+      .select('description')
+      .eq('status', 'mo')
+      .limit(5000)
+    if (error) throw new Error(error.message)
+    return (data ?? []).map((r) => (r as { description: string }).description)
+  },
+
+  async issuesOfPos(poIds: string[]): Promise<PoIssue[]> {
+    if (poIds.length === 0) return []
+    const { data, error } = await db()
+      .from('supply_po_issues')
+      .select(
+        '*, creator:users!supply_po_issues_created_by_fkey(name, email), resolver:users!supply_po_issues_resolved_by_fkey(name, email)',
+      )
+      .in('po_id', poIds)
+      .order('created_at', { ascending: false })
+      .limit(5000)
+    if (error) throw new Error(error.message)
+    return ((data ?? []) as unknown as (PoIssue & { creator: U; resolver: U })[]).map(
+      ({ creator, resolver, ...r }) => ({
+        ...r,
+        qty: r.qty == null ? null : Number(r.qty),
+        created_by_name: who(creator),
+        resolved_by_name: who(resolver),
+      }),
+    )
+  },
+
   /** Đóng sự cố — chỉ khi đang mở (điều kiện ở WHERE: hai người bấm cùng lúc không ghi đè nhau). */
   async resolveIssue(id: string, userId: string, resolution: string): Promise<boolean> {
     const { data, error } = await db()

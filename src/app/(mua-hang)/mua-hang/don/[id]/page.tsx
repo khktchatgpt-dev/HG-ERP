@@ -6,7 +6,7 @@ import { posService } from '@/modules/dept/supply/pos.service'
 import { posRepo } from '@/modules/dept/supply/pos.repo'
 import { poCostsService } from '@/modules/dept/supply/po-costs.service'
 import { suppliersService, isSupplyStaff } from '@/modules/dept/supply/suppliers.service'
-import { suppliersRepo } from '@/modules/dept/supply/supply.repo'
+import { suppliersRepo, supplyRepo } from '@/modules/dept/supply/supply.repo'
 import { supplierFacts } from '@/modules/dept/supply/supplier-facts.repo'
 import { poPosition } from '@/modules/dept/supply/balance.repo'
 import { loadReceiptBatches } from '@/modules/dept/supply/po-receipts.service'
@@ -99,6 +99,8 @@ export default async function Page({
     throw e
   }
   const { po, lines, status_lines, extra_lsx, warehouse_docs } = detail
+  // Ảnh phiếu giao NCC (B4/B5, 06/12/2026) — chạy song song, hỏng thì bỏ trống.
+  const anhP = supplyRepo.anhPhieuGiao(po.id).catch(() => [])
 
   const [
     [supplyStaff, canManageAny, canApprove, canRecordCost, canInvoice, canIssue, { rows: suppliers }, lsxs, company, tpl, lastTemplates, taxes, users, shops], // prettier-ignore
@@ -223,6 +225,7 @@ export default async function Page({
       statusLines={status_lines}
       extraLsx={extra_lsx}
       warehouseDocs={warehouse_docs}
+      anhPhieuGiao={await anhP}
       stock={stock}
       position={position}
       supplier={supplier ? { name: supplier.name, code: supplier.code ?? null, tax_no: supplier.tax_no ?? null, phone: supplier.phone ?? null } : null} // prettier-ignore

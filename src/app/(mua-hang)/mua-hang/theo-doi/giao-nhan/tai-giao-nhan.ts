@@ -3,6 +3,7 @@ import { canAction } from '@/modules/core/rbac/rbac.service'
 import { posService } from '@/modules/dept/supply/pos.service'
 import { isSupplyStaff } from '@/modules/dept/supply/suppliers.service'
 import { loadReceiptBatches } from '@/modules/dept/supply/po-receipts.service'
+import { supplyRepo } from '@/modules/dept/supply/supply.repo'
 import { poTrackingService } from '@/modules/dept/supply/po-tracking.service'
 import { tachDotPlan } from '@/modules/dept/supply/po-shipments-tach.service'
 import { HttpError } from '@/server/http'
@@ -38,6 +39,7 @@ export async function taiGiaoNhan(user: User, poId: string) {
     shipmentReceipts,
     batches,
     tracking,
+    anhPhieuGiao,
   ] = await Promise.all([
     user.role === 'admin' ? Promise.resolve(true) : isSupplyStaff(user),
     user.role === 'admin'
@@ -53,6 +55,8 @@ export async function taiGiaoNhan(user: User, poId: string) {
     posService.shipmentReceipts(user, po.id),
     loadReceiptBatches([po.id]).then((r) => r[po.id] ?? []),
     poTrackingService.forPo(user, po.id),
+    // Ảnh phiếu giao NCC (B4) — hỏng thì bỏ trống.
+    supplyRepo.anhPhieuGiao(po.id).catch(() => []),
   ])
   // Tách đợt theo phiếu nhập (07/10/2026) — chỉ có khi có phiếu nhập chưa nối đợt.
   const tachPlan = await tachDotPlan(po.id, { shipments, batches, docs: warehouse_docs })
@@ -105,6 +109,7 @@ export async function taiGiaoNhan(user: User, poId: string) {
     tachPlan,
     warehouseDocs: warehouse_docs,
     issues: tracking.issues,
+    anhPhieuGiao,
     canEdit:
       isSupply && (manageAny || (po.assigned_to != null && po.assigned_to === user.id)),
     canIssue,
