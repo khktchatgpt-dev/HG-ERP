@@ -1,0 +1,118 @@
+import { db } from '@/server/db'
+import { hetTrang, lo, type Row } from '@/modules/dept/supply/npl-theo-lenh.repo'
+import { apKhuCho } from '@/modules/dept/supply/khu-cho.repo'
+
+/**
+ * KHO · SỔ ĐƠN MUA — data access. Phần dòng / tên NCC / phiếu nhập dùng lại repo
+ * của Đơn mua theo lệnh (cùng truy vấn → cùng số); ở đây chỉ thêm thứ sổ cần mà
+ * màn kia không có: MỌI đơn (cả ngoài lệnh, cả đã về đủ), khu chờ theo dòng, sự
+ * cố còn mở, số phiếu giao NCC.
+ */
+
+/** Đơn đã duyệt trở đi + huỷ (lõi chỉ giữ huỷ còn phiếu). Không nháp / chờ duyệt. */
+const TRANG_THAI = [
+  'approved',
+  'ordered',
+  'confirmed',
+  'in_transit',
+  'partial',
+  'received',
+  'closed',
+  'cancelled',
+]
+
+export type SdmDonRaw = {
+  id: string
+  code: string
+  status: string
+  expected_at: string | null
+  production_order_id: string | null
+  supplier_id: string | null
+  assigned_to: string | null
+  created_by: string | null
+  supplier_doc_no: string | null
+}
+
+export const soDonMuaRepo = {
+  async listDon(): Promise<SdmDonRaw[]> {
+    const rows = await hetTrang((from, to) =>
+      db()
+        .from('supply_purchase_orders')
+        .select(
+          'id, code, status, expected_at, production_order_id, supplier_id, assigned_to, created_by, supplier_doc_no',
+        )
+        .in('status', TRANG_THAI)
+        .order('id')
+        .range(from, to),
+    )
+    return rows as unknown as SdmDonRaw[]
+  },
+
+  /**
+   * Đã về (ĐÃ TRỪ khu chờ — `apKhuCho`) + lượng khu chờ + chốt thiếu, theo dòng.
+   * Một lượt đọc thay vì `daVe` + `khuChoCuaDong` (hai lượt khu chờ).
+   */
+  async soDong(
+    poIds: string[],
+  ): Promise<Map<string, { received: number; closed: boolean; khu_cho: number }>> {
+    const out = new Map<string, { received: number; closed: boolean; khu_cho: number }>()
+    for (const ids of lo(poIds)) {
+      const rows = await hetTrang((from, to) =>
+        db()
+          .from('supply_po_line_status')
+          .select('id, qty_ordered, qty_received, closed_short_at')
+          .in('po_id', ids)
+          .order('id')
+          .range(from, to),
+      )
+      const ap = await apKhuCho(
+        rows.map((x) => ({ ...x, id: String(x.id) })) as {
+          id: string
+          qty_ordered: unknown
+          qty_received: unknown
+          closed_short_at: string | null
+        }[],
+      )
+      for (const r of ap) {
+        out.set(r.id, {
+          received: Number(r.qty_received) || 0,
+          closed: r.closed_short_at != null,
+          khu_cho: r.qty_khu_cho,
+        })
+      }
+    }
+    return out
+  },
+
+  /** Số sự cố CÒN MỞ theo đơn (toàn hệ thống chỉ vài chục — không lọc `.in`). */
+  async suCoMo(): Promise<Map<string, number>> {
+    const { data, error } = await db()
+      .from('supply_po_issues')
+      .select('po_id')
+      .eq('status', 'mo')
+      .limit(5000)
+    if (error) throw new Error(error.message)
+    const out = new Map<string, number>()
+    for (const r of (data ?? []) as Row[]) {
+      const id = String(r.po_id)
+      out.set(id, (out.get(id) ?? 0) + 1)
+    }
+    return out
+  },
+
+  /** Số phiếu giao NCC ghi trên các phiếu nhập. */
+  async soNccPhieu(docIds: string[]): Promise<Map<string, string>> {
+    const out = new Map<string, string>()
+    for (const ids of lo(docIds)) {
+      const { data, error } = await db()
+        .from('warehouse_docs')
+        .select('id, supplier_doc_no')
+        .in('id', ids)
+        .not('supplier_doc_no', 'is', null)
+      if (error) throw new Error(error.message)
+      for (const r of (data ?? []) as Row[])
+        if (r.supplier_doc_no) out.set(String(r.id), String(r.supplier_doc_no))
+    }
+    return out
+  },
+}

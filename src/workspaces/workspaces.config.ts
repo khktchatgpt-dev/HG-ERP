@@ -459,6 +459,15 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           // B8a → B2: trang đầu "Hôm nay" — exact để không sáng ở mọi trang con.
           { href: '/warehouse', label: 'Hôm nay', icon: 'home', exact: true },
           { href: '/warehouse/nhap', label: 'Nhận hàng', icon: 'arrow-down-to-line' },
+          // Sổ MỌI đơn mua đã duyệt trở đi, cả ngoài lệnh + đã về đủ (B1 07/12/2026,
+          // bản vẽ 1YfP3gef9pt79kv2j7NM6u, V3: ngay dưới Nhận hàng). exact: trang
+          // một đơn `/warehouse/don-mua/[id]` mở từ nhiều nơi, không sáng mục này.
+          {
+            href: '/warehouse/don-mua',
+            label: 'Đơn mua',
+            icon: 'file-text',
+            exact: true,
+          },
           // Trang riêng theo dõi vật tư từng đơn hàng (01/12/2026, bản vẽ
           // 8itZyQ2axRhoGZU59peai1) — thay tab "Theo lệnh" dưới Nhận hàng.
           {

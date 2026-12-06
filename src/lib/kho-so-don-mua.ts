@@ -1,0 +1,300 @@
+import { ngayQua } from './npl-theo-lenh'
+import { tinhDon, type KdDong, type KdTinh } from './kho-don-theo-lenh'
+import { searchMatcher } from './search-text'
+
+/**
+ * KHO · SỔ ĐƠN MUA (B1, 07/12/2026 — bản vẽ
+ * https://claude.ai/artifact/1YfP3gef9pt79kv2j7NM6u, Q1–Q6 + V1–V3 duyệt theo
+ * đề xuất). Logic thuần — trang server, màn client và file Excel dùng CHUNG nên
+ * số trên tab, số dòng lưới và số dòng Excel không thể lệch nhau.
+ *
+ * Câu màn trả lời: "trong mọi đơn mua đã duyệt, đơn nào tôi cần động vào, và đơn
+ * X giờ ra sao?". Một dòng = MỘT đơn (khác "Đơn mua theo lệnh": một dòng = một
+ * lệnh) — gồm cả đơn ngoài lệnh và đơn đã về đủ, hai thứ màn theo lệnh không bày.
+ *
+ * Tình trạng đơn qua `tinhDon` — CÙNG hàm với Đơn mua theo lệnh, trên số đã về
+ * đã trừ khu chờ (`apKhuCho`, quy tắc 06/12: hàng hỏng chưa tính là đã về).
+ */
+
+export type SdmDong = {
+  ma: string
+  ten: string
+  dvt: string
+  dat: number
+  /** Đã về — đã trừ hàng đang ở khu chờ. */
+  ve: number
+  /** Còn chờ NCC giao (0 khi đã chốt thiếu). */
+  con: number
+  /** Đang ở khu chờ (hỏng / sai chưa xử lý). */
+  khu_cho: number
+  nhom: string | null
+}
+
+export type SdmDon = {
+  id: string
+  code: string
+  status: string
+  /** Mã lệnh: lệnh chính trước, rồi lệnh đi kèm. Rỗng = đơn ngoài lệnh. */
+  lenh: string[]
+  ncc: string
+  hen: string | null
+  tinh: KdTinh
+  /** Số ngày quá hẹn — chỉ đơn NCC đã xác nhận mà còn chờ (luật của Đơn mua theo lệnh). */
+  tre: number | null
+  dong_du: number
+  dong_tong: number
+  /** Số sự cố còn mở. */
+  su_co: number
+  phieu: number
+  /** Ngày phiếu nhập gần nhất (YYYY-MM-DD). */
+  phieu_cuoi: string | null
+  nguoi: string
+  /** Số phiếu giao của NCC (trên đơn + trên các phiếu nhập) — cho ô tìm. */
+  so_ncc: string[]
+  dong: SdmDong[]
+}
+
+/** Nguyên liệu thô cho `buildSoDonMua` — service đổ từ các repo vào. */
+export type SdmVao = {
+  dons: {
+    id: string
+    code: string
+    status: string
+    expected_at: string | null
+    lenh: string[]
+    ncc: string
+    nguoi: string
+    so_ncc: string | null
+  }[]
+  dongs: {
+    id: string
+    po_id: string
+    ma: string
+    ten: string
+    dvt: string
+    qty: number
+    received: number
+    closed: boolean
+    khu_cho: number
+    nhom: string | null
+  }[]
+  /** Phiếu nhập còn hiệu lực (phiếu đã đảo đã bỏ) theo đơn. */
+  phieu: Map<string, { date: string; so_ncc: string | null }[]>
+  /** Số sự cố còn mở theo đơn. */
+  suCo: Map<string, number>
+  today: string
+}
+
+const EPS = 1e-9
+const NCC_XAC_NHAN = new Set(['confirmed', 'in_transit', 'partial'])
+
+export function buildSoDonMua(v: SdmVao): SdmDon[] {
+  const dongByPo = new Map<string, SdmVao['dongs']>()
+  for (const d of v.dongs) dongByPo.set(d.po_id, [...(dongByPo.get(d.po_id) ?? []), d])
+  const out: SdmDon[] = []
+  for (const d of v.dons) {
+    const phieu = v.phieu.get(d.id) ?? []
+    const raw = dongByPo.get(d.id) ?? []
+    // Đơn huỷ chỉ vào sổ khi CÒN HÀNG của nó trong kho (đã về hoặc ở khu chờ, Q2).
+    // Huỷ mà hàng đã trả NCC / đảo hết thì không còn gì để Kho làm — bỏ.
+    if (
+      d.status === 'cancelled' &&
+      !raw.some((x) => x.received > EPS || x.khu_cho > EPS)
+    )
+      continue
+    const kd: KdDong[] = raw.map((x) => ({
+      id: x.id,
+      ma: x.ma,
+      ten: x.ten,
+      dvt: x.dvt,
+      dat: x.qty,
+      ve: x.received,
+      thieu: x.closed ? 0 : Math.max(x.qty - x.received, 0),
+      closed: x.closed,
+      chia: false,
+    }))
+    const tinh = tinhDon(d.status, kd)
+    const qua = d.expected_at ? ngayQua(d.expected_at, v.today) : 0
+    const tre =
+      (tinh === 'mot_phan' || tinh === 'chua_ve') && NCC_XAC_NHAN.has(d.status) && qua > 0
+        ? qua
+        : null
+    out.push({
+      id: d.id,
+      code: d.code,
+      status: d.status,
+      lenh: d.lenh,
+      ncc: d.ncc,
+      hen: d.expected_at,
+      tinh,
+      tre,
+      dong_du: kd.filter((x) => x.thieu <= EPS).length,
+      dong_tong: kd.length,
+      su_co: v.suCo.get(d.id) ?? 0,
+      phieu: phieu.length,
+      phieu_cuoi: phieu.reduce<string | null>(
+        (m, p) => (!m || p.date > m ? p.date : m),
+        null,
+      ),
+      nguoi: d.nguoi,
+      so_ncc: [
+        ...new Set(
+          [d.so_ncc, ...phieu.map((p) => p.so_ncc)].filter((x): x is string => !!x),
+        ),
+      ],
+      dong: raw.map((x, i) => ({
+        ma: x.ma,
+        ten: x.ten,
+        dvt: x.dvt,
+        dat: x.qty,
+        ve: x.received,
+        con: kd[i].thieu,
+        khu_cho: x.khu_cho,
+        nhom: x.nhom,
+      })),
+    })
+  }
+  return out
+}
+
+// ── Rổ (tab) ──────────────────────────────────────────────────────────────
+
+export type SdmRo = 'chua_ve' | 'mot_phan' | 'khu_cho' | 'du' | 'huy' | 'all'
+export const SDM_RO: readonly SdmRo[] = [
+  'chua_ve',
+  'mot_phan',
+  'khu_cho',
+  'du',
+  'huy',
+  'all',
+]
+export const SDM_RO_NHAN: Record<SdmRo, string> = {
+  chua_ve: 'Chưa về',
+  mot_phan: 'Về một phần',
+  khu_cho: 'Có khu chờ / sự cố',
+  du: 'Về đủ',
+  huy: 'Đã huỷ còn hàng',
+  all: 'Tất cả',
+}
+
+/** Dòng nào đang có hàng ở khu chờ. */
+export const coKhuCho = (d: SdmDon) => d.dong.some((x) => x.khu_cho > EPS)
+
+/** Đơn thuộc rổ nào. "Có khu chờ / sự cố" CHÉO các rổ khác (một đơn ở hai tab). */
+export function trongRo(d: SdmDon, ro: SdmRo): boolean {
+  switch (ro) {
+    case 'all':
+      return true
+    case 'khu_cho':
+      return coKhuCho(d) || d.su_co > 0
+    default:
+      return d.tinh === ro
+  }
+}
+
+export function demRo(ds: readonly SdmDon[]): Record<SdmRo, number> {
+  return Object.fromEntries(
+    SDM_RO.map((r) => [r, ds.filter((d) => trongRo(d, r)).length]),
+  ) as Record<SdmRo, number>
+}
+
+/** Tab nào bày: hai tab ngoại lệ (khu chờ, huỷ) chỉ hiện khi có đơn hoặc đang đứng. */
+export function roHien(dem: Record<SdmRo, number>, dangDung: SdmRo): SdmRo[] {
+  return SDM_RO.filter(
+    (r) => (r !== 'khu_cho' && r !== 'huy') || dem[r] > 0 || r === dangDung,
+  )
+}
+
+// ── Lọc ───────────────────────────────────────────────────────────────────
+
+/** Giá trị lọc Lệnh cho đơn ngoài lệnh. */
+export const NGOAI_LENH = '__ngoai__'
+
+export type SdmKy = '' | '7' | '30' | '90'
+
+export type SdmLoc = {
+  q: string
+  /** '' = mọi lệnh · `NGOAI_LENH` · một mã lệnh. */
+  lenh: string
+  ncc: string
+  nhom: string
+  nguoi: string
+  /** Có phiếu nhập trong N ngày qua ('' = mọi lúc). */
+  ky: SdmKy
+}
+
+export const LOC_TRONG: SdmLoc = { q: '', lenh: '', ncc: '', nhom: '', nguoi: '', ky: '' }
+
+export const dangLoc = (l: SdmLoc) =>
+  !!(l.q.trim() || l.lenh || l.ncc || l.nhom || l.nguoi || l.ky)
+
+/** Dòng của đơn khớp ô tìm theo mã / tên vật tư — cột "Khớp". */
+export function dongKhop(d: SdmDon, q: string): SdmDong[] {
+  if (!q.trim()) return []
+  const khop = searchMatcher(q)
+  return d.dong.filter((x) => khop([x.ma, x.ten]))
+}
+
+/** Lọc mọi trục TRỪ rổ — số trên tab đếm trên tập này. */
+export function locDon(ds: readonly SdmDon[], l: SdmLoc, today: string): SdmDon[] {
+  const khop = searchMatcher(l.q)
+  return ds.filter((d) => {
+    if (l.lenh === NGOAI_LENH ? d.lenh.length > 0 : l.lenh && !d.lenh.includes(l.lenh))
+      return false
+    if (l.ncc && d.ncc !== l.ncc) return false
+    if (l.nguoi && d.nguoi !== l.nguoi) return false
+    if (l.nhom && !d.dong.some((x) => x.nhom === l.nhom)) return false
+    if (l.ky && !(d.phieu_cuoi && ngayQua(d.phieu_cuoi, today) <= Number(l.ky)))
+      return false
+    return khop([
+      d.code,
+      d.ncc,
+      ...d.lenh,
+      ...d.so_ncc,
+      ...d.dong.flatMap((x) => [x.ma, x.ten]),
+    ])
+  })
+}
+
+/**
+ * Thứ tự (Q3): đơn vừa có phiếu nhập trước — sổ mở ở "Tất cả" nên chỗ Kho vừa
+ * động tay nằm trên cùng; đơn chưa có phiếu xếp sau, trễ lâu trước, hẹn sớm trước.
+ */
+export function xepDon(a: SdmDon, b: SdmDon): number {
+  if (a.phieu_cuoi !== b.phieu_cuoi) {
+    if (!a.phieu_cuoi) return 1
+    if (!b.phieu_cuoi) return -1
+    return a.phieu_cuoi < b.phieu_cuoi ? 1 : -1
+  }
+  const tre = (b.tre ?? 0) - (a.tre ?? 0)
+  if (tre) return tre
+  return (a.hen ?? '9999').localeCompare(b.hen ?? '9999') || b.code.localeCompare(a.code)
+}
+
+/** Lọc + rổ + xếp — đúng tập lưới bày và Excel xuất. */
+export function dsTrongRo(
+  ds: readonly SdmDon[],
+  l: SdmLoc,
+  ro: SdmRo,
+  today: string,
+): SdmDon[] {
+  return locDon(ds, l, today)
+    .filter((d) => trongRo(d, ro))
+    .sort(xepDon)
+}
+
+/** Khu chờ của đơn thành chữ: một dòng thì "120 kg", nhiều dòng thì "3 dòng". */
+export function khuChoChu(d: SdmDon, so: (n: number) => string): string | null {
+  const ds = d.dong.filter((x) => x.khu_cho > EPS)
+  if (ds.length === 0) return null
+  if (ds.length === 1) return `${so(ds[0].khu_cho)} ${ds[0].dvt}`.trim()
+  return `${ds.length} dòng`
+}
+
+export const TINH_NHAN: Record<KdTinh, string> = {
+  chua_dat: 'Chưa đặt',
+  chua_ve: 'Chưa về',
+  mot_phan: 'Về một phần',
+  du: 'Về đủ',
+  huy: 'Đã huỷ',
+}

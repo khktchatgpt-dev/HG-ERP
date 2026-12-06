@@ -519,6 +519,7 @@ export function HangVeScreen({
                 // Hàng về KHÔNG có đơn (N2): có đơn thì vẫn nhận theo đơn.
                 { label: 'Nhận không theo đơn', href: '/warehouse/nhap/ngoai-don' },
                 { label: 'Hoàn kho từ sản xuất', href: '/warehouse/nhap/hoan-kho' },
+                { label: 'Mọi đơn mua (cả đã về đủ)', href: '/warehouse/don-mua' },
                 { label: 'Sổ phiếu nhập', href: '/warehouse/phieu-nhap' },
               ]}
             />

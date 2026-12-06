@@ -198,6 +198,7 @@ export function DonHangScreen({
             <MenuNut
               label="⋯"
               items={[
+                { label: 'Mọi đơn mua (cả ngoài lệnh)', href: '/warehouse/don-mua' },
                 { label: 'Lập phiếu xuất', href: '/warehouse/xuat' },
                 { label: 'Sổ phiếu nhập', href: '/warehouse/phieu-nhap' },
               ]}
