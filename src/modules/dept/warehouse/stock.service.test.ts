@@ -122,6 +122,7 @@ import { lsxBomNeeds } from '@/modules/dept/supply/lsx-bom-needs.repo'
 import { materialsRepo } from './warehouse.repo'
 import { isWarehouseUser } from './warehouse.service'
 import { supplyRepo, poLineUnitCosts } from '@/modules/dept/supply/supply.repo'
+import { NHAN_DU_KHONG_TIEN } from '@/lib/kho-nhan-du'
 import { syncShipmentsFromReceipts } from '@/modules/dept/supply/po-shipments.sync'
 import { rbacRepo } from '@/modules/core/rbac/rbac.repo'
 import { productionRepo } from '@/modules/dept/production/production.repo'
@@ -489,6 +490,39 @@ describe('createReceiptDoc — phiếu nhập (FR-WMS-02/03, BR-08/10)', () => {
 
     const doc = vi.mocked(docsRepo.insert).mock.calls[0][0]
     expect(doc.note).toBe('Giao đợt 2 · [Nhận vượt] NCC giao dư bù hao')
+    // Không chọn "không tính tiền" → một dòng, giá đơn cho cả phần dư (như trước).
+    expect(vi.mocked(insertMovements).mock.calls[0][0]).toHaveLength(1)
+  })
+
+  it('phần dư NCC KHÔNG tính tiền → tách dòng giá 0 có dấu, phần trong đơn giữ giá đơn', async () => {
+    vi.mocked(docsRepo.nextCode).mockResolvedValue('PNK-2026-0011')
+    vi.mocked(supplyRepo.refreshStatusFromReceipts).mockResolvedValue('received')
+    vi.mocked(poLineUnitCosts).mockResolvedValue(new Map([['pl1', 52_000]]))
+
+    await stockService.createReceiptDoc(admin, {
+      po_id: 'po1',
+      allow_over: true,
+      over_reason: 'NCC chạy dư',
+      over_free: true,
+      lines: [{ material_id: 'm1', qty: 1018, po_line_id: 'pl1', note: 'lô A' }],
+    })
+
+    const rows = vi.mocked(insertMovements).mock.calls[0][0]
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toMatchObject({
+      qty: 1000,
+      unit_cost: 52_000,
+      note: 'lô A',
+      po_line_id: 'pl1',
+    })
+    expect(rows[1]).toMatchObject({
+      qty: 18,
+      unit_cost: 0,
+      note: `lô A · ${NHAN_DU_KHONG_TIEN}`,
+      po_line_id: 'pl1',
+    })
+    const doc = vi.mocked(docsRepo.insert).mock.calls[0][0]
+    expect(doc.note).toBe('[Nhận vượt] NCC chạy dư · phần dư NCC không tính tiền')
   })
 
   it('báo hàng về cho NGƯỜI PHỤ TRÁCH đơn, không chỉ admin/quản lý', async () => {

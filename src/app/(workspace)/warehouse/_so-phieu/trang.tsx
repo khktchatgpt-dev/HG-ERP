@@ -11,6 +11,8 @@ export type SoPhieuSearch = Promise<{
   ro?: string
   ly_do?: string
   nguoi?: string
+  noi?: string
+  xem?: string
 }>
 
 /**
@@ -46,6 +48,8 @@ export async function TrangSoPhieu({
         ro: sp.ro ?? '',
         lyDo: sp.ly_do ?? '',
         nguoi: sp.nguoi ?? '',
+        noi: sp.noi ?? '',
+        xem: sp.xem ?? '',
       }}
       canEdit={canEdit}
       meId={user.id}

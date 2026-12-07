@@ -8,6 +8,7 @@ import {
   laGhiHo,
   lyDoPhieu,
   thuNgay,
+  tinhGiaTri,
   type SoPhieuDong,
   type SoPhieuLoai,
 } from '@/lib/kho-so-phieu'
@@ -58,6 +59,25 @@ function DaoBoi({ d }: { d: SoPhieuDong }) {
   )
 }
 
+/** Giá trị phiếu (Kho B3): phiếu đảo bày mờ, không cộng; dòng chưa có giá nói số dòng. */
+function OGiaTri({ d }: { d: SoPhieuDong }) {
+  if (d.gia_tri == null) return <td className="r kh-empty">—</td>
+  const tinh = tinhGiaTri(d)
+  const title = d.dao_cua
+    ? 'Phiếu đảo — mang giá phiếu gốc, không cộng vào tổng'
+    : d.dao_boi
+      ? 'Phiếu đã bị đảo — không cộng vào tổng'
+      : d.thieu_gia
+        ? `${d.thieu_gia} dòng chưa có giá, không gồm trong số này`
+        : undefined
+  return (
+    <td className={tinh ? 'r kh-num' : 'r kh-num kh-mut'} title={title}>
+      {fmt(d.gia_tri)}
+      {!!d.thieu_gia && <span className="sp-thieu"> +{d.thieu_gia}?</span>}
+    </td>
+  )
+}
+
 function OLenh({ lenh }: { lenh: string[] }) {
   if (lenh.length === 0) return <td className="kh-mut">ngoài lệnh</td>
   return (
@@ -84,6 +104,7 @@ export function BangSoPhieu({
   gon,
   chan,
   tongDong,
+  tongTien,
 }: {
   loai: SoPhieuLoai
   ds: SoPhieuDong[]
@@ -98,6 +119,8 @@ export function BangSoPhieu({
   /** Câu chân bảng — nói tổng KHÔNG gồm gì. */
   chan: ReactNode
   tongDong: number
+  /** Tổng giá trị (không gồm phiếu đảo / đã bị đảo); null = người xem không thấy giá → không có cột. */
+  tongTien: number | null
 }) {
   const khung = useRef<HTMLDivElement>(null)
   // Dòng ngày dính ngay dưới tiêu đề cột: đo chiều cao thead thật (font, phóng to).
@@ -110,7 +133,8 @@ export function BangSoPhieu({
 
   const nhap = loai === 'receipt'
   const nhom = gomTheoNgay(ds)
-  const soCot = nhap ? (gon ? 7 : 8) : gon ? 5 : 6
+  const coGia = tongTien != null
+  const soCot = (nhap ? 7 : 5) + (gon ? 0 : 1) + (coGia ? 1 : 0)
 
   /** Ghi xong số NCC ở một dòng → con trỏ sang ô của phiếu thiếu kế tiếp. */
   const sangO = (id: string) => {
@@ -140,6 +164,7 @@ export function BangSoPhieu({
             <col style={{ width: 154 }} />
             <col />
             <col style={{ width: 52 }} />
+            {coGia && <col style={{ width: 124 }} />}
             <col style={{ width: 132 }} />
             {!gon && <col style={{ width: 150 }} />}
           </colgroup>
@@ -148,8 +173,9 @@ export function BangSoPhieu({
             <col style={{ width: 142 }} />
             <col style={{ width: 190 }} />
             <col style={{ width: 160 }} />
-            <col style={{ width: 56 }} />
             <col />
+            <col style={{ width: 56 }} />
+            {coGia && <col style={{ width: 124 }} />}
             {!gon && <col style={{ width: 160 }} />}
           </colgroup>
         )}
@@ -162,6 +188,7 @@ export function BangSoPhieu({
               <th>Lệnh</th>
               <th>Nhà cung cấp</th>
               <th className="r">Dòng</th>
+              {coGia && <th className="r">Giá trị (đ)</th>}
               <th>Số phiếu NCC</th>
               {!gon && <th>Người lập</th>}
             </tr>
@@ -170,8 +197,9 @@ export function BangSoPhieu({
               <th>Số phiếu</th>
               <th>Lý do</th>
               <th>Lệnh / phiếu gốc</th>
+              <th>Nơi nhận</th>
               <th className="r">Dòng</th>
-              <th>Diễn giải</th>
+              {coGia && <th className="r">Giá trị (đ)</th>}
               {!gon && <th>Người lập</th>}
             </tr>
           )}
@@ -224,6 +252,7 @@ export function BangSoPhieu({
                         {d.counterparty ?? <span className="kh-empty">—</span>}
                       </td>
                       <td className="r kh-num">{fmt(d.so_dong)}</td>
+                      {coGia && <OGiaTri d={d} />}
                       <td
                         className={
                           goSoNcc && d.thieu_ncc && !d.supplier_doc_no ? 'go' : undefined
@@ -261,16 +290,18 @@ export function BangSoPhieu({
                       ) : (
                         <OLenh lenh={d.lenh} />
                       )}
-                      <td className="r kh-num">{fmt(d.so_dong)}</td>
+                      {/* A5: Nơi nhận thay Diễn giải — diễn giải nằm ở tooltip. */}
                       <td
-                        className={d.dao_cua ? undefined : 'kh-mut'}
-                        title={d.dien_giai ?? d.team_name ?? d.counterparty ?? undefined}
+                        title={
+                          [d.noi_nhan, d.dien_giai].filter(Boolean).join(' — ') ||
+                          undefined
+                        }
                       >
                         <DaoBoi d={d} />
-                        {d.dien_giai ?? d.team_name ?? d.counterparty ?? (
-                          <span className="kh-empty">—</span>
-                        )}
+                        {d.noi_nhan ?? <span className="kh-empty">—</span>}
                       </td>
+                      <td className="r kh-num">{fmt(d.so_dong)}</td>
+                      {coGia && <OGiaTri d={d} />}
                       {!gon && <td className="kh-mut">{d.created_by_name ?? '—'}</td>}
                     </>
                   )}
@@ -284,12 +315,15 @@ export function BangSoPhieu({
             <tr>
               <td colSpan={5}>{chan}</td>
               <td className="r kh-num">{fmt(tongDong)}</td>
-              <td colSpan={soCot - 6} />
+              {coGia && <td className="r kh-num">{fmt(tongTien)}</td>}
+              <td colSpan={soCot - (coGia ? 7 : 6)} />
             </tr>
           ) : (
-            // Phiếu xuất: câu chân dài (đảo / đã bị đảo) — trải hết bề ngang, số dòng nằm trong câu.
+            // Phiếu xuất: câu chân dài (đảo / đã bị đảo) — số dòng nằm trong câu.
             <tr>
-              <td colSpan={soCot}>{chan}</td>
+              <td colSpan={5}>{chan}</td>
+              {coGia && <td className="r kh-num">{fmt(tongTien)}</td>}
+              {!gon && <td />}
             </tr>
           )}
         </tfoot>

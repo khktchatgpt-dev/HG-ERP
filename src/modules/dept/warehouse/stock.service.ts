@@ -39,6 +39,7 @@ import {
   checkReceiptAgainstPo,
   describeOverReceipt,
   withinToleranceNote,
+  type OverReceipt,
 } from '@/lib/po-receipt'
 import { componentsRepo } from '@/modules/dept/production/components.repo'
 import { phanLoaiDong, type KetQuaCap } from '@/lib/cap-vat-tu'
@@ -86,6 +87,7 @@ import {
 import { poTrackingRepo } from '@/modules/dept/supply/po-tracking.repo'
 import { tinhChenhLech } from '@/lib/dieu-chinh-nhap'
 import { LSX_XUAT_DUOC } from '@/lib/kho-phieu-xuat'
+import { ghiChuDuKhongTien, tachPhanDu } from '@/lib/kho-nhan-du'
 
 type ReceiveInput = {
   material_id: string
@@ -748,6 +750,8 @@ export const stockService = {
       /** Xác nhận vẫn nhập dù vượt số còn thiếu của đơn (kèm lý do). */
       allow_over?: boolean
       over_reason?: string | null
+      /** Phần dư NCC không tính tiền → tách dòng giá 0 (lib/kho-nhan-du). */
+      over_free?: boolean
       /**
        * NHẬP HÀNG KHO TỰ MUA theo đề nghị (0238 · Đ3). CHỈ gọi nội bộ từ
        * `deNghiService.nhapKho` — zod của route nhập không có trường này, nên
@@ -960,6 +964,8 @@ export const stockService = {
     let po: Awaited<ReturnType<typeof supplyRepo.poStatus>> = null
     /** Dòng vượt-trong-dung-sai (0156): po_line_id → note "[Vượt x%...]". */
     let toleranceNotes = new Map<string, string>()
+    /** Phần dư NCC KHÔNG tính tiền (07/12/2026): dòng đơn → lượng dư, tách dòng giá 0. */
+    let duKhongTien = new Map<string, number>()
     if (input.po_id) {
       po = await supplyRepo.poStatus(input.po_id)
       if (!po) throw NotFound('Đơn đặt (PO) không tồn tại')
@@ -968,11 +974,19 @@ export const stockService = {
           `PO ${po.code} không ở trạng thái nhận hàng được (chưa duyệt, đã huỷ hoặc đã về đủ)`,
         )
       }
-      toleranceNotes = await assertReceiptLinesMatchPo(
+      const doiChieu = await assertReceiptLinesMatchPo(
         input.po_id,
         input.lines.filter((l) => !l.ngoai_don),
         input.allow_over ?? false,
       )
+      toleranceNotes = doiChieu.notes
+      if (input.allow_over && input.over_free)
+        duKhongTien = new Map(
+          doiChieu.over.map((o) => [
+            o.po_line_id,
+            o.qty_received - Math.max(0, o.qty_missing),
+          ]),
+        )
       if (input.lech?.length) {
         const cuaDon = new Set(
           (await supplyRepo.lineStatus(input.po_id)).map((l) => l.id),
@@ -1041,7 +1055,7 @@ export const stockService = {
     // phải ở đầu để `suaLaiTu` đọc được.
     const noteGoc = [input.note?.trim(), ghiChuLui].filter(Boolean).join(' · ') || null
     const docNote = input.allow_over
-      ? `${noteGoc ? `${noteGoc} · ` : ''}[Nhận vượt] ${input.over_reason ?? ''}`.trim()
+      ? `${noteGoc ? `${noteGoc} · ` : ''}[Nhận vượt] ${input.over_reason ?? ''}${input.over_free ? ' · phần dư NCC không tính tiền' : ''}`.trim()
       : noteGoc
     const doc = await docsRepo.insert({
       code,
@@ -1080,27 +1094,31 @@ export const stockService = {
     )
 
     await insertMovements(
-      input.lines.map((l) => {
+      tachPhanDu(input.lines, duKhongTien).map((l) => {
         // Vết dung sai (0156) dán vào note dòng — mỗi movement của dòng PO vượt
         // trong ngưỡng đều mang vết, hậu kiểm không phải cộng tay.
         const tol = l.po_line_id ? toleranceNotes.get(l.po_line_id) : undefined
+        const ghiChu = tol ? `${l.note ? `${l.note} · ` : ''}${tol}` : (l.note ?? null)
         return {
           material_id: l.material_id,
           direction: 'in' as const,
           qty: l.qty,
           // Dòng mua theo đề nghị (0238): giá thật Kho ghi theo hoá đơn.
-          unit_cost: l.po_line_id
-            ? (costByLine.get(l.po_line_id) ?? null)
-            : l.purchase_request_line_id
-              ? (l.unit_cost ?? null)
-              : // NCC giao kèm không tính tiền (06/12/2026): giá 0, KHÔNG để trống —
-                // trống thì bình quân bỏ qua lượng này và định giá nó theo giá mua.
-                l.ngoai_don === 'kem'
-                ? 0
-                : // Ngoài đơn (30/11/2026): giá Kho ghi theo hoá đơn lẻ; hoàn kho LSX không giá.
-                  ngoaiDon && l.unit_cost != null && l.unit_cost > 0
-                  ? l.unit_cost
-                  : null,
+          // Phần dư NCC không tính tiền: giá 0 (không để trống — xem lib/kho-nhan-du).
+          unit_cost: l.du_khong_tien
+            ? 0
+            : l.po_line_id
+              ? (costByLine.get(l.po_line_id) ?? null)
+              : l.purchase_request_line_id
+                ? (l.unit_cost ?? null)
+                : // NCC giao kèm không tính tiền (06/12/2026): giá 0, KHÔNG để trống —
+                  // trống thì bình quân bỏ qua lượng này và định giá nó theo giá mua.
+                  l.ngoai_don === 'kem'
+                  ? 0
+                  : // Ngoài đơn (30/11/2026): giá Kho ghi theo hoá đơn lẻ; hoàn kho LSX không giá.
+                    ngoaiDon && l.unit_cost != null && l.unit_cost > 0
+                    ? l.unit_cost
+                    : null,
           purchase_request_line_id: l.purchase_request_line_id ?? null,
           qty_rejected: l.qty_rejected ?? 0,
           qc_status: l.qc_status ?? null,
@@ -1120,7 +1138,7 @@ export const stockService = {
               ? 'N3'
               : 'N2',
           shelf_location: l.shelf_location ?? null,
-          note: tol ? `${l.note ? `${l.note} · ` : ''}${tol}` : (l.note ?? null),
+          note: l.du_khong_tien ? ghiChuDuKhongTien(ghiChu) : ghiChu,
           created_by: user.id,
           doc_id: doc.id,
           warehouse_id: warehouseId,
@@ -2191,7 +2209,7 @@ async function assertReceiptLinesMatchPo(
     po_line_id?: string | null
   }[],
   allowOver: boolean,
-): Promise<Map<string, string>> {
+): Promise<{ notes: Map<string, string>; over: OverReceipt[] }> {
   const poLines = await supplyRepo.lineStatus(poId)
   /*
    * Chỉ đối chiếu với DÒNG VẬT TƯ KHO. Dòng tự do (material_id null — 0134)
@@ -2217,7 +2235,10 @@ async function assertReceiptLinesMatchPo(
   }
   // Vượt TRONG DUNG SAI (0156): cho qua nhưng ghi vết vào note từng dòng —
   // caller dán vào movement để hậu kiểm biết lệch bao nhiêu mà không cần hỏi ai.
-  return new Map(check.within.map((w) => [w.po_line_id, withinToleranceNote(w)]))
+  return {
+    notes: new Map(check.within.map((w) => [w.po_line_id, withinToleranceNote(w)])),
+    over: check.over,
+  }
 }
 
 /**

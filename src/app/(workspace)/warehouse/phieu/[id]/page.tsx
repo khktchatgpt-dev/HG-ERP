@@ -7,6 +7,10 @@ import { suyMaTuLichSu } from '@/lib/kho-ma-ly-do'
 import { canDao } from '@/lib/kho-dao-phieu'
 import { dieuChinhCua } from '@/lib/da-ve'
 import { docsRepo } from '@/modules/dept/warehouse/stock.repo'
+import { giaPhieuService } from '@/modules/dept/warehouse/gia-phieu.service'
+import { hienGiaPhieu } from '@/lib/kho-gia-phieu'
+import { duCuaPhieu, hienDu } from '@/lib/kho-nhan-du'
+import { nhanTruocPhieu } from '@/modules/dept/warehouse/nhan-du.repo'
 import { PhieuChiTietScreen } from './PhieuChiTietScreen'
 import type { DongDc } from './dieu-chinh-bang'
 
@@ -46,6 +50,22 @@ export default async function PhieuChiTietPage({
   if (!detail) notFound()
   const { doc, lines, stocktake_lines, reversed_by } = detail
   const nhap = ct && ct !== 'khong-theo-don' ? ct : null
+  // Giá (B2, 07/12/2026): cùng hàm với phiếu in — số trên màn = số trên giấy.
+  // Còn phải nhận lúc lập phiếu + "Dư x" (lib/kho-nhan-du, 07/12/2026) — song song với giá.
+  const poLineIds = [...new Set(lines.map((l) => l.po_line_id).filter((x): x is string => !!x))] // prettier-ignore
+  const [giaRaw, truoc] = await Promise.all([
+    (doc.kind === 'receipt' || doc.kind === 'issue') && doc.status === 'posted'
+      ? giaPhieuService.cuaPhieu(user, doc)
+      : null,
+    nhap && poLineIds.length ? nhanTruocPhieu(doc.id, doc.created_at, poLineIds) : null,
+  ])
+  const du = truoc
+    ? hienDu(
+        duCuaPhieu(lines, truoc),
+        (lid) => lines.find((l) => l.id === lid)?.material_unit,
+      )
+    : null
+  const gia = giaRaw ? hienGiaPhieu(giaRaw) : null
 
   /*
    * Phiếu nhập NGOÀI ĐƠN (Mua lẻ tiền mặt, Mua phục vụ sản xuất…) còn hiệu lực:
@@ -139,6 +159,8 @@ export default async function PhieuChiTietPage({
       canEdit={canEdit}
       nhap={nhap}
       ngoai={ngoai}
+      gia={gia}
+      du={du}
     />
   )
 }

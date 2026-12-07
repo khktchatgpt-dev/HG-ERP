@@ -398,6 +398,12 @@ export const receiptDocSchema = z
     // (ghi vào ghi chú phiếu). Cùng lối với override_reserved của phiếu xuất.
     allow_over: z.coerce.boolean().default(false),
     over_reason: z.string().trim().max(500).optional().nullable(),
+    /**
+     * PHẦN DƯ NCC KHÔNG TÍNH TIỀN (07/12/2026, `lib/kho-nhan-du`): chỉ đi cùng
+     * `allow_over`. true → phần vượt số còn thiếu tách thành dòng riêng giá 0;
+     * false / bỏ trống → tính tiền theo giá đơn như trước.
+     */
+    over_free: z.boolean().optional(),
     lines: z.array(receiptDocLineSchema).min(1, 'Phiếu phải có ít nhất 1 dòng').max(200),
     /**
      * LỆCH GHI TRÊN DÒNG (B3 06/12/2026, `lib/kho-lech-nhan`) — mỗi mục thành một sự

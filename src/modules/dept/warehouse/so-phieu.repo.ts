@@ -199,35 +199,34 @@ export const soPhieuRepo = {
           .in('reversal_of_doc_id', lo),
       ),
       theoLo<{
+        id: string
         doc_id: string
         reason_code: string | null
         ref_type: string | null
         direction: 'in' | 'out' | null
         material_id: string | null
+        qty: number | string | null
+        mat: MatKy | MatKy[] | null
       }>(ids, (lo) =>
         db()
           .from('warehouse_movements')
-          .select('doc_id, reason_code, ref_type, direction, material_id')
+          // Vật tư NHÚNG cùng lượt (07/12/2026) — trước là lượt đi-về thứ ba nối đuôi.
+          .select(
+            'id, doc_id, reason_code, ref_type, direction, material_id, qty, mat:warehouse_materials(id, group_name, code, name, unit)',
+          )
           .in('doc_id', lo)
           .order('id'),
       ),
     ])
     // Nhóm vật tư của dòng — người Kho giữ phiếu (phụ trách nhóm, 0305, bước 3).
-    const matIds = [
-      ...new Set(mv.map((m) => m.material_id).filter((x): x is string => !!x)),
+    const mats = [
+      ...new Map(
+        mv
+          .map((m) => (Array.isArray(m.mat) ? (m.mat[0] ?? null) : m.mat))
+          .filter((x): x is MatKy => !!x)
+          .map((x) => [x.id, x]),
+      ).values(),
     ]
-    const mats = await theoLo<{
-      id: string
-      group_name: string | null
-      code: string | null
-      name: string | null
-    }>(matIds, (lo) =>
-      db()
-        .from('warehouse_materials')
-        .select('id, group_name, code, name')
-        .in('id', lo)
-        .order('id'),
-    )
     // Mã + tên vật tư trên dòng — ô tìm của sổ nhận cả vật tư (B3, 07/12/2026).
     const matTen = new Map(mats.map((m) => [m.id, [m.code, m.name].filter(Boolean).join(' ')])) // prettier-ignore
     const vt = new Map<string, Set<string>>()
@@ -248,10 +247,22 @@ export const soPhieuRepo = {
     }
     const maGoc = new Map(goc.map((g) => [g.id, g.code]))
     const boi = new Map(daoBoi.map((d) => [d.reversal_of_doc_id, { id: d.id, code: d.code }])) // prettier-ignore
+    const matById = new Map(mats.map((m) => [m.id, m]))
     const dong = new Map<string, PhieuKyRaw['dong']>()
     for (const m of mv) {
       const ds = dong.get(m.doc_id) ?? []
-      ds.push({ code: m.reason_code, ref_type: m.ref_type, direction: m.direction })
+      const vt = m.material_id ? matById.get(m.material_id) : undefined
+      ds.push({
+        id: m.id,
+        code: m.reason_code,
+        ref_type: m.ref_type,
+        direction: m.direction,
+        material_id: m.material_id,
+        vt_code: vt?.code ?? null,
+        vt_name: vt?.name ?? null,
+        unit: vt?.unit ?? null,
+        qty: Number(m.qty ?? 0),
+      })
       dong.set(m.doc_id, ds)
     }
     const one = <T>(v: One<T>): T | null => (Array.isArray(v) ? (v[0] ?? null) : v)
@@ -343,6 +354,14 @@ export const soPhieuRepo = {
 
 type One<T> = T | T[] | null
 
+type MatKy = {
+  id: string
+  group_name: string | null
+  code: string | null
+  name: string | null
+  unit: string | null
+}
+
 type DocKyRow = {
   id: string
   code: string
@@ -375,7 +394,18 @@ export type PhieuKyRaw = {
   team_name: string | null
   dao_cua: { id: string; code: string } | null
   dao_boi: { id: string; code: string } | null
-  dong: { code: string | null; ref_type: string | null; direction: 'in' | 'out' | null }[]
+  /** Dòng sổ của phiếu — mã lý do, vật tư, SL (B4 "Theo dòng", 07/12/2026). */
+  dong: {
+    id: string
+    code: string | null
+    ref_type: string | null
+    direction: 'in' | 'out' | null
+    material_id: string | null
+    vt_code: string | null
+    vt_name: string | null
+    unit: string | null
+    qty: number
+  }[]
   /** Nhóm vật tư trên dòng phiếu (không lặp; null = mã chưa có nhóm). */
   nhom: (string | null)[]
   /** Mã + tên vật tư trên các dòng, nối bằng " · " — chỉ để tìm. */

@@ -118,6 +118,9 @@ export function PhieuNhapScreen({
   const [lyDoLui, setLyDoLui] = useState('')
   const [overReason, setOverReason] = useState('')
   const [overDraft, setOverDraft] = useState('')
+  /** Phần dư NCC có tính tiền không (07/12/2026, lib/kho-nhan-du) — bắt chọn, không mặc định. */
+  const [overFree, setOverFree] = useState<boolean | null>(null)
+  const [overFreeDraft, setOverFreeDraft] = useState<boolean | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   /** Xem bản in TRƯỚC khi ghi sổ — vẽ bằng ĐÚNG component của trang in. */
   const [xemIn, setXemIn] = useState(false)
@@ -159,6 +162,7 @@ export function PhieuNhapScreen({
 
   const moHopLyDo = () => {
     setOverDraft(overReason)
+    setOverFreeDraft(overFree)
     setSheetOpen(true)
   }
 
@@ -247,6 +251,7 @@ export function PhieuNhapScreen({
             note: ghiChuPhieu(suaLai, ghiChu),
             allow_over: dongVuot.length > 0 && coLyDoVuot,
             over_reason: dongVuot.length > 0 && coLyDoVuot ? overReason.trim() : null,
+            over_free: dongVuot.length > 0 && coLyDoVuot ? overFree === true : undefined,
             lines: [
               ...tachDongGui(
                 rows.map((r) => ({
@@ -443,8 +448,13 @@ export function PhieuNhapScreen({
           <span className="tag">Nhận vượt</span>
           <span>
             {dongVuot.map((x) => x.r.code).join(', ')} nhận vượt dung sai — lý do:{' '}
-            <b>{overReason.trim()}</b>. Ghi vào ghi chú phiếu, Cung ứng thấy khi đối
-            chiếu.{' '}
+            <b>{overReason.trim()}</b> · phần dư{' '}
+            <b>
+              {overFree
+                ? 'NCC không tính tiền (dòng riêng, giá 0)'
+                : 'tính tiền theo giá đơn'}
+            </b>
+            . Ghi vào ghi chú phiếu, Cung ứng thấy khi đối chiếu.{' '}
             <button
               type="button"
               className="kh-lnk"
@@ -580,9 +590,10 @@ export function PhieuNhapScreen({
               <button
                 type="button"
                 className="kh-btn p"
-                disabled={overDraft.trim() === ''}
+                disabled={overDraft.trim() === '' || overFreeDraft == null}
                 onClick={() => {
                   setOverReason(overDraft)
+                  setOverFree(overFreeDraft)
                   setSheetOpen(false)
                 }}
               >
@@ -627,6 +638,42 @@ export function PhieuNhapScreen({
               aria-label="Lý do nhận vượt"
             />
           </label>
+          <fieldset
+            aria-label="Phần dư có tính tiền không"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 4,
+              margin: '10px 0 0',
+              padding: 0,
+              border: 0,
+            }}
+          >
+            <legend
+              className="kh-mut"
+              style={{ fontSize: 11, fontWeight: 700, marginBottom: 4 }}
+            >
+              PHẦN DƯ NCC CÓ TÍNH TIỀN KHÔNG · BẮT BUỘC
+            </legend>
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input
+                type="radio"
+                name="du-tinh-tien"
+                checked={overFreeDraft === false}
+                onChange={() => setOverFreeDraft(false)}
+              />
+              Có tính tiền — phần dư lấy giá đơn mua (cân theo cuộn, chạy dư có tính)
+            </label>
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input
+                type="radio"
+                name="du-tinh-tien"
+                checked={overFreeDraft === true}
+                onChange={() => setOverFreeDraft(true)}
+              />
+              Không tính tiền — phần dư thành dòng riêng giá 0, vẫn vào tồn
+            </label>
+          </fieldset>
           <div className="kh-hau">
             Đơn mua sẽ hiện phần nhận vượt cho Cung ứng đối chiếu hoá đơn. Không muốn nhận
             vượt thì sửa số Lần này về bằng phần còn mở.
@@ -674,7 +721,7 @@ export function PhieuNhapScreen({
                   ghiChuPhieu(suaLai, ghiChu),
                   luiXa && lyDoLui.trim() ? ghiChuLuiNgay(ngay.lui, lyDoLui) : null,
                   dongVuot.length > 0 && coLyDoVuot
-                    ? `[Nhận vượt] ${overReason.trim()}`
+                    ? `[Nhận vượt] ${overReason.trim()}${overFree ? ' · phần dư NCC không tính tiền' : ''}`
                     : null,
                 ]
                   .filter(Boolean)

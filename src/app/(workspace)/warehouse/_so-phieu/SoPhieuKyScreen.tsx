@@ -3,7 +3,13 @@
 import './so-phieu.css'
 import { useMemo, useRef, useState } from 'react'
 import { useRouterBao } from '@/lib/tai-trang'
-import { ArrowDownToLine, ArrowUpFromLine, FileText, Printer } from 'lucide-react'
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  FileSpreadsheet,
+  FileText,
+  Printer,
+} from 'lucide-react'
 import { useBeRong } from '@/lib/use-be-rong'
 import { isoToVn } from '@/lib/date-vn'
 import {
@@ -13,10 +19,12 @@ import {
   coTinh,
   doiKy,
   khopTim,
+  khopTimDong,
   kyTrongCau,
   lyDoPhieu,
   nhanKy,
   nhomXuat,
+  tongGiaTri,
   tongSo,
   type Ky,
   type RoNhap,
@@ -25,10 +33,20 @@ import {
   type SoPhieuLoai,
 } from '@/lib/kho-so-phieu'
 import type { SoPhieuKy } from '@/modules/dept/warehouse/so-phieu.service'
-import { ApNhom, ApNut, DauTrang, KhoKhung, Rong, ThanhLoc, ThanhTT } from '../_erp/khung'
+import {
+  ApNhom,
+  ApNut,
+  DauTrang,
+  KhoKhung,
+  Rong,
+  TabNgang,
+  ThanhLoc,
+  ThanhTT,
+} from '../_erp/khung'
 import { BangSoPhieu } from './bang-so-phieu'
+import { BangTheoDong } from './bang-theo-dong'
 import { TimMoiDon } from '../don-mua/tim-moi-don'
-import { LocGiu } from '../nhap/loc-giu'
+import { ChonGiu } from './chon-giu'
 import { cheDoMacDinh, khopGiu, type CheDoGiu } from '@/lib/kho-phu-trach'
 
 const fmt = (n: number) => n.toLocaleString('vi-VN')
@@ -42,7 +60,16 @@ const NHAN_RO: Record<RoNhap | RoXuat, string> = {
   khac: 'Xuất khác',
 }
 
-export type SoPhieuLoc = { q: string; ro: string; lyDo: string; nguoi: string }
+export type SoPhieuLoc = {
+  q: string
+  ro: string
+  lyDo: string
+  nguoi: string
+  /** Phiếu xuất: lọc theo nơi nhận (tổ / người nhận) — B3. */
+  noi: string
+  /** Tab: theo phiếu (mặc định) / theo dòng (B4). */
+  xem: string
+}
 
 /**
  * SỔ PHIẾU THEO KỲ — Phiếu nhập / Phiếu xuất (bản vẽ
@@ -84,7 +111,14 @@ export function SoPhieuKyScreen({
   )
   const [lyDo, setLyDo] = useState(loc.lyDo)
   const [nguoi, setNguoi] = useState(loc.nguoi)
+  const [noi, setNoi] = useState(nhap ? '' : loc.noi)
+  const [xem, setXem] = useState<'phieu' | 'dong'>(loc.xem === 'dong' ? 'dong' : 'phieu')
+  const coGia = data.nguonGia != null
   const [chon, setChon] = useState<string | null>(null)
+  // "Lọc thêm" (lý do · người lập · nơi nhận) gập sẵn; mở sẵn khi vào trang đã có lọc đó.
+  const [moLoc, setMoLoc] = useState(
+    () => !!(loc.lyDo || loc.nguoi || (!nhap && loc.noi)),
+  )
   // Q3: nhân viên Kho có phiếu của mình mở là "Của tôi"; thủ kho / người ngoài Kho "Tất cả".
   const [cheDo, setCheDo] = useState<CheDoGiu>(() =>
     cheDoMacDinh(
@@ -96,16 +130,19 @@ export function SoPhieuKyScreen({
   const khung = useRef<HTMLDivElement>(null)
   const beRong = useBeRong(khung)
   // < 1000px (laptop phóng 125%): ẩn Người lập để Nhà cung cấp còn chỗ (1280 → khung 1053).
-  const gon = beRong > 0 && beRong < 1000
+  // Sổ nhập có cột Giá trị thì cần thêm 200px mới giữ được Người lập.
+  const gon = beRong > 0 && beRong < (nhap && coGia ? 1200 : 1000)
 
   const thamSo = (p: Partial<SoPhieuLoc> & { ky?: Ky }) => {
-    const v = { q, ro, lyDo, nguoi, ky, ...p }
+    const v = { q, ro, lyDo, nguoi, noi, xem, ky, ...p }
     const s = new URLSearchParams()
     if (v.ky !== today.slice(0, 7)) s.set('ky', v.ky)
     if (v.q.trim()) s.set('q', v.q.trim())
     if (v.ro !== 'all') s.set('ro', v.ro)
     if (v.lyDo) s.set('ly_do', v.lyDo)
     if (v.nguoi) s.set('nguoi', v.nguoi)
+    if (v.noi) s.set('noi', v.noi)
+    if (v.xem === 'dong') s.set('xem', 'dong')
     const qs = s.toString()
     return qs ? `${base}?${qs}` : base
   }
@@ -136,13 +173,22 @@ export function SoPhieuKyScreen({
     return [...m.entries()].sort((a, b) => b[1].n - a[1].n)
   }, [data.rows])
 
+  // Nơi nhận (phiếu xuất) có trong kỳ, kèm số phiếu.
+  const noiCo = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const d of data.rows)
+      if (d.noi_nhan) m.set(d.noi_nhan, (m.get(d.noi_nhan) ?? 0) + 1)
+    return [...m.entries()].sort((a, b) => b[1] - a[1])
+  }, [data.rows])
+
   // Lọc theo tìm + lý do + người lập trước, rổ sau — số trên rổ là số của phần đã lọc.
   const theoNguoi = data.rows.filter((d) => khopGiu(d.giu ?? [], cheDo, meId))
   const truocRo = theoNguoi.filter(
     (d) =>
       khopTim(d, q) &&
       (!lyDo || lyDoPhieu(d).nhan === lyDo) &&
-      (!nguoi || d.created_by === nguoi),
+      (!nguoi || d.created_by === nguoi) &&
+      (!noi || d.noi_nhan === noi),
   )
   const vaoRo = (d: SoPhieuDong, r: RoNhap | RoXuat) =>
     r === 'all'
@@ -159,7 +205,20 @@ export function SoPhieuKyScreen({
   const t = tongSo(ds)
   const tKy = tongSo(data.rows)
   const sel = ds.find((d) => d.id === chon) ?? null
-  const dangLoc = !!q.trim() || !!lyDo || !!nguoi
+  const locThem = [lyDo, nguoi, nhap ? '' : noi].filter(Boolean).length
+  const dangLoc = !!q.trim() || !!lyDo || !!nguoi || !!noi
+  const tien = tongGiaTri(ds)
+
+  // Tab Theo dòng: dòng của các phiếu đang lọc. Ô tìm khớp mã / tên thì chỉ giữ dòng
+  // khớp; phiếu khớp vì trường khác (diễn giải…) thì giữ mọi dòng của nó.
+  const idPhieu = new Set(ds.map((d) => d.id))
+  const dongCuaPhieu = data.dong.filter((d) => idPhieu.has(d.doc_id))
+  const phieuCoDongKhop = new Set(
+    dongCuaPhieu.filter((d) => khopTimDong(d, q)).map((d) => d.doc_id),
+  )
+  const dsDong = dongCuaPhieu.filter(
+    (d) => !phieuCoDongKhop.has(d.doc_id) || khopTimDong(d, q),
+  )
 
   const thangNay = today.slice(0, 7)
   const trongKy = kyTrongCau(ky)
@@ -173,12 +232,24 @@ export function SoPhieuKyScreen({
     <>
       {fmt(t.soPhieu)} phiếu {trongKy} · không gồm phiếu đã bị đảo
       {t.thieuNcc > 0 && ` · ${fmt(t.thieuNcc)} phiếu chưa ghi số phiếu NCC`}
+      {coGia && tien.dao > 0 && ` · giá trị không gồm phiếu đảo`}
+      {coGia &&
+        tien.thieu > 0 &&
+        ` · ${fmt(tien.thieu)} dòng chưa có giá, không gồm trong giá trị`}
     </>
   ) : (
     <>
       {fmt(t.soPhieu)} phiếu · {fmt(t.soDong)} dòng {trongKy}
       {t.dao > 0 && ` · gồm ${fmt(t.dao)} đảo phiếu nhập (không phải hàng ra thật)`}
       {t.daBiDao > 0 && ` · ${fmt(t.daBiDao)} phiếu đã bị đảo không cộng`}
+      {coGia && tien.dao > 0 && ` · giá trị không gồm phiếu đảo`}
+      {coGia && tien.thieu > 0 && ` · ${fmt(tien.thieu)} dòng chưa có giá`}
+    </>
+  )
+  const chanDong = (
+    <>
+      {fmt(dsDong.length)} dòng {trongKy}
+      {coGia && ' · thành tiền không gồm dòng của phiếu đảo / đã bị đảo'}
     </>
   )
 
@@ -296,6 +367,14 @@ export function SoPhieuKyScreen({
                 In phiếu
               </ApNut>
             </ApNhom>
+            <ApNhom>
+              <ApNut
+                icon={<FileSpreadsheet size={15} aria-hidden />}
+                href={`/api/dept/warehouse/so-phieu/excel?loai=${loai}&ky=${ky}`}
+              >
+                Xuất Excel
+              </ApNut>
+            </ApNhom>
             {canEdit && (
               <ApNhom>
                 {nhap ? (
@@ -319,24 +398,32 @@ export function SoPhieuKyScreen({
         }
       />
 
+      <TabNgang
+        label="Cách xem"
+        tabs={[
+          {
+            key: 'phieu',
+            label: 'Theo phiếu',
+            n: ds.length,
+            on: xem === 'phieu',
+            onClick: () => {
+              setXem('phieu')
+              ghiUrl({ xem: 'phieu' })
+            },
+          },
+          {
+            key: 'dong',
+            label: 'Theo dòng',
+            n: dsDong.length,
+            on: xem === 'dong',
+            onClick: () => {
+              setXem('dong')
+              ghiUrl({ xem: 'dong' })
+            },
+          },
+        ]}
+      />
       <ThanhLoc>
-        <LocGiu
-          giuCuaDon={data.rows
-            .filter(
-              (d) =>
-                khopTim(d, q) &&
-                (!lyDo || lyDoPhieu(d).nhan === lyDo) &&
-                (!nguoi || d.created_by === nguoi),
-            )
-            .map((d) => d.giu ?? [])}
-          nguoi={data.nguoiKho}
-          meId={meId}
-          cheDo={cheDo}
-          onDoi={(c) => {
-            setCheDo(c)
-            setChon(null)
-          }}
-        />
         <div className="sp-ky" role="group" aria-label="Kỳ">
           <button
             type="button"
@@ -364,6 +451,7 @@ export function SoPhieuKyScreen({
         </div>
         <input
           type="search"
+          className="sp-tim"
           value={q}
           placeholder={
             nhap
@@ -376,41 +464,23 @@ export function SoPhieuKyScreen({
             ghiUrl({ q: e.target.value })
           }}
         />
-        {nhap && (
-          <select
-            value={lyDo}
-            className={lyDo ? 'on' : undefined}
-            aria-label="Lý do"
-            onChange={(e) => {
-              setLyDo(e.target.value)
-              ghiUrl({ lyDo: e.target.value })
-            }}
-          >
-            <option value="">Mọi lý do</option>
-            {lyDoCo.map(([n, c]) => (
-              <option key={n} value={n}>
-                {n} ({fmt(c)})
-              </option>
-            ))}
-          </select>
-        )}
-        <select
-          value={nguoi}
-          className={nguoi ? 'on' : undefined}
-          aria-label="Người lập"
-          style={{ maxWidth: 220 }}
-          onChange={(e) => {
-            setNguoi(e.target.value)
-            ghiUrl({ nguoi: e.target.value })
+        <ChonGiu
+          giuCuaDon={data.rows
+            .filter(
+              (d) =>
+                khopTim(d, q) &&
+                (!lyDo || lyDoPhieu(d).nhan === lyDo) &&
+                (!nguoi || d.created_by === nguoi),
+            )
+            .map((d) => d.giu ?? [])}
+          nguoi={data.nguoiKho}
+          meId={meId}
+          cheDo={cheDo}
+          onDoi={(c) => {
+            setCheDo(c)
+            setChon(null)
           }}
-        >
-          <option value="">Mọi người lập</option>
-          {nguoiCo.map(([id, x]) => (
-            <option key={id} value={id}>
-              {x.name} ({fmt(x.n)})
-            </option>
-          ))}
-        </select>
+        />
         <div className="kh-seg" role="radiogroup" aria-label={nhap ? 'Rổ' : 'Lý do xuất'}>
           {ROS.map((r) => (
             <button
@@ -428,29 +498,104 @@ export function SoPhieuKyScreen({
             </button>
           ))}
         </div>
-        {dangLoc && (
-          <button
-            type="button"
-            className="clr"
-            onClick={() => {
-              setQ('')
-              setLyDo('')
-              setNguoi('')
-              ghiUrl({ q: '', lyDo: '', nguoi: '' })
-            }}
+        <button
+          type="button"
+          className={locThem > 0 ? 'sp-them on' : 'sp-them'}
+          aria-expanded={moLoc}
+          aria-controls="sp-loc-them"
+          onClick={() => setMoLoc((v) => !v)}
+        >
+          Lọc thêm{locThem > 0 ? ` · ${locThem}` : ''} {moLoc ? '▴' : '▾'}
+        </button>
+        {moLoc && (
+          <div
+            id="sp-loc-them"
+            className="sp-them-hang"
+            role="group"
+            aria-label="Lọc thêm"
           >
-            Bỏ lọc
-          </button>
+            {nhap && (
+              <select
+                value={lyDo}
+                className={lyDo ? 'on' : undefined}
+                aria-label="Lý do"
+                onChange={(e) => {
+                  setLyDo(e.target.value)
+                  ghiUrl({ lyDo: e.target.value })
+                }}
+              >
+                <option value="">Mọi lý do</option>
+                {lyDoCo.map(([n, c]) => (
+                  <option key={n} value={n}>
+                    {n} ({fmt(c)})
+                  </option>
+                ))}
+              </select>
+            )}
+            <select
+              value={nguoi}
+              className={nguoi ? 'on' : undefined}
+              aria-label="Người lập"
+              style={{ maxWidth: 220 }}
+              onChange={(e) => {
+                setNguoi(e.target.value)
+                ghiUrl({ nguoi: e.target.value })
+              }}
+            >
+              <option value="">Mọi người lập</option>
+              {nguoiCo.map(([id, x]) => (
+                <option key={id} value={id}>
+                  {x.name} ({fmt(x.n)})
+                </option>
+              ))}
+            </select>
+            {!nhap && noiCo.length > 0 && (
+              <select
+                value={noi}
+                className={noi ? 'on' : undefined}
+                aria-label="Nơi nhận"
+                style={{ maxWidth: 200 }}
+                onChange={(e) => {
+                  setNoi(e.target.value)
+                  ghiUrl({ noi: e.target.value })
+                }}
+              >
+                <option value="">Mọi nơi nhận</option>
+                {noiCo.map(([n, c]) => (
+                  <option key={n} value={n}>
+                    {n} ({fmt(c)})
+                  </option>
+                ))}
+              </select>
+            )}
+            {dangLoc && (
+              <button
+                type="button"
+                className="clr"
+                onClick={() => {
+                  setQ('')
+                  setLyDo('')
+                  setNguoi('')
+                  setNoi('')
+                  ghiUrl({ q: '', lyDo: '', nguoi: '', noi: '' })
+                }}
+              >
+                Bỏ lọc
+              </button>
+            )}
+          </div>
         )}
       </ThanhLoc>
 
       <div ref={khung} style={{ height: 0, width: '100%' }} aria-hidden />
       {ds.length === 0 ? (
         rong()
+      ) : xem === 'dong' ? (
+        <BangTheoDong loai={loai} ds={dsDong} coGia={coGia} gon={gon} chan={chanDong} />
       ) : (
         <BangSoPhieu
           // Đổi rổ / lọc / tìm → lưới dựng lại từ đầu, không giữ chỗ cuộn của tập cũ.
-          key={`${ro}|${lyDo}|${nguoi}|${q.trim()}|${cheDo}`}
+          key={`${ro}|${lyDo}|${nguoi}|${noi}|${q.trim()}|${cheDo}`}
           loai={loai}
           ds={ds}
           today={today}
@@ -461,6 +606,7 @@ export function SoPhieuKyScreen({
           gon={gon}
           chan={chan}
           tongDong={ds.filter(coTinh).reduce((s, d) => s + d.so_dong, 0)}
+          tongTien={coGia ? tien.tien : null}
         />
       )}
 
@@ -479,17 +625,32 @@ export function SoPhieuKyScreen({
           )
         }
         right={
-          thangTruoc.length > 0 ? (
-            <>
-              {thangTruoc
-                .map((k) => `${kyTrongCau(k)}: ${fmt(data.theoThang[k] ?? 0)} phiếu`)
-                .join(' · ')}
-            </>
-          ) : (
-            <>
-              <b>{fmt(ds.length)}</b> phiếu
-            </>
-          )
+          <>
+            {data.nguonGia && (
+              <span
+                className={data.tamTinh ? 'sp-gia tam' : 'sp-gia'}
+                title={
+                  data.tamTinh
+                    ? 'Đơn giá xuất = bình quân cả tháng; còn đổi khi có phiếu nhập mới trong tháng, cố định khi chốt sổ'
+                    : undefined
+                }
+              >
+                {data.nguonGia}
+              </span>
+            )}
+            {data.nguonGia && ' · '}
+            {thangTruoc.length > 0 ? (
+              <>
+                {thangTruoc
+                  .map((k) => `${kyTrongCau(k)}: ${fmt(data.theoThang[k] ?? 0)} phiếu`)
+                  .join(' · ')}
+              </>
+            ) : (
+              <>
+                <b>{fmt(ds.length)}</b> phiếu
+              </>
+            )}
+          </>
         }
       />
     </KhoKhung>

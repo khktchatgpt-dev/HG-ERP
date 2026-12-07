@@ -24,6 +24,8 @@ import { DaoSheet } from './dao-sheet'
 import { SuaNgoaiDonSheet } from './sua-ngoai-don'
 import type { DongDc } from './dieu-chinh-bang'
 import { BangDongKho, BangDongNhap } from './dong-phieu'
+import type { GiaPhieuHien } from '@/lib/kho-gia-phieu'
+import type { DuHien } from '@/lib/kho-nhan-du'
 
 export type PhieuDoc = {
   id: string
@@ -130,6 +132,8 @@ export function PhieuChiTietScreen({
   canEdit,
   nhap,
   ngoai,
+  gia,
+  du = null,
 }: {
   doc: PhieuDoc
   lines: PhieuDong[]
@@ -141,6 +145,10 @@ export function PhieuChiTietScreen({
   nhap: ChiTietPhieuNhap | null
   /** Phiếu nhập NGOÀI ĐƠN còn hiệu lực — dòng theo vật tư để sửa số lượng (04/12/2026). */
   ngoai: { dong: DongDc[]; daChinh: string[] } | null
+  /** Giá từng dòng + tổng (B2) — null khi người xem ngoài khu Kho hoặc phiếu chưa ghi sổ. */
+  gia: GiaPhieuHien | null
+  /** Còn phải nhận lúc lập phiếu + câu "Dư x" theo id dòng (lib/kho-nhan-du). */
+  du?: DuHien | null
 }) {
   const khung = useRef<HTMLDivElement>(null)
   const beRong = useBeRong(khung)
@@ -229,6 +237,28 @@ export function PhieuChiTietScreen({
     </ApNut>
   )
 
+  // Giá trị + nguồn giá (B2, bản vẽ S1): bằng đúng số in trên phiếu và số ở sổ.
+  const oGia = gia && (
+    <>
+      <O k="Giá trị">
+        <span className="kh-num kh-b">{gia.tong.toLocaleString('vi-VN')} đ</span>
+        {gia.thieu > 0 && (
+          <span className="kh-warn"> · {gia.thieu} dòng chưa có giá</span>
+        )}
+      </O>
+      <O k="Nguồn giá" rong={360}>
+        <span
+          title={
+            gia.tam_tinh
+              ? 'Còn đổi khi có phiếu nhập mới trong tháng; cố định khi Kế toán chốt sổ tháng'
+              : undefined
+          }
+        >
+          {gia.nguon}
+        </span>
+      </O>
+    </>
+  )
   const lenh =
     (nhap?.nhap_cho?.lenh ?? [row?.lsx_code, ...(row?.lsx_them ?? [])].filter(Boolean)).join(' · ') || 'không theo lệnh' // prettier-ignore
   const chips = row ? (
@@ -271,6 +301,7 @@ export function PhieuChiTietScreen({
         )}
       </O>
       <O k="Người giao">{row.counterparty?.trim() || chua('chưa ghi')}</O>
+      {oGia}
       {row.ghi_chu?.trim() && (
         <O k="Ghi chú" rong={440}>
           <span title={row.ghi_chu} style={{ fontWeight: 400 }}>
@@ -303,6 +334,7 @@ export function PhieuChiTietScreen({
           <span className="kh-num">{doc.supplier_doc_no}</span>
         </O>
       )}
+      {oGia}
       {doc.reversal_of_code && (
         <O k="Đảo cho">
           <span className="kh-ma">{doc.reversal_of_code}</span>
@@ -483,13 +515,14 @@ export function PhieuChiTietScreen({
           )}
         </div>
       ) : nhap ? (
-        <BangDongNhap dong={nhap.dong} daDao={daDao} hep={hep} />
+        <BangDongNhap dong={nhap.dong} daDao={daDao} hep={hep} gia={gia} du={du} />
       ) : (
         <BangDongKho
           lines={lines}
           kind={doc.kind}
           hep={hep}
           soDongKiemKe={soDongKiemKe}
+          gia={gia}
         />
       )}
 

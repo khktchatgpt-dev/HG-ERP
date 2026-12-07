@@ -73,18 +73,42 @@ function dienGiai(r: Raw, doc: Raw['doc'], po: { code: string } | null): string 
   return phan.length ? phan.join(' · ') : r.note?.trim() || null
 }
 
+/**
+ * Đọc HẾT sổ, các trang 1.000 dòng CHẠY SONG SONG (07/12/2026). Trước đó đọc
+ * nối đuôi: 3.294 dòng = 4 lượt đi-về ≈ 2,4 s, và cứ thêm 1.000 dòng sổ là
+ * thêm ~0,6 s cho MỌI màn tính giá (sổ phiếu, phiếu in, Báo cáo tháng, giá
+ * trị tồn, kiểm kê). Đếm trước rồi bắn mọi trang một lượt; dòng ghi chen giữa
+ * lúc đếm và lúc đọc thì vòng đuôi đọc nốt — không cắt đuôi im lặng.
+ */
+async function docMoiTrang(): Promise<Raw[][]> {
+  const CO = 1000
+  const { count, error } = await db()
+    .from('warehouse_movements')
+    .select('id', { count: 'exact', head: true })
+  if (error) throw new Error(error.message)
+  const trang = async (tu: number) => {
+    const { data, error: e } = await db()
+      .from('warehouse_movements')
+      .select(SELECT)
+      .order('id')
+      .range(tu, tu + CO - 1)
+    if (e) throw new Error(e.message)
+    return (data ?? []) as unknown as Raw[]
+  }
+  const soTrang = Math.max(1, Math.ceil((count ?? 0) / CO))
+  const out = await Promise.all(Array.from({ length: soTrang }, (_, i) => trang(i * CO)))
+  // Có dòng ghi thêm sau lúc đếm: đọc tiếp tới khi trang về thiếu.
+  for (let tu = soTrang * CO; out[out.length - 1].length === CO; tu += CO) {
+    out.push(await trang(tu))
+  }
+  return out
+}
+
 export const nxtRepo = {
   /** Mọi dòng sổ có ngày chứng từ ≤ `den`. */
   async dongSoDen(den: string): Promise<DongSo[]> {
     const out: DongSo[] = []
-    for (let tu = 0; ; tu += 1000) {
-      const { data, error } = await db()
-        .from('warehouse_movements')
-        .select(SELECT)
-        .order('id')
-        .range(tu, tu + 999)
-      if (error) throw new Error(error.message)
-      const rows = (data ?? []) as unknown as Raw[]
+    for (const rows of await docMoiTrang()) {
       for (const r of rows) {
         const doc = one(r.doc)
         const line = one(r.line)
@@ -112,7 +136,6 @@ export const nxtRepo = {
           dien_giai: dienGiai(r, doc, po),
         })
       }
-      if (rows.length < 1000) break
     }
     return out
   },

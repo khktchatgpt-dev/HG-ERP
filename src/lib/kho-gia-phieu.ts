@@ -144,3 +144,25 @@ export function nhanNguonGia(n: NguonGiaPhieu): string {
       return 'Giá của phiếu gốc'
   }
 }
+
+/**
+ * Bản GỬI XUỐNG client / bản in (Map không qua được ranh giới server → client):
+ * giá theo id dòng, tổng, số dòng thiếu giá, câu nguồn giá, cờ "tạm tính".
+ */
+export type GiaPhieuHien = {
+  dong: Record<string, GiaDongPhieu>
+  tong: number
+  thieu: number
+  nguon: string
+  tam_tinh: boolean
+}
+
+export function hienGiaPhieu(g: GiaPhieu): GiaPhieuHien {
+  return {
+    dong: Object.fromEntries(g.dong),
+    tong: g.tong,
+    thieu: g.thieu,
+    nguon: nhanNguonGia(g.nguon),
+    tam_tinh: g.nguon.kieu === 'tam_tinh',
+  }
+}

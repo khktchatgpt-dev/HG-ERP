@@ -43,6 +43,80 @@ export type SoPhieuDong = {
   giu?: string[]
   /** Mã + tên vật tư trên các dòng (B3, 07/12/2026) — ô tìm nhận cả vật tư. */
   vt?: string
+  /**
+   * Giá trị phiếu (Sổ phiếu có giá · B3, 07/12/2026): cộng thành tiền các dòng CÓ
+   * giá — nhập = giá dòng chưa VAT, xuất = bình quân tháng (`lib/kho-gia-phieu`).
+   * Không có trường = người xem không thấy giá.
+   */
+  gia_tri?: number
+  /** Số dòng chưa có giá — giá trị KHÔNG gồm các dòng này. */
+  thieu_gia?: number
+  /** Phiếu xuất: tổ / người nhận (tổ của phiếu, không có thì người nhận gõ tay). */
+  noi_nhan?: string | null
+}
+
+/**
+ * Một DÒNG phiếu — tab "Theo dòng" (B4, chép SAP MB51 / Dynamics Item transactions):
+ * mã này trong kỳ ra / vào cho ai, bao nhiêu, đáng bao nhiêu.
+ */
+export type SoPhieuDongVt = {
+  id: string
+  doc_id: string
+  doc_code: string
+  doc_date: string
+  /** Phiếu của dòng là phiếu đảo / đã bị đảo / bị từ chối. */
+  dao_cua: boolean
+  dao_boi: boolean
+  tu_choi: boolean
+  ma: string | null
+  code: string
+  name: string
+  unit: string
+  qty: number
+  don_gia: number | null
+  thanh_tien: number | null
+  /** Phiếu nhập: NCC; phiếu xuất: nơi nhận. */
+  ben: string | null
+  lenh: string[]
+}
+
+/**
+ * Phiếu CỘNG vào giá trị: như `coTinh`, và không phải phiếu ĐẢO — đảo phiếu nhập
+ * là trả lại hàng của phiếu gốc, không phải xuất dùng (bản vẽ B0, chân sổ).
+ */
+export const tinhGiaTri = (d: Pick<SoPhieuDong, 'dao_boi' | 'status' | 'dao_cua'>) =>
+  coTinh(d) && !d.dao_cua
+
+/** Tổng giá trị + số dòng thiếu giá của các phiếu cộng được (`tinhGiaTri`). */
+export function tongGiaTri(ds: readonly SoPhieuDong[]): {
+  tien: number
+  thieu: number
+  /** Phiếu đảo bị để ngoài tổng. */
+  dao: number
+} {
+  let tien = 0
+  let thieu = 0
+  let dao = 0
+  for (const d of ds) {
+    if (d.dao_cua && coTinh(d)) dao++
+    if (!tinhGiaTri(d)) continue
+    tien += d.gia_tri ?? 0
+    thieu += d.thieu_gia ?? 0
+  }
+  return { tien, thieu, dao }
+}
+
+/** Dòng tính vào tổng tab Theo dòng — cùng luật `tinhGiaTri` của phiếu. */
+export const dongTinh = (d: Pick<SoPhieuDongVt, 'dao_cua' | 'dao_boi' | 'tu_choi'>) =>
+  !d.dao_cua && !d.dao_boi && !d.tu_choi
+
+/** Khớp ô tìm của tab Theo dòng: mã / tên vật tư, số phiếu, bên, lệnh. */
+export function khopTimDong(d: SoPhieuDongVt, q: string): boolean {
+  const k = bo(q.trim())
+  if (!k) return true
+  return bo(
+    [d.code, d.name, d.doc_code, d.ben, ...d.lenh].filter(Boolean).join(' '),
+  ).includes(k)
 }
 
 // ── Đường dẫn ──────────────────────────────────────────────────────
@@ -269,6 +343,7 @@ export function khopTim(d: SoPhieuDong, q: string): boolean {
     d.dao_cua?.code,
     d.dao_boi?.code,
     d.vt,
+    d.noi_nhan,
   ]
     .filter(Boolean)
     .join(' ')

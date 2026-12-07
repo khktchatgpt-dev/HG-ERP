@@ -5,12 +5,14 @@ import { docTemplatesService } from '@/modules/core/doc-templates/doc-templates.
 import Link from 'next/link'
 import { WarehouseDocPrintSheet } from '../WarehouseDocPrintSheet'
 import { giaPhieuService } from '@/modules/dept/warehouse/gia-phieu.service'
-import { nhanNguonGia } from '@/lib/kho-gia-phieu'
+import { hienGiaPhieu } from '@/lib/kho-gia-phieu'
 import { timMaLyDo } from '@/lib/kho-ma-ly-do'
 import { nxtRepo } from '@/modules/dept/warehouse/nxt.repo'
 import { docsRepo, stocktakeRepo } from '@/modules/dept/warehouse/stock.repo'
 import { materialsRepo } from '@/modules/dept/warehouse/warehouse.repo'
 import { loadNhapCho } from '@/modules/dept/warehouse/nhap-cho.repo'
+import { nhanTruocPhieu } from '@/modules/dept/warehouse/nhan-du.repo'
+import { cauDongDu, duCuaPhieu } from '@/lib/kho-nhan-du'
 import { resolveSignatures } from '@/lib/doc-templates'
 import { ngayGioVn, todayVn } from '@/lib/date-vn'
 import {
@@ -167,7 +169,16 @@ export default async function WarehouseDocPrintPage({
     docTemplatesService.get(doc.kind === 'receipt' ? 'PNK' : 'PXK'),
     khongGia ? null : giaPhieuService.cuaPhieu(user, doc),
   ])
-  const nhapCho = doc.kind === 'receipt' ? await loadNhapCho(id, lines) : null
+  const poLineIds = [...new Set(lines.map((l) => l.po_line_id).filter((x): x is string => !!x))] // prettier-ignore
+  const [nhapCho, truoc] =
+    doc.kind === 'receipt'
+      ? await Promise.all([
+          loadNhapCho(id, lines),
+          poLineIds.length ? nhanTruocPhieu(id, doc.created_at, poLineIds) : null,
+        ])
+      : [null, null]
+  // Còn phải nhận lúc lập phiếu + câu "Dư x" (lib/kho-nhan-du, 07/12/2026).
+  const du = truoc ? duCuaPhieu(lines, truoc) : null
   // Phiếu xuất không gõ lý do (chỉ có mã) từng in "……" — dựng câu từ mã + lệnh trên dòng.
   const lyDoXuat =
     doc.kind === 'receipt' || doc.reason?.trim()
@@ -212,7 +223,9 @@ export default async function WarehouseDocPrintPage({
           material_code: l.material_code ?? '',
           material_name: l.material_name ?? '',
           material_unit: l.material_unit ?? '',
-          qty_doc: l.qty_ordered,
+          qty_doc: du?.get(l.id)?.con ?? l.qty_ordered,
+          bo_qty_doc: du?.get(l.id) != null && du.get(l.id)!.con == null,
+          du_cau: cauDongDu(du?.get(l.id), l.material_unit),
           qty: l.qty,
           qty_rejected: l.qty_rejected,
           shelf_location: l.shelf_location,
@@ -220,15 +233,7 @@ export default async function WarehouseDocPrintPage({
         }))}
         company={company}
         tpl={tpl}
-        gia={
-          gia && {
-            dong: Object.fromEntries(gia.dong),
-            tong: gia.tong,
-            thieu: gia.thieu,
-            nguon: nhanNguonGia(gia.nguon),
-            tam_tinh: gia.nguon.kieu === 'tam_tinh',
-          }
-        }
+        gia={gia && hienGiaPhieu(gia)}
       />
     </>
   )

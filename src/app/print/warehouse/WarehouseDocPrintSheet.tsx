@@ -9,6 +9,7 @@ import {
 import { resolveSignatures, type DocTemplate } from '@/lib/doc-templates'
 import { nhapChoRefs, type NhapCho } from '@/lib/phieu-nhap-cho'
 import { soTienBangChu } from '@/lib/so-tien-chu'
+import type { GiaPhieuHien } from '@/lib/kho-gia-phieu'
 
 /**
  * PHIẾU NHẬP (01-VT) / PHIẾU XUẤT (02-VT) — phần thân, THUẦN HIỂN THỊ.
@@ -27,8 +28,15 @@ export type WarehousePrintLine = {
   material_code: string
   material_name: string
   material_unit: string
-  /** "Theo chứng từ": SL dòng đơn với phiếu nhập; null → in bằng SL thực. */
+  /**
+   * "Theo chứng từ": phiếu nhập theo đơn = CÒN PHẢI NHẬN lúc lập phiếu (07/12/2026,
+   * `lib/kho-nhan-du` — trước là SL đặt cả dòng, sai với đơn nhiều đợt); null → in SL thực.
+   */
   qty_doc: number | null
+  /** Dòng sau của cùng dòng đơn: ô "Theo chứng từ" để trống (số đã ở dòng đầu, không cộng hai lần). */
+  bo_qty_doc?: boolean
+  /** Câu dưới tên vật tư: "Dư 7,5 kg · tính tiền theo giá đơn" / "Phần dư · NCC không tính tiền". */
+  du_cau?: string | null
   qty: number
   qty_rejected?: number
   shelf_location?: string | null
@@ -57,16 +65,7 @@ export type WarehousePrintHeader = {
  * theo mẫu 01-VT / 02-VT, tiền bằng chữ, câu nguồn giá; cột "Vị trí kệ" và "Ghi
  * chú" chỉ còn ở bản KHÔNG giá (A1). Số từ `lib/kho-gia-phieu` — sheet không tính.
  */
-export type WarehousePrintGia = {
-  /** Theo id dòng; thiếu / null = chưa có giá (ô để trống, không in 0 — A4). */
-  dong: Record<string, { don_gia: number | null; thanh_tien: number | null }>
-  tong: number
-  thieu: number
-  /** "Bình quân T12/2026 · tạm tính đến 07/12" … */
-  nguon: string
-  /** Tháng chưa chốt — in câu "tạm tính" ở chân phiếu (A3). */
-  tam_tinh: boolean
-}
+export type WarehousePrintGia = GiaPhieuHien
 
 export function WarehouseDocPrintSheet({
   head,
@@ -87,7 +86,7 @@ export function WarehouseDocPrintSheet({
   const form = tpl.form_no ?? (isReceipt ? '01-VT' : '02-VT')
   const qtyDoc = (l: WarehousePrintLine) => l.qty_doc ?? l.qty + (l.qty_rejected ?? 0)
   const totalQty = lines.reduce((s, l) => s + l.qty, 0)
-  const totalDoc = lines.reduce((s, l) => s + qtyDoc(l), 0)
+  const totalDoc = lines.reduce((s, l) => s + (l.bo_qty_doc ? 0 : qtyDoc(l)), 0)
   // Cộng số lượng CHỈ khi mọi dòng cùng ĐVT — 40 Cái + 1 Đôi không ra "41" (B1).
   const units = [...new Set(lines.map((l) => l.material_unit.trim()))]
   const motDvt = units.length === 1 && units[0] !== ''
@@ -208,13 +207,16 @@ export function WarehouseDocPrintSheet({
           {lines.map((l, i) => (
             <tr key={l.id}>
               <td className="border border-black px-1">{i + 1}</td>
-              <td className="border border-black px-2 text-left">{l.material_name}</td>
+              <td className="border border-black px-2 text-left">
+                {l.material_name}
+                {l.du_cau && <div className="text-[10.5px] italic">{l.du_cau}</div>}
+              </td>
               <td className="border border-black px-1 font-mono text-[11px]">
                 {l.material_code}
               </td>
               <td className="border border-black px-1">{l.material_unit}</td>
               <td className="border border-black px-1">
-                {qtyDoc(l).toLocaleString('vi-VN')}
+                {l.bo_qty_doc ? '' : qtyDoc(l).toLocaleString('vi-VN')}
               </td>
               <td className="border border-black px-1 font-semibold">
                 {l.qty.toLocaleString('vi-VN')}
