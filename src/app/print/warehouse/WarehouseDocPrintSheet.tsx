@@ -8,6 +8,7 @@ import {
 } from '@/app/print/PrintSheet'
 import { resolveSignatures, type DocTemplate } from '@/lib/doc-templates'
 import { nhapChoRefs, type NhapCho } from '@/lib/phieu-nhap-cho'
+import { soTienBangChu } from '@/lib/so-tien-chu'
 
 /**
  * PHIẾU NHẬP (01-VT) / PHIẾU XUẤT (02-VT) — phần thân, THUẦN HIỂN THỊ.
@@ -51,16 +52,34 @@ export type WarehousePrintHeader = {
   nhap_cho?: NhapCho | null
 }
 
+/**
+ * Giá của phiếu (B1, 07/12/2026) — có thì bản in thêm cột Đơn giá / Thành tiền
+ * theo mẫu 01-VT / 02-VT, tiền bằng chữ, câu nguồn giá; cột "Vị trí kệ" và "Ghi
+ * chú" chỉ còn ở bản KHÔNG giá (A1). Số từ `lib/kho-gia-phieu` — sheet không tính.
+ */
+export type WarehousePrintGia = {
+  /** Theo id dòng; thiếu / null = chưa có giá (ô để trống, không in 0 — A4). */
+  dong: Record<string, { don_gia: number | null; thanh_tien: number | null }>
+  tong: number
+  thieu: number
+  /** "Bình quân T12/2026 · tạm tính đến 07/12" … */
+  nguon: string
+  /** Tháng chưa chốt — in câu "tạm tính" ở chân phiếu (A3). */
+  tam_tinh: boolean
+}
+
 export function WarehouseDocPrintSheet({
   head,
   lines,
   company,
   tpl,
+  gia = null,
 }: {
   head: WarehousePrintHeader
   lines: WarehousePrintLine[]
   company: PrintCompany
   tpl: DocTemplate
+  gia?: WarehousePrintGia | null
 }) {
   const isReceipt = head.kind === 'receipt'
   // Tiêu đề + mẫu số TT200 lấy từ mẫu chứng từ (0164); mặc định trong code là
@@ -69,6 +88,12 @@ export function WarehouseDocPrintSheet({
   const qtyDoc = (l: WarehousePrintLine) => l.qty_doc ?? l.qty + (l.qty_rejected ?? 0)
   const totalQty = lines.reduce((s, l) => s + l.qty, 0)
   const totalDoc = lines.reduce((s, l) => s + qtyDoc(l), 0)
+  // Cộng số lượng CHỈ khi mọi dòng cùng ĐVT — 40 Cái + 1 Đôi không ra "41" (B1).
+  const units = [...new Set(lines.map((l) => l.material_unit.trim()))]
+  const motDvt = units.length === 1 && units[0] !== ''
+  const fmt = (n: number) => n.toLocaleString('vi-VN')
+  const fmtGia = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 })
+  const c = 'border border-black px-1'
 
   return (
     <PrintPage orientation="portrait" maxWidth="max-w-3xl">
@@ -152,12 +177,25 @@ export function WarehouseDocPrintSheet({
             <td colSpan={2} className="border border-black px-1">
               Số lượng
             </td>
-            <td rowSpan={2} className="border border-black px-1">
-              Vị trí kệ
-            </td>
-            <td rowSpan={2} className="border border-black px-2">
-              Ghi chú
-            </td>
+            {gia ? (
+              <>
+                <td rowSpan={2} className={c}>
+                  Đơn giá
+                </td>
+                <td rowSpan={2} className={c}>
+                  Thành tiền
+                </td>
+              </>
+            ) : (
+              <>
+                <td rowSpan={2} className={c}>
+                  Vị trí kệ
+                </td>
+                <td rowSpan={2} className="border border-black px-2">
+                  Ghi chú
+                </td>
+              </>
+            )}
           </tr>
           <tr className="font-semibold">
             <td className="border border-black px-1">Theo chứng từ</td>
@@ -181,17 +219,34 @@ export function WarehouseDocPrintSheet({
               <td className="border border-black px-1 font-semibold">
                 {l.qty.toLocaleString('vi-VN')}
               </td>
-              <td className="border border-black px-1">{l.shelf_location ?? ''}</td>
-              <td className="border border-black px-2 text-left text-[11px]">
-                {[
-                  l.qty_rejected && l.qty_rejected > 0
-                    ? `QC loại ${l.qty_rejected}`
-                    : null,
-                  l.note,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </td>
+              {gia ? (
+                <>
+                  <td className={`${c} text-right font-mono text-[11px]`}>
+                    {gia.dong[l.id]?.don_gia != null
+                      ? fmtGia(gia.dong[l.id].don_gia!)
+                      : ''}
+                  </td>
+                  <td className={`${c} text-right font-mono text-[11px]`}>
+                    {gia.dong[l.id]?.thanh_tien != null
+                      ? fmt(gia.dong[l.id].thanh_tien!)
+                      : ''}
+                  </td>
+                </>
+              ) : (
+                <>
+                  <td className={c}>{l.shelf_location ?? ''}</td>
+                  <td className="border border-black px-2 text-left text-[11px]">
+                    {[
+                      l.qty_rejected && l.qty_rejected > 0
+                        ? `QC loại ${l.qty_rejected}`
+                        : null,
+                      l.note,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </td>
+                </>
+              )}
             </tr>
           ))}
           {lines.length === 0 && (
@@ -205,20 +260,42 @@ export function WarehouseDocPrintSheet({
             </tr>
           )}
           <tr className="font-bold">
-            <td colSpan={4} className="border border-black px-2 text-right">
-              Tổng cộng:
+            <td colSpan={3} className="border border-black px-2 text-right">
+              Cộng:
             </td>
-            <td className="border border-black px-1">
-              {totalDoc.toLocaleString('vi-VN')}
+            <td className={c}>{motDvt ? units[0] : ''}</td>
+            <td
+              className={c}
+              title={motDvt ? undefined : `Không cộng: ${units.join(', ')}`}
+            >
+              {motDvt ? fmt(totalDoc) : 'x'}
             </td>
-            <td className="border border-black px-1">
-              {totalQty.toLocaleString('vi-VN')}
+            <td className={c}>{motDvt ? fmt(totalQty) : 'x'}</td>
+            <td className={c}>x</td>
+            <td className={gia ? `${c} text-right font-mono text-[11px]` : c}>
+              {gia ? fmt(gia.tong) : ''}
             </td>
-            <td className="border border-black px-1">×</td>
-            <td className="border border-black px-1"></td>
           </tr>
         </tbody>
       </table>
+
+      {gia && (
+        <div className="mt-2 space-y-0.5 text-[12px]">
+          {gia.thieu > 0 && (
+            <div className="italic">
+              Có {gia.thieu} dòng chưa có giá — tổng tiền KHÔNG gồm các dòng này.
+            </div>
+          )}
+          <div>
+            — Tổng số tiền (viết bằng chữ): <i>{soTienBangChu(gia.tong)}.</i>
+          </div>
+          <div>— Số chứng từ gốc kèm theo: {chungTuGoc(head) || '……………………………'}</div>
+          <div className="text-[11px] italic">
+            Đơn giá: {gia.nguon}
+            {gia.tam_tinh && ' — sẽ cố định khi chốt sổ tháng'}
+          </div>
+        </div>
+      )}
 
       {head.note && <div className="mt-2 text-[12px]">— Ghi chú: {head.note}</div>}
 
@@ -233,4 +310,15 @@ export function WarehouseDocPrintSheet({
       />
     </PrintPage>
   )
+}
+
+/** "PO-2026-0257 · phiếu giao NCC 1234" — đơn mua + số phiếu NCC của phiếu nhập. */
+function chungTuGoc(head: WarehousePrintHeader): string {
+  if (head.kind !== 'receipt') return ''
+  return [
+    ...(head.nhap_cho?.don ?? []),
+    head.supplier_doc_no ? `phiếu giao NCC ${head.supplier_doc_no}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }

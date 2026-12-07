@@ -218,6 +218,8 @@ export const DEFAULT_DOC_TEMPLATES: Record<DocKind, DocTemplate> = {
       { role: 'Người nhận hàng', hint: KY, slot: 'counterparty' },
       { role: 'Thủ kho', hint: KY },
       { role: 'Kế toán trưởng', hint: KY },
+      // 02-VT đủ năm ô ký (bản vẽ B0 A2, 07/12/2026) — phiếu xuất nay in giá trị.
+      { role: 'Giám đốc', hint: KY },
     ],
     default_terms: '',
     printable: true,

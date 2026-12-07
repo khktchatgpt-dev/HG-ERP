@@ -151,6 +151,8 @@ describe('mặc định khớp bản in trước 0164', () => {
       'Người nhận hàng',
       'Thủ kho',
       'Kế toán trưởng',
+      // 02-VT đủ năm ô (Kho B1, 07/12/2026 — phiếu xuất in giá trị).
+      'Giám đốc',
     ])
     expect(DEFAULT_DOC_TEMPLATES.KK.signatures.map((s) => s.role)).toEqual([
       'Người kiểm kê (lập biên bản)',

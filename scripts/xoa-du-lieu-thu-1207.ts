@@ -18,6 +18,7 @@
 import { writeFileSync } from 'node:fs'
 import { db } from '@/server/db'
 import { filesRepo } from '@/modules/core/files/files.repo'
+import type { FileBucket } from '@/modules/core/files/files.schema'
 const ghi = process.argv.includes('--ghi')
 const pad = (p: string, a: number, b: number) =>
   Array.from(
@@ -159,7 +160,7 @@ async function main() {
   console.log(
     'ảnh',
     await filesRepo.purge(
-      files.map((f) => ({ id: f.id, bucket: f.bucket, path: f.path })),
+      files.map((f) => ({ id: f.id, bucket: f.bucket as FileBucket, path: f.path })),
     ),
   )
   chk(

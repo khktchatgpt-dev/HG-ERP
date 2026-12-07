@@ -2,7 +2,12 @@ import { redirect } from 'next/navigation'
 import { authService } from '@/modules/core/auth/auth.service'
 import { settingsService } from '@/modules/core/settings/settings.service'
 import { docTemplatesService } from '@/modules/core/doc-templates/doc-templates.service'
+import Link from 'next/link'
 import { WarehouseDocPrintSheet } from '../WarehouseDocPrintSheet'
+import { giaPhieuService } from '@/modules/dept/warehouse/gia-phieu.service'
+import { nhanNguonGia } from '@/lib/kho-gia-phieu'
+import { timMaLyDo } from '@/lib/kho-ma-ly-do'
+import { nxtRepo } from '@/modules/dept/warehouse/nxt.repo'
 import { docsRepo, stocktakeRepo } from '@/modules/dept/warehouse/stock.repo'
 import { materialsRepo } from '@/modules/dept/warehouse/warehouse.repo'
 import { loadNhapCho } from '@/modules/dept/warehouse/nhap-cho.repo'
@@ -19,16 +24,25 @@ import {
 /**
  * In phiếu kho TT200: 01-VT (nhập) / 02-VT (xuất) — 2 cột số lượng "theo chứng
  * từ" và "thực nhập/xuất"; 05-VT (biên bản kiểm kê — 0157/GĐ C) — tồn sổ / thực
- * đếm / chênh lệch. unit_cost ẩn GĐ1 (giá trị — đặc tả để sau).
+ * đếm / chênh lệch.
+ *
+ * GIÁ (B1, 07/12/2026, bản vẽ 2YpH4Phja3jtFLcH88VR87): phiếu nhập in giá trên
+ * dòng (chưa VAT), phiếu xuất in bình quân cả tháng — tạm tính khi tháng chưa
+ * chốt (`lib/kho-gia-phieu`). Mặc định CÓ giá (Q2); `?gia=0` = "In không giá"
+ * cho người soạn hàng (giữ cột Vị trí kệ + Ghi chú). Người ngoài khu Kho luôn
+ * nhận bản không giá (Q3).
  */
 export default async function WarehouseDocPrintPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ gia?: string }>
 }) {
   const user = await authService.currentUser()
   if (!user) redirect('/login')
   const { id } = await params
+  const khongGia = (await searchParams).gia === '0'
 
   const doc = await docsRepo.findById(id)
   // Sổ phiếu Kho: /warehouse/phieu-nhap · /warehouse/phieu-xuat (23/11/2026).
@@ -147,43 +161,89 @@ export default async function WarehouseDocPrintPage({
       </PrintPage>
     )
   }
-  const [lines, company, tpl] = await Promise.all([
+  const [lines, company, tpl, gia] = await Promise.all([
     docsRepo.listLines(id),
     settingsService.getAll(),
     docTemplatesService.get(doc.kind === 'receipt' ? 'PNK' : 'PXK'),
+    khongGia ? null : giaPhieuService.cuaPhieu(user, doc),
   ])
   const nhapCho = doc.kind === 'receipt' ? await loadNhapCho(id, lines) : null
+  // Phiếu xuất không gõ lý do (chỉ có mã) từng in "……" — dựng câu từ mã + lệnh trên dòng.
+  const lyDoXuat =
+    doc.kind === 'receipt' || doc.reason?.trim()
+      ? doc.reason
+      : await lyDoTuMa(doc.reason_code ?? lines[0]?.reason_code ?? null, lines)
 
+  // Ai không thấy giá (ngoài khu Kho) thì không có nút đổi — chỉ một bản.
+  const coTheXemGia = khongGia || gia != null
   return (
-    <WarehouseDocPrintSheet
-      head={{
-        kind: doc.kind === 'receipt' ? 'receipt' : 'issue',
-        code: doc.code,
-        // NGÀY CHỨNG TỪ, không phải lúc bấm ghi sổ (vá 04/10/2026): phiếu ghi
-        // hộ lùi ngày (PNK-2026-0056 hàng về 20/09, ghi sổ 30/09) từng in ra
-        // ngày ghi sổ. Giờ địa phương 00:00 để ngày không trôi theo múi giờ.
-        date: new Date(`${doc.doc_date.slice(0, 10)}T00:00:00`),
-        nhap_cho: nhapCho,
-        supplier_doc_no: doc.supplier_doc_no,
-        counterparty: doc.counterparty,
-        reason: doc.reason,
-        note: doc.note,
-        creator_name: doc.created_by_name,
-      }}
-      lines={lines.map((l) => ({
-        id: l.id,
-        // Dòng sổ cũ có thể mất tên/ĐVT (vật tư bị đổi) — in ô trống, không "null".
-        material_code: l.material_code ?? '',
-        material_name: l.material_name ?? '',
-        material_unit: l.material_unit ?? '',
-        qty_doc: l.qty_ordered,
-        qty: l.qty,
-        qty_rejected: l.qty_rejected,
-        shelf_location: l.shelf_location,
-        note: l.note,
-      }))}
-      company={company}
-      tpl={tpl}
-    />
+    <>
+      {coTheXemGia && (
+        <div className="mx-auto flex max-w-3xl justify-end gap-3 px-6 pt-3 text-[12px] print:hidden">
+          <span className="text-neutral-500">
+            {khongGia ? 'Bản không giá — có Vị trí kệ, Ghi chú' : 'Bản có giá'}
+          </span>
+          <Link
+            href={khongGia ? `/print/warehouse/${id}` : `/print/warehouse/${id}?gia=0`}
+            className="font-semibold text-[var(--primary)] underline"
+          >
+            {khongGia ? 'In có giá' : 'In không giá'}
+          </Link>
+        </div>
+      )}
+      <WarehouseDocPrintSheet
+        head={{
+          kind: doc.kind === 'receipt' ? 'receipt' : 'issue',
+          code: doc.code,
+          // NGÀY CHỨNG TỪ, không phải lúc bấm ghi sổ (vá 04/10/2026): phiếu ghi
+          // hộ lùi ngày (PNK-2026-0056 hàng về 20/09, ghi sổ 30/09) từng in ra
+          // ngày ghi sổ. Giờ địa phương 00:00 để ngày không trôi theo múi giờ.
+          date: new Date(`${doc.doc_date.slice(0, 10)}T00:00:00`),
+          nhap_cho: nhapCho,
+          supplier_doc_no: doc.supplier_doc_no,
+          counterparty: doc.counterparty,
+          reason: lyDoXuat,
+          note: doc.note,
+          creator_name: doc.created_by_name,
+        }}
+        lines={lines.map((l) => ({
+          id: l.id,
+          // Dòng sổ cũ có thể mất tên/ĐVT (vật tư bị đổi) — in ô trống, không "null".
+          material_code: l.material_code ?? '',
+          material_name: l.material_name ?? '',
+          material_unit: l.material_unit ?? '',
+          qty_doc: l.qty_ordered,
+          qty: l.qty,
+          qty_rejected: l.qty_rejected,
+          shelf_location: l.shelf_location,
+          note: l.note,
+        }))}
+        company={company}
+        tpl={tpl}
+        gia={
+          gia && {
+            dong: Object.fromEntries(gia.dong),
+            tong: gia.tong,
+            thieu: gia.thieu,
+            nguon: nhanNguonGia(gia.nguon),
+            tam_tinh: gia.nguon.kieu === 'tam_tinh',
+          }
+        }
+      />
+    </>
   )
+}
+
+/** "X1 · Cấp cho lệnh SX 08/26-27 - MX" — mã lý do + mã lệnh trên các dòng. */
+async function lyDoTuMa(
+  ma: string | null,
+  lines: { production_order_id: string | null }[],
+): Promise<string | null> {
+  const khai = timMaLyDo(ma)
+  if (!khai) return null
+  const ids = [
+    ...new Set(lines.map((l) => l.production_order_id).filter((x): x is string => !!x)),
+  ]
+  const lenh = ids.length ? [...(await nxtRepo.maLenh(ids)).values()] : []
+  return [`${khai.ma} · ${khai.nhan}`, lenh.join(', ')].filter(Boolean).join(' ')
 }
