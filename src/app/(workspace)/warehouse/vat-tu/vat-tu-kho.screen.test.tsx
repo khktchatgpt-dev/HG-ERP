@@ -230,7 +230,12 @@ describe('VatTuKhoScreen (khung Kho lối ERP)', () => {
       shelf_location: 'A-01',
     })
     expect('needs_review' in body).toBe(false)
-    expect(screen.getByRole('status').textContent).toMatch(/^Đã thêm SAT1238/)
+    // Hai dòng trạng thái cùng lúc là đúng (08/12/2026): câu "Đã thêm…" và "Đang
+    // tìm…" — ô tìm vừa được điền mã mới, bảng chưa về tới mã đó.
+    expect(screen.getAllByRole('status').map((s) => s.textContent ?? '')).toContainEqual(
+      expect.stringMatching(/^Đã thêm SAT1238/),
+    )
+    expect((screen.getByLabelText('Tìm mã hoặc tên vật tư') as HTMLInputElement).value).toBe('SAT1238') // prettier-ignore
   }, 20_000)
 
   it('B7c: tab "Ngừng dùng" ẩn khi chưa có mã ngừng (Q4)', () => {
