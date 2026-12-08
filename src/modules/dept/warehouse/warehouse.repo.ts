@@ -339,23 +339,37 @@ export const materialsRepo = {
   /**
    * Mã + tên của một NHÓM — đủ để so trùng tên và suy tiền tố mã đang dùng.
    *
-   * Chỉ lấy hai cột: nhóm to nhất (Nhôm) là 276 dòng, kéo cả `COLS` mỗi lần khai
-   * vật tư là tiền egress thuần tuý. Nhóm trống ('' hoặc null) gom về một rọ —
-   * đúng như script dọn trùng vẫn làm, để không so chéo vật liệu.
+   * Chỉ lấy bốn cột gọn: kéo cả `COLS` mỗi lần khai vật tư là tiền egress thuần
+   * tuý. Nhóm trống ('' hoặc null) gom về một rọ — đúng như script dọn trùng vẫn
+   * làm, để không so chéo vật liệu.
+   *
+   * PHẢI ĐỌC HẾT NHÓM, lặp trang. Tới 08/12/2026 hàm gọi `.limit(2000)` một lượt,
+   * mà PostgREST trả tối đa 1.000 dòng và IM LẶNG — `limit` lớn hơn không nới
+   * được trần đó. Lúc viết nhóm to nhất mới 276 mã nên không ai thấy; khi Nhôm
+   * lên 1.201 mã và Sắt 1.276 mã thì chặn trùng tên (`materialsService.create`)
+   * chỉ so được 1.000 mã đầu, và 8 tên nhôm đã bị tạo hai lần. Xếp theo `id` để
+   * hai trang không chồng, không sót nhau. Có test canh ở `warehouse.repo.test.ts`.
    */
   async namesInGroup(
     groupName: string | null,
   ): Promise<{ id?: string; code: string; name: string; spec?: string | null }[]> {
     // `spec` (17/11/2026): cùng tên khác quy cách là hai mặt hàng — chặn trùng so cả hai.
     // `id`: hộp khai nhanh trùng y hệt thì đưa luôn mã có sẵn vào đơn.
-    let q = db().from('warehouse_materials').select('id, code, name, spec').limit(2000)
-    q = groupName ? q.eq('group_name', groupName) : q.is('group_name', null)
-    const { data, error } = await q
-    if (error) throw new Error(error.message)
-    return (
-      (data as
-        { id: string; code: string; name: string; spec: string | null }[] | null) ?? []
-    )
+    type Row = { id: string; code: string; name: string; spec: string | null }
+    const out: Row[] = []
+    for (let from = 0; ; from += 1000) {
+      const q = db().from('warehouse_materials').select('id, code, name, spec')
+      const { data, error } = await (
+        groupName ? q.eq('group_name', groupName) : q.is('group_name', null)
+      )
+        .order('id')
+        .range(from, from + 999)
+      if (error) throw new Error(error.message)
+      const page = (data as Row[] | null) ?? []
+      out.push(...page)
+      if (page.length < 1000) break
+    }
+    return out
   },
 
   /**
@@ -527,6 +541,10 @@ export const materialsRepo = {
   /**
    * Đặt DUNG SAI NHẬN VƯỢT cho cả một nhóm (0156) — bulk theo group_name, một
    * câu update thay vì N lượt PATCH (nhóm gỗ/kính hàng trăm mã). Trả số dòng đổi.
+   *
+   * Đếm bằng số dòng trả về là ĐÚNG cả với nhóm hơn 1.000 mã: trần 1.000 dòng của
+   * PostgREST chỉ áp cho lệnh ĐỌC — từ bản 10.0.0 nó không cắt dòng trả về của
+   * POST / PATCH / PUT / DELETE (PostgREST #2155). Đừng "sửa" chỗ này sang lặp trang.
    */
   async setGroupTolerance(groupName: string, pct: number): Promise<number> {
     const { data, error } = await db()

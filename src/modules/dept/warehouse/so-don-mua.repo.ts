@@ -84,16 +84,22 @@ export const soDonMuaRepo = {
     return out
   },
 
-  /** Số sự cố CÒN MỞ theo đơn (toàn hệ thống chỉ vài chục — không lọc `.in`). */
+  /**
+   * Số sự cố CÒN MỞ theo đơn (toàn hệ thống chỉ vài chục — không lọc `.in`).
+   * Vẫn đọc theo trang: `.limit(5000)` trước đây không nới được trần 1.000 dòng
+   * của PostgREST, và đọc theo trang không tốn thêm lượt nào khi dưới 1.000 dòng.
+   */
   async suCoMo(): Promise<Map<string, number>> {
-    const { data, error } = await db()
-      .from('supply_po_issues')
-      .select('po_id')
-      .eq('status', 'mo')
-      .limit(5000)
-    if (error) throw new Error(error.message)
+    const rows = await hetTrang((from, to) =>
+      db()
+        .from('supply_po_issues')
+        .select('po_id')
+        .eq('status', 'mo')
+        .order('id')
+        .range(from, to),
+    )
     const out = new Map<string, number>()
-    for (const r of (data ?? []) as Row[]) {
+    for (const r of rows) {
       const id = String(r.po_id)
       out.set(id, (out.get(id) ?? 0) + 1)
     }

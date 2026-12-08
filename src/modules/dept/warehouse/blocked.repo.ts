@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import { theoLo } from '@/server/theo-lo'
 
 /**
  * HÀNG MẮC (Đợt 3 §2.3) — lượng đang ở trạng thái KHOÁ.
@@ -48,50 +49,71 @@ function one(v: unknown): Record<string, unknown> | null {
   return (x as Record<string, unknown> | null) ?? null
 }
 
+/*
+ * ĐỌC HẾT, KHÔNG `.limit(N)` (08/12/2026). PostgREST trả tối đa 1.000 dòng một
+ * lượt và IM LẶNG — `.limit(5000)` / `.limit(2000)` trước đây không nới được trần
+ * đó. Hỏng nặng nhất ở ②: dòng xếp MỚI NHẤT trước nên phần bị cắt là dòng CŨ —
+ * đúng những lô nằm lâu nhất, thứ cột Tuổi sinh ra để chỉ mặt, sẽ mất lý do và
+ * ngày khoá. Ba truy vấn nay cũng NÉM khi DB lỗi thay vì trả màn rỗng câm.
+ */
 export async function blockedLots(): Promise<BlockedLot[]> {
-  // ① Lượng còn khoá, theo (mã × khu).
-  const { data: stock } = await db()
-    .from('v_warehouse_stock_by_bin')
-    .select('material_id, bin_id, bin_code, qty')
-    .eq('stock_status', 'blocked')
-    .gt('qty', 0)
-    .limit(5000)
-  const rows = (stock as Record<string, unknown>[] | null) ?? []
+  // ① Lượng còn khoá, theo (mã × khu). View gom theo (mã, khu, trạng thái) nên
+  //    trong một trạng thái cặp (mã, khu) không trùng — xếp theo nó là trang ổn định.
+  const rows: Record<string, unknown>[] = []
+  for (let tu = 0; ; tu += 1000) {
+    const { data, error } = await db()
+      .from('v_warehouse_stock_by_bin')
+      .select('material_id, bin_id, bin_code, qty')
+      .eq('stock_status', 'blocked')
+      .gt('qty', 0)
+      .order('material_id')
+      .order('bin_id')
+      .range(tu, tu + 999)
+    if (error) throw new Error(`blockedLots: ${error.message}`)
+    const trang = (data as Record<string, unknown>[] | null) ?? []
+    rows.push(...trang)
+    if (trang.length < 1000) break
+  }
   if (rows.length === 0) return []
 
   const matIds = [...new Set(rows.map((r) => r.material_id as string))]
 
-  // ② Câu chuyện: dòng NHẬP khoá của các mã đó, mới nhất trước.
-  const { data: mv } = await db()
-    .from('warehouse_movements')
-    .select(
-      `material_id, note, created_at, doc_id, po_line_id,
-       doc:warehouse_docs(code),
-       po_line:supply_purchase_order_lines(po_id, po:supply_purchase_orders(code, supplier_id, supplier:supply_suppliers(name)))`,
-    )
-    .in('material_id', matIds)
-    .eq('direction', 'in')
-    .eq('stock_status', 'blocked')
-    .order('created_at', { ascending: false })
-    .limit(2000)
+  // ② Câu chuyện: dòng NHẬP khoá của các mã đó, mới nhất trước. `theoLo` chia lô
+  //    id (bẫy độ dài URL) và đọc hết từng trang; một mã chỉ nằm trong một lô nên
+  //    "lần đầu gặp là mới nhất" vẫn đúng sau khi nối các lô.
+  const mv = await theoLo<Record<string, unknown>>(matIds, (lo) =>
+    db()
+      .from('warehouse_movements')
+      .select(
+        `material_id, note, created_at, doc_id, po_line_id,
+         doc:warehouse_docs(code),
+         po_line:supply_purchase_order_lines(po_id, po:supply_purchase_orders(code, supplier_id, supplier:supply_suppliers(name)))`,
+      )
+      .in('material_id', lo)
+      .eq('direction', 'in')
+      .eq('stock_status', 'blocked')
+      .order('created_at', { ascending: false })
+      .order('id'),
+  )
 
   /** material_id → dòng khoá GẦN NHẤT (đã order desc nên lần đầu gặp là mới nhất). */
   const story = new Map<string, Record<string, unknown>>()
-  for (const r of (mv as Record<string, unknown>[] | null) ?? []) {
+  for (const r of mv) {
     const id = r.material_id as string
     if (!story.has(id)) story.set(id, r)
   }
 
   // ③ Tên vật tư.
-  const { data: mats } = await db()
-    .from('warehouse_materials')
-    .select('id, code, name, unit')
-    .in('id', matIds)
-  const matById = new Map(
-    (
-      (mats as { id: string; code: string; name: string; unit: string }[] | null) ?? []
-    ).map((m) => [m.id, m]),
+  const mats = await theoLo<{ id: string; code: string; name: string; unit: string }>(
+    matIds,
+    (lo) =>
+      db()
+        .from('warehouse_materials')
+        .select('id, code, name, unit')
+        .in('id', lo)
+        .order('id'),
   )
+  const matById = new Map(mats.map((m) => [m.id, m]))
 
   return rows.map((r) => {
     const id = r.material_id as string

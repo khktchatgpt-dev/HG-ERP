@@ -82,7 +82,15 @@ export const noiNhanRepo = {
     return thuTu
   },
 
-  /** Phiếu mang nơi nhận trong kỳ — id, loại, ngày, nơi nhận (không kèm dòng). */
+  /**
+   * Phiếu mang nơi nhận trong kỳ — id, loại, ngày, nơi nhận (không kèm dòng).
+   *
+   * ĐỌC HẾT KỲ, lặp trang (08/12/2026). Trước là `.limit(5000)` một lượt, mà
+   * PostgREST cắt im lặng ở 1.000 dòng: sổ một nơi nhận mặc định mở từ 01/01, và
+   * vì xếp mới nhất trước nên phần bị cắt là phiếu ĐẦU KỲ — sổ thiếu dòng, tổng
+   * xuất hụt mà không ai biết. `id` là khoá phụ: nhiều phiếu chung một ngày, chỉ
+   * xếp theo ngày thì hai trang có thể chồng / sót nhau.
+   */
   async phieuTrongKy(
     tu: string,
     den: string,
@@ -90,24 +98,34 @@ export const noiNhanRepo = {
   ): Promise<
     { id: string; code: string; kind: string; doc_date: string; recipient_id: string }[]
   > {
-    let q = db()
-      .from('warehouse_docs')
-      .select('id, code, kind, doc_date, recipient_id')
-      .not('recipient_id', 'is', null)
-      .eq('status', 'posted')
-      .is('reversal_of_doc_id', null)
-      .gte('doc_date', tu)
-      .lte('doc_date', den)
-      .order('doc_date', { ascending: false })
-      .limit(5000)
-    if (recipientId) q = q.eq('recipient_id', recipientId)
-    return ok(await q, 'phieuTrongKy') as {
+    type Phieu = {
       id: string
       code: string
       kind: string
       doc_date: string
       recipient_id: string
-    }[]
+    }
+    const out: Phieu[] = []
+    for (let from = 0; ; from += 1000) {
+      const q = db()
+        .from('warehouse_docs')
+        .select('id, code, kind, doc_date, recipient_id')
+        .not('recipient_id', 'is', null)
+        .eq('status', 'posted')
+        .is('reversal_of_doc_id', null)
+        .gte('doc_date', tu)
+        .lte('doc_date', den)
+      const rows = ok<Phieu[]>(
+        await (recipientId ? q.eq('recipient_id', recipientId) : q)
+          .order('doc_date', { ascending: false })
+          .order('id')
+          .range(from, from + 999),
+        'phieuTrongKy',
+      )
+      out.push(...rows)
+      if (rows.length < 1000) break
+    }
+    return out
   },
 
   /** Dòng sổ của các phiếu — kèm vật tư; `da_dao` do `docIdsDaDao`. */

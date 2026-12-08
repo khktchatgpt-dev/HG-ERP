@@ -24,19 +24,31 @@ export const soPhieuRepo = {
    * người nhận hàng (tờ giao hàng nằm ở họ); Kế toán đối chiếu công nợ bằng số này.
    * Loại: phiếu đảo, phiếu đã bị đảo, phiếu nhập ngoài đơn / hoàn kho (không có NCC).
    * `ganDay` = phần có ngày chứng từ trong `GAN_DAY_NGAY` ngày — số của badge menu.
+   *
+   * ĐỌC HẾT, lặp trang (08/12/2026). Tập này chỉ lớn lên: phiếu nhập ngoài đơn /
+   * hoàn kho không bao giờ có số NCC và chỉ bị loại Ở BƯỚC SAU (lọc theo dòng sổ).
+   * Trước là `.limit(5000)` không xếp thứ tự — PostgREST cắt im lặng ở 1.000 dòng
+   * TUỲ Ý, nên phiếu mới nhập có thể rơi mất và badge "thiếu số NCC" đếm hụt.
    */
   async thieuSoNcc(today: string): Promise<{ ids: string[]; ganDay: number }> {
-    const docs = ok<{ id: string; doc_date: string; supplier_doc_no: string | null }[]>(
-      await db()
-        .from('warehouse_docs')
-        .select('id, doc_date, supplier_doc_no')
-        .eq('kind', 'receipt')
-        .eq('status', 'posted')
-        .is('reversal_of_doc_id', null)
-        .or('supplier_doc_no.is.null,supplier_doc_no.eq.')
-        .limit(5000),
-      'thieuSoNcc.docs',
-    )
+    type Doc = { id: string; doc_date: string; supplier_doc_no: string | null }
+    const docs: Doc[] = []
+    for (let tu = 0; ; tu += 1000) {
+      const rows = ok<Doc[]>(
+        await db()
+          .from('warehouse_docs')
+          .select('id, doc_date, supplier_doc_no')
+          .eq('kind', 'receipt')
+          .eq('status', 'posted')
+          .is('reversal_of_doc_id', null)
+          .or('supplier_doc_no.is.null,supplier_doc_no.eq.')
+          .order('id')
+          .range(tu, tu + 999),
+        'thieuSoNcc.docs',
+      )
+      docs.push(...rows)
+      if (rows.length < 1000) break
+    }
     if (docs.length === 0) return { ids: [], ganDay: 0 }
     const ids = docs.map((d) => d.id)
     const [rev, mv] = await Promise.all([
@@ -323,23 +335,35 @@ export const soPhieuRepo = {
         .eq('kind', 'stocktake')
         .order('doc_date', { ascending: false })
         .limit(500),
-      db().from('warehouse_stocktakes').select('doc_id').not('doc_id', 'is', null).limit(5000),
+      // Một lượt là đủ: mỗi năm chừng 18 đợt kiểm kê, còn rất xa trần 1.000 dòng của PostgREST.
+      db().from('warehouse_stocktakes').select('doc_id').not('doc_id', 'is', null).limit(1000),
     ])
     const ds = ok<{ id: string; code: string; doc_date: string; note: string | null }[]>(docs, 'kiemKeNgoaiDot.docs') // prettier-ignore
     const coDot = new Set(ok<{ doc_id: string | null }[]>(dots, 'kiemKeNgoaiDot.dots').map((d) => d.doc_id)) // prettier-ignore
     return ds.filter((d) => !coDot.has(d.id))
   },
 
-  /** Người đã lập phiếu kho + số phiếu — ô lọc "Người lập" (nhiều trước). */
+  /**
+   * Người đã lập phiếu kho + số phiếu — ô lọc "Người lập" (nhiều trước).
+   * Đếm trên MỌI phiếu kho nên phải đọc hết theo trang: `.limit(20000)` trước đây
+   * vẫn bị PostgREST cắt ở 1.000 dòng, số phiếu của từng người hụt theo.
+   */
   async nguoiLap(): Promise<{ id: string; name: string; n: number }[]> {
-    const rows = ok<{ created_by: string | null; actor: One<{ name: string | null }> }[]>(
-      await db()
-        .from('warehouse_docs')
-        .select('created_by, actor:users!warehouse_docs_created_by_fkey(name)')
-        .not('created_by', 'is', null)
-        .limit(20000),
-      'nguoiLap',
-    )
+    type Dong = { created_by: string | null; actor: One<{ name: string | null }> }
+    const rows: Dong[] = []
+    for (let tu = 0; ; tu += 1000) {
+      const trang = ok<Dong[]>(
+        await db()
+          .from('warehouse_docs')
+          .select('created_by, actor:users!warehouse_docs_created_by_fkey(name)')
+          .not('created_by', 'is', null)
+          .order('id')
+          .range(tu, tu + 999),
+        'nguoiLap',
+      )
+      rows.push(...trang)
+      if (trang.length < 1000) break
+    }
     const m = new Map<string, { id: string; name: string; n: number }>()
     for (const r of rows) {
       const id = r.created_by!
