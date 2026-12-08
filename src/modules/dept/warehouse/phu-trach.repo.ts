@@ -31,7 +31,10 @@ export const phuTrachRepo = {
    */
   async nguoiKho(): Promise<NguoiKho[]> {
     const phong = ok<{ id: string; head_user_id: string | null }[]>(
-      await db().from('departments').select('id, head_user_id').eq('workspace_id', 'warehouse'),
+      await db()
+        .from('departments')
+        .select('id, head_user_id')
+        .eq('workspace_id', 'warehouse'),
       'nguoiKho.phong',
     )
     if (phong.length === 0) return []
@@ -39,7 +42,10 @@ export const phuTrachRepo = {
       await db()
         .from('users')
         .select('id, name, role')
-        .in('department_id', phong.map((d) => d.id))
+        .in(
+          'department_id',
+          phong.map((d) => d.id),
+        )
         .eq('is_active', true)
         .is('deleted_at', null),
       'nguoiKho.users',

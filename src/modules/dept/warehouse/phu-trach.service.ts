@@ -42,7 +42,10 @@ export async function taiPhanCong(): Promise<{
   nguoi: NguoiKho[]
   thuKho: string | null
 }> {
-  const [pc, nguoi] = await Promise.all([phuTrachRepo.phanCong(), phuTrachRepo.nguoiKho()])
+  const [pc, nguoi] = await Promise.all([
+    phuTrachRepo.phanCong(),
+    phuTrachRepo.nguoiKho(),
+  ])
   return { pc, nguoi, thuKho: thuKhoCua(nguoi) }
 }
 

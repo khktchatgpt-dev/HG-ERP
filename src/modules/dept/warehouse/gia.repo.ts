@@ -16,8 +16,18 @@ type RawNhap = {
   created_at: string
   doc_id: string | null
   doc:
-    | { code: string; kind: string; doc_date: string | null; reversal_of_doc_id: string | null }
-    | { code: string; kind: string; doc_date: string | null; reversal_of_doc_id: string | null }[]
+    | {
+        code: string
+        kind: string
+        doc_date: string | null
+        reversal_of_doc_id: string | null
+      }
+    | {
+        code: string
+        kind: string
+        doc_date: string | null
+        reversal_of_doc_id: string | null
+      }[]
     | null
 }
 
@@ -69,7 +79,9 @@ export const giaRepo = {
   },
 
   /** Dòng nhập CHƯA có giá, không theo đơn, của các mã — cho "Điền giá nhiều mã". */
-  async dongThieuGia(materialIds: string[]): Promise<(DongNhapGia & { material_id: string })[]> {
+  async dongThieuGia(
+    materialIds: string[],
+  ): Promise<(DongNhapGia & { material_id: string })[]> {
     const rows = await theoLo<RawNhap>(materialIds, (lo) =>
       db()
         .from('warehouse_movements')
@@ -97,7 +109,9 @@ export const giaRepo = {
   async nhatKy(materialId: string): Promise<NhatKyGia[]> {
     const { data, error } = await db()
       .from('warehouse_price_log')
-      .select('id, movement_id, old_cost, new_cost, reason, note, changed_at, who:users(name)')
+      .select(
+        'id, movement_id, old_cost, new_cost, reason, note, changed_at, who:users(name)',
+      )
       .eq('material_id', materialId)
       .order('changed_at', { ascending: false })
       .limit(20)
@@ -114,7 +128,8 @@ export const giaRepo = {
       reason: r.reason as string,
       note: (r.note as string | null) ?? null,
       changed_at: r.changed_at as string,
-      changed_by: one(r.who as { name: string } | { name: string }[] | null)?.name ?? null,
+      changed_by:
+        one(r.who as { name: string } | { name: string }[] | null)?.name ?? null,
     }))
   },
 

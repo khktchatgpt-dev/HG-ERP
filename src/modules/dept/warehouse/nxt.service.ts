@@ -107,7 +107,9 @@ export const nxtService = {
     ])
     const chotCuoi = daChot.at(-1) ?? null
     // Kỳ đang xem đúng một tháng đã chốt → đọc bản chốt (khung 3), không tính lại.
-    const kyNay = laMotThang(ky) ? daChot.find((k) => k.thang === ky.tu.slice(0, 7)) : undefined
+    const kyNay = laMotThang(ky)
+      ? daChot.find((k) => k.thang === ky.tu.slice(0, 7))
+      : undefined
     const tinh = kyNay
       ? (await nxtRepo.banChot(kyNay.id)).map(tuBanChot)
       : dungNxt(dong, ky.tu, ky.den)
@@ -250,7 +252,10 @@ export const nxtService = {
     if (chotCuoi && chotCuoi.thang >= input.thang) {
       throw Conflict(`Sổ kho đã chốt đến hết ${dmyNgan(chotCuoi.den)} — tháng ${nhan} đã nằm trong kỳ khoá.`) // prettier-ignore
     }
-    const thangDauSo = dong.reduce<string | null>((m, d) => (!m || d.ngay < m ? d.ngay : m), null)
+    const thangDauSo = dong.reduce<string | null>(
+      (m, d) => (!m || d.ngay < m ? d.ngay : m),
+      null,
+    )
     const lenhDon = await nxtRepo.lenhCuaDongDon(dongDonNhan(dong))
     const k = kiemKy({
       dong,
@@ -320,12 +325,21 @@ function dongDonNhan(dong: readonly DongSo[]): string[] {
 }
 
 /** Tháng đầu còn mở: sau tháng chốt mới nhất; chưa chốt gì thì tháng đầu của sổ. */
-function thangMo(chotCuoi: KyDaChot | null, ngayDauSo: string | null, thang: string): string {
+function thangMo(
+  chotCuoi: KyDaChot | null,
+  ngayDauSo: string | null,
+  thang: string,
+): string {
   if (chotCuoi) return thangSau(chotCuoi.thang)
   return ngayDauSo ? ngayDauSo.slice(0, 7) : thang
 }
 
-function dotMo(t: { id: string; code: string; status: string; freeze_at: string | null }): DotKiemKeMo {
+function dotMo(t: {
+  id: string
+  code: string
+  status: string
+  freeze_at: string | null
+}): DotKiemKeMo {
   return {
     id: t.id,
     code: t.code,
@@ -334,4 +348,5 @@ function dotMo(t: { id: string; code: string; status: string; freeze_at: string 
   }
 }
 
-const dmyNgan = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
+const dmyNgan = (iso: string) =>
+  `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`

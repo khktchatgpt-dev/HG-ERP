@@ -112,7 +112,12 @@ export async function buildGiaTriTonExcel(
     const r = wn.addRow([ten, nhom.length, g.gia_tri, g.chua_gia || null])
     r.getCell(3).numFmt = MONEY_FMT
   }
-  const tn = totalRow(wn, 'Cộng', { 2: ds.length, 3: tong.gia_tri, 4: tong.chua_gia || null }, 1)
+  const tn = totalRow(
+    wn,
+    'Cộng',
+    { 2: ds.length, 3: tong.gia_tri, 4: tong.chua_gia || null },
+    1,
+  )
   tn.getCell(3).numFmt = MONEY_FMT
   applyWidths(wn, [40, 14, 18, 14])
   finishTable(wn, { head: hn, autoFilter: false })

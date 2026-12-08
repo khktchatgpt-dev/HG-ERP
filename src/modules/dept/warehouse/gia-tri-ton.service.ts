@@ -1,7 +1,12 @@
 import type { User } from '@/modules/core/users/users.repo'
 import { BadRequest, Conflict, Forbidden, NotFound } from '@/server/http'
 import { canAction } from '@/modules/core/rbac/rbac.service'
-import { dongMacDinh, viSaoKhongSua, type DongNhapGia, type MaLyDoGia } from '@/lib/kho-sua-gia'
+import {
+  dongMacDinh,
+  viSaoKhongSua,
+  type DongNhapGia,
+  type MaLyDoGia,
+} from '@/lib/kho-sua-gia'
 import { giaRepo, type NhatKyGia } from './gia.repo'
 import { laTruongKho } from './stocktakes.service'
 import { todayVn } from '@/lib/date-vn'
@@ -27,15 +32,7 @@ import type { StockRow } from './stock.repo'
 
 /** Rổ của màn Tồn kho (đồng bộ `ton/ro-ton.ts`). */
 export type RoGia =
-  | 'has'
-  | 'chung'
-  | 'chua_gia'
-  | 'low'
-  | 'out'
-  | 'qc'
-  | 'blocked'
-  | 'short'
-  | 'all'
+  'has' | 'chung' | 'chua_gia' | 'low' | 'out' | 'qc' | 'blocked' | 'short' | 'all'
 
 export type DongGia = StockRow & {
   don_gia: number | null
@@ -45,7 +42,12 @@ export type DongGia = StockRow & {
 
 export const gan = (r: StockRow, g: GiaMa | undefined): DongGia => {
   const don_gia = g?.don_gia ?? null
-  return { ...r, don_gia, gia_tri: giaTriDong(r.qty_ok, don_gia), nguon: g?.nguon ?? null }
+  return {
+    ...r,
+    don_gia,
+    gia_tri: giaTriDong(r.qty_ok, don_gia),
+    nguon: g?.nguon ?? null,
+  }
 }
 
 /**
@@ -53,7 +55,11 @@ export const gan = (r: StockRow, g: GiaMa | undefined): DongGia => {
  * `out` (hết dùng được) không có giá trị nên rỗng; `short`/`chung` lọc trong
  * bộ nhớ ở `listStockPage` nên chỗ gọi đưa `tapIds` vào.
  */
-export function locRo(coTon: readonly DongGia[], ro: RoGia, tapIds?: readonly string[]): DongGia[] {
+export function locRo(
+  coTon: readonly DongGia[],
+  ro: RoGia,
+  tapIds?: readonly string[],
+): DongGia[] {
   if (ro === 'short' || ro === 'chung') {
     const s = new Set(tapIds ?? [])
     return coTon.filter((r) => s.has(r.material_id))
@@ -129,7 +135,10 @@ export const giaTriTonService = {
     if (!(await giaTriTonService.coTheSuaGia(user))) {
       throw Forbidden('Trưởng kho hoặc Kế toán trưởng sửa giá.')
     }
-    const [d, daChot] = await Promise.all([giaRepo.motDong(p.movement_id), nxtRepo.kyDaChot()])
+    const [d, daChot] = await Promise.all([
+      giaRepo.motDong(p.movement_id),
+      nxtRepo.kyDaChot(),
+    ])
     if (!d) throw NotFound('Không tìm thấy dòng nhập này.')
     const vs = viSaoKhongSua(d, daChot.at(-1)?.den ?? null)
     if (vs) throw BadRequest(vs)
@@ -141,7 +150,8 @@ export const giaTriTonService = {
       ghi_chu: p.ghi_chu ?? null,
       user_id: user.id,
     })
-    if (!ok) throw Conflict('Giá dòng này vừa được người khác đổi — tải lại để xem giá mới.')
+    if (!ok)
+      throw Conflict('Giá dòng này vừa được người khác đổi — tải lại để xem giá mới.')
     return { ok: true }
   },
 
@@ -181,7 +191,9 @@ export const giaTriTonService = {
       }
     }
     // Mã không còn dòng nào để điền (đã có người điền, hay chỉ có dòng tháng đã chốt).
-    const bo_qua = items.filter((i) => !daDien.has(i.material_id)).map((i) => i.material_id)
+    const bo_qua = items
+      .filter((i) => !daDien.has(i.material_id))
+      .map((i) => i.material_id)
     return { ma: daDien.size, dong, bo_qua }
   },
 }

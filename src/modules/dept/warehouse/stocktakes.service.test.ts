@@ -296,7 +296,9 @@ describe('duyệt — chênh áp là DELTA, không phải đặt tồn = số đ
     vi.mocked(nxtRepo.dongSoDen).mockResolvedValueOnce([
       { id: 'mv', material_id: 'm2', direction: 'in', qty: 10, unit_cost: 330, currency: null, fx_rate: null, reason_code: 'N1', ref_type: null, po_line_id: 'l', production_order_id: null, ngay: '2026-12-01', doc_id: null, doc_code: null, doc_kind: 'receipt', la_dao: false, dien_giai: null }, // prettier-ignore
     ])
-    vi.mocked(stocktakesRepo.findById).mockResolvedValue(take({ status: 'review', scope_ref: { gia: { m1: 12500 } } }))
+    vi.mocked(stocktakesRepo.findById).mockResolvedValue(
+      take({ status: 'review', scope_ref: { gia: { m1: 12500 } } }),
+    )
     vi.mocked(stocktakesRepo.listLines).mockResolvedValue([
       line({ id: 'l1', material_id: 'm1', book_qty_frozen: 100, counted_qty: 104 }),
       line({ id: 'l2', material_id: 'm2', book_qty_frozen: 5, counted_qty: 8 }),

@@ -208,7 +208,9 @@ async function apDung(
   if (kk.length > 0) {
     await insertMovements(
       kk.map(({ l, delta }) => ({
-        ...(delta > 0 && giaN4(l.material_id) != null ? { unit_cost: giaN4(l.material_id) } : {}),
+        ...(delta > 0 && giaN4(l.material_id) != null
+          ? { unit_cost: giaN4(l.material_id) }
+          : {}),
         material_id: l.material_id,
         direction: delta > 0 ? ('in' as const) : ('out' as const),
         qty: Math.abs(delta),

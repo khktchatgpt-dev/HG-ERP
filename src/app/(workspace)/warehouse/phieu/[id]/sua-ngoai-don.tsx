@@ -49,16 +49,13 @@ export function SuaNgoaiDonSheet({
     setBusy(true)
     setLoi(null)
     try {
-      await api(
-        `/api/dept/warehouse/docs/${encodeURIComponent(docId)}/dieu-chinh`,
-        {
-          method: 'POST',
-          body: {
-            lines: doi.map((d) => ({ material_id: d.po_line_id, qty: d.qty })),
-            reason: lyDo.trim(),
-          },
+      await api(`/api/dept/warehouse/docs/${encodeURIComponent(docId)}/dieu-chinh`, {
+        method: 'POST',
+        body: {
+          lines: doi.map((d) => ({ material_id: d.po_line_id, qty: d.qty })),
+          reason: lyDo.trim(),
         },
-      )
+      })
       onClose()
       router.refresh()
     } catch (e) {
