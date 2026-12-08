@@ -22,7 +22,7 @@ import {
   type TqO,
 } from '@/lib/so-cong-doan-tong'
 import type { SoCongDoanTongPayload } from '@/modules/dept/production/so-cong-doan-tong.service'
-import { cx, fmt } from '../da-ghi/so-da-ghi.shared'
+import { cx, fmt } from '../dinh-dang'
 import { CachXem } from './cach-xem'
 
 /**
@@ -70,7 +70,7 @@ export function TongQuanScreen({ p }: { p: SoCongDoanTongPayload }) {
     <SxKhung label="Sổ công đoạn">
       <div className="sx-body">
         <DauTrang
-          crumb="Thống kê sản xuất › Theo dõi"
+          crumb="Thống kê sản xuất › Xem số"
           title="Sổ công đoạn"
           ctx={
             <>
@@ -86,7 +86,7 @@ export function TongQuanScreen({ p }: { p: SoCongDoanTongPayload }) {
           actions={
             <>
               <ApNhom>
-                <ApNut href="/thongke/da-ghi">Sổ theo ngày</ApNut>
+                <ApNut href="/thongke/phieu">Phiếu đã ghi</ApNut>
               </ApNhom>
               <ApNhom>
                 <ApNut primary href="/thongke/ghi">

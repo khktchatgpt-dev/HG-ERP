@@ -11,7 +11,7 @@ import {
   TabNgang,
   ThanhTT,
 } from '@/app/(workspace)/production/_erp/khung'
-import { fmt } from '../../da-ghi/so-da-ghi.shared'
+import { fmt } from '../../dinh-dang'
 import type { TaiLenKetQua } from '@/modules/dept/production/dan-so.service'
 import { useTaiLen, type TaiLenCtx } from './useTaiLen'
 
@@ -27,7 +27,7 @@ export function TaiLenScreen() {
     <SxKhung label="Tải file nhập liệu">
       <div className="sx-body">
         <DauTrang
-          crumb="Thống kê sản xuất › Ghi sổ hằng ngày"
+          crumb="Thống kê sản xuất › Công cụ"
           title="Tải file nhập liệu"
           ctx={
             d.kq ? (

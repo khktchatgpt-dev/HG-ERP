@@ -1,10 +1,11 @@
 'use client'
 
 import { Fragment, useEffect, useRef } from 'react'
+import { phieuNgayHref } from '@/lib/phieu-da-ghi'
 import Link from 'next/link'
 import type { ScdDong, ScdLenh } from '@/lib/so-cong-doan'
 import type { SoCongDoanPayload } from '@/modules/dept/production/so-cong-doan.service'
-import { cx, fmt } from '../../da-ghi/so-da-ghi.shared'
+import { cx, fmt } from '../../dinh-dang'
 
 /**
  * LƯỚI THÁNG của Sổ công đoạn — như tờ công đoạn Excel có "cố định cột": bốn cột
@@ -218,16 +219,12 @@ function HangCt({
         const v = d.ngay[iso]
         if (!v) return <td key={iso} className={lopNgay(iso)} />
         const to = d.to[iso]
-        const href = `/thongke/da-ghi?${new URLSearchParams({
-          date: iso,
-          to: to ?? 'all',
-          ...(p.cd ? { cd: p.cd } : {}),
-        }).toString()}`
+        const href = phieuNgayHref(iso, { to, cd: p.cd })
         return (
           <td key={iso} className={cx(lopNgay(iso), 'cl')}>
             <Link
               href={href}
-              title={`${iso.slice(8)}/${iso.slice(5, 7)} · ${d.ten}: ${fmt(v)}${to ? ` · ${p.teams[to] ?? ''}` : ' · nhiều tổ'} — mở Sổ theo ngày`}
+              title={`${iso.slice(8)}/${iso.slice(5, 7)} · ${d.ten}: ${fmt(v)}${to ? ` · ${p.teams[to] ?? ''}` : ' · nhiều tổ'} — mở Phiếu đã ghi`}
             >
               {fmt(v)}
             </Link>

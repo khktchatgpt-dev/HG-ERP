@@ -49,13 +49,16 @@ export function laborHours(
 }
 
 export type CrewProblem = {
-  /** true = ô TRỐNG (chặn Ghi sổ, không chặn Lưu nháp); false = gõ SAI (chặn cả hai). */
+  /**
+   * true = ô TRỐNG — từ 08/12/2026 KHÔNG chặn ghi sổ (giờ công không bắt buộc),
+   * chỉ để màn nói "chưa có giờ công"; false = gõ SAI — chặn ghi.
+   */
   missing: boolean
   field: 'workers' | 'hours' | 'shift'
   msg: string
 }
 
-/** Lỗi đầu tiên của bộ giờ công — null là dùng được để ghi chính thức. */
+/** Lỗi đầu tiên của bộ giờ công — null là đủ để ra năng suất. */
 export function crewProblem(c: Crew): CrewProblem | null {
   if (c.shift != null && (!Number.isInteger(c.shift) || c.shift < 1 || c.shift > 3)) {
     return { missing: false, field: 'shift', msg: 'ca phải là 1, 2 hoặc 3' }

@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { SlnHang, SlnNhom } from '@/lib/so-lenh-ngay'
 import type { SoCongDoanLenhPayload } from '@/modules/dept/production/so-cong-doan-lenh.service'
-import { cx, fmt } from '../../da-ghi/so-da-ghi.shared'
+import { cx, fmt } from '../../dinh-dang'
 
 /**
  * LƯỚI THÁNG của một lệnh — như tờ Excel có "cố định cột": cột trái (dòng · Cần ·

@@ -59,7 +59,7 @@ export async function buildMauLenhExcel(m: MauLenh): Promise<Buffer> {
       `LSX:${m.lsx_id}|CD:${t.stage}|v${MAU_PHIEN_BAN}`,
     ]
     ws.getRow(3).values = [
-      'Điền số lượng ĐẠT trong ngày vào ô vàng. Ô đã có số là số hệ thống đã ghi — sửa số cũ ở Sổ theo ngày, không sửa ở đây. Đừng sửa mã khoá.',
+      'Điền số lượng ĐẠT trong ngày vào ô vàng. Ô đã có số là số hệ thống đã ghi — sửa số cũ ở trang phiếu (Phiếu đã ghi), không sửa ở đây. Đừng sửa mã khoá.',
     ]
     ws.mergeCells(3, 1, 3, Math.max(nCot, 10))
     for (const r of [1, 2]) {

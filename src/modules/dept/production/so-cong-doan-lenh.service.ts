@@ -1,7 +1,6 @@
 import { productionRepo } from './production.repo'
 import { entriesRepo } from './entries.repo'
 import { entryDocsRepo } from './entry-docs.repo'
-import { dayLocksRepo } from './day-locks.repo'
 import { entryEditLogRepo } from './entry-edit-log.repo'
 import { lsxDossierService } from './lsx-dossier.service'
 import { departmentsRepo } from '@/modules/core/departments/departments.repo'
@@ -27,8 +26,6 @@ export type SclDong = {
   nguoi: string | null
   qty: number
   defect: number
-  /** Sổ ngày của tổ đã chốt — chỉ xem. */
-  khoa: boolean
   /** Người dùng này sửa được (người ghi, hoặc quản đốc / admin). */
   sua: boolean
   /** Lần sửa số gần nhất (nhật ký 0308) — ngăn bày "đã sửa a → b · ai · lý do". */
@@ -92,18 +89,16 @@ export const soCongDoanLenhService = {
       (e) => e.entry_date >= ngay[0] && e.entry_date <= ngay[ngay.length - 1],
     )
 
-    const [docs, locks, edits] = await Promise.all([
+    const [docs, edits] = await Promise.all([
       entryDocsRepo.listByIds([
         ...new Set(trong.map((e) => e.doc_id).filter((x): x is string => !!x)),
       ]),
-      dayLocksRepo.listRange(ngay[0], ngay[ngay.length - 1]),
       entryEditLogRepo.listByLsx(lsxId, ngay[0], ngay[ngay.length - 1]),
     ])
     // Mới nhất trước → giữ lần đầu gặp của mỗi dòng sổ.
     const suaCuoi = new Map<string, (typeof edits)[number]>()
     for (const x of edits) if (!suaCuoi.has(x.entry_id)) suaCuoi.set(x.entry_id, x)
     const docNo = new Map(docs.map((x) => [x.id, x.doc_no]))
-    const khoa = new Set(locks.map((l) => `${l.team_department_id}|${l.entry_date}`))
     const tenTo = new Map(depts.map((x) => [x.id, x.name]))
     const canAll = user.role === 'admin' || user.role === 'manager'
     const closed = CLOSED.has(d.lsx.status)
@@ -122,8 +117,6 @@ export const soCongDoanLenhService = {
         nguoi: e.worker_name ?? null,
         qty: Number(e.qty),
         defect: Number(e.defect_qty),
-        khoa:
-          !!e.team_department_id && khoa.has(`${e.team_department_id}|${e.entry_date}`),
         sua: !closed && (canAll || e.created_by === user.id),
         sua_cuoi: (() => {
           const x = suaCuoi.get(e.id)

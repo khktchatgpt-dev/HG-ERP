@@ -20,6 +20,22 @@ export type HoSoCum = {
 export const khoaSpCum = (productId: string, cluster: string) =>
   `${productId}|${khoaCum(cluster)}`
 
+/**
+ * Ô SL cụm / SP ở Bảng chi tiết có để TRỐNG ("chưa có") không: hồ sơ chưa khai VÀ
+ * lệnh vẫn mang số 1 máy tạm tính. Lệnh đã mang số KHÁC 1 là có người khai trên lệnh
+ * (dán sổ Excel, lượt lưu trước) — bày và giữ số đó.
+ *
+ * 07/12/2026: lệnh 01 LAURA · CH0216HG-AL "Cụm chân phụ" ghi 2 cụm / SP trên lệnh mà
+ * hồ sơ để trống → ô bị bày trống, bấm Lưu (không sửa gì) là ghi đè về 1.
+ */
+export const cumDeTrong = (
+  qtyTrenLenh: number | string | null | undefined,
+  hoSoChuaKhai: boolean,
+): boolean => {
+  const q = Number(qtyTrenLenh)
+  return hoSoChuaKhai && !(q > 0 && q !== 1)
+}
+
 /** Khoá "SP|cụm" mà hồ sơ có cụm nhưng CHƯA ghi SL cụm / SP. */
 export function cumChuaKhai(hoSo: readonly HoSoCum[]): Set<string> {
   return new Set(

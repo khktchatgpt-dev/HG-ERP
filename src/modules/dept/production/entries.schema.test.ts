@@ -148,23 +148,23 @@ describe('entriesRecordSchema — giờ công đầu phiếu (0296)', () => {
     team_department_id: null,
     entries: [{ component_id: '11111111-1111-1111-1111-111111111111', qty: 416 }],
   }
-  it('ghi chính thức phải có số CN và giờ mỗi người', () => {
-    const r = entriesRecordSchema.safeParse({ ...base, submit: true })
-    expect(r.success).toBe(false)
-    expect(r.error?.issues[0].path).toEqual(['worker_count'])
-    expect(
-      entriesRecordSchema.safeParse({
-        ...base,
-        submit: true,
-        worker_count: 6,
-        hours_per_worker: 8,
-      }).success,
-    ).toBe(true)
+  it('giờ công KHÔNG bắt buộc (chốt 08/12/2026): thiếu vẫn qua, có thì giữ', () => {
+    expect(entriesRecordSchema.safeParse(base).success).toBe(true)
+    const r = entriesRecordSchema.safeParse({
+      ...base,
+      worker_count: 6,
+      hours_per_worker: 8,
+    })
+    expect(r.success).toBe(true)
+    expect(r.data).toMatchObject({ worker_count: 6, hours_per_worker: 8 })
   })
-  it('lưu nháp không bắt giờ công; null không bị ép thành 0', () => {
+  it('null không bị ép thành 0; cờ `submit` của client cũ bị bỏ, không làm vỡ', () => {
     expect(entriesRecordSchema.safeParse({ ...base, worker_count: null }).success).toBe(
       true,
     )
+    const r = entriesRecordSchema.safeParse({ ...base, submit: false })
+    expect(r.success).toBe(true)
+    expect(r.data).not.toHaveProperty('submit')
   })
   it('chặn số người lẻ, giờ quá 24, ca ngoài 1–3', () => {
     expect(entriesRecordSchema.safeParse({ ...base, worker_count: 2.5 }).success).toBe(
@@ -175,7 +175,7 @@ describe('entriesRecordSchema — giờ công đầu phiếu (0296)', () => {
     )
     expect(entriesRecordSchema.safeParse({ ...base, shift: 4 }).success).toBe(false)
   })
-  it('PATCH ghi chính thức nhận body rỗng hoặc giờ công', () => {
+  it('PATCH đưa phiếu nháp đời cũ vào sổ nhận body rỗng hoặc giờ công', () => {
     expect(entryDocSubmitSchema.safeParse({}).success).toBe(true)
     expect(
       entryDocSubmitSchema.safeParse({ worker_count: 4, hours_per_worker: 3.5 }).success,

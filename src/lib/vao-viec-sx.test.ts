@@ -148,7 +148,6 @@ describe('viecQuanDoc', () => {
     const v = viecQuanDoc(rows, {
       today: TODAY,
       congDoanChuaTo: ['Mài', 'Đan'],
-      toChuaChot: 0,
       lenhDuKeHoach: 0,
     })
     expect(v[0].viec).toContain('Chọn lệnh thí điểm')

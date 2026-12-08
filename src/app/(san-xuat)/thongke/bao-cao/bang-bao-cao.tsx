@@ -98,11 +98,7 @@ export function BangSanLuongTo({ d }: { d: BaoCaoCtx }) {
           <tr>
             <td colSpan={2}>{rows.length} dòng tổ × công đoạn</td>
             <td colSpan={nD + 3} className="mut" style={{ fontWeight: 400 }}>
-              không cộng dọc: chi tiết + cụm + bộ là ba đơn vị · chốt sổ:{' '}
-              {rows
-                .map((r) => `${r.team_name} ${r.locked_days}/${nD}`)
-                .filter((v, i, a) => a.indexOf(v) === i)
-                .join(' · ') || '—'}
+              không cộng dọc: chi tiết + cụm + bộ là ba đơn vị
             </td>
           </tr>
         </tfoot>

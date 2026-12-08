@@ -24,9 +24,6 @@ vi.mock('./components.repo', () => ({
 vi.mock('./entries.repo', () => ({
   entriesRepo: { listByLsxBulk: vi.fn(), listByDate: vi.fn() },
 }))
-vi.mock('./day-locks.repo', () => ({
-  dayLocksRepo: { listByDate: vi.fn() },
-}))
 vi.mock('./transfers.repo', () => ({
   transfersRepo: { listRawByLsxBulk: vi.fn() },
 }))
@@ -65,7 +62,6 @@ import { jobsRepo, type Job } from './jobs.repo'
 import { productionRepo } from './production.repo'
 import { componentsRepo } from './components.repo'
 import { entriesRepo } from './entries.repo'
-import { dayLocksRepo } from './day-locks.repo'
 import { transfersRepo } from './transfers.repo'
 import { targetsRepo } from './targets.repo'
 import { usersRepo, type User } from '@/modules/core/users/users.repo'
@@ -152,7 +148,6 @@ beforeEach(() => {
   vi.mocked(componentsRepo.listByLsxBulk).mockResolvedValue([COMP] as never)
   vi.mocked(entriesRepo.listByLsxBulk).mockResolvedValue([])
   vi.mocked(entriesRepo.listByDate).mockResolvedValue([])
-  vi.mocked(dayLocksRepo.listByDate).mockResolvedValue([])
   vi.mocked(productionRepo.materialShortagesByLsx).mockResolvedValue(new Map())
   vi.mocked(transfersRepo.listRawByLsxBulk).mockResolvedValue([])
   vi.mocked(targetsRepo.listByDate).mockResolvedValue([])
@@ -278,15 +273,12 @@ describe('overdueDays — trễ hẹn vật tư (thuần)', () => {
 })
 
 describe('jobsService.overview — nhịp hôm nay + vật tư thiếu (GĐ1)', () => {
-  it('gom pulse từ sổ hôm nay, đếm tổ hoạt động/chốt sổ, kèm vật tư thiếu', async () => {
+  it('gom pulse từ sổ hôm nay, đếm tổ hoạt động, kèm vật tư thiếu', async () => {
     vi.mocked(entriesRepo.listByDate).mockResolvedValue([
       { qty: 10, kg: 5, defect_qty: 1, team_department_id: 'dept-han' },
       { qty: 20, kg: null, defect_qty: 0, team_department_id: 'dept-son' },
       // Dòng không gắn tổ vẫn vào tổng toàn xưởng.
       { qty: 5, kg: 2.5, defect_qty: 0, team_department_id: null },
-    ] as never)
-    vi.mocked(dayLocksRepo.listByDate).mockResolvedValue([
-      { team_department_id: 'dept-han' },
     ] as never)
     vi.mocked(productionRepo.materialShortagesByLsx).mockResolvedValue(
       new Map([
@@ -300,14 +292,13 @@ describe('jobsService.overview — nhịp hôm nay + vật tư thiếu (GĐ1)', 
     // Đạt hôm nay tách theo bậc đếm — tổng 35 không được bày thành một số.
     expect(pulse.by_unit.reduce((a, u) => a + u.qty, 0)).toBe(35)
     for (const u of pulse.by_unit) expect(['chi tiết', 'cụm', 'bộ']).toContain(u.unit)
-    // dept-han (1 doing) + dept-son (1 todo) đều đang hoạt động; chỉ han đã chốt.
+    // dept-han (1 doing) + dept-son (1 todo) đều đang hoạt động.
     expect(pulse.teams_active).toBe(2)
-    expect(pulse.teams_locked).toBe(1)
 
     const han = workload.find((w) => w.department_id === 'dept-han')
-    expect(han).toMatchObject({ today_qty: 10, today_defect: 1, locked_today: true })
+    expect(han).toMatchObject({ today_qty: 10, today_defect: 1 })
     const son = workload.find((w) => w.department_id === 'dept-son')
-    expect(son).toMatchObject({ today_qty: 20, locked_today: false })
+    expect(son).toMatchObject({ today_qty: 20 })
 
     // LSX chưa nhận vật tư → khối materials định lượng.
     expect(rows[0].materials).toMatchObject({ missing_count: 3 })

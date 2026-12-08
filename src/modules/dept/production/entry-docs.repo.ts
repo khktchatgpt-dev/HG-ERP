@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import type { PhieuSan } from '@/lib/phieu-cong'
 
 /**
  * production_entry_docs (0172) — header PHIẾU BÁO SẢN LƯỢNG (PBS): 1 phiếu =
@@ -161,6 +162,10 @@ export const entryDocsRepo = {
         | 'shift'
         | 'worker_count'
         | 'hours_per_worker'
+        // Trang phiếu (08/12/2026, Bước 4): đầu phiếu sửa được ngày · tổ · ghi chú.
+        | 'entry_date'
+        | 'team_department_id'
+        | 'note'
       >
     >,
   ): Promise<void> {
@@ -187,6 +192,54 @@ export const entryDocsRepo = {
     return data ? unwrap([data as unknown as Raw])[0] : null
   },
 
+  /**
+   * MỘT phiếu theo số, đủ cho trang phiếu `/thongke/phieu/<số>`: thêm cờ nhập bù và
+   * trạng thái lệnh (lệnh đóng → phiếu chỉ xem).
+   */
+  async findFullByNo(
+    docNo: string,
+  ): Promise<(EntryDocJoined & { nhap_bu: boolean; lsx_status: string | null }) | null> {
+    type R = Omit<Raw, 'lsx'> & {
+      nhap_bu: boolean | null
+      lsx: One<{ code: string; status: string }>
+    }
+    const { data, error } = await db()
+      .from('production_entry_docs')
+      .select(
+        `${COLS}, nhap_bu, team:departments(name), actor:users!production_entry_docs_created_by_fkey(name), lsx:production_orders(code, status)`,
+      )
+      .eq('doc_no', docNo)
+      .maybeSingle()
+    if (error) throw new Error(error.message)
+    if (!data) return null
+    const r = data as unknown as R
+    return {
+      ...unwrap([r])[0],
+      nhap_bu: !!r.nhap_bu,
+      lsx_status: first(r.lsx)?.status ?? null,
+    }
+  },
+
+  /**
+   * Phiếu KỀ theo thứ tự lập (số phiếu cấp tăng dần theo lúc lập) — nút ‹ › của trang
+   * phiếu. Không theo bộ lọc của danh sách: trang phiếu không biết người xem đã lọc gì.
+   */
+  async neighbors(doc: {
+    created_at: string
+  }): Promise<{ truoc: string | null; sau: string | null }> {
+    const ke = async (sau: boolean) => {
+      const q = db().from('production_entry_docs').select('doc_no')
+      const { data } = await (
+        sau ? q.gt('created_at', doc.created_at) : q.lt('created_at', doc.created_at)
+      )
+        .order('created_at', { ascending: sau })
+        .limit(1)
+      return (data?.[0]?.doc_no as string | undefined) ?? null
+    }
+    const [truoc, sau] = await Promise.all([ke(false), ke(true)])
+    return { truoc, sau }
+  },
+
   /** Nhiều phiếu theo id — Sổ đã ghi gom dòng dưới phiếu của chúng. */
   async listByIds(ids: string[]): Promise<EntryDocJoined[]> {
     if (!ids.length) return []
@@ -203,7 +256,12 @@ export const entryDocsRepo = {
     fromDate: string,
     toDate: string,
   ): Promise<
-    { id: string; entry_date: string; team_department_id: string | null; status: EntryDocStatus }[]
+    {
+      id: string
+      entry_date: string
+      team_department_id: string | null
+      status: EntryDocStatus
+    }[]
   > {
     const { data } = await db()
       .from('production_entry_docs')
@@ -281,6 +339,107 @@ export const entryDocsRepo = {
       .order('created_at', { ascending: false })
       .limit(1000)
     return unwrap(data as unknown as Raw[] | null)
+  },
+
+  /**
+   * Phiếu của một KHOẢNG ngày sổ kèm tổ · người ghi · lệnh — màn Phiếu đã ghi
+   * (08/12/2026). Đọc từng trang: PostgREST cắt ở 1.000 dòng, mà ba tháng dày nhất
+   * (T9–T11/2026) đã 818 phiếu. Lỗi thì NÉM — danh sách rỗng âm thầm là thứ màn này
+   * sinh ra để chữa.
+   */
+  async listJoinedRange(
+    fromDate: string,
+    toDate: string,
+  ): Promise<(EntryDocJoined & { nhap_bu: boolean; lsx_status: string | null })[]> {
+    // Omit rồi khai lại `lsx`: giao (&) hai kiểu `lsx` thì TS suy ra bản hẹp, mất `status`.
+    type R = Omit<Raw, 'lsx'> & {
+      nhap_bu: boolean | null
+      lsx: One<{ code: string; status: string }>
+    }
+    const out: R[] = []
+    for (let tu = 0; ; tu += 1000) {
+      const { data, error } = await db()
+        .from('production_entry_docs')
+        .select(
+          `${COLS}, nhap_bu, team:departments(name), actor:users!production_entry_docs_created_by_fkey(name), lsx:production_orders(code, status)`,
+        )
+        .gte('entry_date', fromDate)
+        .lte('entry_date', toDate)
+        .order('entry_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(tu, tu + 999)
+      if (error) throw new Error(error.message)
+      const rows = (data ?? []) as unknown as R[]
+      out.push(...rows)
+      if (rows.length < 1000) break
+    }
+    const base = unwrap(out)
+    return base.map((b, i) => ({
+      ...b,
+      nhap_bu: !!out[i].nhap_bu,
+      lsx_status: first(out[i].lsx)?.status ?? null,
+    }))
+  },
+
+  /**
+   * Phiếu ỨNG VIÊN để một lượt ghi thêm cộng vào (08/12/2026, Bước 5 — `lib/phieu-cong`):
+   * một khoảng ngày ở MỘT công đoạn, thu hẹp thêm theo lệnh / tổ khi máy chủ ghi. Ca,
+   * nhập bù, trạng thái do `timPhieuCong` lọc — MỘT hàm cho cả máy chủ lẫn màn.
+   *
+   * NÉM khi lỗi: đọc hỏng mà trả rỗng thì lượt ghi lặng lẽ lập phiếu thứ hai, đúng thứ
+   * bước này sinh ra để chữa.
+   */
+  async listPhieuSan(o: {
+    from: string
+    to: string
+    stage: string
+    lsxId?: string
+    teamId?: string | null
+  }): Promise<PhieuSan[]> {
+    // Chuỗi select để kiểu `string`: `nhap_bu` (0301) chưa có trong database.types.ts.
+    const cot: string =
+      'id, doc_no, production_order_id, stage, team_department_id, entry_date, shift, status, nhap_bu, worker_count, hours_per_worker, note, created_at'
+    let q = db()
+      .from('production_entry_docs')
+      .select(cot)
+      .eq('stage', o.stage)
+      .gte('entry_date', o.from)
+      .lte('entry_date', o.to)
+    if (o.lsxId) q = q.eq('production_order_id', o.lsxId)
+    if (o.teamId) q = q.eq('team_department_id', o.teamId)
+    const { data, error } = await q.order('created_at').limit(1000)
+    if (error) throw new Error(error.message)
+    type R = {
+      id: string
+      doc_no: string
+      production_order_id: string
+      stage: string
+      team_department_id: string | null
+      entry_date: string
+      shift: number | null
+      status: string
+      nhap_bu: boolean | null
+      worker_count: number | null
+      hours_per_worker: number | string | null
+      note: string | null
+      created_at: string
+    }
+    return ((data ?? []) as unknown as R[]).map((r) => ({
+      id: r.id,
+      doc_no: r.doc_no,
+      lsx_id: r.production_order_id,
+      stage: r.stage,
+      team_id: r.team_department_id,
+      entry_date: r.entry_date,
+      shift: r.shift,
+      status: r.status,
+      nhap_bu: !!r.nhap_bu,
+      worker_count: r.worker_count,
+      hours_per_worker: r.hours_per_worker == null ? null : Number(r.hours_per_worker),
+      note: r.note,
+      created_at: r.created_at,
+    }))
   },
 
   async delete(id: string): Promise<void> {

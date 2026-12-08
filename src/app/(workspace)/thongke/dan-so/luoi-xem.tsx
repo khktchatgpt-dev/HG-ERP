@@ -1,12 +1,12 @@
 'use client'
 
 import { Fragment } from 'react'
-import { fmt } from '../da-ghi/so-da-ghi.shared'
+import { fmt } from '../dinh-dang'
 import type { DanSoCtx } from './useDanSo'
 
 /**
  * Lưới XEM TRƯỚC (khuôn F): một dòng một chi tiết, cột ngày là ô vàng chỉ đọc —
- * ô nào sẽ ghi / trùng số đã có / khác số đã có (không ghi đè) / ngày đã chốt.
+ * ô nào sẽ ghi / trùng số đã có / khác số đã có (không ghi đè).
  * Ô chữ sai tô đỏ kèm "bỏ ô"; dòng gần khớp có "nhận" gợi ý.
  */
 export function LuoiXem({ d }: { d: DanSoCtx }) {
@@ -163,10 +163,8 @@ export function LuoiXem({ d }: { d: DanSoCtx }) {
                       tt === 'trung'
                         ? 'Đã có sổ đúng số này — bỏ qua'
                         : tt === 'khac'
-                          ? `Đã có sổ ${o?.co} khác số dán — không ghi đè, sửa ở Sổ theo ngày`
-                          : tt === 'chot'
-                            ? 'Ngày đã chốt sổ của tổ — không ghi'
-                            : undefined
+                          ? `Đã có sổ ${o?.co} khác số dán — không ghi đè, sửa ở trang phiếu (Phiếu đã ghi)`
+                          : undefined
                     return (
                       <td key={c.iso} className={`r num dsO ${tt}`} title={tip}>
                         {fmt(qty)}

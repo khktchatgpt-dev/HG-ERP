@@ -316,8 +316,6 @@ export function viecQuanDoc(
     today: string
     /** Nhãn công đoạn chưa có tổ nào gắn `stage_code`. */
     congDoanChuaTo: string[]
-    /** Số tổ có việc hôm nay mà chưa chốt sổ. */
-    toChuaChot: number
     /** Lệnh có kế hoạch ĐỦ hạn để thống kê ghi theo (jobs có planned_end). */
     lenhDuKeHoach: number
   },
@@ -360,17 +358,6 @@ export function viecQuanDoc(
       nut: 'Lệnh trễ ›',
     })
   }
-  if (opts.toChuaChot > 0) {
-    out.push({
-      tone: 'warn',
-      viec: `${fmt(opts.toChuaChot)} tổ có việc hôm nay chưa chốt sổ`,
-      lenh: 'Sổ ngày',
-      moc: dm(opts.today),
-      mocTone: 'warn',
-      href: '/thongke/ngay',
-      nut: 'Sổ ngày & chốt sổ ›',
-    })
-  }
   if (stale.length > 0) {
     out.push({
       tone: 'warn',
@@ -388,13 +375,4 @@ export function viecQuanDoc(
   }
   const rank = { stop: 0, warn: 1, act: 2 }
   return out.sort((a, b) => rank[a.tone] - rank[b.tone]).slice(0, 5)
-}
-
-/** Số tổ có việc hôm nay mà chưa chốt sổ — cùng vị từ với ô "Tổ chưa chốt sổ" của Khi xưởng chạy. */
-export function toChuaChot(
-  workload: { locked_today: boolean; today_qty: number; todo: number; doing: number }[],
-): number {
-  return workload.filter(
-    (w) => !w.locked_today && (w.today_qty > 0 || w.todo + w.doing > 0),
-  ).length
 }

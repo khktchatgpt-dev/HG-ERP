@@ -1,6 +1,8 @@
 'use client'
 
 import Link from 'next/link'
+import { Fragment } from 'react'
+import { phieuHref } from '@/lib/phieu-da-ghi'
 import { COUNT_LEVEL_LABEL } from '@/lib/stage-config'
 import {
   ApNhom,
@@ -13,7 +15,10 @@ import { dmy, fmt } from './ghi.shared'
 import { LuoiGhi } from './luoi-ghi'
 import { ThanhMaHang } from './thanh-ma-hang'
 import { ChonLenh, DaiLenhKhongChay, DaiMaChuaGhi } from './ma-chua-ghi'
-import { useGhi, type GhiProps } from './useGhi'
+import { useGhi, type GhiCtx, type GhiProps } from './useGhi'
+
+/** Số của phiếu bày trong ô khoá — dấu phẩy thập phân như người dùng gõ. */
+const soO = (n: number) => String(n).replace('.', ',')
 
 /**
  * GHI SẢN LƯỢNG — màn S4 của bản vẽ 03/11/2026
@@ -36,6 +41,9 @@ export function GhiScreen(p: GhiProps) {
   const can = sheet.can_record
   const go = d.goBlocked()
   const crewOk = d.gioCong != null
+  const gcp = d.gioCongPhieu
+  /** Lượt này có phiếu đã có để cộng vào — null = lập phiếu mới / màn không biết. */
+  const vaoPhieu = d.phieuDich?.co.length ? d.phieuDich : null
   const core = sheet.stage_cfg.core
   const goiY = sheet.suggested.filter((s) => s.team_id === d.teamId).length
   // Khoảng ngày xuất của các đợt trong lưới — đầu trang nói một lần (bản gọn 12/11).
@@ -54,7 +62,7 @@ export function GhiScreen(p: GhiProps) {
         onKeyDown={(e) => {
           if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
             e.preventDefault()
-            void d.save(true)
+            void d.save()
           }
         }}
       >
@@ -91,27 +99,19 @@ export function GhiScreen(p: GhiProps) {
                   </ApNut>
                 </ApNhom>
               )}
-              {/* Q6 bản vẽ 14/11: xem lại / sửa dòng đã ghi — đúng ngày + tổ đang chọn. */}
+              {/* Q6 bản vẽ 14/11: xem lại / sửa phiếu đã ghi — đúng ngày + tổ đang chọn. */}
               <ApNhom>
-                <ApNut href={d.soDaGhiHref}>Sổ theo ngày</ApNut>
+                <ApNut href={d.phieuNgayHref}>Phiếu đã ghi</ApNut>
                 {/* 15/11/2026: sửa bảng chi tiết đi từ đây. Từ 30/11/2026 lệnh có sổ vẫn
                     thêm / sửa được (lưu theo dòng) — bỏ nhãn "khoá". */}
                 {d.bangChiTietHref && (
                   <ApNut href={d.bangChiTietHref}>Bảng chi tiết</ApNut>
                 )}
               </ApNhom>
+              {/* "Lưu nháp" đã gỡ 08/12/2026: ghi là vào sổ, sai thì sửa phiếu. */}
               <ApNhom>
                 <ApNut onClick={d.toggleMore}>
                   {d.more ? 'Ẩn cột chi tiết' : 'Cột chi tiết'}
-                </ApNut>
-                <ApNut
-                  onClick={() => d.save(false)}
-                  why={
-                    d.blockedNhap && d.typed.length > 0 ? 'xem câu đỏ ở thanh dưới' : null
-                  }
-                  busy={d.busy}
-                >
-                  Lưu nháp
                 </ApNut>
               </ApNhom>
             </>
@@ -158,7 +158,6 @@ export function GhiScreen(p: GhiProps) {
               </option>
               {sheet.teams.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {d.lockedTeamIds.has(t.id) ? '🔒 ' : ''}
                   {t.name}
                   {t.stage_code === sheet.stage ? ' ★' : ''}
                 </option>
@@ -200,9 +199,9 @@ export function GhiScreen(p: GhiProps) {
               id="crew-workers"
               className="so"
               inputMode="numeric"
-              value={d.crew.workers}
+              value={gcp ? soO(gcp.workers) : d.crew.workers}
               onChange={(e) => d.setCrew('workers', e.target.value)}
-              disabled={!can}
+              disabled={!can || !!gcp}
               aria-label="Số công nhân"
             />
           </label>
@@ -216,17 +215,28 @@ export function GhiScreen(p: GhiProps) {
               id="crew-hours"
               className="so"
               inputMode="decimal"
-              value={d.crew.hours}
+              value={gcp ? soO(gcp.hours) : d.crew.hours}
               onChange={(e) => d.setCrew('hours', e.target.value)}
-              disabled={!can}
+              disabled={!can || !!gcp}
               aria-label="Giờ mỗi người"
             />
           </label>
-          <span className="gc">
-            = <b className="num">{crewOk ? fmt(d.gioCong!) : '?'}</b> giờ công
-          </span>
-          {/* Chỉ nói khi ĐÃ chốt — "chưa chốt" là trạng thái thường, không phải việc. */}
-          {d.lockedNow && <span className="sp stop">sổ ngày đã chốt</span>}
+          {gcp ? (
+            // Giờ công là của PHIẾU, ghi một chỗ (bản vẽ 08/12/2026 Q2): lượt này cộng
+            // vào phiếu đã có giờ công → bày số của phiếu, không gõ lại ở đây.
+            <span className="gc">
+              = <b className="num">{fmt(gcp.gio)}</b> giờ công của phiếu{' '}
+              <Link href={phieuHref(gcp.doc_no)} className="lnk">
+                {gcp.doc_no}
+              </Link>{' '}
+              · sửa ở phiếu
+            </span>
+          ) : (
+            <span className="gc">
+              = <b className="num">{crewOk ? fmt(d.gioCong!) : '?'}</b> giờ công
+              {!crewOk && ' · không bắt buộc'}
+            </span>
+          )}
         </div>
 
         <TabNgang
@@ -265,16 +275,6 @@ export function GhiScreen(p: GhiProps) {
             </button>
           </div>
         )}
-        {d.lockedNow && (
-          <div className="sx-note stop">
-            <b>Sổ đã chốt</b> Sổ ngày {dmy(d.date)} của tổ này đã chốt
-            {d.lockedBy ? ` — ${d.lockedBy} chốt` : ''}. Gõ thêm sẽ không lưu được.
-            <a className="lnk" href={`/thongke/ngay?date=${d.date}`}>
-              Mở khoá ở Sổ ngày
-            </a>
-            hoặc đổi tổ / ngày.
-          </div>
-        )}
         {d.dateFuture && (
           <div className="sx-note stop">
             <b>Ngày chưa tới</b> {dmy(d.date)} chưa tới nên không ghi sổ được.
@@ -310,11 +310,11 @@ export function GhiScreen(p: GhiProps) {
             {d.taiLai && <span className="mut"> · đang cập nhật Đã làm / Còn lại…</span>}
             {d.vuaGhi && (
               <Link href={d.vuaGhi} className="lnk">
-                Xem dòng vừa ghi ›
+                Mở phiếu ›
               </Link>
             )}
-            {/* Lối tắt biên bản lỗi (bản vẽ 3vDLL5jp… artboard 4, Q8): sang Sổ theo
-                ngày đúng phiếu, dòng lập mở sẵn — không dựng hộp lập thứ hai ở đây. */}
+            {/* Lối tắt biên bản lỗi (bản vẽ 3vDLL5jp… artboard 4, Q8): sang trang
+                phiếu, dòng lập mở sẵn — không dựng hộp lập thứ hai ở đây. */}
             {d.vuaGhiLoi.map((x) => (
               <span key={x.doc_no} className="sx-ncr-tat">
                 {d.vuaGhiLoi.length > 1 && <b className="ma">{x.doc_no}: </b>}
@@ -327,10 +327,7 @@ export function GhiScreen(p: GhiProps) {
                     .join(' · ')}
                 </span>{' '}
                 —{' '}
-                <Link
-                  href={`/thongke/da-ghi?phieu=${encodeURIComponent(x.doc_no)}&lap=1`}
-                  className="lnk"
-                >
+                <Link href={`${phieuHref(x.doc_no)}?lap=1`} className="lnk">
                   <b>Lập biên bản ›</b>
                 </Link>
               </span>
@@ -341,17 +338,30 @@ export function GhiScreen(p: GhiProps) {
           </div>
         )}
         {/* Q6 bản vẽ 14/11: tổ này đã ghi gì ở ngày đang chọn — chống ghi đúp,
-            và là lối sang Sổ đã ghi để soát. Chỉ hiện khi đã có. */}
-        {d.daGhiNay && !d.thongBao && (
+            và là lối sang Phiếu đã ghi để soát. Chỉ hiện khi đã có.
+            08/12/2026 (Q2): nói luôn lượt này CỘNG VÀO phiếu nào — cùng hàm chọn với
+            máy chủ. Lập phiếu mới là mặc định, không cần nói. Đặt ở đây chứ không ở
+            thanh chốt: thêm câu này là thanh chốt xuống hai dòng ở 1280 (đo 08/12). */}
+        {(d.daGhiNay || vaoPhieu) && !d.thongBao && (
           <div className="sx-note ok">
             <span>
-              {d.date === sheet.today ? 'Hôm nay' : `Ngày ${dmy(d.date)}`} {d.teamName} đã
-              ghi <b>{fmt(d.daGhiNay.lines)}</b> dòng ở <b>{fmt(d.daGhiNay.docs)}</b>{' '}
-              phiếu
-              {d.daGhiNay.drafts > 0 && ` (${fmt(d.daGhiNay.drafts)} nháp)`}
+              {d.daGhiNay && (
+                <>
+                  {d.date === sheet.today ? 'Hôm nay' : `Ngày ${dmy(d.date)}`}{' '}
+                  {d.teamName} đã ghi <b>{fmt(d.daGhiNay.lines)}</b> dòng ở{' '}
+                  <b>{fmt(d.daGhiNay.docs)}</b> phiếu
+                  {d.daGhiNay.drafts > 0 && ` (${fmt(d.daGhiNay.drafts)} nháp)`}
+                </>
+              )}
+              {vaoPhieu && (
+                <>
+                  {d.daGhiNay ? ' — lượt' : 'Lượt'} này <b>cộng vào</b>{' '}
+                  <VaoPhieu pd={vaoPhieu} />
+                </>
+              )}
             </span>
-            <Link href={d.soDaGhiHref} className="lnk">
-              Xem ở Sổ theo ngày ›
+            <Link href={d.phieuNgayHref} className="lnk">
+              Xem ở Phiếu đã ghi ›
             </Link>
           </div>
         )}
@@ -384,6 +394,18 @@ export function GhiScreen(p: GhiProps) {
               <span className="warn"> ({d.typedKg.missing} dòng thiếu ĐM kg)</span>
             )}
             {d.teamName && <> · {d.teamName}</>}
+            {/* Ngày của phiếu nói ngay cạnh nút ghi (07/12/2026): ô Ngày ở tận đầu
+                trang, phiếu định ghi cho 05/12 đã rơi vào hôm nay mà không ai thấy. */}
+            {' · '}
+            {d.datePast ? (
+              <span className="warn">
+                ghi lùi ngày <b>{dmy(d.date)}</b>
+              </span>
+            ) : (
+              <>
+                ngày <b>{dmy(d.date)}</b>
+              </>
+            )}
           </span>
           {crewOk && (
             <span className="sum">
@@ -405,8 +427,11 @@ export function GhiScreen(p: GhiProps) {
                 </button>
               )}
             </span>
-          ) : d.blockedGhi ? null : (
+          ) : d.blockedGhi ? null : crewOk || gcp ? (
             <span className="mut">Ctrl+Enter ghi sổ</span>
+          ) : (
+            // Thiếu giờ công không chặn (08/12/2026) — chỉ nói ra để người ghi biết.
+            <span className="mut">giờ công: chưa có · Ctrl+Enter ghi sổ</span>
           )}
           <span className="sp">
             <input
@@ -426,7 +451,7 @@ export function GhiScreen(p: GhiProps) {
             >
               Huỷ
             </button>
-            {/* User chốt 27/08: không cần tổ trưởng xác nhận — gửi là chính thức. */}
+            {/* 27/08: không cần tổ trưởng xác nhận. 08/12: không còn nháp — ghi là vào sổ. */}
             {/* Bị chặn vẫn bấm được: bấm thì câu đỏ hiện + nhảy tới chỗ phải sửa
                 (docs/erp-khong-kit.md — không giấu lý do sau nút xám). */}
             <button
@@ -438,17 +463,43 @@ export function GhiScreen(p: GhiProps) {
                   go?.run()
                   return
                 }
-                void d.save(true)
+                void d.save()
               }}
               aria-disabled={d.blockedGhi ? true : undefined}
               disabled={d.busy || d.taiLai}
               aria-busy={d.busy || undefined}
             >
-              {d.busy ? 'Đang ghi…' : d.taiLai ? 'Đang cập nhật…' : 'Ghi sổ chính thức'}
+              {d.busy ? 'Đang ghi…' : d.taiLai ? 'Đang cập nhật…' : 'Ghi sổ'}
             </button>
           </span>
         </div>
       </div>
     </SxKhung>
+  )
+}
+
+/**
+ * Lượt ghi này cộng vào phiếu nào — nói TRƯỚC khi bấm (bản vẽ WufCimq4… Q2,
+ * 08/12/2026): cùng ngày · lệnh · công đoạn · tổ · ca đã có phiếu thì dòng vào phiếu
+ * đó. Đổi ca là sang phiếu khác.
+ */
+function VaoPhieu({ pd }: { pd: NonNullable<GhiCtx['phieuDich']> }) {
+  return (
+    <>
+      {pd.co.map((x, i) => (
+        <Fragment key={x.id}>
+          {i > 0 && ', '}
+          <Link
+            href={phieuHref(x.doc_no)}
+            className="lnk"
+            title="Phiếu đã có của ngày · lệnh · công đoạn · tổ · ca này"
+          >
+            <b>{x.doc_no}</b>
+          </Link>
+          {x.lines ? ` (đã có ${fmt(x.lines)} dòng)` : ''}
+        </Fragment>
+      ))}
+      {pd.moi > 0 ? ` + ${pd.moi} phiếu mới` : ', không lập phiếu mới'}
+    </>
   )
 }

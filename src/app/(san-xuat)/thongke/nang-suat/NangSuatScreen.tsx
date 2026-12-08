@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { phieuNgayHref } from '@/lib/phieu-da-ghi'
 import { useState } from 'react'
 import {
   ApNhom,
@@ -62,7 +63,7 @@ export function NangSuatScreen({
     <SxKhung bare label="Năng suất">
       <div className="sx-body">
         <DauTrang
-          crumb="Theo dõi"
+          crumb="Xem"
           title="Năng suất"
           ctx={
             <>
@@ -135,8 +136,8 @@ export function NangSuatScreen({
         {p.chua_tinh > 0 && (
           <div className="sx-note">
             <b>{p.chua_tinh}</b> phiếu trong kỳ chưa xác nhận — chưa tính vào năng suất
-            <Link className="lnk" href={`/thongke/ngay?date=${p.to}`}>
-              Sổ ngày &amp; chốt sổ
+            <Link className="lnk" href={phieuNgayHref(p.to)}>
+              Phiếu đã ghi
             </Link>
           </div>
         )}
@@ -430,7 +431,7 @@ function BangNgay({
                     )}
                   >
                     <Link
-                      href={`/thongke/ngay?date=${d}`}
+                      href={phieuNgayHref(d)}
                       title={
                         x.ns != null
                           ? `${fmt(x.kg_ns)} kg ÷ ${fmt(x.hours)} giờ · ${x.docs} phiếu`

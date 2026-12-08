@@ -58,7 +58,7 @@ export function ChuaGhiScreen({
           }
           actions={
             <ApNhom>
-              <ApNut href="/thongke/da-ghi">Sổ theo ngày</ApNut>
+              <ApNut href="/thongke/phieu">Phiếu đã ghi</ApNut>
               <ApNut href={`/thongke/lsx/${lenh.lsx_id}`}>Hồ sơ lệnh</ApNut>
             </ApNhom>
           }
@@ -126,7 +126,7 @@ export function ChuaGhiScreen({
               aria-disabled="true"
               title="Lệnh chưa có bảng chi tiết — xem bảng mã hàng phía trên"
             >
-              Ghi sổ chính thức
+              Ghi sổ
             </span>
           </span>
         </div>

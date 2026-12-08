@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { STALE_DAYS, isStale } from '@/lib/lsx-holder'
-import { datHomNayText, pulseChinh, toChuaChot } from '@/lib/vao-viec-sx'
+import { datHomNayText, pulseChinh } from '@/lib/vao-viec-sx'
 import type {
   OverviewRow,
   TeamWorkloadRow,
@@ -63,7 +63,6 @@ export function KhiXuongChay({
   const noshape = rows.filter((r) => r.component_count === 0)
   const stale = rows.filter((r) => isStale(r.holder))
   const bottleneck = workload.filter((w) => w.bottleneck_stages.length > 0)
-  const unlocked = toChuaChot(workload)
   const spotlight = [...rows]
     .sort((a, b) => {
       const la = a.lsx.late === 'overdue' ? 0 : 1
@@ -109,13 +108,6 @@ export function KhiXuongChay({
           tone="warn"
         />
         <OViec
-          label="Tổ chưa chốt sổ"
-          count={unlocked}
-          hint="tổ có việc hôm nay mà chưa chốt sổ ngày"
-          href="/thongke/ngay"
-          tone="warn"
-        />
-        <OViec
           label="Tổ đang nghẽn"
           count={bottleneck.length}
           hint="tồn tại tổ vượt nhịp làm của chính tổ"
@@ -155,16 +147,6 @@ export function KhiXuongChay({
             <span className="s">chưa tính vào đạt</span>
           </div>
         )}
-        <div
-          className={cx(
-            'sx-tile',
-            pulse.teams_active > 0 && pulse.teams_locked < pulse.teams_active && 'w',
-          )}
-        >
-          <span className="d">Tổ đã chốt sổ</span>
-          <span className="v">{fmt(pulse.teams_locked)}</span>
-          <span className="s">/ {fmt(pulse.teams_active)} tổ có việc</span>
-        </div>
         <div className={cx('sx-tile', pulse.kg === 0 && 'zero')}>
           <span className="d">Khối lượng</span>
           <span className="v">{pulse.kg > 0 ? fmt(pulse.kg) : '—'}</span>
@@ -230,7 +212,6 @@ export function KhiXuongChay({
                     nghẽn {s}
                   </span>
                 ))}
-                {w.locked_today && <span className="pill d">đã chốt sổ</span>}
               </td>
             </tr>
           ))}

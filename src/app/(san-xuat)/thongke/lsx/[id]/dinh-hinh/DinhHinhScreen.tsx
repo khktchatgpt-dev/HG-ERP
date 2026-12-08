@@ -184,10 +184,13 @@ export function DinhHinhScreen(props: DinhHinhProps) {
             <span>
               {nChuaNap > 0 &&
                 `· ${nChuaDm > 0 ? `${nChuaNap} mã ` : ''}có định mức — bấm Nạp từ BOM kỹ thuật `}
+              {/* 08/12/2026: người định hình được khởi tạo hồ sơ → không còn "chờ Kỹ thuật". */}
               {nChuaDm > 0 &&
-                '· khai phần khung ở đây để ghi sổ được; định mức đầy đủ vẫn chờ Kỹ thuật'}
+                (p.canSeedProfile
+                  ? '· khai ở đây, tick "Khởi tạo hồ sơ SP" lúc Lưu — bảng thành định mức của mã, lệnh sau tự nạp'
+                  : '· khai phần khung ở đây để ghi sổ được; định mức đầy đủ vẫn chờ Kỹ thuật')}
             </span>
-            {nChuaDm > 0 && (
+            {nChuaDm > 0 && !p.canSeedProfile && (
               <a href="/phan-cong-viec?muc=giao" className="lnk">
                 Nhắc Kỹ thuật ›
               </a>
@@ -220,8 +223,9 @@ export function DinhHinhScreen(props: DinhHinhProps) {
                 </>
               )}{' '}
               · cập nhật theo dòng (dòng có sổ giữ nguyên số)
-              {/* Q6: nói trước — định mức Kỹ thuật khai sau dùng cho lệnh sau. */}
-              {nChuaDm > 0 && (
+              {/* Q6: nói trước — định mức Kỹ thuật khai sau dùng cho lệnh sau. Người
+                  khởi tạo được hồ sơ thì ô tick bên phải đã nói thay. */}
+              {nChuaDm > 0 && !p.canSeedProfile && (
                 <span className="mut">
                   {' '}
                   · định mức Kỹ thuật khai sau dùng cho lệnh sau
@@ -234,7 +238,13 @@ export function DinhHinhScreen(props: DinhHinhProps) {
                 </>
               )}
             </span>
-            {d.luuWhy && d.luuWhy !== 'Chưa đổi gì' ? (
+            {/* Máy chủ từ chối lượt Lưu → nói NGAY cạnh nút (07/12/2026): dải đỏ đầu trang
+                nằm xa nút, thống kê bấm Lưu xong tưởng đã ghi. */}
+            {d.loi ? (
+              <span className="blk" role="alert">
+                Chưa lưu được — bảng trên màn CHƯA ghi vào lệnh: {d.loi}
+              </span>
+            ) : d.luuWhy && d.luuWhy !== 'Chưa đổi gì' ? (
               <span className="blk">
                 Chưa lưu được: {d.luuWhy}
                 {d.first && (
@@ -245,7 +255,11 @@ export function DinhHinhScreen(props: DinhHinhProps) {
               </span>
             ) : (
               <span className="mut">
-                {d.dirty ? 'Có thay đổi chưa lưu' : 'Chưa đổi gì'}
+                {d.dirty
+                  ? 'Có thay đổi chưa lưu'
+                  : d.seedOn
+                    ? 'Bảng không đổi — Lưu để khởi tạo hồ sơ SP'
+                    : 'Chưa đổi gì'}
               </span>
             )}
             <span className="sp">
@@ -262,7 +276,8 @@ export function DinhHinhScreen(props: DinhHinhProps) {
                   Cập nhật lộ trình cụm vào hồ sơ SP
                 </label>
               )}
-              {/* Q5 (15/11): thống kê không thấy ô này — bảng khai chỉ thuộc lệnh. */}
+              {/* Ai thấy ô này: `canSeedProfile` (perms.ts). Q5 (15/11) từng ẩn với
+                  thống kê; chủ dự án mở lại 08/12/2026 — chưa có Kỹ thuật khai hồ sơ. */}
               {p.canSeedProfile && maSeed.length > 0 && (
                 <label
                   className="sx-ck"

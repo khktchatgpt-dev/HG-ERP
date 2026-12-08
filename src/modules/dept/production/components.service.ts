@@ -422,6 +422,49 @@ export const componentsService = {
     if (phieuLien)
       await componentsRepo.donPhieuRong(phieuLien.entryDocIds, phieuLien.transferDocIds)
 
+    // ── Nhập ngược lên hồ sơ SP (chỉ SP chưa có định mức) ──────────────────
+    // Chạy TRƯỚC hai lượt ghi ngược lộ trình cụm + số cụm / SP bên dưới (08/12/2026):
+    // khởi tạo mới đẻ ra cụm ở hồ sơ, hai lượt kia chỉ vá cụm ĐÃ CÓ. Để sau thì lần
+    // khởi tạo đầu cụm ra thiếu lộ trình và số cụm / SP, phải Lưu thêm lượt nữa mới đủ.
+    const seeded: { product_code: string; added: number }[] = []
+    const seedSkipped: { product_code: string; reason: string }[] = []
+    if (opts.seedProfile) {
+      const seenProducts = new Set<string>()
+      for (const line of orderLines) {
+        if (!line.product_id || seenProducts.has(line.product_id)) continue
+        seenProducts.add(line.product_id)
+        // Dòng CỤM (assembly) không nhập ngược — định mức hồ sơ SP là cấp chi
+        // tiết; cụm chỉ giữ qua cluster_name trên từng dòng chi tiết.
+        const mine = input.filter(
+          (c) => c.production_order_line_id === line.id && c.kind !== 'assembly',
+        )
+        if (!mine.length) continue
+        const result = await productsService.seedPartsFromShaping(
+          user.id,
+          line.product_id,
+          lsx.code,
+          mine.map((c) => ({
+            cluster_name: c.cluster ?? null,
+            part_name: c.name,
+            material_kind: c.material_type ?? null,
+            dim_a_mm: c.spec_thickness_mm ?? null,
+            dim_b_mm: c.spec_width_mm ?? null,
+            wall_thickness_mm: c.wall_thickness_mm ?? null,
+            cut_length_mm: c.spec_length_mm ?? null,
+            unit: c.unit ?? null,
+            qty: c.qty_per_unit,
+            weight_kg: c.dm_kg ?? null,
+          })),
+        )
+        if ('added' in result) {
+          seeded.push({ product_code: line.product_code, added: result.added })
+        } else if (result.skipped !== 'has_parts') {
+          // Đã có định mức là chuyện bình thường (im lặng); khoá/mất SP thì báo.
+          seedSkipped.push({ product_code: line.product_code, reason: result.skipped })
+        }
+      }
+    }
+
     // ── Ghi ngược LỘ TRÌNH CỤM lên hồ sơ SP (chủ dự án chốt 04/11/2026) ──────
     // Người làm kế hoạch định hình trên LỆNH là đường chính; hồ sơ SP đi theo
     // để lần nạp BOM sau mang sẵn lộ trình đã chốt. Khớp theo TÊN cụm trong
@@ -497,45 +540,6 @@ export const componentsService = {
       }
     }
 
-    // ── Nhập ngược lên hồ sơ SP (chỉ SP chưa có định mức) ──────────────────
-    const seeded: { product_code: string; added: number }[] = []
-    const seedSkipped: { product_code: string; reason: string }[] = []
-    if (opts.seedProfile) {
-      const seenProducts = new Set<string>()
-      for (const line of orderLines) {
-        if (!line.product_id || seenProducts.has(line.product_id)) continue
-        seenProducts.add(line.product_id)
-        // Dòng CỤM (assembly) không nhập ngược — định mức hồ sơ SP là cấp chi
-        // tiết; cụm chỉ giữ qua cluster_name trên từng dòng chi tiết.
-        const mine = input.filter(
-          (c) => c.production_order_line_id === line.id && c.kind !== 'assembly',
-        )
-        if (!mine.length) continue
-        const result = await productsService.seedPartsFromShaping(
-          user.id,
-          line.product_id,
-          lsx.code,
-          mine.map((c) => ({
-            cluster_name: c.cluster ?? null,
-            part_name: c.name,
-            material_kind: c.material_type ?? null,
-            dim_a_mm: c.spec_thickness_mm ?? null,
-            dim_b_mm: c.spec_width_mm ?? null,
-            wall_thickness_mm: c.wall_thickness_mm ?? null,
-            cut_length_mm: c.spec_length_mm ?? null,
-            unit: c.unit ?? null,
-            qty: c.qty_per_unit,
-            weight_kg: c.dm_kg ?? null,
-          })),
-        )
-        if ('added' in result) {
-          seeded.push({ product_code: line.product_code, added: result.added })
-        } else if (result.skipped !== 'has_parts') {
-          // Đã có định mức là chuyện bình thường (im lặng); khoá/mất SP thì báo.
-          seedSkipped.push({ product_code: line.product_code, reason: result.skipped })
-        }
-      }
-    }
     // Lệch định mức hồ sơ SP → việc cho Kỹ thuật (27/11/2026). Handler nuốt lỗi:
     // báo lệch hỏng không được làm lượt lưu bảng thất bại.
     await emit({ name: 'production.components.saved', lsx_id: lsxId, saved_by: user.id })

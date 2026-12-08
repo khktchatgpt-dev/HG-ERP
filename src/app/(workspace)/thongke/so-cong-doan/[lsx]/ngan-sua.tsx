@@ -1,6 +1,7 @@
 'use client'
 
 import { Fragment, useState } from 'react'
+import { phieuHref, phieuNgayHref } from '@/lib/phieu-da-ghi'
 import Link from 'next/link'
 import { useRouterBao } from '@/lib/tai-trang'
 import { api, apiErrorText } from '@/lib/api'
@@ -10,13 +11,13 @@ import type {
   SclDong,
   SoCongDoanLenhPayload,
 } from '@/modules/dept/production/so-cong-doan-lenh.service'
-import { fmt } from '../../da-ghi/so-da-ghi.shared'
+import { fmt } from '../../dinh-dang'
 import type { OChon } from './luoi-lenh'
 
 /**
  * NGĂN SỬA NHANH (bản vẽ 01/12/2026 GDwpPjrf…, artboard C): bấm ô ngày → các dòng
  * sổ của ô đó, sửa Đạt / Lỗi tại chỗ. KHÔNG có đường ghi mới — gọi đúng API "Lưu
- * thay đổi" của Sổ theo ngày (cùng quyền, cùng chốt sổ, cùng gác biên bản lỗi).
+ * thay đổi" của trang phiếu (cùng quyền, cùng gác biên bản lỗi).
  * Bị chặn thì nói vì sao + cách gỡ ngay trong ngăn, nút Lưu nền xám.
  * Sửa số BẮT lý do (≥ 5 ký tự) — ghi vào nhật ký sửa sổ (0308) cùng số trước →
  * sau; dòng đã từng sửa bày lần sửa gần nhất ngay dưới dòng.
@@ -57,7 +58,6 @@ export function NganSua({
   const sai = doi.find(
     ({ qty, defect }) => qty == null || defect == null || qty < 0 || defect < 0,
   )
-  const khoa = ds.find((x) => doi.some((d) => d.x.id === x.id) && x.khoa)
   const khongQuyen = ds.find((x) => doi.some((d) => d.x.id === x.id) && !x.sua)
   const why = p.closed
     ? 'Lệnh đã kết thúc — sổ khoá'
@@ -65,13 +65,11 @@ export function NganSua({
       ? 'Chưa đổi số nào'
       : sai
         ? 'Có ô không phải số — gõ lại (số lẻ dùng dấu phẩy)'
-        : khoa
-          ? 'Sổ ngày của tổ đã chốt'
-          : khongQuyen
-            ? 'Chỉ người ghi dòng hoặc quản đốc sửa được'
-            : lyDo.trim().length < LY_DO_MIN
-              ? `Ghi lý do sửa (ít nhất ${LY_DO_MIN} ký tự) — ví dụ "gõ nhầm 15 thành 51"`
-              : null
+        : khongQuyen
+          ? 'Chỉ người ghi dòng hoặc quản đốc sửa được'
+          : lyDo.trim().length < LY_DO_MIN
+            ? `Ghi lý do sửa (ít nhất ${LY_DO_MIN} ký tự) — ví dụ "gõ nhầm 15 thành 51"`
+            : null
 
   const luu = async () => {
     if (why || busy) return
@@ -137,7 +135,7 @@ export function NganSua({
               </thead>
               <tbody>
                 {ds.map((x) => {
-                  const sua = x.sua && !x.khoa && !p.closed
+                  const sua = x.sua && !p.closed
                   const sc = x.sua_cuoi
                   return (
                     <Fragment key={x.id}>
@@ -146,7 +144,7 @@ export function NganSua({
                           {x.doc_no ? (
                             <Link
                               className="lnk num"
-                              href={`/thongke/da-ghi?phieu=${encodeURIComponent(x.doc_no)}`}
+                              href={phieuHref(x.doc_no)}
                             >
                               {x.doc_no}
                             </Link>
@@ -204,18 +202,7 @@ export function NganSua({
               </tfoot>
             </table>
 
-            {ds.some((x) => x.khoa) && (
-              <div className="sx-note stop">
-                <span>
-                  Sổ ngày {dmy} đã chốt — ô chỉ xem.{' '}
-                  <Link className="lnk" href={`/thongke/ngay?date=${o.ngay}`}>
-                    Mở chốt ở Sổ ngày ›
-                  </Link>
-                </span>
-              </div>
-            )}
-
-            {!p.closed && ds.some((x) => x.sua && !x.khoa) && (
+            {!p.closed && ds.some((x) => x.sua) && (
               <label className="ly">
                 <span>
                   Lý do sửa <span className="mut">(bắt buộc khi đổi số)</span>
@@ -243,16 +230,16 @@ export function NganSua({
               >
                 {busy ? 'Đang lưu…' : 'Lưu sửa'}
               </button>
-              <Link className="lnk" href={`/thongke/da-ghi?date=${o.ngay}&cd=${o.stage}`}>
-                Mở ở Sổ theo ngày ›
+              <Link className="lnk" href={phieuNgayHref(o.ngay, { cd: o.stage })}>
+                Mở phiếu ngày này ›
               </Link>
             </div>
             {why && doi.length > 0 && <p className="sx-why">{why}</p>}
             {loi && <p className="sx-why stop">{loi}</p>}
             {xong && <p className="ok">{xong}</p>}
             <p className="mut" style={{ fontSize: 11 }}>
-              Sửa đi qua đúng “Lưu thay đổi” của Sổ theo ngày: cùng quyền, cùng chốt sổ;
-              số cũ + lý do vào nhật ký sửa sổ; phiếu đã có biên bản lỗi thì biên bản báo
+              Sửa đi qua đúng “Lưu thay đổi” của trang phiếu: cùng quyền; số cũ + lý do
+              vào nhật ký sửa sổ; phiếu đã có biên bản lỗi thì biên bản báo
               “sổ đã đổi”.
             </p>
           </>

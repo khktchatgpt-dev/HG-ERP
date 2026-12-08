@@ -1,5 +1,5 @@
 import { componentsService } from '@/modules/dept/production/components.service'
-import { cumChuaKhai, khoaSpCum } from '@/lib/cum-khai'
+import { cumChuaKhai, cumDeTrong, khoaSpCum } from '@/lib/cum-khai'
 import { entriesService } from '@/modules/dept/production/entries.service'
 import { canEditComponents, canSeedProfile } from '@/modules/dept/production/perms'
 import { productionRepo } from '@/modules/dept/production/production.repo'
@@ -114,11 +114,15 @@ export async function loadDinhHinhProps(
       final_stage: r.final_stage,
       stages: r.stages ?? null,
       note: r.note,
+      // Lệnh đã mang số khác 1 thì bày + giữ số đó (lib/cum-khai.cumDeTrong, 07/12/2026).
       cum_chua_khai:
         r.kind === 'assembly' &&
         !!r.cluster &&
-        chuaKhai.has(
-          khoaSpCum(productOfLine.get(r.production_order_line_id) ?? '', r.cluster),
+        cumDeTrong(
+          r.qty_per_unit,
+          chuaKhai.has(
+            khoaSpCum(productOfLine.get(r.production_order_line_id) ?? '', r.cluster),
+          ),
         ),
     })),
     groups: partGroups.map((g) => ({ code: g.code, label: g.label })),

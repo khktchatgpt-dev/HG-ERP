@@ -4047,6 +4047,48 @@ export type Database = {
           },
         ]
       }
+      production_entry_doc_log: {
+        Row: {
+          actor_id: string | null
+          changes: Json
+          created_at: string
+          doc_id: string
+          id: string
+          reason: string | null
+        }
+        Insert: {
+          actor_id?: string | null
+          changes?: Json
+          created_at?: string
+          doc_id: string
+          id?: string
+          reason?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          changes?: Json
+          created_at?: string
+          doc_id?: string
+          id?: string
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_entry_doc_log_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_entry_doc_log_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "production_entry_docs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       production_entry_docs: {
         Row: {
           confirmed_at: string | null

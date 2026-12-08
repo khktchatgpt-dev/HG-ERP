@@ -5,7 +5,6 @@ import { withProductImage } from './lsx-lines.service'
 import { productionRepo, type ProductionOrderWithOrders } from './production.repo'
 import { componentsRepo } from './components.repo'
 import { entriesRepo } from './entries.repo'
-import { dayLocksRepo } from './day-locks.repo'
 import { transfersRepo } from './transfers.repo'
 import { targetsRepo } from './targets.repo'
 import {
@@ -188,8 +187,6 @@ export type TeamWorkloadRow = {
    *  cùng quy ước ngày với logbook). */
   today_qty: number
   today_defect: number
-  /** Tổ đã chốt sổ hôm nay (production_day_locks). */
-  locked_today: boolean
   /** Chỉ tiêu hôm nay của tổ — SUY từ lộ trình (GĐ2 bước 1), 0 = không có
    *  việc nào lên kế hoạch rơi vào hôm nay. */
   today_target: number
@@ -230,8 +227,6 @@ export type TodayPulse = {
   target: number
   /** Tổ ĐANG HOẠT ĐỘNG: còn việc chưa xong hoặc có ghi sổ hôm nay. */
   teams_active: number
-  /** Trong số đó, đã chốt sổ hôm nay. */
-  teams_locked: number
   /**
    * Đạt / chỉ tiêu hôm nay TÁCH THEO BẬC ĐẾM của công đoạn (10/11/2026): phôi
    * đếm chi tiết, hàn → sơn đếm cụm, lắp ráp → hoàn thiện đếm bộ. `qty` và
@@ -546,13 +541,11 @@ export const jobsService = {
       { active, jobs, components, entries, doneByCompStage },
       stages,
       todayEntries,
-      todayLocks,
       todayTargets,
     ] = await Promise.all([
       loadActiveContext(),
       productionRepo.listStages(),
       entriesRepo.listByDate(today),
-      dayLocksRepo.listByDate(today),
       targetsRepo.listByDate(today),
     ])
     const [shortages, transfers] = await Promise.all([
@@ -741,7 +734,6 @@ export const jobsService = {
         todayByTeam.set(e.team_department_id, t)
       }
     }
-    const lockedTeams = new Set(todayLocks.map((l) => l.team_department_id))
 
     // ── CHỈ TIÊU HÔM NAY (GĐ2): số SUY từ lộ trình, bị chỉ tiêu THẬT đè ────
     // needed/done per job từ bảng chi tiết; done chỉ tính ĐẾN HẾT HÔM QUA để
@@ -855,7 +847,6 @@ export const jobsService = {
         done: 0,
         today_qty: todayByTeam.get(j.team_department_id)?.qty ?? 0,
         today_defect: todayByTeam.get(j.team_department_id)?.defect ?? 0,
-        locked_today: lockedTeams.has(j.team_department_id),
         today_target: Math.round(targetByTeam.get(j.team_department_id) ?? 0),
         wip: Math.round((wipByTeam.get(j.team_department_id) ?? 0) * 100) / 100,
         bottleneck_stages: bottleneckByTeam.get(j.team_department_id) ?? [],
@@ -865,8 +856,7 @@ export const jobsService = {
     }
     const workload = [...byTeam.values()]
 
-    // Tổ ĐANG HOẠT ĐỘNG = còn việc chưa xong HOẶC có ghi sổ hôm nay — mẫu số
-    // của "Tổ chốt sổ x/y" (tổ hết việc từ tuần trước không bị đòi chốt sổ).
+    // Tổ ĐANG HOẠT ĐỘNG = còn việc chưa xong HOẶC có ghi sổ hôm nay.
     const activeTeamIds = new Set<string>([
       ...workload.filter((w) => w.todo + w.doing > 0).map((w) => w.department_id),
       ...todayByTeam.keys(),
@@ -879,7 +869,6 @@ export const jobsService = {
       rework: pulseRework,
       target: Math.round(planTarget),
       teams_active: activeTeamIds.size,
-      teams_locked: [...activeTeamIds].filter((id) => lockedTeams.has(id)).length,
       by_unit: pulseByUnit,
     }
 

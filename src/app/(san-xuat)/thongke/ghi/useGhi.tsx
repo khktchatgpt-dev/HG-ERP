@@ -6,6 +6,8 @@ import { api, apiErrorText } from '@/lib/api'
 import type { LenhOption, LenhTinhTrang } from '@/lib/ma-chua-ghi'
 import { isSingleCell, parsePasteGrid, pasteFootprint } from '@/lib/entry-paste'
 import { chuanHoaO } from '@/lib/so-o-luoi'
+import { phieuHref, phieuNgayHref } from '@/lib/phieu-da-ghi'
+import { timPhieuCong, type PhieuSan } from '@/lib/phieu-cong'
 import { khaiHref } from './ma-chua-ghi'
 import {
   crewProblem,
@@ -67,6 +69,16 @@ export type GhiProps = {
    */
   initialDate?: string | null
   initialTeamId?: string | null
+  /** `?ca=` — "Ghi thêm dòng" ở trang phiếu mở đúng ca của phiếu (08/12/2026). */
+  initialShift?: number | null
+  /**
+   * Phiếu NHẬN ĐƯỢC ghi thêm của công đoạn đang mở, từ ngày `phieuSanTu` tới hôm nay
+   * (08/12/2026, Bước 5) — màn nói trước "lượt này cộng vào PBS-…". Không có (đọc
+   * hỏng) hoặc ngày ghi nằm trước `phieuSanTu` thì màn không nói gì: máy chủ vẫn tự
+   * tìm phiếu lúc ghi và dải xanh sau khi ghi nói kết quả.
+   */
+  phieuSan?: PhieuSan[]
+  phieuSanTu?: string
   /** Đã ghi theo `tổ|ngày` (14 ngày gần nhất) — dòng "đã ghi n dòng" (Q6). */
   daGhi?: Record<string, { lines: number; docs: number; drafts: number }>
 }
@@ -97,7 +109,9 @@ export function useGhi(p: GhiProps) {
   })
   const [docNote, setDocNote] = useState('')
   // GIỜ CÔNG đầu phiếu (0296): một lần cho cả phiếu, không phải mỗi dòng.
-  const [crew, setCrewState] = useState<CrewInput>(CREW_EMPTY)
+  const [crew, setCrewState] = useState<CrewInput>(() =>
+    p.initialShift ? { ...CREW_EMPTY, shift: String(p.initialShift) } : CREW_EMPTY,
+  )
   const [drafts, setDrafts] = useState<Drafts>({})
   const [warnings, setWarnings] = useState<string[]>([])
   const [loi, setLoi] = useState<string | null>(null)
@@ -108,12 +122,14 @@ export function useGhi(p: GhiProps) {
    * Phiếu CHÍNH THỨC vừa ghi có Lỗi / Sửa lại → lối tắt Lập biên bản (bản vẽ
    * 3vDLL5jp… artboard 4, học SAP tạo QM notification từ phiếu xác nhận).
    */
-  const [vuaGhiLoi, setVuaGhiLoi] = useState<{ doc_no: string; defect: number; rework: number }[]>([])
+  const [vuaGhiLoi, setVuaGhiLoi] = useState<
+    { doc_no: string; defect: number; rework: number }[]
+  >([])
   const [busy, setBusy] = useState(false)
   // Lượt tải lại sau Lưu / Ghi sổ mất 5–8 s (thử lệnh TEST 14/11): trong lúc đó
   // màn còn số cũ cạnh câu "Đã lưu" — giữ cờ chờ tới khi số mới về, khoá nút.
   const [taiLai, startTaiLai] = useTransition()
-  /** Đã bấm Ghi sổ chính thức ít nhất một lần — câu đỏ chỉ hiện từ lúc đó (Q5). */
+  /** Đã bấm Ghi sổ ít nhất một lần — câu đỏ chỉ hiện từ lúc đó (Q5). */
   const [daBam, setDaBam] = useState(false)
   const [chiGoiY, setChiGoiY] = useState(false)
   const more = useSyncExternalStore(subscribeMore, readMore, () => false)
@@ -189,6 +205,8 @@ export function useGhi(p: GhiProps) {
     setDocNote('')
     writeDraftRaw(dKey, null)
     setLoi(null)
+    // Huỷ là về màn sạch: câu đỏ "Chưa ghi sổ được…" của lượt bấm trước không ở lại.
+    setDaBam(false)
   }
 
   // ── Dòng ───────────────────────────────────────────────────────────────
@@ -284,8 +302,58 @@ export function useGhi(p: GhiProps) {
     typed.map((t) => ({ qty: num(t.d.qty), kg: draftKg(t.d), dm_kg: t.dm_kg })),
   )
   const crewParsed = useMemo(() => parseCrew(crew), [crew])
-  const crewBad = crewProblem(crewParsed)
-  const gioCong = laborHours(crewParsed)
+
+  /**
+   * PHIẾU ĐÍCH (bản vẽ WufCimq4… Q2): lượt ghi này cộng vào phiếu nào — CÙNG hàm
+   * `timPhieuCong` với máy chủ. Phạm vi = lệnh của các dòng đang gõ (chưa gõ thì
+   * lệnh đang mở). `null` = màn không biết (ngày ngoài khoảng đã tải / chưa chọn tổ).
+   */
+  const phieuDich = (() => {
+    if (!p.phieuSan || !teamId || !p.phieuSanTu || date < p.phieuSanTu) return null
+    if (date > sheet.today || !Number.isInteger(crewParsed.shift)) return null
+    const lenh = new Set<string>()
+    for (const t of typed) {
+      const id = lsxOfComponent.get(t.component_id)
+      if (id) lenh.add(id)
+    }
+    if (!lenh.size && sheet.lsx) lenh.add(sheet.lsx.id)
+    if (!lenh.size) return null
+    const co = [...lenh]
+      .map((lsx_id) =>
+        timPhieuCong(p.phieuSan!, {
+          lsx_id,
+          stage: sheet.stage,
+          team_id: teamId,
+          entry_date: date,
+          shift: crewParsed.shift,
+        }),
+      )
+      .filter((x): x is PhieuSan => x != null)
+    return { co, moi: lenh.size - co.length }
+  })()
+  /**
+   * GIỜ CÔNG LÀ CỦA PHIẾU, ghi một chỗ: lượt này cộng trọn vào MỘT phiếu đã có đủ
+   * giờ công → hai ô CN / Giờ bày số của phiếu và khoá; sửa thì sửa ở trang phiếu.
+   * (Máy chủ cũng không nhận số gõ khác — `gopGioCong`.)
+   */
+  const gioCongPhieu =
+    phieuDich &&
+    phieuDich.moi === 0 &&
+    phieuDich.co.length === 1 &&
+    laborHours(phieuDich.co[0]) != null
+      ? {
+          doc_no: phieuDich.co[0].doc_no,
+          workers: phieuDich.co[0].worker_count!,
+          hours: phieuDich.co[0].hours_per_worker!,
+          gio: laborHours(phieuDich.co[0])!,
+        }
+      : null
+  /** Giờ công GỬI đi — phiếu đã có giờ công thì không gửi lại (giữ ca: ca là khoá). */
+  const crewGui = gioCongPhieu
+    ? { shift: crewParsed.shift, worker_count: null, hours_per_worker: null }
+    : crewParsed
+  const crewBad = crewProblem(crewGui)
+  const gioCong = laborHours(crewGui)
   const nangSuat = productivity(typedKg.kg, gioCong)
 
   /** Mọi ô còn thiếu trên các dòng ĐÃ GÕ — phần tử đầu là thứ thanh chốt chỉ tới. */
@@ -321,15 +389,7 @@ export function useGhi(p: GhiProps) {
     [pickableCodes],
   )
 
-  // ── Sổ chốt / ngày ─────────────────────────────────────────────────────
-  const lockedTeamIds = useMemo(
-    () => new Set(sheet.locks.filter((l) => l.entry_date === date).map((l) => l.team_id)),
-    [sheet.locks, date],
-  )
-  const lockedNow = teamId ? lockedTeamIds.has(teamId) : false
-  const lockedBy =
-    sheet.locks.find((l) => l.entry_date === date && l.team_id === teamId)
-      ?.locked_by_name ?? null
+  // ── Ngày (chốt sổ ngày đã gỡ 08/12/2026 — ghi là vào sổ, sai thì sửa phiếu) ──
   const dateFuture = date > sheet.today
   const datePast = date < sheet.today
   const teamName = sheet.teams.find((t) => t.id === teamId)?.name ?? null
@@ -339,22 +399,19 @@ export function useGhi(p: GhiProps) {
     : dateFuture
       ? `ngày ${dmy(date)} chưa tới — sổ chỉ ghi cho hôm nay hoặc ngày đã qua`
       : !teamId
-        ? 'chưa chọn tổ — sổ ngày khoá theo tổ nên bản ghi phải có chủ'
-        : lockedNow
-          ? `sổ ngày ${dmy(date)} của tổ này đã chốt`
-          : typed.length === 0
-            ? 'chưa gõ số nào — điền số đạt hoặc lỗi vào ít nhất một dòng'
-            : firstProblem
-              ? `"${firstProblem.name}" ${firstProblem.msg}`
-              : null
+        ? 'chưa chọn tổ — số phải thuộc về một tổ'
+        : typed.length === 0
+          ? 'chưa gõ số nào — điền số đạt hoặc lỗi vào ít nhất một dòng'
+          : firstProblem
+            ? `"${firstProblem.name}" ${firstProblem.msg}`
+            : null
 
   /**
-   * Hai mức chặn (Q1 bản vẽ 11/11): giờ công TRỐNG chỉ chặn Ghi sổ chính thức —
-   * lưu nháp vẫn được; giờ công gõ SAI thì chặn cả hai (server cũng đá).
+   * GHI LÀ VÀO SỔ (chốt 08/12/2026, bản vẽ WufCimq4… Q1): không còn "Lưu nháp",
+   * và giờ công TRỐNG không chặn nữa — chỉ giờ công gõ SAI mới chặn (server cũng đá).
    */
-  const blockedNhap =
+  const blockedGhi =
     blocked ?? (crewBad && !crewBad.missing ? `giờ công: ${crewBad.msg}` : null)
-  const blockedGhi = blockedNhap ?? (crewBad ? crewBad.msg : null)
 
   // Cột trống CẢ CỘT thì ẩn (Q3): Khả dụng ở công đoạn đầu (mọi dòng null), 14
   // ngày khi chưa ai ghi trong 14 ngày. Có số thì cột tự hiện lại.
@@ -380,13 +437,8 @@ export function useGhi(p: GhiProps) {
   const goBlocked = (): { label: string; run: () => void } | null => {
     if (!blockedGhi || !sheet.can_record || dateFuture) return null
     if (!blocked && crewBad)
-      return { label: 'Ghi giờ công', run: () => focusEl(`crew-${crewBad.field}`) }
+      return { label: 'Sửa giờ công', run: () => focusEl(`crew-${crewBad.field}`) }
     if (!teamId) return { label: 'Chọn tổ', run: () => focusEl('sheet-team') }
-    if (lockedNow)
-      return {
-        label: 'Mở khoá ở Sổ ngày',
-        run: () => router.push(`/thongke/ngay?date=${date}`),
-      }
     if (typed.length === 0)
       return {
         label: 'Tới ô đầu',
@@ -441,9 +493,9 @@ export function useGhi(p: GhiProps) {
   }
 
   /** Một lượt gõ có thể trải nhiều lệnh → mỗi lệnh một phiếu. Gọi TUẦN TỰ (số phiếu). */
-  const save = async (submit: boolean) => {
-    if (submit) setDaBam(true)
-    if (busy || (submit ? blockedGhi : blockedNhap)) return
+  const save = async () => {
+    setDaBam(true)
+    if (busy || blockedGhi) return
     setBusy(true)
     setLoi(null)
     try {
@@ -453,34 +505,39 @@ export function useGhi(p: GhiProps) {
         if (id) byLsx.set(id, [...(byLsx.get(id) ?? []), t])
       }
       const docNos: string[] = []
+      const kq: { doc_no: string; them: boolean; dong: number }[] = []
       const all: string[] = []
       const loiPhieu: { doc_no: string; defect: number; rework: number }[] = []
       for (const [lsxId, rowsOf] of byLsx) {
-        const res = await api<{ warnings: string[]; doc_no: string }>(
-          `/api/dept/production/lsx/${lsxId}/entries`,
-          {
-            method: 'POST',
-            body: {
-              stage: sheet.stage,
-              entry_date: date,
-              team_department_id: teamId || null,
-              submit,
-              note: docNote.trim() || null,
-              shift: crewParsed.shift,
-              worker_count: crewParsed.worker_count,
-              hours_per_worker: crewParsed.hours_per_worker,
-              entries: rowsOf.flatMap(toPayload),
-            },
+        const res = await api<{
+          warnings: string[]
+          doc_no: string
+          cong_vao?: boolean
+          so_dong?: number
+        }>(`/api/dept/production/lsx/${lsxId}/entries`, {
+          method: 'POST',
+          body: {
+            stage: sheet.stage,
+            entry_date: date,
+            team_department_id: teamId || null,
+            note: docNote.trim() || null,
+            shift: crewGui.shift,
+            worker_count: crewGui.worker_count,
+            hours_per_worker: crewGui.hours_per_worker,
+            entries: rowsOf.flatMap(toPayload),
           },
-        )
+        })
         docNos.push(res.doc_no)
+        kq.push({
+          doc_no: res.doc_no,
+          them: !!res.cong_vao,
+          dong: res.so_dong ?? rowsOf.flatMap(toPayload).length,
+        })
         all.push(...res.warnings)
-        if (submit) {
-          const ps = rowsOf.flatMap(toPayload)
-          const defect = ps.reduce((a, x) => a + (Number(x.defect_qty) || 0), 0)
-          const rework = ps.reduce((a, x) => a + (Number(x.rework_qty) || 0), 0)
-          if (defect + rework > 0) loiPhieu.push({ doc_no: res.doc_no, defect, rework })
-        }
+        const ps = rowsOf.flatMap(toPayload)
+        const defect = ps.reduce((a, x) => a + (Number(x.defect_qty) || 0), 0)
+        const rework = ps.reduce((a, x) => a + (Number(x.rework_qty) || 0), 0)
+        if (defect + rework > 0) loiPhieu.push({ doc_no: res.doc_no, defect, rework })
       }
       setWarnings(all)
       setVuaGhiLoi(loiPhieu)
@@ -492,20 +549,25 @@ export function useGhi(p: GhiProps) {
       setCrewState((c) => ({ ...CREW_EMPTY, shift: c.shift }))
       writeDraftRaw(dKey, null)
       setDraftHidden(true)
-      const what = submit ? 'ghi chính thức' : 'lưu nháp'
       const gio = new Date().toLocaleTimeString('vi-VN', {
         hour: '2-digit',
         minute: '2-digit',
       })
+      // Câu báo nói luôn phiếu mang NGÀY nào (07/12/2026) — ghi nhầm ngày thấy ngay —
+      // và dòng vào phiếu MỚI hay cộng vào phiếu ĐÃ CÓ (08/12/2026, bản vẽ Q2).
+      const cau = (x: (typeof kq)[number]) =>
+        x.them
+          ? `ghi thêm ${x.dong} dòng vào ${x.doc_no} (phiếu đã có)`
+          : `ghi ${x.dong} dòng vào phiếu mới ${x.doc_no}`
       setThongBao(
-        docNos.length === 1
-          ? `Phiếu ${docNos[0]} đã ${what} lúc ${gio}`
-          : `Đã ${what} ${docNos.length} phiếu lúc ${gio}: ${docNos.join(' · ')}`,
+        kq.length === 1
+          ? `Đã ${cau(kq[0])} cho ngày ${dmy(date)} lúc ${gio}`
+          : `Đã ghi sổ cho ngày ${dmy(date)} lúc ${gio}: ${kq.map(cau).join(' · ')}`,
       )
       setVuaGhi(
         docNos.length === 1
-          ? `/thongke/da-ghi?phieu=${encodeURIComponent(docNos[0])}`
-          : `/thongke/da-ghi?date=${date}&to=${teamId || 'all'}`,
+          ? phieuHref(docNos[0])
+          : phieuNgayHref(date, { to: teamId || null }),
       )
       startTaiLai(() => router.refresh())
     } catch (e) {
@@ -626,10 +688,12 @@ export function useGhi(p: GhiProps) {
     crew,
     setCrew,
     gioCong,
+    phieuDich,
+    gioCongPhieu,
     crewBad,
-    /** Ô giờ công nào tô đỏ: gõ sai thì luôn, còn trống thì chỉ khi đã có dòng gõ. */
+    /** Ô giờ công nào tô đỏ: chỉ khi gõ SAI — để trống là được (08/12/2026). */
     crewRed: (field: 'workers' | 'hours' | 'shift') =>
-      crewBad?.field === field && (!crewBad.missing || typed.length > 0),
+      crewBad?.field === field && !crewBad.missing,
     nangSuat,
     typedKg,
     nhom,
@@ -652,13 +716,9 @@ export function useGhi(p: GhiProps) {
     khoiPhuc,
     boNhap,
     huy,
-    lockedTeamIds,
-    lockedNow,
-    lockedBy,
     dateFuture,
     datePast,
     blocked,
-    blockedNhap,
     blockedGhi,
     daBam,
     setDaBam,
@@ -683,11 +743,11 @@ export function useGhi(p: GhiProps) {
     /** Tổ đang chọn đã ghi gì ở ngày đang chọn (Q6) — null = chưa có dòng nào. */
     daGhiNay: teamId ? (p.daGhi?.[`${teamId}|${date}`] ?? null) : null,
     /** Bảng chi tiết của lệnh, mở đúng mã hàng đang xem (15/11/2026). */
-    bangChiTietHref: sheet.lsx ? khaiHref(sheet.lsx.id, motMa ? spChon : undefined) : null,
-    soDaGhiHref: `/thongke/da-ghi?${new URLSearchParams({
-      ...(date !== sheet.today ? { date } : {}),
-      to: teamId || 'all',
-    }).toString()}`,
+    bangChiTietHref: sheet.lsx
+      ? khaiHref(sheet.lsx.id, motMa ? spChon : undefined)
+      : null,
+    /** Các phiếu của ngày + tổ đang chọn, ở màn Phiếu đã ghi. */
+    phieuNgayHref: phieuNgayHref(date, { to: teamId || null }),
     setThongBao,
     busy,
     taiLai,

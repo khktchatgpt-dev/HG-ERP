@@ -2,11 +2,8 @@ import { entriesRepo, type ProductionEntry } from './entries.repo'
 import { componentsRepo } from './components.repo'
 import { productionRepo } from './production.repo'
 import { jobsRepo, type Job } from './jobs.repo'
-import { dayLocksRepo } from './day-locks.repo'
-import { departmentsRepo } from '@/modules/core/departments/departments.repo'
 import { lsxLinesRepo } from './lsx-lines.repo'
 import { calcComponent } from '@/lib/component-needs'
-import { resolveTeamStage } from '@/lib/stage-for-dept'
 import {
   assemblyWipWarning,
   backflushKg,
@@ -47,10 +44,10 @@ import { entryDocsRepo, type EntryDocJoined } from './entry-docs.repo'
 import { ncrRepo } from './ncr.repo'
 import { shiftIso, vnTodayIso } from '@/lib/local-date'
 import { crewProblem, laborHours } from '@/lib/gio-cong'
-import { CREW_REQUIRED_MSG } from './entries.schema'
+import { gopGhiChu, gopGioCong, timPhieuCong } from '@/lib/phieu-cong'
 import type { User } from '@/modules/core/users/users.repo'
 import { assertAction } from '@/modules/core/rbac/rbac.service'
-import { BadRequest, Conflict, Forbidden, NotFound } from '@/server/http'
+import { BadRequest, Forbidden, NotFound } from '@/server/http'
 
 /**
  * SỔ SỐ LIỆU sản xuất (thống kê xưởng nhập tập trung — 0084). Nguồn SỐ duy
@@ -64,17 +61,11 @@ type RecordInput = {
   stage: string
   entry_date: string
   team_department_id?: string | null
-  /**
-   * true = "Ghi sổ chính thức" → phiếu vào thẳng 'da_xac_nhan' (user chốt
-   * 27/08: hiện không cần tổ trưởng xác nhận). false/bỏ trống = "Lưu nháp"
-   * → 'nhap', chưa ai thấy, chưa tính vào đâu.
-   */
-  submit?: boolean
   /** Ghi chú CẢ PHIẾU (khác note của từng dòng chi tiết). */
   note?: string | null
   /**
-   * GIỜ CÔNG đầu phiếu (0296): bắt buộc khi `submit` (kiểm cả ở zod lẫn ở đây
-   * cho caller nội bộ), nháp thì tuỳ.
+   * GIỜ CÔNG đầu phiếu (0296): KHÔNG bắt buộc (chốt 08/12/2026) — thiếu thì
+   * phiếu vẫn vào sổ, Năng suất chỉ tính phiếu có giờ công. Gõ sai thì đá.
    */
   shift?: number | null
   worker_count?: number | null
@@ -251,6 +242,12 @@ export const entriesService = {
   /**
    * Nhập sổ theo LÔ (1 công đoạn + 1 ngày + 1 tổ, nhiều chi tiết).
    * Công đoạn phải thuộc kế hoạch của dòng SP (dòng chưa lên KH → nhập tự do).
+   *
+   * GHI THÊM CỘNG VÀO PHIẾU ĐÃ CÓ (08/12/2026, bản vẽ WufCimq4… Q2): đã có phiếu cùng
+   * ngày · lệnh · công đoạn · tổ · ca thì dòng mới vào CHÍNH phiếu đó (`cong_vao`),
+   * không lập số phiếu mới — luật ở `lib/phieu-cong`. Hai người bấm Ghi sổ cùng một
+   * khắc khi chưa có phiếu vẫn ra hai phiếu (không khoá DB); lượt sau cộng vào phiếu
+   * lập sớm hơn.
    */
   async record(
     user: User,
@@ -262,7 +259,7 @@ export const entriesService = {
      * miễn giờ công, gắn cờ `nhap_bu` (0301), không vào Năng suất.
      */
     opts?: { nhapBu?: boolean },
-  ): Promise<{ warnings: string[]; doc_no: string }> {
+  ): Promise<{ warnings: string[]; doc_no: string; cong_vao: boolean; so_dong: number }> {
     await assertAction(user, 'production.entries.record')
     const {
       lsx,
@@ -281,9 +278,11 @@ export const entriesService = {
       worker_count: input.worker_count ?? null,
       hours_per_worker: input.hours_per_worker ?? null,
     }
+    // Giờ công TRỐNG không chặn (08/12/2026); gõ SAI thì đá — số sai vào Năng suất
+    // còn tệ hơn không có số.
     const crewBad = crewProblem(crew)
-    if (crewBad && !opts?.nhapBu && (!crewBad.missing || input.submit)) {
-      throw BadRequest(crewBad.missing ? CREW_REQUIRED_MSG : `Giờ công: ${crewBad.msg}`)
+    if (crewBad && !crewBad.missing && !opts?.nhapBu) {
+      throw BadRequest(`Giờ công: ${crewBad.msg}`)
     }
     const byId = new Map(components.map((c) => [c.id, c]))
     // Ô riêng của công đoạn đang ghi (0207) — dùng để lọc khoá lạ và bắt ô
@@ -393,20 +392,11 @@ export const entriesService = {
     // Cảnh báo hiện TÊN công đoạn cho người đọc — mã code chỉ dân dev hiểu.
     const stageLabel = (c: string) => stagesCat.find((s) => s.code === c)?.label ?? c
 
-    // Chốt sổ khoá THEO TỔ nên bản ghi phải có tổ — không thì ghi "vô chủ" là
-    // đường lách khoá + sổ tổ thiếu số (25/08, đóng lỗ hổng cũ).
+    // Bản ghi phải có tổ — ghi "vô chủ" là sổ tổ thiếu số (25/08). Chốt sổ ngày
+    // đã gỡ 08/12/2026: không còn khoá theo (tổ × ngày), sai thì sửa phiếu.
     const team = input.team_department_id ?? user.department_id ?? null
     if (!team) {
-      throw BadRequest('Chọn tổ trước khi ghi sổ — chốt sổ cuối ngày khoá theo tổ')
-    }
-    const lock = await dayLocksRepo.find(team, input.entry_date)
-    if (lock) {
-      // KHÔNG bảo "nhờ quản lý": từ 0205 (18/09/2026) chính thống kê có
-      // `production.daylock.unlock`, tự mở được ở màn Sổ ngày. Câu cũ đẩy họ đi
-      // xin phép thứ họ tự làm được — đo thấy 22/09 lúc chạy test case.
-      throw BadRequest(
-        `Sổ ngày ${input.entry_date} của tổ đã chốt — mở khoá ở màn Sổ ngày rồi ghi tiếp`,
-      )
+      throw BadRequest('Chọn tổ trước khi ghi sổ — số phải thuộc về một tổ')
     }
 
     // Công đoạn nhập ∈ kế hoạch của dòng SP chứa chi tiết (dòng chưa lên KH
@@ -485,12 +475,38 @@ export const entriesService = {
       )
     }
     const warnings: string[] = []
+    // PHIẾU ĐÍCH (Q2): phiếu đã có cùng khoá thì lượt này cộng vào nó. Lượt nhập bù
+    // từ Excel luôn lập phiếu riêng. Tìm TRƯỚC khi ghi gì — đọc hỏng là dừng cả lượt.
+    const dich = opts?.nhapBu
+      ? null
+      : timPhieuCong(
+          await entryDocsRepo.listPhieuSan({
+            from: input.entry_date,
+            to: input.entry_date,
+            stage: input.stage,
+            lsxId,
+            teamId: team,
+          }),
+          {
+            lsx_id: lsxId,
+            stage: input.stage,
+            team_id: team,
+            entry_date: input.entry_date,
+            shift: crew.shift,
+          },
+        )
+    // Giờ công là của PHIẾU, ghi một chỗ: phiếu đã có thì số gõ khác không đè, không cộng.
+    const gio = dich ? gopGioCong(dich, crew) : null
+    if (gio?.lech) warnings.push(gio.lech)
     // GIỜ CÔNG GHI TRÙNG (0296): giờ công là của RIÊNG phiếu này. Tổ làm nhiều
     // lệnh trong một ca thì mỗi phiếu chỉ mang phần giờ của lệnh đó — chép cả
     // ca lên mỗi phiếu là đúng lỗi 2.716 giờ/ngày của sổ Excel. Không chặn.
-    if (laborHours(crew) != null) {
+    // Chỉ nhắc khi giờ công vừa gõ THẬT SỰ vào sổ (phiếu mới, hoặc phiếu đích
+    // chưa có giờ công); phiếu đích không tính là "phiếu khác".
+    if (laborHours(crew) != null && (!dich || gio?.ghi)) {
       const same = ((await entryDocsRepo.listByDate(input.entry_date)) ?? []).filter(
         (d) =>
+          (!dich || d.id !== dich.id) &&
           d.team_department_id === team &&
           d.stage === input.stage &&
           (d.shift ?? null) === crew.shift &&
@@ -608,27 +624,38 @@ export const entriesService = {
       }
     }
 
-    // CHỨNG TỪ HOÁ (0172): mỗi lượt ghi = một PHIẾU BÁO SẢN LƯỢNG có số hiệu
-    // — in được cho tổ trưởng ký, xoá là xoá nguyên phiếu.
-    const doc = await entryDocsRepo.insert({
-      doc_no: await entryDocsRepo.nextDocNo(),
-      production_order_id: lsxId,
-      stage: input.stage,
-      team_department_id: team,
-      entry_date: input.entry_date,
-      // User chốt 27/08/2026: HIỆN KHÔNG CẦN tổ trưởng xác nhận (tổ trưởng
-      // không dùng hệ thống hằng ngày) — gửi phiếu là số CHÍNH THỨC luôn.
-      // Check 0176 bắt phiếu chính thức phải có chủ: người chốt là chính
-      // thống kê. Máy luật entry-doc-flow + cho_xac_nhan/tu_choi GIỮ NGUYÊN —
-      // ngày nào cần tầng duyệt thì đổi lại khối này, không phải xây lại.
-      status: input.submit ? 'da_xac_nhan' : 'nhap',
-      confirmed_by: input.submit ? user.id : null,
-      confirmed_at: input.submit ? new Date().toISOString() : null,
-      note: input.note?.trim() || null,
-      created_by: user.id,
-      ...crew,
-      ...(opts?.nhapBu ? { nhap_bu: true } : {}),
-    })
+    // CHỨNG TỪ HOÁ (0172): PHIẾU BÁO SẢN LƯỢNG có số hiệu — in được cho tổ trưởng
+    // ký, xoá là xoá nguyên phiếu. Từ 08/12/2026 một phiếu = một NGÀY của (lệnh ×
+    // công đoạn × tổ × ca): lượt ghi thêm cộng dòng vào phiếu đã có.
+    const doc =
+      dich ??
+      (await entryDocsRepo.insert({
+        doc_no: await entryDocsRepo.nextDocNo(),
+        production_order_id: lsxId,
+        stage: input.stage,
+        team_department_id: team,
+        entry_date: input.entry_date,
+        // GHI LÀ VÀO SỔ (chủ dự án chốt 08/12/2026): không còn "Lưu nháp" — mọi
+        // lượt ghi là số CHÍNH THỨC, sai thì sửa phiếu. 27/08 đã chốt không cần tổ
+        // trưởng xác nhận; tầng nháp còn lại làm 16 / 17 phiếu tự gõ không vào sổ
+        // tổng. Check 0176 bắt phiếu chính thức phải có chủ: người chốt là người
+        // ghi. Máy luật entry-doc-flow + cho_xac_nhan/tu_choi GIỮ NGUYÊN cho phiếu
+        // đời cũ.
+        status: 'da_xac_nhan',
+        confirmed_by: user.id,
+        confirmed_at: new Date().toISOString(),
+        note: input.note?.trim() || null,
+        created_by: user.id,
+        ...crew,
+        ...(opts?.nhapBu ? { nhap_bu: true } : {}),
+      }))
+    if (dich) {
+      // Đầu phiếu đích: chỉ điền giờ công còn trống và nối ghi chú — người ghi, lúc
+      // lập, số phiếu giữ nguyên của lượt đầu.
+      const note = gopGhiChu(dich.note, input.note ?? null)
+      const dau = { ...(gio?.ghi ?? {}), ...(note != null ? { note } : {}) }
+      if (Object.keys(dau).length) await entryDocsRepo.patch(dich.id, dau)
+    }
 
     await entriesRepo.insertMany(
       recEntries.map((e) => ({
@@ -710,7 +737,12 @@ export const entriesService = {
     // Trạng thái đơn bán KHÔNG đổi theo sổ sản lượng nữa (0223, chốt D4
     // 07/10/2026): 'in_production' đã bỏ — tiến độ xưởng bày bằng cột riêng
     // lấy từ lệnh/job, trạng thái đơn chỉ đi theo lệnh và đợt xuất.
-    return { warnings, doc_no: doc.doc_no }
+    return {
+      warnings,
+      doc_no: doc.doc_no,
+      cong_vao: !!dich,
+      so_dong: recEntries.length,
+    }
   },
 
   /**
@@ -1112,68 +1144,6 @@ export const entriesService = {
   },
 
   /**
-   * Sổ toàn xưởng 1 ngày + PHIẾU của ngày + trạng thái chốt — đọc: mọi NV.
-   * Kèm `unlocked_past`: 7 ngày gần nhất (trước hôm nay) tổ CÓ sổ mà QUÊN chốt
-   * — quên chốt là sổ mở vô hạn, mất ý nghĩa khoá số liệu.
-   */
-  async listDay(_user: User, date: string) {
-    const today = vnTodayIso()
-    const [entries, locks, docs, pastPairs, pastLocks, depts, stages, active, unlocks] =
-      await Promise.all([
-        entriesRepo.listByDate(date),
-        dayLocksRepo.listByDate(date),
-        entryDocsRepo.listByDate(date),
-        entriesRepo.listDayTeamPairs(shiftIso(today, -7), shiftIso(today, -1)),
-        dayLocksRepo.listRange(shiftIso(today, -7), shiftIso(today, -1)),
-        departmentsRepo.list(),
-        productionRepo.listStages(),
-        productionRepo.listActive(),
-        dayLocksRepo.lastUnlocks(date, date),
-      ])
-    const lockedPast = new Set(
-      pastLocks.map((l) => `${l.entry_date}|${l.team_department_id}`),
-    )
-    const unlocked_past = pastPairs
-      .filter((p) => !lockedPast.has(`${p.entry_date}|${p.team_department_id}`))
-      .sort((a, b) => a.entry_date.localeCompare(b.entry_date))
-
-    // TỔ KỲ VỌNG GHI SỔ (Sổ ngày 11/11/2026, Q1): tổ SX đã gắn công đoạn — kể cả
-    // chưa ghi, để "tổ nào chưa chốt" không chỉ là "có phiếu mà chưa chốt".
-    // Tổ có việc đang chạy đánh dấu để câu "chưa có sổ" nói thêm.
-    const jobs = await jobsRepo.listByLsxBulk(active.map((l) => l.id))
-    const busyTeams = new Set(
-      jobs
-        .filter((j) => j.status !== 'done' && j.team_department_id)
-        .map((j) => j.team_department_id as string),
-    )
-    const levelOf = new Map(
-      resolveStageConfigs(stages).map((c) => [c.code, c.meta.count_level] as const),
-    )
-    const UNIT: Record<string, string> = { part: 'chi tiết', cluster: 'cụm', unit: 'bộ' }
-    const stageIdx = new Map(stages.map((s, i) => [s.code, i]))
-    const teams: DayTeam[] = []
-    for (const d of depts) {
-      if (d.workspace_id !== 'production') continue
-      const stage = resolveTeamStage(d, stages)
-      if (!stage) continue
-      teams.push({
-        id: d.id,
-        name: d.name,
-        stage,
-        stage_label: stages.find((s) => s.code === stage)?.label ?? stage,
-        unit: UNIT[levelOf.get(stage) ?? 'part'],
-        has_jobs: busyTeams.has(d.id),
-      })
-    }
-    teams.sort(
-      (a, b) =>
-        (stageIdx.get(a.stage) ?? 99) - (stageIdx.get(b.stage) ?? 99) ||
-        a.name.localeCompare(b.name, 'vi'),
-    )
-    return { today, entries, locks, docs, unlocked_past, teams, unlocks }
-  },
-
-  /**
    * PHIẾU của một lệnh + tổng đạt/phế per phiếu — tab Phiếu ở màn tiến độ.
    * Đọc: mọi NV đã đăng nhập.
    */
@@ -1219,8 +1189,8 @@ export const entriesService = {
 
   /**
    * GHI CHÍNH THỨC một phiếu đang NHÁP (chế độ không cần tổ trưởng — 27/08):
-   * người lập hoặc GĐ/QL; tổ đã chốt ngày thì mở khoá trước; lệnh kết thúc thì
-   * sổ khoá. Người chốt (confirmed_by) là người bấm — số chính thức có chủ.
+   * người lập hoặc GĐ/QL; lệnh kết thúc thì sổ khoá. Người chốt (confirmed_by)
+   * là người bấm — số chính thức có chủ.
    */
   async submitDoc(
     user: User,
@@ -1240,26 +1210,20 @@ export const entriesService = {
     if (doc.status !== 'nhap' && doc.status !== 'tu_choi') {
       throw BadRequest('Phiếu không ở trạng thái nháp — không có gì để ghi chính thức')
     }
-    if (doc.team_department_id) {
-      const lock = await dayLocksRepo.find(doc.team_department_id, doc.entry_date)
-      if (lock) {
-        throw BadRequest('Sổ ngày của tổ đã chốt — mở khoá trước khi ghi chính thức')
-      }
-    }
     const lsx = await productionRepo.findById(doc.production_order_id)
     if (lsx && (lsx.status === 'completed' || lsx.status === 'cancelled')) {
       throw BadRequest('LSX đã kết thúc — sổ khoá')
     }
-    // Giờ công (0296): số gửi kèm thắng số đã lưu trên nháp; thiếu cả hai thì
-    // chưa ghi chính thức được — số chính thức phải có giờ để ra năng suất.
+    // Giờ công (0296): số gửi kèm thắng số đã lưu trên nháp. Thiếu cả hai vẫn
+    // vào sổ (chốt 08/12/2026 — giờ công không bắt buộc); gõ sai thì đá.
     const crew = {
       shift: crewIn.shift ?? doc.shift ?? null,
       worker_count: crewIn.worker_count ?? doc.worker_count ?? null,
       hours_per_worker: crewIn.hours_per_worker ?? doc.hours_per_worker ?? null,
     }
     const crewBad = crewProblem(crew)
-    if (crewBad) {
-      throw BadRequest(crewBad.missing ? CREW_REQUIRED_MSG : `Giờ công: ${crewBad.msg}`)
+    if (crewBad && !crewBad.missing) {
+      throw BadRequest(`Giờ công: ${crewBad.msg}`)
     }
     await entryDocsRepo.patch(docId, {
       status: 'da_xac_nhan',
@@ -1270,94 +1234,8 @@ export const entriesService = {
   },
 
   /**
-   * MA TRẬN TUẦN (tổ × ngày) — cái nhìn bao quát thay vì xem từng ngày một
-   * (user chốt 27/08): mỗi ô = Σ đạt của tổ trong ngày, kèm cờ còn-nháp và
-   * đã-chốt-sổ. 7 ngày kết thúc tại `endDate` — đúng khung sổ Tổng TĐ SX giấy.
-   */
-  async dayMatrix(
-    _user: User,
-    endDate: string,
-    days = 7,
-  ): Promise<{
-    days: string[]
-    teams: { id: string; name: string | null }[]
-    cells: Record<
-      string,
-      { qty: number; defect: number; drafts: number; locked: boolean; thieu_bb: number }
-    >
-  }> {
-    const from = shiftIso(endDate, -(days - 1))
-    const [entries, docs, locks] = await Promise.all([
-      entriesRepo.listRange(from, endDate),
-      entryDocsRepo.listStatusRange(from, endDate),
-      dayLocksRepo.listRange(from, endDate),
-    ])
-    const dayList: string[] = []
-    for (let i = days - 1; i >= 0; i--) dayList.push(shiftIso(endDate, -i))
-
-    const cells: Record<
-      string,
-      { qty: number; defect: number; drafts: number; locked: boolean; thieu_bb: number }
-    > = {}
-    const cell = (team: string, date: string) => {
-      const k = `${team}|${date}`
-      return (cells[k] ??= { qty: 0, defect: 0, drafts: 0, locked: false, thieu_bb: 0 })
-    }
-    const teamIds = new Set<string>()
-    for (const e of entries) {
-      if (!e.team_department_id) continue
-      teamIds.add(e.team_department_id)
-      const c = cell(e.team_department_id, e.entry_date)
-      c.qty = Math.round((c.qty + Number(e.qty)) * 100) / 100
-      c.defect = Math.round((c.defect + Number(e.defect_qty)) * 100) / 100
-    }
-    for (const d of docs) {
-      if (!d.team_department_id) continue
-      teamIds.add(d.team_department_id)
-      if (d.status === 'nhap' || d.status === 'tu_choi') {
-        cell(d.team_department_id, d.entry_date).drafts++
-      }
-    }
-    // △ (bản vẽ 3vDLL5jp… Q3): phiếu CHÍNH THỨC có Lỗi / Sửa lại mà chưa có biên
-    // bản còn hiệu lực — cùng luật cột Biên bản của tab Ngày.
-    const loiPhieu = new Map<string, number>()
-    for (const e of entries) {
-      if (!e.doc_id) continue
-      const v = Number(e.defect_qty) + Number(e.rework_qty ?? 0)
-      if (v > 0) loiPhieu.set(e.doc_id, (loiPhieu.get(e.doc_id) ?? 0) + v)
-    }
-    const phieuLoi = docs.filter(
-      (d) =>
-        d.team_department_id &&
-        d.status !== 'nhap' &&
-        d.status !== 'tu_choi' &&
-        loiPhieu.has(d.id),
-    )
-    const coBb = new Set(
-      (await ncrRepo.listByDocs(phieuLoi.map((d) => d.id)))
-        .filter((n) => !n.cancelled_at && n.doc_id)
-        .map((n) => n.doc_id as string),
-    )
-    for (const d of phieuLoi)
-      if (!coBb.has(d.id)) cell(d.team_department_id as string, d.entry_date).thieu_bb++
-    const lockName = new Map<string, string | null>()
-    for (const l of locks) {
-      teamIds.add(l.team_department_id)
-      cell(l.team_department_id, l.entry_date).locked = true
-      lockName.set(l.team_department_id, l.team_name)
-    }
-    const depts = await departmentsRepo.list()
-    const nameOf = new Map(depts.map((d) => [d.id, d.name]))
-    const teams = [...teamIds]
-      .map((id) => ({ id, name: nameOf.get(id) ?? lockName.get(id) ?? null }))
-      .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
-    return { days: dayList, teams, cells }
-  },
-
-  /**
    * Xoá NGUYÊN PHIẾU báo sản lượng (0172) — dòng + header. Cùng luật với xoá
-   * dòng lẻ: người lập hoặc GĐ/QL; tổ đã chốt ngày đó thì mở khoá trước;
-   * lệnh kết thúc thì sổ khoá.
+   * dòng lẻ: người lập hoặc GĐ/QL; lệnh kết thúc thì sổ khoá.
    */
   async deleteDoc(user: User, docId: string): Promise<void> {
     const doc = await entryDocsRepo.findById(docId)
@@ -1365,12 +1243,6 @@ export const entriesService = {
     const allowed =
       user.role === 'admin' || user.role === 'manager' || doc.created_by === user.id
     if (!allowed) throw Forbidden('Chỉ người lập phiếu hoặc Ban quản lý xoá được phiếu')
-    if (doc.team_department_id) {
-      const lock = await dayLocksRepo.find(doc.team_department_id, doc.entry_date)
-      if (lock) {
-        throw BadRequest('Sổ ngày của tổ đã chốt — mở khoá trước khi xoá phiếu')
-      }
-    }
     const lsx = await productionRepo.findById(doc.production_order_id)
     if (lsx && (lsx.status === 'completed' || lsx.status === 'cancelled')) {
       throw BadRequest('LSX đã kết thúc — sổ khoá')
@@ -1394,82 +1266,12 @@ export const entriesService = {
     const allowed =
       user.role === 'admin' || user.role === 'manager' || entry.created_by === user.id
     if (!allowed) throw Forbidden('Chỉ người nhập hoặc Ban quản lý xoá được bản ghi')
-    // Ngày đã chốt thì cấm xoá KỂ CẢ admin — mở khoá trước (giữ vết ai mở).
-    if (entry.team_department_id) {
-      const lock = await dayLocksRepo.find(entry.team_department_id, entry.entry_date)
-      if (lock) {
-        throw BadRequest('Sổ ngày của tổ đã chốt — mở khoá trước khi xoá bản ghi')
-      }
-    }
     const lsx = await productionRepo.findById(entry.production_order_id)
     if (lsx && (lsx.status === 'completed' || lsx.status === 'cancelled')) {
       throw BadRequest('LSX đã kết thúc — sổ khoá')
     }
     await entriesRepo.delete(entryId)
   },
-
-  /**
-   * Chốt sổ cuối ngày theo tổ. Đã chốt rồi → Conflict.
-   *
-   * 27/08/2026 (cùng đợt bỏ tầng tổ trưởng xác nhận): THỐNG KÊ chốt hộ được
-   * tổ CHỈ ĐỊNH — trước đây employee bị ép tổ mình, nhưng thống kê không thuộc
-   * tổ nào trong xưởng nên ép là không ai chốt được. Quyền vẫn gác bằng
-   * `production.daylock.lock` (0175) + `locked_by` lưu vết ai chốt.
-   */
-  async lockDay(
-    user: User,
-    input: { entry_date: string; team_department_id?: string | null },
-  ): Promise<void> {
-    await assertAction(user, 'production.daylock.lock')
-    const team = input.team_department_id ?? user.department_id ?? null
-    if (!team) throw BadRequest('Chưa xác định được tổ để chốt sổ')
-    const { duplicate } = await dayLocksRepo.insert({
-      team_department_id: team,
-      entry_date: input.entry_date,
-      locked_by: user.id,
-    })
-    if (duplicate) throw Conflict('Tổ đã chốt sổ ngày này', 'DAY_LOCKED')
-    await dayLocksRepo.log({
-      team_department_id: team,
-      entry_date: input.entry_date,
-      action: 'lock',
-      reason: null,
-      actor_id: user.id,
-    })
-  },
-
-  /**
-   * Mở lại sổ ngày (GĐ/QL) — để sửa nhầm lẫn có kiểm soát. BẮT LÝ DO và ghi
-   * nhật ký (0295): xoá dòng khoá thì vết "ai chốt" mất, nhật ký giữ hộ.
-   */
-  async unlockDay(
-    user: User,
-    teamId: string,
-    date: string,
-    reason: string,
-  ): Promise<void> {
-    await assertAction(user, 'production.daylock.unlock')
-    if (reason.trim().length < 5) throw BadRequest('Lý do mở khoá ít nhất 5 ký tự')
-    await dayLocksRepo.deleteByTeamDate(teamId, date)
-    await dayLocksRepo.log({
-      team_department_id: teamId,
-      entry_date: date,
-      action: 'unlock',
-      reason: reason.trim(),
-      actor_id: user.id,
-    })
-  },
 }
 
 export type { ProductionEntry, Job }
-
-/** Một tổ được kỳ vọng ghi sổ trong ngày (Sổ ngày & chốt sổ). */
-export type DayTeam = {
-  id: string
-  name: string
-  stage: string
-  stage_label: string
-  unit: string
-  /** Tổ còn việc chưa xong trên lệnh đang chạy. */
-  has_jobs: boolean
-}

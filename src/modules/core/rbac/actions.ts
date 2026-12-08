@@ -600,7 +600,7 @@ export const ACTIONS: Action[] = [
     label: 'Nhập sổ số liệu sản xuất',
     domain: 'production',
     rule: perm('production.output.record'),
-    rowLevel: 'Xoá dòng đã ghi: người tạo hoặc GĐ/QL; sổ đã chốt ngày thì khoá.',
+    rowLevel: 'Xoá dòng đã ghi: người tạo hoặc GĐ/QL; lệnh đã đóng thì khoá.',
   },
   {
     key: 'production.progress.track',
@@ -627,20 +627,9 @@ export const ACTIONS: Action[] = [
     rule: perm('production.output.record'),
     rowLevel: 'Xoá dòng đã ghi: người tạo hoặc GĐ/QL.',
   },
-  {
-    key: 'production.daylock.lock',
-    label: 'Chốt sổ ngày (theo tổ)',
-    domain: 'production',
-    rule: perm('production.daylock.lock'),
-    rowLevel: 'NV xưởng bị ép tổ mình; GĐ/QL chốt hộ tổ chỉ định.',
-  },
-  {
-    key: 'production.daylock.unlock',
-    label: 'Mở lại sổ ngày',
-    domain: 'production',
-    // manager = quản đốc mở khoá cho tổ sửa nhầm lẫn (cùng lý do plan.manage).
-    rule: anyOf(role('admin', 'manager'), perm('production.daylock.unlock')),
-  },
+  // Hai thao tác chốt / mở sổ ngày (production.daylock.*) đã gỡ 08/12/2026 cùng màn
+  // "Sổ ngày & chốt sổ" — ghi là vào sổ, sai thì sửa phiếu. Dòng quyền trong DB (0073,
+  // 0175, 0205) còn nguyên, chỉ không còn thao tác nào đọc tới.
   {
     // CẤU HÌNH CÔNG ĐOẠN (B1, 0287 — docs/san-xuat-cau-hinh-thiet-ke.md): bậc
     // đếm chi tiết/cụm/bộ, ô lõi, tổ phụ trách, ô riêng, mã lỗi. Là bàn điều

@@ -76,7 +76,6 @@ const xemGia = (rows: { hang: number; ten: string }[]): XemDanSo => {
       ngoai: 0,
       trung: 0,
       khac: 0,
-      chot: 0,
       chan,
     },
     canh_bao: [],

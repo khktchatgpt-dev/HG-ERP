@@ -1,7 +1,6 @@
 import { componentsRepo, type ComponentRow } from './components.repo'
 import { productionRepo } from './production.repo'
 import { jobsRepo } from './jobs.repo'
-import { dayLocksRepo } from './day-locks.repo'
 import { lsxLinesRepo } from './lsx-lines.repo'
 import { entriesRepo } from './entries.repo'
 import { entriesService } from './entries.service'
@@ -29,7 +28,8 @@ import { docFileMau, timTo } from './dan-so-tai-len.parse'
  *
  * KHÔNG mở đường ghi mới: mỗi ngày có số đi qua đúng `entriesService.record`
  * (một phiếu / ngày / tổ / công đoạn) với cờ `nhapBu` — mọi luật cũ (lộ trình,
- * chốt sổ ngày, ngày tương lai, ô bắt buộc của công đoạn) giữ nguyên. Thêm duy
+ * ngày tương lai, ô bắt buộc của công đoạn) giữ nguyên; chốt sổ ngày đã gỡ
+ * 08/12/2026. Thêm duy
  * nhất: chi tiết CHƯA có trên lệnh được thêm vào bảng chi tiết (Q3), kể cả khi
  * lệnh đã có sổ — chỉ THÊM, không sửa / xoá dòng cũ.
  *
@@ -37,7 +37,7 @@ import { docFileMau, timTo } from './dan-so-tai-len.parse'
  * Ghi hai lần thì lần hai chỉ thấy ô "trùng" và bỏ qua.
  */
 
-export type TtO = 'ghi' | 'trung' | 'khac' | 'chot'
+export type TtO = 'ghi' | 'trung' | 'khac'
 
 export type DongXem = {
   hang: number
@@ -57,7 +57,7 @@ export type DongXem = {
   gan: string | null
   /** Lý do chặn ghi — chữ người đọc được, kèm cách gỡ. */
   van_de: string[]
-  /** Từng ô ngày: sẽ ghi / trùng số đã có / khác số đã có / ngày đã chốt. */
+  /** Từng ô ngày: sẽ ghi / trùng số đã có / khác số đã có. */
   o: Record<string, { tt: TtO; co?: number }>
   tong_ghi: number
   /** Mã SP nhiều đợt: số được LẤP theo thứ tự đợt — từng đợt nhận bao nhiêu (theo ngày). */
@@ -78,7 +78,6 @@ export type XemDanSo = {
     ngoai: number
     trung: number
     khac: number
-    chot: number
     chan: number
   }
   canh_bao: string[]
@@ -298,7 +297,6 @@ async function tinh(input: DanSoInput, user: User) {
   }
 
   const cotLoi: { iso: string; loi: string }[] = []
-  const chot = new Set<string>()
   // Sổ Excel hay có cột cho những ngày CHƯA tới (kế hoạch) — chỉ chặn khi cột đó có số.
   const ngayCoSo = new Set(input.rows.flatMap((r) => Object.keys(r.o)))
   for (const iso of input.cot) {
@@ -306,14 +304,6 @@ async function tinh(input: DanSoInput, user: User) {
       cotLoi.push({ iso, loi: 'Ngày tương lai — không ghi sổ trước' })
     }
   }
-  const ngayCan = new Set(
-    input.rows.flatMap((r) => Object.keys(r.o)).filter((d) => d <= today),
-  )
-  await Promise.all(
-    [...ngayCan].map(async (d) => {
-      if (await dayLocksRepo.find(input.team_id, d)) chot.add(d)
-    }),
-  )
 
   const qtyByLine = new Map(lines.map((l) => [l.id, l.qty]))
   const need = (c: ComponentRow) =>
@@ -329,7 +319,6 @@ async function tinh(input: DanSoInput, user: User) {
     ngoai: 0,
     trung: 0,
     khac: 0,
-    chot: 0,
     chan: 0,
   }
   const ngayGhi = new Set<string>()
@@ -502,11 +491,6 @@ async function tinh(input: DanSoInput, user: User) {
         for (const iso of Object.keys(r.o).sort()) {
           const qty = r.o[iso]
           if (iso > today) continue
-          if (chot.has(iso)) {
-            o[iso] = { tt: 'chot' }
-            tomTat.chot++
-            continue
-          }
           const co = cs.reduce(
             (t, x) => t + (x.comp ? (coTheoNgay.get(`${x.comp.id}|${iso}`) ?? 0) : 0),
             0,
@@ -649,11 +633,6 @@ async function tinh(input: DanSoInput, user: User) {
     let tongGhi = 0
     for (const [iso, qty] of Object.entries(r.o)) {
       if (iso > today) continue
-      if (chot.has(iso)) {
-        o[iso] = { tt: 'chot' }
-        tomTat.chot++
-        continue
-      }
       const co = comp ? (coTheoNgay.get(`${comp.id}|${iso}`) ?? 0) : 0
       if (co > 0) {
         const trung = Math.abs(co - qty) < 1e-9
@@ -1086,7 +1065,6 @@ export const danSoService = {
             stage: input.stage,
             entry_date: iso,
             team_department_id: input.team_id,
-            submit: true,
             note: 'Nhập bù từ sổ Excel',
             entries,
           },

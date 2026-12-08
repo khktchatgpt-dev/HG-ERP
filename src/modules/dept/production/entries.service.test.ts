@@ -26,16 +26,6 @@ vi.mock('./production.repo', () => ({
 vi.mock('./jobs.repo', () => ({
   jobsRepo: { listByLsx: vi.fn(), markDoing: vi.fn(), markDone: vi.fn() },
 }))
-vi.mock('./day-locks.repo', () => ({
-  dayLocksRepo: {
-    find: vi.fn(),
-    listByDate: vi.fn(),
-    insert: vi.fn(),
-    deleteByTeamDate: vi.fn(),
-    log: vi.fn(),
-    lastUnlocks: vi.fn().mockResolvedValue([]),
-  },
-}))
 vi.mock('./transfers.repo', () => ({
   transfersRepo: { listRawByLsx: vi.fn() },
 }))
@@ -56,13 +46,17 @@ vi.mock('./entry-docs.repo', () => ({
     findById: vi.fn(),
     listByDate: vi.fn(),
     listByLsx: vi.fn(),
+    listPhieuSan: vi.fn(),
     patch: vi.fn(),
     delete: vi.fn(),
   },
 }))
 // Biên bản lỗi (0307): xoá phiếu kiểm phiếu có biên bản còn hiệu lực không.
 vi.mock('./ncr.repo', () => ({
-  ncrRepo: { findActiveByDoc: vi.fn(async () => null), listByDocs: vi.fn(async () => []) },
+  ncrRepo: {
+    findActiveByDoc: vi.fn(async () => null),
+    listByDocs: vi.fn(async () => []),
+  },
 }))
 vi.mock('@/modules/dept/sales/orders.repo', () => ({
   ordersRepo: {
@@ -97,7 +91,6 @@ import { entryDocsRepo } from './entry-docs.repo'
 import { componentsRepo } from './components.repo'
 import { productionRepo } from './production.repo'
 import { jobsRepo } from './jobs.repo'
-import { dayLocksRepo } from './day-locks.repo'
 import { ordersRepo } from '@/modules/dept/sales/orders.repo'
 import type { User } from '@/modules/core/users/users.repo'
 
@@ -176,13 +169,31 @@ beforeEach(() => {
   vi.mocked(entriesRepo.listByLsx).mockResolvedValue([])
   vi.mocked(transfersRepo.listRawByLsx).mockResolvedValue([])
   vi.mocked(outsourceRepo.listByLsx).mockResolvedValue([])
-  vi.mocked(dayLocksRepo.find).mockResolvedValue(null)
   vi.mocked(entryDocsRepo.nextDocNo).mockResolvedValue('PBS-2026-0001')
   vi.mocked(entryDocsRepo.insert).mockResolvedValue({
     id: 'doc1',
     doc_no: 'PBS-2026-0001',
   } as never)
   vi.mocked(entryDocsRepo.listByDate).mockResolvedValue([])
+  vi.mocked(entryDocsRepo.listPhieuSan).mockResolvedValue([])
+})
+
+/** Phiếu đã có cùng khoá với `record({ shift: 1 })` — đích của lượt ghi thêm. */
+const phieuSan = (over: Record<string, unknown> = {}) => ({
+  id: 'doc-cu',
+  doc_no: 'PBS-2026-1111',
+  lsx_id: 'lsx1',
+  stage: 'han',
+  team_id: 'd-han',
+  entry_date: '2026-07-24',
+  shift: 1,
+  status: 'da_xac_nhan',
+  nhap_bu: false,
+  worker_count: null,
+  hours_per_worker: null,
+  note: null,
+  created_at: '2026-07-24T02:00:00Z',
+  ...over,
 })
 
 describe('entriesService.record', () => {
@@ -251,13 +262,6 @@ describe('entriesService.record', () => {
     vi.mocked(jobsRepo.listByLsx).mockResolvedValue([])
     await entriesService.record(thongKe, 'lsx1', record({ stage: 'phoi' }))
     expect(entriesRepo.insertMany).toHaveBeenCalled()
-  })
-
-  it('tổ đã chốt sổ ngày → 400', async () => {
-    vi.mocked(dayLocksRepo.find).mockResolvedValue({ id: 'lock1' } as never)
-    await expect(entriesService.record(thongKe, 'lsx1', record())).rejects.toMatchObject({
-      status: 400,
-    })
   })
 
   it('nhập vượt tổng cần → KHÔNG chặn, trả warning', async () => {
@@ -648,18 +652,10 @@ describe('entriesService.deleteEntry', () => {
     created_by: 'u-tk',
   }
 
-  it('người tạo xoá được khi chưa chốt sổ', async () => {
+  it('người tạo xoá được (chốt sổ ngày đã gỡ 08/12/2026)', async () => {
     vi.mocked(entriesRepo.findById).mockResolvedValue(ENTRY as never)
     await entriesService.deleteEntry(thongKe, 'e1')
     expect(entriesRepo.delete).toHaveBeenCalledWith('e1')
-  })
-
-  it('ngày đã chốt → 400 kể cả admin', async () => {
-    vi.mocked(entriesRepo.findById).mockResolvedValue(ENTRY as never)
-    vi.mocked(dayLocksRepo.find).mockResolvedValue({ id: 'lock1' } as never)
-    await expect(entriesService.deleteEntry(admin, 'e1')).rejects.toMatchObject({
-      status: 400,
-    })
   })
 
   it('người khác (không phải QL) → 403', async () => {
@@ -670,53 +666,6 @@ describe('entriesService.deleteEntry', () => {
     await expect(entriesService.deleteEntry(thongKe, 'e1')).rejects.toMatchObject({
       status: 403,
     })
-  })
-})
-
-describe('entriesService.lockDay / unlockDay', () => {
-  it('thống kê chốt hộ tổ CHỈ ĐỊNH (27/08 — thống kê không thuộc tổ xưởng nào)', async () => {
-    vi.mocked(dayLocksRepo.insert).mockResolvedValue({
-      lock: { id: 'l1' },
-      duplicate: false,
-    } as never)
-    await entriesService.lockDay(thongKe, {
-      entry_date: '2026-07-24',
-      team_department_id: 'd-han',
-    })
-    expect(dayLocksRepo.insert).toHaveBeenCalledWith(
-      expect.objectContaining({ team_department_id: 'd-han', locked_by: 'u-tk' }),
-    )
-    // 0295: mỗi lần chốt ghi một dòng nhật ký (không lý do).
-    expect(dayLocksRepo.log).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'lock', reason: null, actor_id: 'u-tk' }),
-    )
-  })
-
-  it('mở khoá BẮT lý do ≥ 5 ký tự và ghi nhật ký (0295)', async () => {
-    await expect(
-      entriesService.unlockDay(admin, 'd-han', '2026-07-24', 'nhầm'),
-    ).rejects.toMatchObject({
-      status: 400,
-    })
-    expect(dayLocksRepo.deleteByTeamDate).not.toHaveBeenCalled()
-    await entriesService.unlockDay(admin, 'd-han', '2026-07-24', 'ghi nhầm 40 thành 400')
-    expect(dayLocksRepo.deleteByTeamDate).toHaveBeenCalledWith('d-han', '2026-07-24')
-    expect(dayLocksRepo.log).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'unlock', reason: 'ghi nhầm 40 thành 400' }),
-    )
-  })
-
-  it('đã chốt rồi → 409', async () => {
-    vi.mocked(dayLocksRepo.insert).mockResolvedValue({
-      lock: null,
-      duplicate: true,
-    } as never)
-    await expect(
-      entriesService.lockDay(admin, {
-        entry_date: '2026-07-24',
-        team_department_id: 'd-han',
-      }),
-    ).rejects.toMatchObject({ status: 409 })
   })
 })
 
@@ -851,7 +800,7 @@ describe('entriesService — PHIẾU BÁO SẢN LƯỢNG (0172)', () => {
     )
   })
 
-  it('submitDoc: nháp chưa có giờ công → 400; gửi kèm giờ công thì ghi cả hai (0296)', async () => {
+  it('submitDoc: nháp đời cũ chưa có giờ công VẪN vào sổ (08/12); gửi kèm giờ công thì ghi cả hai', async () => {
     vi.mocked(entryDocsRepo.findById).mockResolvedValue({
       id: 'doc1',
       status: 'nhap',
@@ -863,10 +812,21 @@ describe('entriesService — PHIẾU BÁO SẢN LƯỢNG (0172)', () => {
       worker_count: null,
       hours_per_worker: null,
     } as never)
-    await expect(entriesService.submitDoc(thongKe, 'doc1')).rejects.toMatchObject({
-      status: 400,
-      message: expect.stringContaining('giờ công'),
-    })
+    await entriesService.submitDoc(thongKe, 'doc1')
+    expect(entryDocsRepo.patch).toHaveBeenCalledWith(
+      'doc1',
+      expect.objectContaining({
+        status: 'da_xac_nhan',
+        confirmed_by: 'u-tk',
+        worker_count: null,
+        hours_per_worker: null,
+      }),
+    )
+    // Giờ công gõ SAI thì vẫn đá.
+    vi.mocked(entryDocsRepo.patch).mockClear()
+    await expect(
+      entriesService.submitDoc(thongKe, 'doc1', { worker_count: 2.5 }),
+    ).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Giờ công') })
     expect(entryDocsRepo.patch).not.toHaveBeenCalled()
 
     await entriesService.submitDoc(thongKe, 'doc1', {
@@ -885,20 +845,30 @@ describe('entriesService — PHIẾU BÁO SẢN LƯỢNG (0172)', () => {
     )
   })
 
-  it('record: ghi CHÍNH THỨC mà thiếu giờ công → 400, không lập phiếu; nháp thì được', async () => {
-    await expect(
-      entriesService.record(thongKe, 'lsx1', record({ submit: true })),
-    ).rejects.toMatchObject({ status: 400, message: expect.stringContaining('giờ công') })
-    expect(entryDocsRepo.insert).not.toHaveBeenCalled()
+  // Chủ dự án chốt 08/12/2026: bỏ nháp. Đo 07/12 — 16 / 17 phiếu thống kê tự gõ
+  // kẹt ở 'nhap' vì thiếu giờ công, 15.794 SP không vào Sổ công đoạn / Báo cáo.
+  it('record: GHI LÀ VÀO SỔ — thiếu giờ công vẫn lập phiếu CHÍNH THỨC, người chốt là người ghi', async () => {
+    await entriesService.record(thongKe, 'lsx1', record())
+    expect(entryDocsRepo.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'da_xac_nhan',
+        confirmed_by: 'u-tk',
+        confirmed_at: expect.any(String),
+        worker_count: null,
+        hours_per_worker: null,
+      }),
+    )
+  })
 
+  it('record: client cũ còn gửi submit:false ("Lưu nháp") cũng vào sổ — không sinh nháp nữa', async () => {
     await entriesService.record(
       thongKe,
       'lsx1',
-      record({ submit: false, worker_count: 6 }),
+      record({ submit: false, worker_count: 6 }) as never,
     )
     expect(entryDocsRepo.insert).toHaveBeenCalledWith(
       expect.objectContaining({
-        status: 'nhap',
+        status: 'da_xac_nhan',
         worker_count: 6,
         hours_per_worker: null,
       }),
@@ -909,7 +879,7 @@ describe('entriesService — PHIẾU BÁO SẢN LƯỢNG (0172)', () => {
     await entriesService.record(
       thongKe,
       'lsx1',
-      record({ submit: true, shift: 2, worker_count: 4, hours_per_worker: 7 }),
+      record({ shift: 2, worker_count: 4, hours_per_worker: 7 }),
     )
     expect(entryDocsRepo.insert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -936,16 +906,131 @@ describe('entriesService — PHIẾU BÁO SẢN LƯỢNG (0172)', () => {
     const res = await entriesService.record(
       thongKe,
       'lsx1',
-      record({ submit: true, shift: 1, worker_count: 6, hours_per_worker: 8 }),
+      record({ shift: 1, worker_count: 6, hours_per_worker: 8 }),
     )
     expect(res.warnings.join(' ')).toContain('PBS-2026-0007 (48 giờ công)')
     expect(entryDocsRepo.insert).toHaveBeenCalled()
   })
 
-  it('record: giờ công gõ sai (số người lẻ) → 400 ngay cả khi lưu nháp', async () => {
+  // ── GHI THÊM CỘNG VÀO PHIẾU ĐÃ CÓ (08/12/2026, Q2) ──────────────────────
+  it('record: chưa có phiếu cùng khoá → lập phiếu mới, cong_vao = false', async () => {
+    const res = await entriesService.record(thongKe, 'lsx1', record({ shift: 1 }))
+    expect(entryDocsRepo.listPhieuSan).toHaveBeenCalledWith({
+      from: '2026-07-24',
+      to: '2026-07-24',
+      stage: 'han',
+      lsxId: 'lsx1',
+      teamId: 'd-han',
+    })
+    expect(entryDocsRepo.insert).toHaveBeenCalledTimes(1)
+    expect(res).toMatchObject({ doc_no: 'PBS-2026-0001', cong_vao: false, so_dong: 1 })
+  })
+
+  it('record: đã có phiếu cùng ngày · lệnh · công đoạn · tổ · ca → dòng vào phiếu đó, không cấp số mới', async () => {
+    vi.mocked(entryDocsRepo.listPhieuSan).mockResolvedValue([phieuSan()] as never)
+    const res = await entriesService.record(thongKe, 'lsx1', record({ shift: 1 }))
+    expect(entryDocsRepo.nextDocNo).not.toHaveBeenCalled()
+    expect(entryDocsRepo.insert).not.toHaveBeenCalled()
+    expect(entryDocsRepo.patch).not.toHaveBeenCalled()
+    const lines = vi.mocked(entriesRepo.insertMany).mock.calls[0][0]
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ doc_id: 'doc-cu', qty: 30, created_by: 'u-tk' })
+    expect(res).toMatchObject({ doc_no: 'PBS-2026-1111', cong_vao: true, so_dong: 1 })
+  })
+
+  it('record: khác ca → phiếu riêng', async () => {
+    vi.mocked(entryDocsRepo.listPhieuSan).mockResolvedValue([phieuSan()] as never)
+    const res = await entriesService.record(thongKe, 'lsx1', record({ shift: 2 }))
+    expect(entryDocsRepo.insert).toHaveBeenCalledTimes(1)
+    expect(res.cong_vao).toBe(false)
+  })
+
+  it('record: phiếu nhập bù từ Excel không nhận dòng gõ tay', async () => {
+    vi.mocked(entryDocsRepo.listPhieuSan).mockResolvedValue([
+      phieuSan({ nhap_bu: true }),
+    ] as never)
+    const res = await entriesService.record(thongKe, 'lsx1', record({ shift: 1 }))
+    expect(entryDocsRepo.insert).toHaveBeenCalledTimes(1)
+    expect(res.cong_vao).toBe(false)
+  })
+
+  it('record: lượt NHẬP BÙ luôn lập phiếu riêng, không tìm phiếu để cộng', async () => {
+    vi.mocked(entryDocsRepo.listPhieuSan).mockResolvedValue([phieuSan()] as never)
+    const res = await entriesService.record(thongKe, 'lsx1', record(), {
+      nhapBu: true,
+    })
+    expect(entryDocsRepo.listPhieuSan).not.toHaveBeenCalled()
+    expect(entryDocsRepo.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ nhap_bu: true }),
+    )
+    expect(res.cong_vao).toBe(false)
+  })
+
+  it('record: phiếu đích chưa có giờ công → nhận giờ công vừa gõ', async () => {
+    vi.mocked(entryDocsRepo.listPhieuSan).mockResolvedValue([phieuSan()] as never)
+    const res = await entriesService.record(
+      thongKe,
+      'lsx1',
+      record({ shift: 1, worker_count: 2, hours_per_worker: 4 }),
+    )
+    expect(entryDocsRepo.patch).toHaveBeenCalledWith('doc-cu', {
+      worker_count: 2,
+      hours_per_worker: 4,
+    })
+    expect(res.warnings).toEqual([])
+  })
+
+  it('record: phiếu đích ĐÃ có giờ công, gõ số khác → không đè, không cộng, nói ra', async () => {
+    vi.mocked(entryDocsRepo.listPhieuSan).mockResolvedValue([
+      phieuSan({ doc_no: 'PBS-2026-1128', worker_count: 1, hours_per_worker: 3 }),
+    ] as never)
+    // Chính phiếu đích nằm trong sổ ngày — không được tự cảnh báo "đã có phiếu khác".
+    vi.mocked(entryDocsRepo.listByDate).mockResolvedValue([
+      {
+        id: 'doc-cu',
+        doc_no: 'PBS-2026-1128',
+        team_department_id: 'd-han',
+        stage: 'han',
+        shift: 1,
+        labor_hours: 3,
+      },
+    ] as never)
+    const res = await entriesService.record(
+      thongKe,
+      'lsx1',
+      record({ shift: 1, worker_count: 1, hours_per_worker: 7 }),
+    )
+    expect(entryDocsRepo.patch).not.toHaveBeenCalled()
+    expect(res.warnings).toHaveLength(1)
+    expect(res.warnings[0]).toContain('KHÔNG ghi vào')
+    expect(res.warnings[0]).toContain('PBS-2026-1128 đã có 1 CN × 3 giờ = 3 giờ công')
+    expect(res.cong_vao).toBe(true)
+  })
+
+  it('record: ghi chú lượt ghi thêm nối sau ghi chú của phiếu', async () => {
+    vi.mocked(entryDocsRepo.listPhieuSan).mockResolvedValue([
+      phieuSan({ note: 'máy 2 hỏng' }),
+    ] as never)
+    await entriesService.record(thongKe, 'lsx1', record({ shift: 1, note: 'ca chiều' }))
+    expect(entryDocsRepo.patch).toHaveBeenCalledWith('doc-cu', {
+      note: 'máy 2 hỏng · ca chiều',
+    })
+  })
+
+  it('record: đọc phiếu ứng viên hỏng → dừng, không ghi dòng nào', async () => {
+    vi.mocked(entryDocsRepo.listPhieuSan).mockRejectedValue(new Error('timeout'))
+    await expect(
+      entriesService.record(thongKe, 'lsx1', record({ shift: 1 })),
+    ).rejects.toThrow('timeout')
+    expect(entryDocsRepo.insert).not.toHaveBeenCalled()
+    expect(entriesRepo.insertMany).not.toHaveBeenCalled()
+  })
+
+  it('record: giờ công gõ sai (số người lẻ) → 400, không lập phiếu', async () => {
     await expect(
       entriesService.record(thongKe, 'lsx1', record({ worker_count: 2.5 })),
     ).rejects.toMatchObject({ status: 400 })
+    expect(entryDocsRepo.insert).not.toHaveBeenCalled()
   })
 
   it('submitDoc: phiếu đã chính thức → 400; người ngoài → 403', async () => {
@@ -970,36 +1055,6 @@ describe('entriesService — PHIẾU BÁO SẢN LƯỢNG (0172)', () => {
       status: 403,
     })
     expect(entryDocsRepo.patch).not.toHaveBeenCalled()
-  })
-
-  it('submitDoc: tổ đã chốt ngày → 400 (mở khoá trước)', async () => {
-    vi.mocked(entryDocsRepo.findById).mockResolvedValue({
-      id: 'doc1',
-      status: 'nhap',
-      created_by: 'u-tk',
-      team_department_id: 'd-han',
-      entry_date: '2026-07-24',
-      production_order_id: 'lsx1',
-    } as never)
-    vi.mocked(dayLocksRepo.find).mockResolvedValue({ id: 'lock1' } as never)
-    await expect(entriesService.submitDoc(thongKe, 'doc1')).rejects.toMatchObject({
-      status: 400,
-    })
-    expect(entryDocsRepo.patch).not.toHaveBeenCalled()
-  })
-
-  it('deleteDoc: tổ đã chốt ngày của phiếu → 400', async () => {
-    vi.mocked(entryDocsRepo.findById).mockResolvedValue({
-      id: 'doc1',
-      team_department_id: 'd-han',
-      entry_date: '2026-07-24',
-      created_by: 'u-tk',
-    } as never)
-    vi.mocked(dayLocksRepo.find).mockResolvedValue({ id: 'lock1' } as never)
-    await expect(entriesService.deleteDoc(thongKe, 'doc1')).rejects.toMatchObject({
-      status: 400,
-    })
-    expect(entriesRepo.deleteByDoc).not.toHaveBeenCalled()
   })
 })
 

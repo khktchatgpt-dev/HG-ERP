@@ -118,7 +118,7 @@ export async function resolveNavCapabilities(user: User): Promise<Set<string>> {
   const hideDataScreens = member && leader && !stat && user.role === 'employee'
   if (shaping && !hideDataScreens) caps.add('production.shaping')
   if (plan) caps.add('production.plan')
-  // Nhập sổ số liệu / gia công / chốt sổ — bộ phận sản xuất.
+  // Nhập sổ số liệu / gia công — bộ phận sản xuất.
   if ((member && !hideDataScreens) || user.role === 'admin') {
     caps.add('production.record')
   }

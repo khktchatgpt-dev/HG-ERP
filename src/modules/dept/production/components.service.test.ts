@@ -290,6 +290,25 @@ describe('componentsService.save + seed_profile — nhập ngược lên hồ s�
     await componentsService.save(thongKe, 'lsx1', [partLine] as never)
     expect(productsService.seedPartsFromShaping).not.toHaveBeenCalled()
   })
+
+  it('khởi tạo chạy TRƯỚC lượt ghi lộ trình cụm — cụm phải có ở hồ sơ rồi mới vá được', async () => {
+    vi.mocked(productsService.seedPartsFromShaping).mockResolvedValue({ added: 1 })
+    vi.mocked(productsService.syncClusterRoutesFromShaping).mockResolvedValue({
+      updated: 1,
+      missing: [],
+    } as never)
+    await componentsService.save(
+      thongKe,
+      'lsx1',
+      [partLine, { ...assemblyLine, stages: ['han', 'son'] }] as never,
+      { seedProfile: true },
+    )
+    const thuTu = (f: (...a: never[]) => unknown) =>
+      vi.mocked(f).mock.invocationCallOrder[0]
+    expect(thuTu(productsService.seedPartsFromShaping)).toBeLessThan(
+      thuTu(productsService.syncClusterRoutesFromShaping),
+    )
+  })
 })
 
 describe('componentsService.save — ghi ngược LỘ TRÌNH CỤM lên hồ sơ SP (04/11/2026)', () => {
@@ -477,7 +496,9 @@ describe('componentsService.save — ghi ngược SỐ CỤM / SP lên hồ sơ 
   })
 
   it('không khai (ô "chưa có" để trống) → không đụng hồ sơ; số tạm 1 không thành số đã khai', async () => {
-    const r = await componentsService.save(thongKe, 'lsx1', [{ ...cum, qty_per_unit: 1 }] as never)
+    const r = await componentsService.save(thongKe, 'lsx1', [
+      { ...cum, qty_per_unit: 1 },
+    ] as never)
     expect(productsService.syncClusterQtyFromShaping).not.toHaveBeenCalled()
     expect(r.qty_synced).toEqual([])
   })
@@ -493,7 +514,9 @@ describe('componentsService.save — ghi ngược SỐ CỤM / SP lên hồ sơ 
     vi.mocked(productsService.syncClusterQtyFromShaping).mockResolvedValueOnce({
       skipped: 'locked',
     })
-    const r = await componentsService.save(thongKe, 'lsx1', [cum] as never, { clusterQty: q })
+    const r = await componentsService.save(thongKe, 'lsx1', [cum] as never, {
+      clusterQty: q,
+    })
     expect(r.routes_skipped).toContainEqual({ product_code: 'SP1', reason: 'locked' })
   })
 })
@@ -522,15 +545,33 @@ describe('khoá bảng khi lệnh có phiếu giao nhận (15/11/2026)', () => {
     vi.mocked(entriesRepo.existsForLsx).mockResolvedValue(true)
     vi.mocked(transfersRepo.phieuKhoaBang).mockResolvedValue(['PGT-2026-0003'])
     vi.mocked(componentsRepo.listByLsx).mockResolvedValue([
-      { id: 'c1', production_order_line_id: 'line1', kind: 'part', cluster: null, name: 'Chân' },
+      {
+        id: 'c1',
+        production_order_line_id: 'line1',
+        kind: 'part',
+        cluster: null,
+        name: 'Chân',
+      },
     ] as never)
-    vi.mocked(componentsRepo.usedStages).mockResolvedValue(new Map([['c1', new Set(['phoi'])]]))
+    vi.mocked(componentsRepo.usedStages).mockResolvedValue(
+      new Map([['c1', new Set(['phoi'])]]),
+    )
     await componentsService.save(thongKe, 'lsx1', [
-      { id: 'c1', production_order_line_id: 'line1', name: 'Chân trước', qty_per_unit: 4 },
+      {
+        id: 'c1',
+        production_order_line_id: 'line1',
+        name: 'Chân trước',
+        qty_per_unit: 4,
+      },
       { production_order_line_id: 'line1', name: 'Giằng', qty_per_unit: 2 },
     ] as never)
     const ke = vi.mocked(componentsRepo.saveMerged).mock.calls.at(-1)![1]
-    expect(ke.sua).toEqual([expect.objectContaining({ id: 'c1', row: expect.objectContaining({ name: 'Chân trước' }) })])
+    expect(ke.sua).toEqual([
+      expect.objectContaining({
+        id: 'c1',
+        row: expect.objectContaining({ name: 'Chân trước' }),
+      }),
+    ])
     expect(ke.them.map((t) => t.row.name)).toEqual(['Giằng'])
     expect(ke.xoa).toEqual([])
     expect(componentsRepo.replaceAll).not.toHaveBeenCalled()
@@ -539,10 +580,24 @@ describe('khoá bảng khi lệnh có phiếu giao nhận (15/11/2026)', () => {
   it('save: bỏ dòng đã có sổ → chặn, nói tên, KHÔNG ghi gì', async () => {
     vi.mocked(componentsRepo.saveMerged).mockClear()
     vi.mocked(componentsRepo.listByLsx).mockResolvedValue([
-      { id: 'c1', production_order_line_id: 'line1', kind: 'part', cluster: null, name: 'Chân' },
-      { id: 'c2', production_order_line_id: 'line1', kind: 'part', cluster: null, name: 'Pát' },
+      {
+        id: 'c1',
+        production_order_line_id: 'line1',
+        kind: 'part',
+        cluster: null,
+        name: 'Chân',
+      },
+      {
+        id: 'c2',
+        production_order_line_id: 'line1',
+        kind: 'part',
+        cluster: null,
+        name: 'Pát',
+      },
     ] as never)
-    vi.mocked(componentsRepo.usedStages).mockResolvedValue(new Map([['c1', new Set(['phoi'])]]))
+    vi.mocked(componentsRepo.usedStages).mockResolvedValue(
+      new Map([['c1', new Set(['phoi'])]]),
+    )
     await expect(
       componentsService.save(thongKe, 'lsx1', [
         { id: 'c2', production_order_line_id: 'line1', name: 'Pát', qty_per_unit: 2 },
@@ -556,14 +611,24 @@ describe('khoá bảng khi lệnh có phiếu giao nhận (15/11/2026)', () => {
       vi.mocked(componentsRepo.saveMerged).mockClear()
       vi.mocked(componentsRepo.donPhieuRong).mockClear()
       vi.mocked(componentsRepo.listByLsx).mockResolvedValue([
-        { id: 'c1', production_order_line_id: 'line1', kind: 'part', cluster: null, name: 'Chân' },
+        {
+          id: 'c1',
+          production_order_line_id: 'line1',
+          kind: 'part',
+          cluster: null,
+          name: 'Chân',
+        },
       ] as never)
-      vi.mocked(componentsRepo.usedStages).mockResolvedValue(new Map([['c1', new Set(['phoi'])]]))
+      vi.mocked(componentsRepo.usedStages).mockResolvedValue(
+        new Map([['c1', new Set(['phoi'])]]),
+      )
     }
 
     it('không xác nhận → vẫn chặn, không ghi gì', async () => {
       cuCoSo()
-      await expect(componentsService.save(thongKe, 'lsx1', [] as never)).rejects.toThrow(/không sửa được/)
+      await expect(componentsService.save(thongKe, 'lsx1', [] as never)).rejects.toThrow(
+        /không sửa được/,
+      )
       expect(componentsRepo.saveMerged).not.toHaveBeenCalled()
     })
 

@@ -381,6 +381,10 @@ export function useDinhHinh(p: DinhHinhProps) {
   const first = problems[0] ?? null
   const nCum = rowsHien.filter((r) => r.kind === 'assembly').length
   const chuaDinhMuc = p.orderLines.filter((l) => !l.has_profile)
+  // Tick "Khởi tạo hồ sơ SP" TỰ NÓ là một việc để lưu (08/12/2026): lệnh đã định hình
+  // xong từ trước mà tick thì nút Lưu vẫn xám "Chưa đổi gì" — phải sửa bừa một ô mới
+  // đẩy được bảng lên hồ sơ.
+  const seedOn = seedProfile && !!p.canSeedProfile && chuaDinhMuc.length > 0
 
   const luuWhy = !p.canEdit
     ? 'Bạn không có quyền định hình'
@@ -390,7 +394,7 @@ export function useDinhHinh(p: DinhHinhProps) {
         ? 'chưa có dòng nào'
         : first
           ? `dòng ${first.line}${first.name ? ` (${first.name})` : ''} ${first.msg}`
-          : !dirty
+          : !dirty && !seedOn
             ? 'Chưa đổi gì'
             : null
   const goFirst = () => {
@@ -545,6 +549,8 @@ export function useDinhHinh(p: DinhHinhProps) {
       )
       setDirty(false)
       setBoVua(null)
+      // Đã khởi tạo xong thì bỏ tick — không thì nút Lưu sáng mãi dù không còn gì để ghi.
+      setSeedProfile(false)
       startTaiLai(() => router.refresh())
     } catch (e) {
       setLoi(apiErrorText(e, 'Không lưu được bảng'))
@@ -660,6 +666,7 @@ export function useDinhHinh(p: DinhHinhProps) {
     editable,
     seedProfile,
     setSeedProfile,
+    seedOn,
     syncProfile,
     setSyncProfile,
     chuaDinhMuc,

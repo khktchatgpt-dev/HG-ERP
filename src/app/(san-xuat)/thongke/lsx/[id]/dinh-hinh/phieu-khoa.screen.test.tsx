@@ -5,15 +5,15 @@ import { PhieuKhoa, phieuHref } from './phieu-khoa'
 
 afterEach(cleanup)
 
-/** Câu gỡ khoá bảng chi tiết / lộ trình chỉ thẳng tới phiếu ở Sổ theo ngày (15/11/2026). */
+/** Câu gỡ khoá bảng chi tiết / lộ trình chỉ thẳng tới TRANG PHIẾU (15/11 → 08/12/2026). */
 describe('PhieuKhoa', () => {
-  it('mỗi mã phiếu là link tới Sổ theo ngày lọc đúng phiếu', () => {
+  it('mỗi mã phiếu là link tới trang của đúng phiếu đó', () => {
     render(<PhieuKhoa nos={['PBS-2026-0034', 'PBS-2026-0035']} />)
     expect(
       screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]),
     ).toEqual([
-      ['PBS-2026-0034', '/thongke/da-ghi?phieu=PBS-2026-0034'],
-      ['PBS-2026-0035', '/thongke/da-ghi?phieu=PBS-2026-0035'],
+      ['PBS-2026-0034', '/thongke/phieu/PBS-2026-0034'],
+      ['PBS-2026-0035', '/thongke/phieu/PBS-2026-0035'],
     ])
   })
 
@@ -30,6 +30,6 @@ describe('PhieuKhoa', () => {
   })
 
   it('phieuHref mã hoá ký tự lạ', () => {
-    expect(phieuHref('PBS 1')).toBe('/thongke/da-ghi?phieu=PBS%201')
+    expect(phieuHref('PBS 1')).toBe('/thongke/phieu/PBS%201')
   })
 })

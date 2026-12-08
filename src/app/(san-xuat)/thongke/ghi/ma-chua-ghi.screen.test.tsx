@@ -116,9 +116,7 @@ describe('Ghi sản lượng — mã hàng chưa ghi được', () => {
       }),
     ).toBeTruthy()
     expect(screen.getByText(/2\.220 cái đang chờ/)).toBeTruthy()
-    expect(screen.getByText('Ghi sổ chính thức').getAttribute('aria-disabled')).toBe(
-      'true',
-    )
+    expect(screen.getByText('Ghi sổ').getAttribute('aria-disabled')).toBe('true')
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'giga' } })
     expect(push).toHaveBeenCalledWith('/thongke/ghi?lsx=giga')
   })

@@ -9,7 +9,6 @@ import { resolveTeamStage } from '@/lib/stage-for-dept'
 import {
   datHomNayText,
   duongDiCuaLenh,
-  toChuaChot,
   viecKeHoach,
   viecQuanDoc,
 } from '@/lib/vao-viec-sx'
@@ -54,7 +53,6 @@ export default async function ProductionEntryPage() {
     ? viecQuanDoc(rows, {
         today,
         congDoanChuaTo,
-        toChuaChot: toChuaChot(workload),
         lenhDuKeHoach: rows.filter((r) => r.jobs_total > 0 && r.jobs_no_end === 0).length,
       })
     : null

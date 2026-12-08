@@ -35,7 +35,6 @@ import type { EntryDocStatus } from '@/lib/entry-doc-flow'
 import { shiftIso, vnTodayIso } from '@/lib/local-date'
 import { transfersRepo } from './transfers.repo'
 import { transferDocsRepo } from './transfer-docs.repo'
-import { dayLocksRepo } from './day-locks.repo'
 import { targetsRepo } from './targets.repo'
 import { gomTheoMaHang, khoaGom, type NhomGom } from '@/lib/ghi-gom-dot'
 import { departmentsRepo } from '@/modules/core/departments/departments.repo'
@@ -577,14 +576,6 @@ export type EntrySheet = {
   today: string
   /** false = lệnh chưa duyệt / đã kết thúc → màn chỉ xem. */
   can_record: boolean
-  /**
-   * Sổ ngày ĐÃ CHỐT trong 30 ngày gần đây, để màn báo TRƯỚC thay vì để người
-   * ta gõ xong cả lưới rồi mới bị service chặn (lỗi L1 đo 22/09/2026).
-   *
-   * Cửa sổ 30 ngày, không phải mọi ngày: ghi hồi tố xa hơn thế là chuyện hiếm,
-   * và hàng rào thật vẫn nằm ở `entriesService.record`. Đây chỉ là lớp báo sớm.
-   */
-  locks: { team_id: string; entry_date: string; locked_by_name: string | null }[]
 }
 
 /**
@@ -1112,7 +1103,6 @@ export async function loadEntrySheet(
   }
   const from7 = shiftIso(todayIso, -7)
   const from30 = shiftIso(todayIso, -30)
-  const dayLocks = await dayLocksRepo.listRange(from30, todayIso)
   const reasonSeen = new Set<string>()
   const reasons: { reason: string; at: string }[] = []
   for (const e of entries) {
@@ -1223,11 +1213,6 @@ export async function loadEntrySheet(
     can_record: only
       ? only.status === 'approved' || only.status === 'in_progress'
       : scope.length > 0,
-    locks: dayLocks.map((l) => ({
-      team_id: l.team_department_id,
-      entry_date: l.entry_date,
-      locked_by_name: l.locked_by_name,
-    })),
   }
 }
 

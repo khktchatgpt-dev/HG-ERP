@@ -16,7 +16,7 @@ import { doiThang, tongTheoMa, type ScdLenh } from '@/lib/so-cong-doan'
 import type { SoCongDoanPayload } from '@/modules/dept/production/so-cong-doan.service'
 import { BangThang } from './bang-thang'
 import { TongMa } from './tong-ma'
-import { cx, fmt } from '../../da-ghi/so-da-ghi.shared'
+import { cx, fmt } from '../../dinh-dang'
 import { CachXem } from '../cach-xem'
 
 /**
@@ -26,7 +26,7 @@ import { CachXem } from '../cach-xem'
  * Trả lời: "công đoạn này cả tháng đã làm gì mỗi ngày, chi tiết nào còn thiếu?" —
  * đúng tờ PHÔI / HÀN / NGUỘI / SƠN của sổ Excel thống kê: dải tờ công đoạn, hàng
  * lệnh → mã hàng → chi tiết, một cột mỗi ngày, Cần · Đã làm · Còn đứng yên bên
- * trái. Chỉ để XEM — bấm ô ngày sang Sổ theo ngày để sửa (một chỗ sửa, có chốt sổ).
+ * trái. Chỉ để XEM — bấm ô ngày sang Phiếu đã ghi → trang phiếu để sửa (một chỗ sửa).
  */
 export function SoCongDoanScreen({
   p,
@@ -112,7 +112,7 @@ export function SoCongDoanScreen({
                 </ApNhom>
               )}
               <ApNhom>
-                <ApNut href="/thongke/da-ghi">Sổ theo ngày</ApNut>
+                <ApNut href="/thongke/phieu">Phiếu đã ghi</ApNut>
               </ApNhom>
               <ApNhom>
                 <ApNut
@@ -211,7 +211,7 @@ export function SoCongDoanScreen({
         {!p.cd ? (
           <Rong
             tieuDe={`${tenThang[0].toUpperCase()}${tenThang.slice(1)} chưa có dòng sổ chính thức nào`}
-            lyDo="Tờ công đoạn chỉ bày dòng đã Ghi sổ chính thức — nháp chưa vào số."
+            lyDo="Tờ công đoạn chỉ bày dòng đã Ghi sổ ở màn Ghi sản lượng."
             tiep={
               <span style={{ display: 'inline-flex', gap: 6 }}>
                 <Link href="/thongke/ghi" className="sx-btn p">
@@ -286,7 +286,7 @@ export function SoCongDoanScreen({
         )}
 
         <ThanhTT
-          left="Ô ngày = đạt chính thức của chi tiết trong ngày · bấm ô để mở Sổ theo ngày"
+          left="Ô ngày = đạt chính thức của chi tiết trong ngày · bấm ô để mở các phiếu của ngày đó"
           right="Cần · Đã làm lấy đúng ô Hồ sơ lệnh"
         />
       </div>

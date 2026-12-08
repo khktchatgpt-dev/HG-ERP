@@ -23,7 +23,7 @@ export type NavCapability =
   | 'production.plan'
   /** Định hình bảng chi tiết từ BOM Kỹ thuật — Thống kê xưởng. */
   | 'production.shaping'
-  /** Nhập sổ số liệu / gia công / chốt sổ — bộ phận sản xuất (thống kê). */
+  /** Nhập sổ số liệu / gia công — bộ phận sản xuất (thống kê). */
   | 'production.record'
   /** Thành viên tổ xưởng — thấy màn "Việc của tổ" (tổ trưởng, mobile). */
   | 'production.team'
@@ -106,7 +106,7 @@ export type WorkspaceId =
   | 'team'
   // TÁCH 10/11/2026 (chủ dự án: "tách riêng phần thống kê ra làm khu làm việc
   // riêng, không thể gộp chung được"): `thongke` = bề mặt GHI SỔ của thống kê
-  // tổ (ghi sản lượng · giao nhận · chốt sổ), rời khỏi `production` (điều hành
+  // tổ (ghi sản lượng · giao nhận), rời khỏi `production` (điều hành
   // + kế hoạch). Cùng gia đình SX: vào lẫn nhau, chung một quyền xem chéo.
   | 'thongke'
   | 'hr'
@@ -885,17 +885,18 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
     id: 'thongke',
     label: 'Thống kê sản xuất',
     short: 'Thống kê SX',
-    // Khu của THỐNG KÊ TỔ (10/11/2026, tách khỏi `production`): việc hằng ngày
-    // là ghi sản lượng, lập / nhận phiếu giao, chốt sổ — ba mục đứng đầu, còn
-    // lại là tra cứu. Trang dùng chung với khu Sản xuất (Lệnh, Hồ sơ lệnh, Báo
-    // cáo) giữ nguyên URL `/thongke/*`; layout chọn sidebar theo khu người xem
-    // đang đứng (`khuChoTrangChung`), nên `route`/`altRoutes` ở đây chỉ nhận
-    // các trang RIÊNG của ghi sổ — `khuTheoDuongDan` chọn tiền tố DÀI nhất.
+    // Khu của THỐNG KÊ TỔ (10/11/2026, tách khỏi `production`). Menu HAI NHÓM theo
+    // việc (08/12/2026, bản vẽ WufCimq4… Bước 2): "1 · Ghi" là chỗ gõ số và xem lại
+    // thứ mình vừa gõ, "2 · Xem số" là tra cứu; công cụ ít dùng gập sẵn. Màn "Sổ ngày
+    // & chốt sổ" đã gỡ — ghi là vào sổ, sai thì sửa phiếu. Trang dùng chung với khu
+    // Sản xuất (Lệnh, Hồ sơ lệnh, Báo cáo) giữ nguyên URL `/thongke/*`; layout chọn
+    // sidebar theo khu người xem đang đứng (`khuChoTrangChung`), nên `route`/
+    // `altRoutes` ở đây chỉ nhận các trang RIÊNG của ghi sổ — `khuTheoDuongDan` chọn
+    // tiền tố DÀI nhất.
     route: '/thongke/ghi',
     altRoutes: [
       '/thongke/giao-nhan',
-      '/thongke/ngay',
-      '/thongke/da-ghi',
+      '/thongke/phieu',
       '/thongke/so-cong-doan',
       '/thongke/dan-so',
     ],
@@ -904,7 +905,7 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
     ready: true,
     sections: [
       {
-        heading: 'Ghi sổ hằng ngày',
+        heading: '1 · Ghi',
         items: [
           {
             href: '/thongke/ghi',
@@ -912,26 +913,13 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
             icon: 'notebook-pen',
             capability: 'production.record',
           },
-          // 13/11/2026 (bản vẽ 4ub2By9o…): xem lại, soát, sửa dòng đã ghi trước chốt sổ.
-          // 14/11 (bản vẽ CpB5jKcS…): tách như sổ Excel thống kê — Sổ theo ngày (một ngày,
-          // sửa) + Sổ công đoạn (tờ mỗi công đoạn, cả tháng, chỉ xem).
+          // "Phiếu đã ghi" (bản vẽ WufCimq4… Bước 3–4, 08/12/2026): tìm phiếu qua nhiều
+          // ngày; bấm một phiếu là mở TRANG PHIẾU `/thongke/phieu/<số>` — nơi sửa, xem
+          // lịch sử sửa, xoá, in. Màn "Sổ theo ngày" đã gỡ; URL cũ tự chuyển (proxy).
           {
-            href: '/thongke/da-ghi',
-            label: 'Sổ theo ngày',
-            icon: 'scroll-text',
-            capability: 'production.record',
-          },
-          {
-            href: '/thongke/so-cong-doan',
-            label: 'Sổ công đoạn',
-            icon: 'table',
-            capability: 'production.record',
-          },
-          // 17/11/2026 (bản vẽ TN9FdcN5…): nhập số cũ / số hôm nay bằng một lần dán tờ Excel.
-          {
-            href: '/thongke/dan-so',
-            label: 'Dán sổ Excel',
-            icon: 'clipboard-list',
+            href: '/thongke/phieu',
+            label: 'Phiếu đã ghi',
+            icon: 'file-text',
             capability: 'production.record',
           },
           {
@@ -940,17 +928,18 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
             icon: 'arrow-right-left',
             capability: 'production.record',
           },
-          {
-            href: '/thongke/ngay',
-            label: 'Sổ ngày & chốt sổ',
-            icon: 'calendar-check',
-            capability: 'production.record',
-          },
         ],
       },
       {
-        heading: 'Theo dõi',
+        heading: '2 · Xem số',
         items: [
+          // 14/11/2026 (bản vẽ CpB5jKcS…): tờ mỗi công đoạn, cả tháng — như sổ Excel thống kê.
+          {
+            href: '/thongke/so-cong-doan',
+            label: 'Sổ công đoạn',
+            icon: 'table',
+            capability: 'production.record',
+          },
           { href: '/thongke/lenh', label: 'Lệnh sản xuất', icon: 'factory', exact: true },
           { href: '/thongke/nang-suat', label: 'Năng suất', icon: 'scale' },
           { href: '/thongke/bao-cao', label: 'Báo cáo', icon: 'chart-column' },
@@ -960,6 +949,13 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
         heading: 'Công cụ',
         gap: true,
         items: [
+          // 17/11/2026 (bản vẽ TN9FdcN5…): nhập số cũ / số hôm nay bằng một lần dán tờ Excel.
+          {
+            href: '/thongke/dan-so',
+            label: 'Dán sổ Excel',
+            icon: 'clipboard-list',
+            capability: 'production.record',
+          },
           { href: '/cat-phoi', label: 'Quy cắt phôi', icon: 'scissors' },
           { href: '/may-moc', label: 'Máy móc & bảo trì', icon: 'wrench' },
         ],

@@ -1964,20 +1964,8 @@
   color: var(--sx-act);
 }
 
-/* ── 18 · Sổ ngày & chốt sổ (khuôn C, bản vẽ 1 11/11/2026 duyệt,
-   https://claude.ai/artifact/QSwyPC46SM81EEQfJiAycT): hàng tổ gập mở phiếu,
-   ô xác nhận chốt / mở khoá ngay dưới hàng, ma trận 7 ngày có dấu. ── */
-.sx.sx .sx-tb.sx-sn > tbody > tr.d.nil > td {
-  color: var(--sx-ink3);
-}
-.sx.sx .sx-tb.sx-sn > tbody > tr.d.nil > td.pin {
-  color: var(--sx-ink2);
-  font-weight: 600;
-}
-.sx.sx .sx-tb.sx-sn > tbody > tr.cf > td {
-  padding: 0;
-  border-bottom: 1px solid var(--sx-line);
-}
+/* ── 18 · Ô xác nhận tại chỗ (.sx-cf) — còn dùng ở Biên bản lỗi của Sổ theo ngày.
+   Phần còn lại của mục này (.sx-sn, .sx-wk) thuộc màn "Sổ ngày & chốt sổ", gỡ 08/12/2026. ── */
 .sx.sx .sx-cf {
   display: flex;
   flex-wrap: wrap;
@@ -2009,32 +1997,6 @@
 .sx.sx .sx-cf-in:focus-visible {
   outline: 2px solid var(--sx-act);
   outline-offset: -1px;
-}
-.sx.sx .sx-tb.sx-sn .lnk.mut {
-  color: var(--sx-ink3);
-  font-weight: 500;
-}
-/* ma trận 7 ngày: cả ô là link, dấu màu theo vòng đời */
-.sx.sx .sx-wk {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-}
-.sx.sx .sx-wk:hover {
-  background: var(--sx-act-wash);
-}
-.sx.sx .sx-wk .dau.ok {
-  color: var(--sx-done);
-}
-.sx.sx .sx-wk .dau.warn {
-  color: var(--sx-warn);
-}
-.sx.sx .sx-wk .dau.stop {
-  color: var(--sx-stop);
-}
-.sx.sx .sx-tb.sx-sn > tbody > tr > td.today,
-.sx.sx .sx-tb.sx-sn > tbody > tr.d:nth-child(even) > td.today {
-  background: color-mix(in srgb, var(--sx-act-wash) 45%, var(--sx-card));
 }
 
 /* ── Ghi sản lượng — giờ công đầu phiếu · nhóm mã hàng → cụm · dải 14 ngày ────────
@@ -2535,205 +2497,8 @@
   background: var(--sx-act-wash);
 }
 
-/* ── Sổ đã ghi (13/11/2026, bản vẽ 4ub2By9o…) — lớp .sx-sdg đi cùng .sx-dh ──
-   Dòng "cần soát" tô nền đỏ / vàng nhạt + vạch trái; lớp lặp bốn lần để thắng
-   luật sọc + hover (tr.d:nth-child(even):hover > td.ed, 8 lớp). */
-.sx.sx .sx-tb.sx-sdg > tbody > tr.d.soat.soat.soat.soat > td {
-  background: var(--sx-stop-wash);
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.d.soat.soat.soat.soat > td:first-child {
-  box-shadow: inset 3px 0 0 var(--sx-stop);
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.d.soatw.soatw.soatw.soatw > td {
-  background: var(--sx-warn-wash);
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.d.soatw.soatw.soatw.soatw > td:first-child {
-  box-shadow: inset 3px 0 0 var(--sx-warn);
-}
-/* ô vừa sửa (chưa lưu): nền trắng, viền màu hành động, chữ đậm */
-.sx.sx .sx-tb.sx-dh.sx-sdg > tbody > tr > td.ed.chg .sx-cell {
-  background: #fff;
-  border-color: var(--sx-act);
-  font-weight: 600;
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.grp.ngay > td {
-  background: #e9edf3;
-  font-weight: 700;
-  border-top: 2px solid var(--sx-line);
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.grp > td.rt {
-  text-align: right;
-  white-space: nowrap;
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.grp > td .lnk {
-  margin-left: 10px;
-  font-weight: 600;
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.grp > td button.lnk {
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.grp > td .lnk.stop {
-  color: var(--sx-stop);
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.grp > td .sx-dot {
-  margin-right: 4px;
-}
-/* Đầu phiếu HAI dòng (bản vẽ 14/11 CUUfVcZx…, Q1+Q5): dòng 2 mờ, cắt "…" theo
-   ba cột đầu, tooltip có đủ. Tổng đạt / lỗi / kg đứng đúng cột. */
-.sx.sx .sx-tb.sx-sdg > tbody > tr.grp.ph > td {
-  padding-top: 5px;
-  padding-bottom: 5px;
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.grp.ph > td .l2 {
-  display: block;
-  overflow: hidden;
-  padding-left: 18px;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--sx-ink3);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.grp.ph > td.rt .l2 {
-  padding-left: 0;
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.grp.ph.soatp > td:first-child {
-  box-shadow: inset 3px 0 0 var(--sx-warn);
-}
-/* Hàng MÃ HÀNG trong phiếu (Q4): nền trắng, thụt một bậc; dòng chi tiết thụt theo */
-.sx.sx .sx-tb.sx-sdg > tbody > tr.mh > td {
-  background: var(--sx-card);
-  border-bottom: 1px solid var(--sx-line);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--sx-ink2);
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.mh > td:first-child {
-  padding-left: 22px;
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.mh > td .ma {
-  color: var(--sx-ink);
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.d > td:first-child {
-  padding-left: 22px;
-}
-/* hàng mã đang chọn từ ô Tổng ngày — màu hành động = thứ đang chọn */
-.sx.sx .sx-tb.sx-sdg > tbody > tr.mh.chon > td {
-  background: var(--sx-act-wash);
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.mh.chon > td:first-child {
-  box-shadow: inset 3px 0 0 var(--sx-act);
-}
-
-/* Sổ theo ngày (bản vẽ 14/11 CUUfVcZx… Q3): khối Tổng ngày (lệnh → mã hàng × công
-   đoạn) trên lưới, NGOÀI vùng cuộn. Bảng 7 ngày đã bỏ (CpB5jKcS… Q5). */
-.sx.sx .sx-tong {
-  flex: none;
-  max-height: 260px;
-  overflow: auto;
-  padding: 6px 14px 8px;
-  border-bottom: 1px solid var(--sx-line);
-  background: var(--sx-card);
-}
-.sx.sx .sx-tong .hd {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin-bottom: 4px;
-  font-size: 12.5px;
-}
-.sx.sx .sx-tong .tg {
-  border: 0;
-  background: none;
-  padding: 0 2px;
-  font: inherit;
-  color: var(--sx-ink2);
-  cursor: pointer;
-}
-.sx.sx .sx-mx {
-  border-collapse: collapse;
-  font-size: 12.5px;
-}
-.sx.sx .sx-mx th,
-.sx.sx .sx-mx td {
-  height: 26px;
-  padding: 2px 8px;
-  border: 1px solid var(--sx-hair);
-  white-space: nowrap;
-}
-.sx.sx .sx-mx thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--sx-raised);
-  color: var(--sx-ink2);
-  font-size: 11.5px;
-  font-weight: 600;
-  text-align: left;
-}
-.sx.sx .sx-mx th.r,
-.sx.sx .sx-mx td.r {
-  text-align: right;
-}
-.sx.sx .sx-mx tr.lenh td {
-  background: var(--sx-zebra);
-  color: var(--sx-ink2);
-  font-size: 12px;
-  font-weight: 600;
-}
-.sx.sx .sx-mx td.sp {
-  max-width: 340px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sx.sx .sx-mx td.o {
-  min-width: 104px;
-  padding: 0;
-}
-.sx.sx .sx-mx .cell {
-  display: flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 5px;
-  width: 100%;
-  height: 25px;
-  padding: 0 8px;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: var(--sx-ink);
-  cursor: pointer;
-}
-.sx.sx .sx-mx .cell .mut {
-  font-size: 11px;
-}
-.sx.sx .sx-mx .cell:hover {
-  background: var(--sx-act-wash);
-}
-.sx.sx .sx-mx .cell.on {
-  background: var(--sx-act-wash);
-  box-shadow: inset 0 0 0 1px var(--sx-act);
-}
-.sx.sx .sx-mx .cell:focus-visible {
-  outline: 2px solid var(--sx-act);
-  outline-offset: -2px;
-}
-.sx.sx .sx-note.sx-soat {
-  flex-wrap: wrap;
-  row-gap: 2px;
-}
-.sx.sx .sx-note.sx-soat .lnk {
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
-}
+/* (Màn "Sổ theo ngày" gỡ 08/12/2026 — luật .sx-sdg / .sx-tong / .sx-mx của nó đã bỏ
+   theo. Trang phiếu thay nó dùng .sx-tp, cuối file.) */
 
 /* ── Sổ công đoạn (bản vẽ 14/11/2026 CpB5jKcS…, duyệt Q1–Q6): tờ công đoạn của sổ
    Excel — bốn cột trái (.f) dính khi cuộn ngang như "cố định cột", đầu cột ngày dính
@@ -2899,7 +2664,7 @@
 }
 
 /* ── Dán sổ Excel (bản vẽ 17/11/2026 TN9FdcN5…, khuôn F): ô dán vàng · lưới xem trước
-   với ô ngày chỉ đọc nền vàng · ô gạch chéo = không ghi (trùng / đã có sổ / ngày chốt). ── */
+   với ô ngày chỉ đọc nền vàng · ô gạch chéo = không ghi (trùng / đã có sổ khác số). ── */
 .sx.sx .sx-ds-dan {
   flex: 1;
   min-height: 0;
@@ -3022,8 +2787,7 @@
   font-weight: 700;
 }
 .sx.sx .sx-ds-tb td.dsO.trung,
-.sx.sx .sx-ds-tb td.dsO.khac,
-.sx.sx .sx-ds-tb td.dsO.chot {
+.sx.sx .sx-ds-tb td.dsO.khac {
   background: repeating-linear-gradient(
     135deg,
     var(--sx-raised) 0 4px,
@@ -3150,13 +2914,9 @@
   gap: 2px;
 }
 
-/* ── Biên bản lỗi NCR trên Sổ theo ngày (0307, bản vẽ 61sckCd7… 28/11/2026) ──
+/* ── Biên bản lỗi NCR (0307, bản vẽ 61sckCd7… 28/11/2026) — nay ở trang phiếu ──
    Nhãn số lỗi là CHỮ màu viền mảnh (không nền đặc — nền đặc dành cho thứ bấm
    được); mã NCR là chữ mono viền xám; dòng lập/huỷ dùng lại .sx-cf của Chốt sổ. */
-.sx.sx .sx-tb.sx-sdg > tbody > tr.cf > td {
-  padding: 0;
-  border-bottom: 1px solid var(--sx-act);
-}
 .sx.sx .sx-ncr-loi {
   margin-left: 10px;
   padding: 0 5px;
@@ -3174,10 +2934,6 @@
   font-weight: 600;
   color: var(--sx-ink);
 }
-.sx.sx .sx-tb.sx-sdg > tbody > tr.grp > td .lnk.on {
-  text-decoration: none;
-  border-bottom: 2px solid var(--sx-act);
-}
 .sx.sx .sx-cf .sx-cf-f {
   display: inline-flex;
   align-items: center;
@@ -3192,15 +2948,6 @@
 }
 .sx.sx .sx-cf .mut {
   color: var(--sx-ink3);
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.grp.ph > td.rt .sx-ncr-l3 {
-  display: block;
-  margin-top: 3px;
-  font-weight: 400;
-  white-space: nowrap;
-}
-.sx.sx .sx-tb.sx-sdg > tbody > tr.grp.ph > td.rt .sx-ncr-l3 > :first-child {
-  margin-left: 0;
 }
 /* Lối tắt Lập biên bản trên dải "đã ghi" của Ghi sản lượng (bản vẽ 3vDLL5jp… artboard 4). */
 .sx.sx .sx-note .sx-ncr-tat {
@@ -3767,4 +3514,142 @@
 }
 .sx.sx .sx-tb.sx-pg tbody tr.pg-con td:nth-child(3) {
   padding-left: 22px;
+}
+
+/* ── Phiếu đã ghi `/thongke/phieu` (khuôn C, bản vẽ WufCimq4WxjUSDFPrzMqUX Artboard B,
+   08/12/2026): hàng ngày gom phiếu · dấu "sửa" cạnh số phiếu · hàng rỗng nằm TRONG lưới
+   (đầu cột vẫn đứng đó) · ô tìm dạt phải thanh lọc. ── */
+.sx.sx .sx-tb.sx-pd > tbody > tr.dayr > td {
+  background: #eef0f4;
+  border-top: 1px solid var(--sx-line);
+  border-bottom: 1px solid var(--sx-line);
+  font-weight: 600;
+}
+.sx.sx .sx-tb.sx-pd > tbody > tr.dayr > td .mut {
+  font-weight: 400;
+}
+.sx.sx .sx-tb.sx-pd .ed {
+  margin-left: 6px;
+  font-size: 11.5px;
+  color: var(--sx-ink3);
+}
+.sx.sx .sx-tb.sx-pd > tbody > tr.rong > td {
+  height: 56px;
+  white-space: normal;
+  color: var(--sx-ink2);
+}
+.sx.sx .sx-hc.pd-loc .c.pd-tim {
+  margin-left: auto;
+}
+.sx.sx .sx-hc.pd-loc button.c.on {
+  color: var(--sx-act);
+  font-weight: 600;
+}
+.sx.sx .sx-hc.pd-loc .sx-btn.p {
+  height: 26px;
+}
+.sx.sx .sx-hc.pd-loc .c select:disabled {
+  color: var(--sx-empty);
+}
+/* Ô chọn co theo chữ đang bày ("Lệnh ▾" lúc chưa chọn) — không thì mỗi ô rộng bằng lựa
+   chọn dài nhất và thanh lọc tràn hai hàng (đo 08/12: 1.411px trên màn 1.228px). */
+.sx.sx .sx-hc.pd-loc .c select {
+  field-sizing: content;
+  max-width: 170px;
+  text-overflow: ellipsis;
+}
+.sx.sx .sx-hc.pd-loc .c.srch {
+  width: 230px;
+}
+
+/* ── Trang phiếu `/thongke/phieu/<số>` (khuôn D + lưới sửa tại chỗ, bản vẽ
+   WufCimq4WxjUSDFPrzMqUX Artboard C, 08/12/2026). Dùng lại dải chip .sx-hc, ô vàng
+   .sx-dh, nút Xoá hai nhịp .sx-xo, thanh chốt .sx-cb, dòng xác nhận .sx-cf. Thêm: ô đã
+   đổi viền xanh (đầu phiếu + dòng), ô ghi chú chiếm chỗ còn lại, bảng lịch sử sửa. ── */
+.sx.sx .sx-hc.tp-dau .c.chg {
+  border-color: var(--sx-act);
+  box-shadow: inset 0 0 0 1px var(--sx-act);
+}
+.sx.sx .sx-hc.tp-dau .c.note {
+  flex: 1 1 220px;
+  min-width: 180px;
+  overflow: hidden;
+}
+.sx.sx .sx-hc.tp-dau .c.note input {
+  flex: 1;
+  font-weight: 400;
+}
+.sx.sx .sx-hc.tp-dau .c.note .txt {
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sx.sx .sx-tb.sx-tp > tbody > tr.d {
+  cursor: default;
+}
+.sx.sx .sx-tb.sx-dh.sx-tp > tbody > tr > td.ed.chg .sx-cell {
+  background: #fff;
+  border-color: var(--sx-act);
+  font-weight: 600;
+}
+.sx.sx .sx-tb.sx-tp > tbody > tr.d > td.vuot {
+  color: var(--sx-warn);
+  font-weight: 600;
+}
+.sx.sx .sx-tb.sx-tp > tbody > tr.rong > td,
+.sx.sx .sx-tb.sx-tpl > tbody > tr.rong > td {
+  height: 56px;
+  white-space: normal;
+  color: var(--sx-ink2);
+}
+.sx.sx .sx-tb.sx-tpl > tbody > tr > td {
+  white-space: normal;
+  vertical-align: top;
+}
+.sx.sx .sx-tb.sx-tpl .doi {
+  display: block;
+}
+.sx.sx .sx-tb.sx-tpl .doi s {
+  color: var(--sx-ink3);
+}
+.sx.sx .sx-note.tp-ncr {
+  background: var(--sx-raised);
+  align-items: center;
+}
+.sx.sx .sx-note.tp-ncr > :first-child {
+  margin-left: 0;
+}
+.sx.sx .sx-note.tp-ncr .warn {
+  color: var(--sx-warn);
+  font-weight: 600;
+}
+.sx.sx .sx-cf.tp-cf {
+  padding-left: 14px;
+  border-bottom: 1px solid var(--sx-act);
+}
+/* Xoá phiếu nhịp hai: chữ đỏ trên nền đỏ nhạt — KHÔNG nền đặc (nền đặc = nút chính). */
+.sx.sx .sx-ap .sx-btn.hoi {
+  background: var(--sx-stop-wash);
+  color: var(--sx-stop);
+  font-weight: 600;
+}
+.sx.sx .sx-cb.tp-cb input.tp-ly-do {
+  height: 24px;
+  min-width: 240px;
+  padding: 0 8px;
+  border: 1px solid var(--sx-line);
+  background: var(--sx-card);
+  color: var(--sx-ink);
+  font: inherit;
+  font-size: 12px;
+}
+.sx.sx .sx-cb.tp-cb input.tp-ly-do:focus-visible {
+  outline: 2px solid var(--sx-act);
+  outline-offset: -1px;
+}
+.sx.sx .sx-cb.tp-cb .cnt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

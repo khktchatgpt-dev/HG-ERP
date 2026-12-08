@@ -19,6 +19,7 @@ import { Rong, SxKhung } from '@/app/(workspace)/production/_erp/khung'
 import { GhiScreen } from './GhiScreen'
 import { ChuaGhiScreen } from './ChuaGhiScreen'
 import { lenhOptions } from '@/lib/ma-chua-ghi'
+import { nhanGhiThem } from '@/lib/phieu-cong'
 
 export const dynamic = 'force-dynamic'
 
@@ -58,6 +59,7 @@ export default async function GhiSanLuongPage({
     stage?: string
     date?: string
     team?: string
+    ca?: string
   }>
 }) {
   const user = await authService.requirePageUser()
@@ -93,6 +95,9 @@ export default async function GhiSanLuongPage({
       : null
   const initialDate =
     sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) && sp.date <= today ? sp.date : null
+  // `?ca=` từ nút "Ghi thêm dòng" của trang phiếu — ca nằm trong khoá cộng phiếu.
+  const initialShift =
+    sp.ca === '1' || sp.ca === '2' || sp.ca === '3' ? Number(sp.ca) : null
 
   // "Đã ghi" theo tổ|ngày — dòng xanh trên đầu lưới (Q6).
   const daGhi: Record<string, { lines: number; docs: number; drafts: number }> = {}
@@ -135,13 +140,30 @@ export default async function GhiSanLuongPage({
   // Nút "Bảng chi tiết" (15/11/2026): lệnh đã có sổ thì bảng KHOÁ (lưu là ghi đè
   // trọn bảng) — nút nói trước, không để người bấm sang rồi mới thấy.
   // Phiếu giao nhận còn hiệu lực cũng khoá (dòng giao cascade theo chi tiết).
-  const [coSo, nPbs, pgt] = sheet?.lsx
-    ? await Promise.all([
-        entriesRepo.existsForLsx(sheet.lsx.id),
-        entryDocsRepo.countByLsx(sheet.lsx.id),
-        transfersRepo.phieuKhoaBang(sheet.lsx.id),
-      ])
-    : [false, 0, [] as string[]]
+  //
+  // Cùng lượt: phiếu 14 ngày của công đoạn đang mở (08/12/2026, Bước 5) — màn nói
+  // TRƯỚC "lượt này cộng vào PBS-…" bằng đúng hàm máy chủ dùng (`lib/phieu-cong`).
+  // Đọc hỏng thì màn chỉ thiếu câu báo trước; máy chủ vẫn tự tìm phiếu lúc ghi.
+  const [[coSo, nPbs, pgt], phieuTho] = await Promise.all([
+    sheet?.lsx
+      ? Promise.all([
+          entriesRepo.existsForLsx(sheet.lsx.id),
+          entryDocsRepo.countByLsx(sheet.lsx.id),
+          transfersRepo.phieuKhoaBang(sheet.lsx.id),
+        ])
+      : ([false, 0, [] as string[]] as const),
+    sheet
+      ? entryDocsRepo
+          .listPhieuSan({ from: from14, to: today, stage: sheet.stage })
+          .catch(() => null)
+      : null,
+  ])
+  const dongTheoPhieu = new Map<string, number>()
+  for (const e of entries14)
+    if (e.doc_id) dongTheoPhieu.set(e.doc_id, (dongTheoPhieu.get(e.doc_id) ?? 0) + 1)
+  const phieuSan = phieuTho
+    ?.filter(nhanGhiThem)
+    .map((x) => ({ ...x, lines: dongTheoPhieu.get(x.id) ?? 0 }))
   const khoaBang = coSo || pgt.length > 0
   const nPhieu = nPbs + pgt.length
 
@@ -163,11 +185,14 @@ export default async function GhiSanLuongPage({
 
   return (
     <GhiScreen
-      key={`${sp.lsx ?? 'all'}|${sheet.stage}|${initialDate ?? ''}|${teamParam ?? ''}`}
+      key={`${sp.lsx ?? 'all'}|${sheet.stage}|${initialDate ?? ''}|${teamParam ?? ''}|${initialShift ?? ''}`}
       sheet={sheet}
       userTeamId={user.department_id ?? null}
       initialDate={initialDate}
       initialTeamId={teamParam}
+      initialShift={initialShift}
+      phieuSan={phieuSan ?? undefined}
+      phieuSanTu={from14}
       daGhi={daGhi}
       lsxOptions={options}
       chuaGhi={sheet.lsx ? (ttById.get(sheet.lsx.id) ?? null) : null}

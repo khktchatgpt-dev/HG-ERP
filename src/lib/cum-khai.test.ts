@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { cumChuaKhai, khoaSpCum } from './cum-khai'
+import { cumChuaKhai, cumDeTrong, khoaSpCum } from './cum-khai'
+
+describe('cumDeTrong — ô SL cụm / SP ở Bảng chi tiết (07/12/2026)', () => {
+  it('hồ sơ chưa khai + lệnh còn số 1 máy tạm tính → để trống "chưa có"', () => {
+    expect(cumDeTrong(1, true)).toBe(true)
+    expect(cumDeTrong('1.0000', true)).toBe(true)
+    expect(cumDeTrong(null, true)).toBe(true)
+  })
+
+  it('hồ sơ chưa khai nhưng lệnh đã mang số khác 1 → bày và giữ số trên lệnh', () => {
+    // 01 LAURA · CH0216HG-AL "Cụm chân phụ": 2 cụm / SP trên lệnh, hồ sơ trống.
+    expect(cumDeTrong(2, true)).toBe(false)
+    expect(cumDeTrong('2.0000', true)).toBe(false)
+    expect(cumDeTrong(0.5, true)).toBe(false)
+  })
+
+  it('hồ sơ đã khai (hoặc cụm chỉ có trên lệnh) → không bao giờ để trống', () => {
+    expect(cumDeTrong(1, false)).toBe(false)
+    expect(cumDeTrong(4, false)).toBe(false)
+  })
+})
 
 describe('cumChuaKhai (16/11/2026)', () => {
   const hoSo = [

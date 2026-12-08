@@ -40,6 +40,28 @@ export const entryEditLogRepo = {
     if (error) console.warn('[entry-edit-log] không ghi được nhật ký sửa:', error.message)
   },
 
+  /**
+   * Id các DÒNG SỔ đã bị sửa số trong khoảng ngày sổ — dấu "sửa" + tab "Đã sửa"
+   * của màn Phiếu đã ghi. Nuốt lỗi như các hàm đọc khác của nhật ký.
+   */
+  async entryIdsInRange(from: string, to: string): Promise<Set<string>> {
+    const out = new Set<string>()
+    for (let tu = 0; tu < 20000; tu += 1000) {
+      const { data, error } = await db()
+        .from('production_entry_edit_log')
+        .select('entry_id')
+        .gte('entry_date', from)
+        .lte('entry_date', to)
+        .not('entry_id', 'is', null)
+        .order('id')
+        .range(tu, tu + 999)
+      if (error) return out
+      for (const r of (data ?? []) as { entry_id: string }[]) out.add(r.entry_id)
+      if ((data ?? []).length < 1000) break
+    }
+    return out
+  },
+
   /** Các lần sửa của một lệnh trong khoảng ngày sổ, mới nhất trước. */
   async listByLsx(lsxId: string, from: string, to: string): Promise<EntryEditNote[]> {
     const { data, error } = await db()

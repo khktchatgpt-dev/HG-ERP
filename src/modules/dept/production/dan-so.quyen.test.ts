@@ -35,7 +35,6 @@ vi.mock('./components.repo', () => ({
   },
 }))
 vi.mock('./jobs.repo', () => ({ jobsRepo: { listByLsx: vi.fn(async () => []) } }))
-vi.mock('./day-locks.repo', () => ({ dayLocksRepo: { find: vi.fn(async () => null) } }))
 vi.mock('./entries.repo', () => ({ entriesRepo: { listByLsx: vi.fn(async () => []) } }))
 vi.mock('./lsx-lines.repo', () => ({
   lsxLinesRepo: {

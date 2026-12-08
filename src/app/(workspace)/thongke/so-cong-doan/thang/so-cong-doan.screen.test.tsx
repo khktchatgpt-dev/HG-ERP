@@ -110,12 +110,12 @@ describe('Sổ công đoạn', () => {
       '2.304',
       'đủ',
     ])
-    // 08/09: 458 của Tổ Hàn → mở Sổ theo ngày đúng tổ; 09/09: hai tổ → mọi tổ.
+    // 08/09: 458 của Tổ Hàn → mở Phiếu đã ghi đúng ngày + tổ; 09/09: hai tổ → mọi tổ.
     expect(within(hang).getByRole('link', { name: '458' }).getAttribute('href')).toBe(
-      '/thongke/da-ghi?date=2026-09-08&to=to-han&cd=han',
+      '/thongke/phieu?tu=2026-09-08&den=2026-09-08&to=to-han&cd=han',
     )
     expect(within(hang).getByRole('link', { name: '232' }).getAttribute('href')).toBe(
-      '/thongke/da-ghi?date=2026-09-09&to=all&cd=han',
+      '/thongke/phieu?tu=2026-09-09&den=2026-09-09&cd=han',
     )
     expect(o[o.length - 1].textContent).toBe('690')
   })

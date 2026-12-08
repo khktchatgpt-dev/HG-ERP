@@ -27,16 +27,24 @@ export async function canEditComponents(user: User): Promise<boolean> {
 
 /**
  * Được ghi ngược bảng chi tiết của lệnh lên ĐỊNH MỨC hồ sơ SP ("Khởi tạo hồ sơ SP")
- * — Kỹ thuật / Kế hoạch / GĐ (bản vẽ 15/11/2026 SNZSog1E…, Q5). Thống kê có quyền
- * sửa bảng chi tiết nhưng KHÔNG ghi định mức: bảng thống kê khai nhanh (tên + số /
- * SP) chỉ thuộc lệnh; Cung ứng mua vật tư theo định mức hồ sơ.
+ * — Kỹ thuật / Kế hoạch / GĐ và, từ 08/12/2026, cả THỐNG KÊ (người định hình bảng).
+ *
+ * Bản vẽ 15/11/2026 (SNZSog1E…, Q5) từng ẩn ô này với thống kê: "bảng thống kê khai
+ * nhanh chỉ thuộc lệnh". Chủ dự án đổi 08/12/2026: "cho thống kê định hình do hiện
+ * tại chưa có Kỹ thuật, thống kê sẽ chính xác hơn cho thực tế" — không có ai khai hồ
+ * sơ thì bảng thống kê định hình trên lệnh là định mức duy nhất có thật (đo 08/12:
+ * 66 / 122 SP đang chạy lệnh chưa có định mức). Vẫn CHỈ khởi tạo hồ sơ đang RỖNG và
+ * chưa khoá (`seedPartsFromShaping`) — không đè định mức Kỹ thuật đã khai.
+ *
+ * Giữ hàm riêng (không gộp vào `canEditComponents`) để siết lại được ở một chỗ.
  */
 export async function canSeedProfile(user: User): Promise<boolean> {
-  const [kt, kh] = await Promise.all([
+  const [kt, kh, dinhHinh] = await Promise.all([
     hasPermission(user, 'technical.edit'),
     hasPermission(user, 'production.plan.manage'),
+    hasPermission(user, 'production.components.edit'),
   ])
-  return kt || kh
+  return kt || kh || dinhHinh
 }
 
 /** Quyền lên KẾ HOẠCH SX (lộ trình + giao tổ + hạn + ưu tiên) — 0085. */

@@ -5,7 +5,6 @@ import { lsxLinesRepo } from './lsx-lines.repo'
 import { transfersRepo } from './transfers.repo'
 import { transferDocsRepo } from './transfer-docs.repo'
 import { targetsRepo } from './targets.repo'
-import { dayLocksRepo } from './day-locks.repo'
 import { defectCodesRepo } from './defect-codes.repo'
 import { REPORT_MAX_DAYS } from './reports.service'
 import { departmentsRepo } from '@/modules/core/departments/departments.repo'
@@ -49,8 +48,6 @@ export type SanLuongToRow = {
   total_rework: number
   /** Σ chỉ tiêu ngày (production_daily_targets) trong kỳ; null = chưa có chỉ tiêu. */
   target: number | null
-  /** Số ngày trong kỳ tổ đã chốt sổ. */
-  locked_days: number
 }
 
 export type LoiRow = {
@@ -126,16 +123,14 @@ export const baoCaoService = {
     const days = Array.from({ length: nDays }, (_, i) => shiftIso(from, i))
     const today = vnTodayIso()
 
-    const [entriesAll, stagesCat, depts, targets, locks, codes, active] =
-      await Promise.all([
-        entriesRepo.listRange(from, to),
-        productionRepo.listStages(),
-        departmentsRepo.list(),
-        targetsRepo.listRange(from, to),
-        dayLocksRepo.listRange(from, to),
-        defectCodesRepo.listActive(),
-        productionRepo.listActive(),
-      ])
+    const [entriesAll, stagesCat, depts, targets, codes, active] = await Promise.all([
+      entriesRepo.listRange(from, to),
+      productionRepo.listStages(),
+      departmentsRepo.list(),
+      targetsRepo.listRange(from, to),
+      defectCodesRepo.listActive(),
+      productionRepo.listActive(),
+    ])
     const cfg = resolveStageConfigs(stagesCat)
     const levelOf = (s: string) =>
       cfg.find((c) => c.code === s)?.meta.count_level ?? ('part' as CountLevel)
@@ -173,7 +168,6 @@ export const baoCaoService = {
           total_defect: 0,
           total_rework: 0,
           target: null,
-          locked_days: 0,
         }
         slRows.set(k, row)
       }
@@ -190,12 +184,6 @@ export const baoCaoService = {
       const row = slRows.get(`${t.team_department_id}|${t.stage}`)
       if (row) row.target = (row.target ?? 0) + t.qty
     }
-    const lockedByTeam = new Map<string, Set<string>>()
-    for (const l of locks) {
-      const s = lockedByTeam.get(l.team_department_id) ?? new Set()
-      s.add(l.entry_date)
-      lockedByTeam.set(l.team_department_id, s)
-    }
     const stageOrder = new Map(stagesCat.map((s, i) => [s.code, i]))
     const san_luong_to = [...slRows.values()]
       .map((r) => ({
@@ -203,7 +191,6 @@ export const baoCaoService = {
         total_qty: r2(r.total_qty),
         total_defect: r2(r.total_defect),
         total_rework: r2(r.total_rework),
-        locked_days: lockedByTeam.get(r.team_id)?.size ?? 0,
       }))
       .sort(
         (a, b) =>

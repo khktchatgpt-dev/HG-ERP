@@ -1,13 +1,14 @@
 import Link from 'next/link'
 
-/** Phiếu sản lượng của lệnh mở thẳng ở Sổ theo ngày — chỗ DUY NHẤT xoá được phiếu chính thức. */
-export const phieuHref = (docNo: string) =>
-  `/thongke/da-ghi?phieu=${encodeURIComponent(docNo)}`
+import { phieuHref } from '@/lib/phieu-da-ghi'
+
+/** Phiếu sản lượng của lệnh mở ở TRANG PHIẾU — nơi sửa và xoá phiếu (08/12/2026). */
+export { phieuHref }
 
 /**
  * CÂU GỠ KHOÁ bảng chi tiết / lộ trình khi lệnh đã có sổ (15/11/2026). Câu cũ bảo
  * "xoá phiếu ở Hồ sơ lệnh › Phiếu" — tab đó chỉ xoá phiếu NHÁP, phiếu chính thức
- * xoá ở Sổ theo ngày (khi sổ ngày chưa chốt); thống kê làm theo câu cũ không tìm
+ * xoá ở trang phiếu (tới khi lệnh đóng); thống kê làm theo câu cũ không tìm
  * thấy nút. Nay bày mã từng phiếu, bấm là tới đúng phiếu.
  */
 export function PhieuKhoa({

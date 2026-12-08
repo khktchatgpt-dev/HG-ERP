@@ -107,14 +107,14 @@ export function TabPhieu({ d }: { d: HoSoLenhCtx }) {
                   >
                     In
                   </a>
-                  {/* Phiếu CHÍNH THỨC sửa / xoá ở Sổ theo ngày (khi sổ ngày chưa chốt) —
+                  {/* Phiếu CHÍNH THỨC sửa / xoá ở trang phiếu (tới khi lệnh đóng) —
                       15/11/2026: câu khoá bảng chi tiết từng chỉ về đây mà không có nút. */}
                   {p.canRecord && !nhap && (
                     <Link
                       className="lnk"
                       style={{ marginLeft: 8 }}
                       href={phieuHref(x.doc_no)}
-                      title="Sửa dòng hoặc xoá phiếu ở Sổ theo ngày — sổ ngày đã chốt thì mở chốt ở Sổ ngày trước"
+                      title="Mở trang phiếu: sửa đầu phiếu, sửa dòng, xoá phiếu"
                     >
                       Sửa / xoá ›
                     </Link>
@@ -252,7 +252,7 @@ export function TabPhieu({ d }: { d: HoSoLenhCtx }) {
               {data.pbs.length} PBS · {data.pgt.length} PGT
               <span className="mut" style={{ fontWeight: 400 }}>
                 {' '}
-                · PBS nháp xoá tại đây, PBS chính thức sửa / xoá ở Sổ theo ngày; PGT không xoá, chỉ huỷ / đảo ở màn Giao nhận
+                · PBS nháp xoá tại đây, PBS chính thức sửa / xoá ở trang phiếu; PGT không xoá, chỉ huỷ / đảo ở màn Giao nhận
               </span>
             </td>
           </tr>

@@ -15,7 +15,7 @@ import {
 import { doiThang } from '@/lib/so-cong-doan'
 import { demNgay, dungLuoi, mucMacDinh, type SlnMuc } from '@/lib/so-lenh-ngay'
 import type { SoCongDoanLenhPayload } from '@/modules/dept/production/so-cong-doan-lenh.service'
-import { cx } from '../../da-ghi/so-da-ghi.shared'
+import { cx } from '../../dinh-dang'
 import { CachXem } from '../cach-xem'
 import { LuoiLenh, type OChon } from './luoi-lenh'
 import { NganSua } from './ngan-sua'
@@ -27,7 +27,7 @@ import { NganSua } from './ngan-sua'
  * Trả lời: "lệnh này mỗi ngày làm ra bao nhiêu, của sản phẩm nào, cụm / chi tiết
  * nào?" — lưới tháng như tờ Excel, lọc công đoạn (hoặc Tất cả), sản phẩm, mức
  * Cụm / Chi tiết / Cụm + chi tiết, chỉ dòng có ghi. Bấm ô ngày mở ngăn sửa nhanh
- * bên phải (gọi đúng API "Lưu thay đổi" của Sổ theo ngày).
+ * bên phải (gọi đúng API "Lưu thay đổi" của trang phiếu).
  */
 const MUC: { key: SlnMuc; label: string }[] = [
   { key: 'cum', label: 'Cụm' },

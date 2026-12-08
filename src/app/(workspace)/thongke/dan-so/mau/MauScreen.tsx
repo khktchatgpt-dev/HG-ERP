@@ -13,7 +13,7 @@ import {
 import { api } from '@/lib/api'
 import { khoangMacDinh } from '@/lib/dan-so-mau'
 import { ghiLenhNho, lenhBanDau } from '@/lib/lenh-nho'
-import { fmt } from '../../da-ghi/so-da-ghi.shared'
+import { fmt } from '../../dinh-dang'
 import type { TuyChonDanSo } from '@/modules/dept/production/dan-so.service'
 
 /**
@@ -145,7 +145,7 @@ export function MauScreen({
     <SxKhung label="File mẫu nhập liệu">
       <div className="sx-body">
         <DauTrang
-          crumb="Thống kê sản xuất › Ghi sổ hằng ngày"
+          crumb="Thống kê sản xuất › Công cụ"
           title="File mẫu nhập liệu"
           ctx={
             lenh ? (

@@ -9,6 +9,7 @@ import {
   pct,
   type NcrBaoCaoRow,
 } from '@/lib/bien-ban-loi'
+import { phieuHref } from '@/lib/phieu-da-ghi'
 import { cx, dm, fmt } from './bao-cao.shared'
 import type { BaoCaoCtx } from './useBaoCao'
 
@@ -105,7 +106,7 @@ export function BangBienBan({ d }: { d: BaoCaoCtx }) {
                 style={{ height: 60, textAlign: 'center' }}
               >
                 {rows.length === 0
-                  ? 'Kỳ này chưa có biên bản lỗi nào và không phiếu nào có Lỗi / Sửa lại — lập từ phiếu có lỗi ở Sổ theo ngày.'
+                  ? 'Kỳ này chưa có biên bản lỗi nào và không phiếu nào có Lỗi / Sửa lại — lập ở trang của phiếu có lỗi (Phiếu đã ghi › tab "Có lỗi / sửa lại").'
                   : 'Không dòng nào khớp chip / ô tìm đang chọn — bấm "Tất cả" hoặc xoá ô tìm.'}
               </td>
             </tr>
@@ -134,7 +135,7 @@ const mucDo = (s: NcrBaoCaoRow['severity']) =>
   s ? (MUC_DO.find((m) => m.key === s)?.label ?? s) : null
 
 function Dong({ r }: { r: NcrBaoCaoRow }) {
-  const phieu = `/thongke/da-ghi?phieu=${encodeURIComponent(r.doc_no)}`
+  const phieu = phieuHref(r.doc_no)
   const chua = r.kind === 'chua'
   return (
     <tr className={cx('d', chua && 'chua')}>
@@ -182,7 +183,8 @@ function Dong({ r }: { r: NcrBaoCaoRow }) {
         title={
           r.trang_thai === 'doi' && r.doi
             ? `sổ đã đổi sau khi lập: lỗi ${r.doi.truoc} → ${r.doi.sau}`
-            : (r.cancel_reason ?? (chua ? `phiếu ${r.doc_no} có lỗi, chưa lập biên bản` : undefined))
+            : (r.cancel_reason ??
+              (chua ? `phiếu ${r.doc_no} có lỗi, chưa lập biên bản` : undefined))
         }
       >
         {r.trang_thai === 'doi' && r.doi

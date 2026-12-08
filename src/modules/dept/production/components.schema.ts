@@ -40,8 +40,22 @@ export const componentLineSchema = z.object({
   note: z.string().trim().max(500).optional().nullable(),
 })
 
+/**
+ * Trần số dòng một lượt Lưu. Màn gửi TRỌN bảng của lệnh (máy chủ ghép theo dòng), nên
+ * trần phải cao hơn lệnh lớn nhất: đo 07/12/2026 lệnh 02 ROSCO 1.498 dòng, 01 GIGA
+ * 1.053, 01 LAURA 607 — trần cũ 500 làm mọi lượt Lưu ở ba lệnh đó bị từ chối (400) từ
+ * khi chúng vượt 500 dòng, thống kê sửa xong không ghi được. 5.000 dòng ≈ 2,4 MB, còn
+ * dưới trần thân request 4,5 MB của Vercel.
+ */
+export const BANG_CHI_TIET_TOI_DA = 5000
+
 export const componentsSaveSchema = z.object({
-  lines: z.array(componentLineSchema).max(500),
+  lines: z
+    .array(componentLineSchema)
+    .max(
+      BANG_CHI_TIET_TOI_DA,
+      `Bảng chi tiết vượt ${BANG_CHI_TIET_TOI_DA.toLocaleString('vi-VN')} dòng một lệnh — báo quản trị để nâng trần`,
+    ),
   /** Khởi tạo định mức hồ sơ SP từ bảng này cho SP CHƯA có BOM (user chốt
    *  23/08/2026) — SP đã có định mức thì tự bỏ qua, không bao giờ đè. */
   seed_profile: z.boolean().default(false),
@@ -65,7 +79,8 @@ export const componentsSaveSchema = z.object({
         qty: z.number().positive('Số cụm / SP phải > 0').max(1000),
       }),
     )
-    .max(500)
+    // Một dòng cụm một phần tử — cùng trần với `lines` (trần 500 cũ chặn như trên).
+    .max(BANG_CHI_TIET_TOI_DA)
     .default([]),
 })
 

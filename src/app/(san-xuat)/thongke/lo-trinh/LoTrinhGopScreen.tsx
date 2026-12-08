@@ -494,8 +494,16 @@ function MotLenh({
                 'Chưa đổi gì — cụm theo nhóm vật tư vẫn ghi sổ được; chỉ khai khi khác mặc định'
               )}
             </span>
-            {luuWhy && luuWhy !== 'Chưa đổi gì' && (
-              <span className="blk">Chưa lưu được: {luuWhy}</span>
+            {/* Máy chủ từ chối → nói ngay cạnh nút, như màn Bảng chi tiết (07/12/2026). */}
+            {d.loi ? (
+              <span className="blk" role="alert">
+                Chưa lưu được — lộ trình trên màn CHƯA ghi vào lệnh: {d.loi}
+              </span>
+            ) : (
+              luuWhy &&
+              luuWhy !== 'Chưa đổi gì' && (
+                <span className="blk">Chưa lưu được: {luuWhy}</span>
+              )
             )}
             <span className="sp">
               {cumDoi.length > 0 && (

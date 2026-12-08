@@ -1,12 +1,14 @@
 /**
  * SỔ ĐÃ GHI (bản vẽ 13/11/2026 https://claude.ai/artifact/4ub2By9o62SJN4wCcXGrFe,
- * duyệt Q1–Q7) — logic THUẦN dùng chung server + client: hình dữ liệu, bốn
- * loại "cần soát", luật sửa được không, kiểm ô gõ, tính lại kg.
+ * duyệt Q1–Q7) — logic THUẦN dùng chung server + client: hình dữ liệu, luật sửa
+ * được không, kiểm ô gõ, tính lại kg. Màn "Sổ theo ngày" đã gỡ 08/12/2026 (bốn loại
+ * "cần soát" + ô chữ của nó đi theo); phần còn lại phục vụ ngăn sửa của Sổ công đoạn
+ * và trang phiếu (`lib/trang-phieu`).
  *
  * Luật sửa (Q3–Q5): dòng sổ sửa thẳng Đạt · Lỗi · Người làm · Lý do/Ghi chú tới
- * khi CHỐT SỔ NGÀY của tổ; không giữ số cũ — chốt sổ là mốc chính thức. Ghi nhầm
- * chi tiết / lệnh / công đoạn / ngày thì xoá dòng rồi ghi lại. Sau chốt sổ phải
- * mở khoá ở Sổ ngày (bắt lý do, 0295). Lệnh đã đóng thì sổ khoá hẳn.
+ * khi LỆNH ĐÓNG. Ghi nhầm chi tiết / lệnh / công đoạn / ngày thì xoá dòng rồi ghi
+ * lại. Chốt sổ ngày đã gỡ 08/12/2026 (bản vẽ WufCimq4… Bước 2): không còn khoá
+ * theo (tổ × ngày) — ghi là vào sổ, sai thì sửa phiếu.
  */
 
 import type { NcrLine } from './bien-ban-loi'
@@ -72,8 +74,6 @@ export type SdgLine = {
   created_at: string
 }
 
-export type SdgLock = { team_id: string; date: string; by: string | null; at: string }
-
 /** Biên bản lỗi (NCR, 0307) của một phiếu — mới nhất trước; số chụp để so với sổ. */
 export type SdgNcr = {
   id: string
@@ -84,92 +84,19 @@ export type SdgNcr = {
   lines: NcrLine[]
 }
 
-export type SdgFlagKind = 'vuot_phai_lam' | 'trung' | 'loi_chua_ly_do' | 'vuot_kha_dung'
-export type SdgFlag = { kind: SdgFlagKind; text: string }
-
 export const isDraftStatus = (s: SdgDocStatus | null | undefined) =>
   s === 'nhap' || s === 'tu_choi'
-
-const fmt = (n: number) => n.toLocaleString('vi-VN')
-const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
-
-/**
- * Bốn loại CẦN SOÁT (Q6) — chỉ tô và đếm, không chặn ghi.
- *  (a) luỹ kế vượt phải làm — dòng nháp tính cả số của chính nó (ghi chính thức
- *      sẽ vượt);
- *  (b) cùng chi tiết · công đoạn · tổ · ngày ở HAI phiếu trở lên — mọi dòng
- *      trong nhóm đều tô (sáng Lưu nháp, chiều ghi lại là chuyện thật);
- *  (c) có lỗi mà chưa có lý do (dòng cũ / dữ liệu nạp tay — Ghi đã bắt);
- *  (d) vượt khả dụng của công đoạn trước (Hàn, Nguội, Sơn…; Phôi không có).
- */
-export function flagsOf(
-  lines: SdgLine[],
-  docs: Map<string, Pick<SdgDoc, 'doc_no' | 'status'>>,
-): Map<string, SdgFlag[]> {
-  const out = new Map<string, SdgFlag[]>()
-  const push = (id: string, f: SdgFlag) => out.set(id, [...(out.get(id) ?? []), f])
-
-  const groups = new Map<string, SdgLine[]>()
-  for (const l of lines) {
-    const k = `${l.component_id}|${l.stage}|${l.entry_date}|${l.team_id ?? ''}`
-    groups.set(k, [...(groups.get(k) ?? []), l])
-  }
-  for (const g of groups.values()) {
-    const docIds = new Set(g.map((l) => l.doc_id ?? `le:${l.id}`))
-    if (docIds.size < 2) continue
-    for (const l of g) {
-      const khac = g
-        .filter((x) => (x.doc_id ?? `le:${x.id}`) !== (l.doc_id ?? `le:${l.id}`))
-        .map((x) => (x.doc_id ? (docs.get(x.doc_id)?.doc_no ?? 'phiếu khác') : 'dòng lẻ'))
-      push(l.id, {
-        kind: 'trung',
-        text: `có ở ${docIds.size} phiếu ngày ${dm(l.entry_date)} (cùng ${[...new Set(khac)].join(', ')})`,
-      })
-    }
-  }
-
-  for (const l of lines) {
-    const st = l.doc_id ? docs.get(l.doc_id)?.status : 'da_xac_nhan'
-    if (l.needed != null && l.done != null && l.needed > 0) {
-      const tong = isDraftStatus(st) ? l.done + l.qty : l.done
-      if (tong > l.needed) {
-        push(l.id, {
-          kind: 'vuot_phai_lam',
-          text: isDraftStatus(st)
-            ? `ghi chính thức sẽ thành ${fmt(tong)} > phải làm ${fmt(l.needed)}`
-            : `đã làm ${fmt(tong)} > phải làm ${fmt(l.needed)}`,
-        })
-      }
-    }
-    if (l.defect > 0 && !l.defect_code && !l.defect_reason.trim()) {
-      push(l.id, { kind: 'loi_chua_ly_do', text: `lỗi ${fmt(l.defect)} chưa ghi lý do` })
-    }
-    if (l.available != null && l.available < 0) {
-      push(l.id, {
-        kind: 'vuot_kha_dung',
-        text: `vượt khả dụng ${fmt(-l.available)} — ghi nhiều hơn đã nhận từ công đoạn trước`,
-      })
-    }
-  }
-  return out
-}
 
 /**
  * Sửa được không — trả LÝ DO khoá (câu bày tại chỗ), null = sửa được.
  * Người ghi, quản đốc (manager) và admin sửa được; như `deleteEntry`.
  */
 export function khoaVi(
-  l: Pick<SdgLine, 'team_id' | 'entry_date' | 'created_by'>,
+  l: Pick<SdgLine, 'created_by'>,
   doc: Pick<SdgDoc, 'lsx_closed'> | null,
-  ctx: {
-    locked: (teamId: string, date: string) => boolean
-    meId: string
-    canAll: boolean
-  },
+  ctx: { meId: string; canAll: boolean },
 ): string | null {
   if (doc?.lsx_closed) return 'Lệnh đã đóng — sổ khoá hẳn'
-  if (l.team_id && ctx.locked(l.team_id, l.entry_date))
-    return 'Sổ ngày đã chốt — sửa phải mở khoá ở Sổ ngày'
   if (!ctx.canAll && l.created_by !== ctx.meId) return 'Chỉ người ghi dòng này sửa được'
   return null
 }
@@ -231,17 +158,4 @@ export function scaleKg(
   if (oldKg != null && oldQty > 0) return r2((oldKg * newQty) / oldQty)
   if (dmKg != null && dmKg > 0 && newQty > 0) return r2(dmKg * newQty)
   return oldKg != null && newQty === 0 ? 0 : null
-}
-
-/** Ô chữ của dòng: lý do lỗi khi có lỗi, ngược lại ghi chú. */
-export function chuCuaDong(
-  l: Pick<SdgLine, 'defect' | 'defect_code' | 'defect_reason' | 'note'>,
-  labelOf: (code: string) => string | undefined,
-): { mode: 'ly_do' | 'ghi_chu'; value: string } {
-  if (l.defect > 0) {
-    const v =
-      l.defect_reason || (l.defect_code ? (labelOf(l.defect_code) ?? l.defect_code) : '')
-    return { mode: 'ly_do', value: v }
-  }
-  return { mode: 'ghi_chu', value: l.note }
 }

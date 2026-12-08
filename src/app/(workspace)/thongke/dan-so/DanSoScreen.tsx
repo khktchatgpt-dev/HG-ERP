@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { phieuHref } from '@/lib/phieu-da-ghi'
 import {
   ApNhom,
   ApNut,
@@ -10,7 +11,7 @@ import {
   TabNgang,
   ThanhTT,
 } from '@/app/(workspace)/production/_erp/khung'
-import { fmt } from '../da-ghi/so-da-ghi.shared'
+import { fmt } from '../dinh-dang'
 import type { TuyChonDanSo } from '@/modules/dept/production/dan-so.service'
 import { LuoiXem } from './luoi-xem'
 import { useDanSo, type DanSoCtx } from './useDanSo'
@@ -36,7 +37,7 @@ export function DanSoScreen({
     <SxKhung label="Dán sổ Excel">
       <div className="sx-body">
         <DauTrang
-          crumb="Thống kê sản xuất › Ghi sổ hằng ngày"
+          crumb="Thống kê sản xuất › Công cụ"
           title="Dán sổ Excel"
           ctx={
             d.buoc === 'xem' ? (
@@ -204,7 +205,7 @@ export function DanSoScreen({
                 : 'Dán vào ô vàng bằng Ctrl+V. Dán lại cả tờ mỗi ngày cũng được: ô trùng bị bỏ qua.'
               : d.buoc === 'xem'
                 ? `${d.hien.length} / ${d.rows.length} dòng · ${d.doc.cot.length} cột ngày`
-                : 'Mỗi phiếu mở được ở Sổ theo ngày để sửa tới khi chốt sổ ngày.'
+                : 'Bấm số phiếu để mở trang phiếu — sửa được tới khi lệnh đóng.'
           }
           right="Phiếu nhập bù: không giờ công, không vào Năng suất"
         />
@@ -338,11 +339,10 @@ function BuocXem({ d }: { d: DanSoCtx }) {
               khác).
             </span>
           )}
-          {(x.tom_tat.trung > 0 || x.tom_tat.khac > 0 || x.tom_tat.chot > 0) && (
+          {(x.tom_tat.trung > 0 || x.tom_tat.khac > 0) && (
             <span className="mut">
               {' '}
-              Bỏ qua {x.tom_tat.trung} ô trùng, {x.tom_tat.khac} ô đã có sổ khác số,{' '}
-              {x.tom_tat.chot} ô ngày đã chốt.
+              Bỏ qua {x.tom_tat.trung} ô trùng, {x.tom_tat.khac} ô đã có sổ khác số.
             </span>
           )}
         </div>
@@ -477,7 +477,8 @@ function BuocXong({ d }: { d: DanSoCtx }) {
                 <td className="num">
                   <Link
                     className="lnk"
-                    href={`/thongke/da-ghi?date=${p.iso}&phieu=${p.doc_no}`}
+                    // `ok` đã lọc phiếu có số — `?? ''` chỉ để hẹp kiểu.
+                    href={phieuHref(p.doc_no ?? '')}
                   >
                     {p.doc_no}
                   </Link>

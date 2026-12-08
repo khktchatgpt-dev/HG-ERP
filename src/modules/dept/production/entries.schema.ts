@@ -116,53 +116,33 @@ export const entryCrewSchema = z.object({
     .nullable(),
 })
 
-export const CREW_REQUIRED_MSG =
-  'Ghi sổ chính thức phải có giờ công — ghi số công nhân và giờ mỗi người của tổ'
+/**
+ * GHI LÀ VÀO SỔ (chủ dự án chốt 08/12/2026, bản vẽ WufCimq4… Q1): không còn cờ
+ * `submit` — mọi lượt ghi là số chính thức — và giờ công KHÔNG bắt buộc (đo
+ * 07/12: 16 / 17 phiếu thống kê tự gõ kẹt ở nháp vì thiếu giờ công, 15.794 SP
+ * không vào sổ tổng). Giờ công gõ SAI thì vẫn đá. Client cũ còn gửi `submit`
+ * thì zod tự bỏ khoá lạ.
+ */
+export const entriesRecordSchema = entryCrewSchema.extend({
+  stage: z.string().trim().min(1).max(50), // code catalog production_stage
+  entry_date: z.string().date(),
+  team_department_id: z.string().uuid().optional().nullable(),
+  /** Ghi chú cả phiếu. */
+  note: z.string().trim().max(500).optional().nullable(),
+  entries: z.array(entryLineSchema).min(1).max(200),
+})
 
-export const entriesRecordSchema = entryCrewSchema
-  .extend({
-    stage: z.string().trim().min(1).max(50), // code catalog production_stage
-    entry_date: z.string().date(),
-    team_department_id: z.string().uuid().optional().nullable(),
-    /** true = gửi tổ trưởng luôn; bỏ trống = lưu nháp (xem entry-doc-flow). */
-    submit: z.boolean().default(false),
-    /** Ghi chú cả phiếu. */
-    note: z.string().trim().max(500).optional().nullable(),
-    entries: z.array(entryLineSchema).min(1).max(200),
-  })
-  .superRefine((v, ctx) => {
-    // Nháp thì chưa cần (Q1 bản vẽ 11/11); chính thức thì số phải có chủ giờ.
-    if (v.submit && (v.worker_count == null || v.hours_per_worker == null)) {
-      ctx.addIssue({ code: 'custom', path: ['worker_count'], message: CREW_REQUIRED_MSG })
-    }
-  })
-
-/** PATCH ghi chính thức phiếu nháp — kèm giờ công khi phiếu nháp chưa có. */
+/** PATCH đưa phiếu nháp ĐỜI CŨ vào sổ — giờ công gửi kèm nếu có, không bắt. */
 export const entryDocSubmitSchema = entryCrewSchema
 
-// ── Sổ toàn xưởng + chốt sổ ngày ─────────────────────────────────────────────
-
-export const logbookQuerySchema = z.object({
-  date: z.string().date(),
-})
+// ── Bảng nhập theo công đoạn ─────────────────────────────────────────────────
+// Chốt sổ ngày (dayLockSchema / dayUnlockQuerySchema / logbookQuerySchema) đã gỡ
+// 08/12/2026 cùng màn "Sổ ngày & chốt sổ" — ghi là vào sổ, sai thì sửa phiếu.
 
 /** Bảng nhập theo công đoạn — lsx bỏ trống = mọi lệnh (màn tổng quan cần đếm). */
 export const boardQuerySchema = z.object({
   date: z.string().date(),
   lsx: z.string().uuid().optional(),
-})
-
-/** Chốt sổ ngày — team bỏ trống = tổ của người chốt (NV xưởng bị ép tổ mình). */
-export const dayLockSchema = z.object({
-  entry_date: z.string().date(),
-  team_department_id: z.string().uuid().optional().nullable(),
-})
-
-/** Mở khoá (chỉ admin/manager) — DELETE qua query string; BẮT lý do (0295). */
-export const dayUnlockQuerySchema = z.object({
-  date: z.string().date(),
-  team: z.string().uuid(),
-  reason: z.string().trim().min(5, 'Lý do mở khoá ít nhất 5 ký tự').max(300),
 })
 
 /**
@@ -178,6 +158,8 @@ export const soDaGhiSaveSchema = z
           id: z.string().uuid(),
           qty: z.number().min(0, 'Đạt không âm').optional(),
           defect_qty: z.number().min(0, 'Lỗi không âm').optional(),
+          /** Sửa lại (hỏng cứu được, 0206) — trang phiếu sửa được từ 08/12/2026. */
+          rework_qty: z.number().min(0, 'Sửa lại không âm').optional(),
           worker_name: z.string().trim().max(100).optional(),
           text: z.string().trim().max(500).optional(),
         }),
@@ -187,11 +169,46 @@ export const soDaGhiSaveSchema = z
     deletes: z.array(z.string().uuid()).max(500).default([]),
     /**
      * Lý do sửa (0308) — ghi vào nhật ký sửa sổ cùng số trước → sau. Ngăn sửa
-     * nhanh của Sổ công đoạn bắt ≥ 5 ký tự; Sổ theo ngày chưa gửi.
+     * nhanh của Sổ công đoạn bắt ≥ 5 ký tự.
      */
     reason: z.string().trim().min(5, 'Lý do sửa ít nhất 5 ký tự').max(300).optional(),
   })
   .refine((v) => v.edits.length + v.deletes.length > 0, 'Không có thay đổi nào để lưu')
+
+/**
+ * TRANG PHIẾU `/thongke/phieu/<số>` — một lượt "Lưu thay đổi" (bản vẽ 08/12/2026
+ * WufCimq4… Artboard C): đầu phiếu (chỉ ô đã đổi) + sửa dòng + xoá dòng, cùng một lý
+ * do TUỲ CHỌN (Q3 — không bắt, nên không có độ dài tối thiểu). Lệnh và công đoạn
+ * không có trong đây: ghi nhầm thì xoá phiếu, ghi lại.
+ */
+export const phieuSaveSchema = z
+  .object({
+    dau: entryCrewSchema
+      .extend({
+        entry_date: z.string().date().optional(),
+        team_department_id: z.string().uuid().optional(),
+        note: z.string().trim().max(500).optional().nullable(),
+      })
+      .default({}),
+    edits: z
+      .array(
+        z.object({
+          id: z.string().uuid(),
+          qty: z.number().min(0, 'Đạt không âm').optional(),
+          defect_qty: z.number().min(0, 'Lỗi không âm').optional(),
+          rework_qty: z.number().min(0, 'Sửa lại không âm').optional(),
+          text: z.string().trim().max(500).optional(),
+        }),
+      )
+      .max(500)
+      .default([]),
+    deletes: z.array(z.string().uuid()).max(500).default([]),
+    reason: z.string().trim().max(300).optional(),
+  })
+  .refine(
+    (v) => Object.keys(v.dau).length + v.edits.length + v.deletes.length > 0,
+    'Không có thay đổi nào để lưu',
+  )
 
 // ── Gia công ngoài ───────────────────────────────────────────────────────────
 

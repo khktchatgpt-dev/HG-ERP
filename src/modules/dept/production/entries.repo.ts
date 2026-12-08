@@ -79,6 +79,21 @@ export type ReviewEntry = ProductionEntryJoined & {
   lsx_status: string | null
 }
 
+/** Dòng sổ gọn cho màn Phiếu đã ghi — xem `listPhieuLines`. */
+export type PhieuLine = {
+  id: string
+  doc_id: string | null
+  qty: number
+  kg: number | null
+  defect_qty: number
+  rework_qty: number
+  created_at: string
+  component_name: string | null
+  component_cluster: string | null
+  component_sort: number | null
+  product_code: string | null
+}
+
 /** Cỡ trang khi đọc nhiều dòng — bằng max-rows mặc định của PostgREST. */
 const TRANG = 1000
 
@@ -278,45 +293,7 @@ export const entriesRepo = {
     return unwrap(data as unknown as Raw[] | null)
   },
 
-  /** Cặp (ngày × tổ) CÓ bản ghi trong khoảng — nhắc "ngày cũ chưa chốt sổ". */
-  async listDayTeamPairs(
-    fromDate: string,
-    toDate: string,
-  ): Promise<
-    { entry_date: string; team_department_id: string; team_name: string | null }[]
-  > {
-    const rows = await docHet<{
-      entry_date: string
-      team_department_id: string
-      team: One<{ name: string }>
-    }>(() =>
-      db()
-        .from('production_entries')
-        .select('entry_date, team_department_id, team:departments(name)')
-        .gte('entry_date', fromDate)
-        .lte('entry_date', toDate)
-        .not('team_department_id', 'is', null)
-        .order('entry_date')
-        .order('id'),
-    )
-    const seen = new Map<
-      string,
-      { entry_date: string; team_department_id: string; team_name: string | null }
-    >()
-    for (const r of rows) {
-      const k = `${r.entry_date}|${r.team_department_id}`
-      if (!seen.has(k)) {
-        seen.set(k, {
-          entry_date: r.entry_date,
-          team_department_id: r.team_department_id,
-          team_name: first(r.team)?.name ?? null,
-        })
-      }
-    }
-    return [...seen.values()]
-  },
-
-  /** Sổ toàn xưởng 1 ngày (kèm tên tổ/người/chi tiết/lệnh) — màn logbook. */
+  /** Sổ toàn xưởng 1 ngày (kèm tên tổ/người/chi tiết/lệnh). */
   async listByDate(date: string): Promise<ProductionEntryJoined[]> {
     const { data } = await db()
       .from('production_entries')
@@ -347,6 +324,7 @@ export const entriesRepo = {
         | 'qty'
         | 'kg'
         | 'defect_qty'
+        | 'rework_qty'
         | 'defect_code'
         | 'defect_reason'
         | 'worker_name'
@@ -358,19 +336,40 @@ export const entriesRepo = {
     if (error) throw new Error(error.message)
   },
 
-  /** Nhiều dòng theo id, kèm ĐM kg của chi tiết — lượt Lưu thay đổi của Sổ đã ghi. */
+  /**
+   * Đổi NGÀY GHI SỔ / TỔ cho mọi dòng của một phiếu — dòng mang bản chép hai cột này
+   * của đầu phiếu (sổ tổng, năng suất đọc thẳng dòng), nên sửa đầu phiếu phải sửa cả đây.
+   */
+  async patchByDoc(
+    docId: string,
+    fields: Partial<Pick<ProductionEntry, 'entry_date' | 'team_department_id'>>,
+  ): Promise<void> {
+    if (!Object.keys(fields).length) return
+    const { error } = await db()
+      .from('production_entries')
+      .update(fields)
+      .eq('doc_id', docId)
+    if (error) throw new Error(error.message)
+  },
+
+  /**
+   * Nhiều dòng theo id, kèm ĐM kg + tên chi tiết — lượt Lưu thay đổi (trang phiếu,
+   * ngăn sửa nhanh của Sổ công đoạn). Tên để nhật ký sửa nói được "dòng nào".
+   */
   async listByIdsWithDm(
     ids: string[],
-  ): Promise<(ProductionEntry & { dm_kg: number | null })[]> {
+  ): Promise<(ProductionEntry & { dm_kg: number | null; component_name: string | null })[]> {
     if (!ids.length) return []
     const { data } = await db()
       .from('production_entries')
-      .select(`${COLS}, component:production_components(dm_kg)`)
+      .select(`${COLS}, component:production_components(dm_kg, name)`)
       .in('id', ids)
       .limit(2000)
-    type Row = ProductionEntry & { component: One<{ dm_kg: number | string | null }> }
+    type Row = ProductionEntry & {
+      component: One<{ dm_kg: number | string | null; name: string | null }>
+    }
     return ((data ?? []) as unknown as Row[]).map((r) => {
-      const dm = first(r.component)?.dm_kg
+      const c = first(r.component)
       return {
         ...r,
         component: undefined,
@@ -378,8 +377,12 @@ export const entriesRepo = {
         kg: r.kg == null ? null : Number(r.kg),
         defect_qty: Number(r.defect_qty),
         rework_qty: Number(r.rework_qty ?? 0),
-        dm_kg: dm == null ? null : Number(dm),
-      } as unknown as ProductionEntry & { dm_kg: number | null }
+        dm_kg: c?.dm_kg == null ? null : Number(c.dm_kg),
+        component_name: c?.name ?? null,
+      } as unknown as ProductionEntry & {
+        dm_kg: number | null
+        component_name: string | null
+      }
     })
   },
 
@@ -440,6 +443,56 @@ export const entriesRepo = {
         component_dm_kg: num(c?.dm_kg),
         component_sort: c?.sort_order ?? null,
         lsx_status: first(raw[i].lsx)?.status ?? null,
+      }
+    })
+  },
+
+  /**
+   * Dòng sổ GỌN của một khoảng ngày cho màn Phiếu đã ghi (08/12/2026): chỉ số +
+   * tên chi tiết / cụm + mã hàng của dòng lệnh. Không kéo tổ, người, lệnh (đã có ở
+   * phiếu) nên một tháng 1.352 dòng vẫn nhẹ. Đọc từng trang, lỗi thì ném.
+   */
+  async listPhieuLines(fromDate: string, toDate: string): Promise<PhieuLine[]> {
+    type R = {
+      id: string
+      doc_id: string | null
+      qty: number | string
+      kg: number | string | null
+      defect_qty: number | string
+      rework_qty: number | string | null
+      created_at: string
+      component: One<{
+        name: string
+        cluster: string | null
+        sort_order: number | null
+        line: One<{ product_code: string }>
+      }>
+    }
+    const data = await docHet<R>(() =>
+      db()
+        .from('production_entries')
+        .select(
+          'id, doc_id, qty, kg, defect_qty, rework_qty, created_at, component:production_components(name, cluster, sort_order, line:production_order_lines(product_code))',
+        )
+        .gte('entry_date', fromDate)
+        .lte('entry_date', toDate)
+        .order('entry_date')
+        .order('id'),
+    )
+    return data.map((r) => {
+      const c = first(r.component)
+      return {
+        id: r.id,
+        doc_id: r.doc_id,
+        qty: Number(r.qty),
+        kg: r.kg == null ? null : Number(r.kg),
+        defect_qty: Number(r.defect_qty),
+        rework_qty: Number(r.rework_qty ?? 0),
+        created_at: r.created_at,
+        component_name: c?.name ?? null,
+        component_cluster: c?.cluster ?? null,
+        component_sort: c?.sort_order ?? null,
+        product_code: first(c?.line ?? null)?.product_code ?? null,
       }
     })
   },
