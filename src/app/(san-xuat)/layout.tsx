@@ -3,6 +3,7 @@ import { authService } from '@/modules/core/auth/auth.service'
 import { canEnterWorkspace } from '@/workspaces/access'
 import { khuChoTrangChung } from '@/workspaces/resolveWorkspace'
 import { WorkspaceShell } from '@/components/workspace/WorkspaceShell'
+import { DongBoKhu } from '@/components/workspace/DongBoKhu'
 import { WORKSPACES, type WorkspaceConfig } from '@/workspaces/workspaces.config'
 import { KitFrame } from './_shell/KitFrame'
 
@@ -40,6 +41,9 @@ export default async function SanXuatLayout({ children }: { children: React.Reac
 
   return (
     <WorkspaceShell workspace={ws} bare>
+      {/* Bấm từ trang dùng chung sang trang RIÊNG của khu kia (Lệnh SX → Ghi sản lượng):
+          layout này không tự dựng lại, menu sẽ đứng ở khu cũ — xem `DongBoKhu`. */}
+      <DongBoKhu khu={ws.id} />
       <KitFrame>{children}</KitFrame>
     </WorkspaceShell>
   )
