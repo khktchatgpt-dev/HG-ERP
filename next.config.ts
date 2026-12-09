@@ -41,6 +41,14 @@ const nextConfig: NextConfig = {
   // thì root là repo cha (chứa cả worktree lẫn node_modules), route vẫn đúng vì
   // project dir vẫn là cwd. Không đặt biến thì y như cũ.
   turbopack: { root: process.env.HG_TURBOPACK_ROOT || process.cwd() },
+  // `next build` kiểm kiểu bằng tsconfig.build.json = tsconfig.json TRỪ thư mục
+  // `scripts/` (09/12/2026). Trước đó build kiểm mọi `.ts` trong repo: 07/12 một
+  // script xoá dữ liệu thử sai kiểu (scripts/xoa-du-lieu-thu-1207.ts) làm đỏ bản
+  // deploy main trên Vercel dù ứng dụng không hề dùng tới nó. Script vẫn được
+  // kiểm bởi `npm run typecheck` (tsconfig.json quét đủ). File build PHẢI giữ
+  // `extends`: Next bỏ qua việc tự ghi lại tsconfig khi thấy `extends`, thiếu nó
+  // là Next chèn lại `include` mặc định và mất tác dụng.
+  typescript: { tsconfigPath: 'tsconfig.build.json' },
   // Thư viện đọc máy chấm công ZKTeco (giao thức TCP/UDP cổng 4370, dùng `net` +
   // `dgram`). Để Node nạp thẳng, không đóng gói: `hr/cham-cong/zk.ts` vá hàm giải
   // mã của nó (tên tiếng Việt utf8, giờ tường) qua chung một bộ đệm require.

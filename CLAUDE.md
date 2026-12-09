@@ -880,6 +880,16 @@ bản ~35–60 MB. Vì thế:
 Bẫy build cục bộ trên Windows: bước "Running TypeScript" của `next build` sập
 worker (0xC0000409) dù compile xong và vết NFT đã ghi — Vercel build bình thường.
 
+**`next build` KHÔNG kiểm kiểu `scripts/` (09/12/2026).** `next.config.ts` trỏ
+`typescript.tsconfigPath` sang `tsconfig.build.json` (= `tsconfig.json` trừ `scripts/`).
+Trước đó build kiểm mọi `.ts` trong repo: 07/12 commit `18d6664f` thêm một script xoá dữ
+liệu thử sai kiểu → bản deploy `main` đỏ dù ứng dụng không dùng tới script. Hệ quả phải
+nhớ: script chỉ còn được kiểm bởi `npm run typecheck` (tsconfig.json quét đủ) — chạy nó
+trước khi commit script. `tsconfig.build.json` PHẢI giữ `extends` (Next không tự ghi lại
+tsconfig có `extends`; thiếu là nó chèn `include` mặc định và quét lại cả repo).
+Muốn biết bản deploy nào đỏ mà không vào Vercel: trạng thái commit trên GitHub
+(`/repos/<owner>/<repo>/commits/<sha>/statuses`) ghi "Deployment has failed / completed".
+
 ## Tải file có dấu tiếng Việt
 
 `GET /api/files/[id]?download=1` mới ép tải về kèm tên gốc; không có tham số thì
