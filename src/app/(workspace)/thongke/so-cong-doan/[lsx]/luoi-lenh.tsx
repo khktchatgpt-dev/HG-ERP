@@ -109,7 +109,10 @@ export function LuoiLenh({
             return (
               <Fragment key={n.line_id}>
                 <tr className="mh">
-                  <td className="f c1" title={`${n.code} · ${n.name}`}>
+                  <td
+                    className="f c1"
+                    title={`${n.code} · ${n.name}${n.dots > 1 ? ` · gộp ${n.dots} đợt giao` : ''}`}
+                  >
                     <button
                       type="button"
                       className="tg"
@@ -129,9 +132,7 @@ export function LuoiLenh({
                     <span className="ma">{n.code}</span>
                     <span className="mut"> {n.name}</span>
                   </td>
-                  <td className="f c2 r mut">
-                    {fmt(n.qty)}
-                  </td>
+                  <td className="f c2 r mut">{fmt(n.qty)}</td>
                   <td className="f c3 mut">{n.unit}</td>
                   <td className="f c4" />
                   {coDu && <td className="f c5" />}

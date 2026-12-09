@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   demNgay,
+  dsDot,
+  dsMaHang,
   dungLuoi,
+  gomTheoMa,
+  KHONG_DOT,
   khoaO,
   mucMacDinh,
   phoiDuCho,
@@ -45,6 +49,7 @@ const line: SlnLine = {
   id: 'l1',
   code: '2722239',
   name: 'IBIZA Bàn chữ nhật',
+  dot: 'Xuất 11.11',
   qty: 2204,
   unit: 'bộ',
   rows: [
@@ -197,5 +202,110 @@ describe('chân tờ + mức mặc định', () => {
     expect(mucMacDinh('phoi', new Set(['phoi']))).toBe('ct')
     expect(mucMacDinh('han', new Set(['phoi']))).toBe('cum')
     expect(mucMacDinh(null, new Set(['phoi']))).toBe('cum')
+  })
+})
+
+describe('mã hàng và đợt giao là hai ô lọc riêng (02 ROSCO: 6 mã × 6–9 đợt)', () => {
+  /** Một đợt nữa của cùng mã: cùng cấu trúc, id dòng khác, số riêng. */
+  const dotNua = (hau: string, dot: string | null, qty: number): SlnLine => ({
+    ...line,
+    id: `l${hau}`,
+    dot,
+    qty,
+    rows: line.rows.map((r) => ({
+      ...r,
+      id: `${r.id}${hau}`,
+      parent_id: r.parent_id ? `${r.parent_id}${hau}` : null,
+      total_needed: 100,
+      done: Object.fromEntries(Object.keys(r.done).map((s) => [s, 10])),
+    })),
+  })
+  const l2 = dotNua('2', 'Xuất 12.11', 50)
+  const khac: SlnLine = { ...line, id: 'k1', code: '2722875', name: 'IBIZA Ghế xoay' }
+  const o2 = {
+    ...o,
+    [khoaO('cum2', 'han')]: { '2026-11-11': 9, '2026-11-20': 4 },
+  }
+  const dong = {
+    [`${khoaO('cum', 'han')}|2026-11-11`]: [{ id: 'e1', qty: 161 }],
+    [`${khoaO('cum2', 'han')}|2026-11-11`]: [{ id: 'e2', qty: 9 }],
+    [`${khoaO('cum2', 'han')}|2026-11-20`]: [{ id: 'e3', qty: 4 }],
+  }
+
+  it('ô Sản phẩm: mỗi mã MỘT dòng dù nằm ở nhiều đợt', () => {
+    expect(dsMaHang([line, khac, l2])).toEqual([
+      { code: '2722239', name: 'IBIZA Bàn chữ nhật' },
+      { code: '2722875', name: 'IBIZA Ghế xoay' },
+    ])
+  })
+
+  it('ô Đợt giao: đợt của cả lệnh hoặc của riêng một mã, dòng không ghi đợt có nhãn riêng', () => {
+    const khongGhi = dotNua('3', null, 5)
+    expect(dsDot([line, khac, l2, khongGhi], null)).toEqual([
+      'Xuất 11.11',
+      'Xuất 12.11',
+      KHONG_DOT,
+    ])
+    expect(dsDot([line, khac, l2], '2722875')).toEqual(['Xuất 11.11'])
+  })
+
+  it('gom các đợt của cùng mã: cộng Cần, Đã làm, ô ngày; nối dòng sổ kèm nhãn đợt', () => {
+    const g = gomTheoMa([line, l2, khac], o2, dong, null)
+    expect(g.lines.map((l) => [l.code, l.dots, l.qty, l.dot])).toEqual([
+      ['2722239', 2, 2254, null],
+      ['2722875', 1, 2204, 'Xuất 11.11'],
+    ])
+    const [ban] = g.lines
+    expect(ban.rows).toHaveLength(line.rows.length)
+    const c = ban.rows.find((r) => r.name === 'Cụm chân')!
+    expect(c).toMatchObject({ total_needed: 4508, done: { han: 2571 } })
+    // Chi tiết vẫn nằm dưới đúng cụm đã gom.
+    expect(ban.rows.filter((r) => r.parent_id === c.id).map((r) => r.name)).toEqual([
+      'Chân',
+      'Pát chân',
+      'bịt chân',
+    ])
+    expect(g.o[khoaO(c.id, 'han')]).toEqual({
+      '2026-11-11': 170,
+      '2026-11-12': 80,
+      '2026-11-20': 4,
+    })
+    expect(g.dong[`${khoaO(c.id, 'han')}|2026-11-11`]).toEqual([
+      { id: 'e1', qty: 161, dot: 'Xuất 11.11' },
+      { id: 'e2', qty: 9, dot: 'Xuất 12.11' },
+    ])
+    // Lưới dựng trên bản gom: một nhóm một mã, lọc theo MÃ.
+    const nhom = dungLuoi(g.lines, g.o, {
+      ...base,
+      cd: 'han',
+      muc: 'cum',
+      sp: '2722239',
+      chiCoGhi: false,
+    })
+    expect(nhom).toHaveLength(1)
+    expect(nhom[0]).toMatchObject({ line_id: '2722239', dots: 2, qty: 2254 })
+    expect(nhom[0].hang[0]).toMatchObject({ can: 4508, da: 2571, sum: 254 })
+  })
+
+  it('lọc một đợt: chỉ số của đợt đó', () => {
+    const g = gomTheoMa([line, l2], o2, dong, 'Xuất 12.11')
+    expect(g.lines).toHaveLength(1)
+    expect(g.lines[0]).toMatchObject({ dots: 1, qty: 50, dot: 'Xuất 12.11' })
+    const c = g.lines[0].rows.find((r) => r.name === 'Cụm chân')!
+    expect(c.total_needed).toBe(100)
+    expect(g.o[khoaO(c.id, 'han')]).toEqual({ '2026-11-11': 9, '2026-11-20': 4 })
+    expect(gomTheoMa([line, l2], o2, dong, 'không có').lines).toEqual([])
+  })
+
+  it('hai chi tiết TRÙNG TÊN trong một dòng lệnh không bị nhập làm một', () => {
+    const doi: SlnLine = {
+      ...line,
+      rows: [ct('a', 'Thanh ngang', 5), ct('b', 'Thanh ngang', 7)].map((r) => ({
+        ...r,
+        parent_id: null,
+      })),
+    }
+    const g = gomTheoMa([doi, { ...doi, id: 'l9', dot: 'Xuất 12.11' }], {}, {}, null)
+    expect(g.lines[0].rows.map((r) => r.done.phoi)).toEqual([10, 14])
   })
 })

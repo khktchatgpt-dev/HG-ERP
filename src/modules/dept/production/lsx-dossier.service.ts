@@ -10,6 +10,7 @@ import { transferDocsService, type PgtDocView } from './transfer-docs.service'
 import { departmentsRepo } from '@/modules/core/departments/departments.repo'
 import { productsRepo } from '@/modules/dept/technical/technical.repo'
 import { tenSpPhanBiet } from '@/lib/ten-sp-phan-biet'
+import { nhanDot } from '@/lib/lsx-sheet-cells'
 import { ordersRepo } from '@/modules/dept/sales/orders.repo'
 import { resolveTeamStage } from '@/lib/stage-for-dept'
 import { countingOf, resolveStageConfigs, type CountLevel } from '@/lib/stage-config'
@@ -75,6 +76,11 @@ export type DossierLine = {
   group_id: string
   product_code: string
   product_name: string
+  /**
+   * Nhãn đợt của dòng (`nhanDot`) — một mã SP nằm ở nhiều dòng thì đây là thứ phân biệt
+   * chúng (02 ROSCO: 6 mã × 6–9 đợt). Null khi dòng không ghi đợt lẫn ngày xuất.
+   */
+  dot: string | null
   qty: number
   unit: string
   image_src: string | null
@@ -366,6 +372,7 @@ export const lsxDossierService = {
         group_id: l.group_id,
         product_code: l.product_code,
         product_name: tenOf.get(l.id) ?? l.name_vi ?? l.product_code,
+        dot: nhanDot(l),
         qty: l.qty,
         unit: l.unit,
         image_src: fid ? fileImageSrc(fid) : null,

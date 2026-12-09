@@ -151,6 +151,7 @@ export const soCongDoanLenhService = {
         id: l.order_line_id,
         code: l.product_code,
         name: l.product_name,
+        dot: l.dot,
         qty: l.qty,
         unit: l.unit,
         rows: l.rows.map((r) => ({

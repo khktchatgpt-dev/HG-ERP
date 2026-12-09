@@ -27,6 +27,20 @@ export const fmtN = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDi
 export const shipText = (x: { ship_label: string | null; ship_date: string | null }) =>
   x.ship_date ? fmtD(x.ship_date) : (x.ship_label?.trim() ?? '')
 
+/**
+ * Nhãn ĐỢT của một dòng SP — để PHÂN BIỆT các dòng cùng mã trong một lệnh (Giao nhận, Sổ
+ * công đoạn): một mã SP có thể nằm ở nhiều dòng, mỗi đợt xuất một dòng (02 ROSCO: 6 mã ×
+ * 6–9 đợt = 48 dòng). Chữ người soạn ghi thắng ("Tăng cường T11 25.11", "Còn lại (file
+ * chưa có ngày)") vì nó nói được điều ngày không nói; thiếu thì "xuất dd/mm"; thiếu nữa
+ * thì null. Khác `shipText` — ở đó NGÀY là chính, cho phiếu in.
+ */
+export const nhanDot = (x: {
+  ship_label: string | null
+  ship_date: string | null
+}): string | null =>
+  x.ship_label?.trim() ||
+  (x.ship_date ? `xuất ${x.ship_date.slice(8, 10)}/${x.ship_date.slice(5, 7)}` : null)
+
 /** Giá trị một ô của DÒNG (cột nhóm xử lý riêng vì phải gộp ô). */
 export function lineCell(col: LsxSheetColumn, l: LsxLine): string {
   const src = col.source

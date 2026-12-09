@@ -13,7 +13,15 @@ import {
   ThanhTT,
 } from '@/app/(workspace)/production/_erp/khung'
 import { doiThang } from '@/lib/so-cong-doan'
-import { demNgay, dungLuoi, mucMacDinh, type SlnMuc } from '@/lib/so-lenh-ngay'
+import {
+  demNgay,
+  dsDot,
+  dsMaHang,
+  dungLuoi,
+  gomTheoMa,
+  mucMacDinh,
+  type SlnMuc,
+} from '@/lib/so-lenh-ngay'
 import type { SoCongDoanLenhPayload } from '@/modules/dept/production/so-cong-doan-lenh.service'
 import { cx } from '../../dinh-dang'
 import { CachXem } from '../cach-xem'
@@ -28,6 +36,9 @@ import { NganSua } from './ngan-sua'
  * nào?" — lưới tháng như tờ Excel, lọc công đoạn (hoặc Tất cả), sản phẩm, mức
  * Cụm / Chi tiết / Cụm + chi tiết, chỉ dòng có ghi. Bấm ô ngày mở ngăn sửa nhanh
  * bên phải (gọi đúng API "Lưu thay đổi" của trang phiếu).
+ *
+ * MÃ HÀNG và ĐỢT GIAO là hai ô lọc riêng (09/12/2026): ô "Sản phẩm" mỗi mã một dòng,
+ * lưới gom các đợt của cùng mã; muốn soi một đợt thì chọn ở ô "Đợt giao".
  */
 const MUC: { key: SlnMuc; label: string }[] = [
   { key: 'cum', label: 'Cụm' },
@@ -40,7 +51,13 @@ export function LenhScreen({
   dau,
 }: {
   p: SoCongDoanLenhPayload
-  dau: { cd: string | null; muc: string | null; sp: string | null; ghi: boolean }
+  dau: {
+    cd: string | null
+    muc: string | null
+    sp: string | null
+    dot: string | null
+    ghi: boolean
+  }
 }) {
   const router = useRouterBao()
   const [dangTai, startTai] = useTransition()
@@ -61,21 +78,38 @@ export function LenhScreen({
       ? dau.muc
       : mucMacDinh(cd, bacCt),
   )
-  const [sp, setSp] = useState<string | null>(
-    dau.sp && p.lines.some((l) => l.id === dau.sp) ? dau.sp : null,
-  )
+  // `sp` = MÃ HÀNG. Đường dẫn cũ mang id dòng lệnh → về mã hàng của dòng đó.
+  const spDau = !dau.sp
+    ? null
+    : p.lines.some((l) => l.code === dau.sp)
+      ? dau.sp
+      : (p.lines.find((l) => l.id === dau.sp)?.code ?? null)
+  const [sp, setSp] = useState<string | null>(spDau)
+  const [dotChon, setDotChon] = useState<string | null>(dau.dot)
   const [ghi, setGhi] = useState(dau.ghi)
   const [tim, setTim] = useState('')
   const [chon, setChon] = useState<OChon | null>(null)
 
   const nhan = (c: string) => p.stages.find((s) => s.code === c)?.label ?? c
   const thuTu = p.stages.map((s) => s.code)
+  const maHang = useMemo(() => dsMaHang(p.lines), [p.lines])
+  /** Đợt của cả lệnh (đếm ở đầu trang) và đợt của mã đang lọc (ô chọn). */
+  const dotLenh = useMemo(() => dsDot(p.lines, null), [p.lines])
+  const dotSp = useMemo(() => dsDot(p.lines, sp), [p.lines, sp])
+  // Đợt đang lọc chỉ có hiệu lực khi mã đang xem có đợt đó.
+  const dot = dotChon && dotSp.includes(dotChon) ? dotChon : null
+  // Gom các đợt của cùng mã thành một dòng (hoặc chỉ lấy một đợt khi đang lọc đợt).
+  const xem = useMemo(() => {
+    const g = gomTheoMa(p.lines, p.o, p.dong, dot)
+    return { ...p, lines: g.lines, o: g.o, dong: g.dong }
+  }, [p, dot])
 
   // Lọc đổi phía client; ghi lại URL (state null — Next bỏ qua, xem CLAUDE.md B2 giao việc).
   const ghiUrl = (o: {
     cd?: string | null
     muc?: SlnMuc
     sp?: string | null
+    dot?: string | null
     ghi?: boolean
   }) => {
     const q = new URLSearchParams()
@@ -85,6 +119,8 @@ export function LenhScreen({
     q.set('muc', o.muc ?? muc)
     const s = o.sp === undefined ? sp : o.sp
     if (s) q.set('sp', s)
+    const d = o.dot === undefined ? dot : o.dot
+    if (d) q.set('dot', d)
     if (o.ghi ?? ghi) q.set('ghi', '1')
     window.history.replaceState(null, '', `/thongke/so-cong-doan/${p.lsx.id}?${q}`)
   }
@@ -98,12 +134,13 @@ export function LenhScreen({
   const hrefThang = (thang: string) => {
     const q = new URLSearchParams({ thang, cd: cd ?? 'all', muc })
     if (sp) q.set('sp', sp)
+    if (dot) q.set('dot', dot)
     if (ghi) q.set('ghi', '1')
     return `/thongke/so-cong-doan/${p.lsx.id}?${q}`
   }
 
   const nhom = useMemo(() => {
-    const ds = dungLuoi(p.lines, p.o, { cd, muc, sp, chiCoGhi: ghi, thuTu, nhan })
+    const ds = dungLuoi(xem.lines, xem.o, { cd, muc, sp, chiCoGhi: ghi, thuTu, nhan })
     const q = tim.trim().toLowerCase()
     if (!q) return ds
     return ds
@@ -114,7 +151,7 @@ export function LenhScreen({
       )
       .filter((n) => n.hang.length > 0)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nhan/thuTu suy từ p.stages
-  }, [p.lines, p.o, cd, muc, sp, ghi, tim, p.stages])
+  }, [xem, cd, muc, sp, ghi, tim, p.stages])
   const dem = useMemo(() => demNgay(nhom, p.ngay), [nhom, p.ngay])
   const soHang = nhom.reduce(
     (a, n) => a + n.hang.filter((h) => h.cap !== 'nhom').length,
@@ -134,7 +171,13 @@ export function LenhScreen({
           ctx={
             <>
               {p.lsx.customer && <>{p.lsx.customer} · </>}
-              {p.lines.length} dòng SP · <b>{cdHien}</b> tháng {Number(m)}/{y}
+              {maHang.length} mã hàng ·{' '}
+              {dot ? (
+                <>đợt {dot} · </>
+              ) : (
+                dotLenh.length > 1 && <>gộp {dotLenh.length} đợt giao · </>
+              )}
+              <b>{cdHien}</b> tháng {Number(m)}/{y}
               {dangTai && <span className="mut"> · đang tải…</span>}
             </>
           }
@@ -202,20 +245,47 @@ export function LenhScreen({
               value={sp ?? ''}
               onChange={(e) => {
                 const v = e.target.value || null
+                // Mã mới không có đợt đang lọc thì bỏ lọc đợt.
+                const d = dot && dsDot(p.lines, v).includes(dot) ? dot : null
                 setSp(v)
+                setDotChon(d)
                 setChon(null)
-                ghiUrl({ sp: v })
+                ghiUrl({ sp: v, dot: d })
               }}
               aria-label="Lọc sản phẩm"
+              style={{ maxWidth: 280 }}
             >
-              <option value="">tất cả {p.lines.length}</option>
-              {p.lines.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.code} · {l.name}
+              <option value="">tất cả {maHang.length} mã</option>
+              {maHang.map((x) => (
+                <option key={x.code} value={x.code}>
+                  {x.code} · {x.name}
                 </option>
               ))}
             </select>
           </label>
+          {dotLenh.length > 1 && (
+            <label className="c">
+              Đợt giao
+              <select
+                value={dot ?? ''}
+                onChange={(e) => {
+                  const v = e.target.value || null
+                  setDotChon(v)
+                  setChon(null)
+                  ghiUrl({ dot: v })
+                }}
+                aria-label="Lọc đợt giao"
+                style={{ maxWidth: 200 }}
+              >
+                <option value="">gộp {dotSp.length} đợt</option>
+                {dotSp.map((x) => (
+                  <option key={x} value={x}>
+                    {x}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <span className="sep" />
           <span role="group" aria-label="Mức" style={{ display: 'contents' }}>
             {MUC.map((x) => (
@@ -323,7 +393,7 @@ export function LenhScreen({
         ) : (
           <div className="sx-scl-wrap">
             <LuoiLenh
-              p={p}
+              p={xem}
               nhom={nhom}
               dem={dem}
               soHang={soHang}
@@ -332,13 +402,25 @@ export function LenhScreen({
               moO={(o) => setChon(o)}
               mo={dangTai}
             />
-            {chon && <NganSua p={p} o={chon} nhan={nhan} dong={() => setChon(null)} />}
+            {chon && (
+              <NganSua
+                key={`${chon.row_id}|${chon.stage}|${chon.ngay}`}
+                p={xem}
+                o={chon}
+                nhan={nhan}
+                dong={() => setChon(null)}
+              />
+            )}
           </div>
         )}
 
         <ThanhTT
           left="Ô ngày = Σ đạt chính thức của dòng trong ngày · bấm ô để xem / sửa dòng sổ"
-          right="Cần · Đã làm lấy đúng ô Hồ sơ lệnh · không cộng dọc khác dòng"
+          right={
+            !dot && dotLenh.length > 1
+              ? 'Cần · Đã làm = ô Hồ sơ lệnh, cộng các đợt của cùng mã · không cộng dọc khác dòng'
+              : 'Cần · Đã làm lấy đúng ô Hồ sơ lệnh · không cộng dọc khác dòng'
+          }
         />
       </div>
     </SxKhung>

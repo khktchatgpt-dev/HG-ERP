@@ -30,9 +30,127 @@ export type SlnLine = {
   id: string
   code: string
   name: string
+  /**
+   * Nhãn đợt giao của dòng lệnh (null = không ghi). Ở bản gom (`gomTheoMa`): nhãn chung
+   * khi mọi dòng gom vào cùng một đợt, khác đợt thì null.
+   */
+  dot: string | null
+  /** Số dòng lệnh (đợt) đã gom vào dòng này — chỉ có ở bản `gomTheoMa`. */
+  dots?: number
   qty: number
   unit: string
   rows: SlnRow[]
+}
+
+/**
+ * MÃ HÀNG và ĐỢT GIAO là HAI ô lọc riêng (09/12/2026, chủ dự án: "không nên gộp phần đợt
+ * giao vào, nên tách ra thành một phần riêng vì rất dễ gây rối"). Một mã SP nằm ở NHIỀU
+ * dòng của lệnh, mỗi đợt một dòng (02 ROSCO: 6 mã × 6–9 đợt = 48 dòng) — bày 48 dòng thì
+ * sáu dòng cùng mã trông y hệt nhau, nối đợt vào tên thì nhãn dài và rối. Nên: ô "Sản phẩm"
+ * mỗi mã MỘT dòng, lưới gom các đợt của cùng mã (như Ghi sản lượng `ghi-gom-dot` và phiếu
+ * giao tổ — xưởng làm cho cả lệnh, không làm riêng từng đợt), còn đợt là ô lọc thứ hai.
+ */
+export const KHONG_DOT = 'chưa ghi đợt'
+const nhanDotLoc = (l: Pick<SlnLine, 'dot'>) => l.dot ?? KHONG_DOT
+
+/** Mã hàng của lệnh — mỗi mã một dòng, đúng thứ tự soạn lệnh. */
+export function dsMaHang(
+  lines: readonly Pick<SlnLine, 'code' | 'name'>[],
+): { code: string; name: string }[] {
+  const out = new Map<string, { code: string; name: string }>()
+  for (const l of lines)
+    if (!out.has(l.code)) out.set(l.code, { code: l.code, name: l.name })
+  return [...out.values()]
+}
+
+/** Các đợt giao của lệnh — hoặc của riêng một mã — theo thứ tự soạn lệnh. */
+export function dsDot(
+  lines: readonly Pick<SlnLine, 'code' | 'dot'>[],
+  code: string | null,
+): string[] {
+  const out = new Set<string>()
+  for (const l of lines) if (!code || l.code === code) out.add(nhanDotLoc(l))
+  return [...out]
+}
+
+const lam2 = (n: number) => Math.round(n * 100) / 100
+
+/**
+ * Gom các dòng lệnh CÙNG MÃ thành một dòng (lọc trước theo `dot` nếu có): cụm / chi tiết
+ * cùng bậc + cụm + tên cộng Cần, Đã làm, ô ngày; dòng sổ của ô nối lại, mỗi dòng mang nhãn
+ * đợt của nó để ngăn sửa nói được số nằm ở đợt nào. Hai dòng TRÙNG TÊN trong cùng một dòng
+ * lệnh vẫn là hai dòng (khớp theo thứ tự xuất hiện), không bị nhập làm một.
+ * `id` dòng gom là khoá nội dung — ổn định giữa các lần tải.
+ */
+export function gomTheoMa<D extends object>(
+  lines: readonly SlnLine[],
+  o: Readonly<Record<string, Readonly<Record<string, number>>>>,
+  dong: Readonly<Record<string, readonly D[]>>,
+  dot: string | null,
+): {
+  lines: SlnLine[]
+  o: Record<string, Record<string, number>>
+  dong: Record<string, (D & { dot: string | null })[]>
+} {
+  const out: SlnLine[] = []
+  const theoMa = new Map<string, SlnLine>()
+  const hang = new Map<string, SlnRow>()
+  const oG: Record<string, Record<string, number>> = {}
+  const dG: Record<string, (D & { dot: string | null })[]> = {}
+  for (const l of lines) {
+    if (dot != null && nhanDotLoc(l) !== dot) continue
+    let g = theoMa.get(l.code)
+    if (!g) {
+      g = { ...l, id: l.code, dots: 0, qty: 0, rows: [] }
+      theoMa.set(l.code, g)
+      out.push(g)
+    }
+    g.dots = (g.dots ?? 0) + 1
+    g.qty = lam2(g.qty + l.qty)
+    if (g.dot !== l.dot) g.dot = null
+
+    const lan = new Map<string, number>()
+    const idGom = new Map<string, string>()
+    for (const r of l.rows) {
+      const goc = [l.code, r.tier, r.cluster ?? '', r.name].join('~')
+      const k = lan.get(goc) ?? 0
+      lan.set(goc, k + 1)
+      idGom.set(r.id, `${goc}~${k}`)
+    }
+    for (const r of l.rows) {
+      const gid = idGom.get(r.id) as string
+      let m = hang.get(gid)
+      if (!m) {
+        m = {
+          ...r,
+          id: gid,
+          parent_id: r.parent_id ? (idGom.get(r.parent_id) ?? null) : null,
+          total_needed: 0,
+          route: [],
+          done: {},
+        }
+        hang.set(gid, m)
+        g.rows.push(m)
+      }
+      for (const s of r.route) if (!m.route.includes(s)) m.route.push(s)
+      m.total_needed = lam2(m.total_needed + r.total_needed)
+      for (const [s, v] of Object.entries(r.done)) m.done[s] = lam2((m.done[s] ?? 0) + v)
+      for (const s of r.route) {
+        const k = khoaO(r.id, s)
+        const src = o[k]
+        if (!src) continue
+        const kg = khoaO(gid, s)
+        const dst = (oG[kg] ??= {})
+        for (const [ng, v] of Object.entries(src)) {
+          dst[ng] = lam2((dst[ng] ?? 0) + v)
+          const ds = dong[`${k}|${ng}`]
+          if (ds?.length)
+            (dG[`${kg}|${ng}`] ??= []).push(...ds.map((x) => ({ ...x, dot: l.dot })))
+        }
+      }
+    }
+  }
+  return { lines: out, o: oG, dong: dG }
 }
 
 export type SlnMuc = 'cum' | 'ct' | 'ca'
@@ -62,6 +180,8 @@ export type SlnNhom = {
   line_id: string
   code: string
   name: string
+  /** Số đợt đã gom vào nhóm (1 = không gom). */
+  dots: number
   qty: number
   unit: string
   hang: SlnHang[]
@@ -210,6 +330,7 @@ export function dungLuoi(
         line_id: l.id,
         code: l.code,
         name: l.name,
+        dots: l.dots ?? 1,
         qty: l.qty,
         unit: l.unit,
         hang: loc,

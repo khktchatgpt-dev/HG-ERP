@@ -6,13 +6,18 @@ import Link from 'next/link'
 import { useRouterBao } from '@/lib/tai-trang'
 import { api, apiErrorText } from '@/lib/api'
 import { parseSo } from '@/lib/so-da-ghi'
-import { khoaO } from '@/lib/so-lenh-ngay'
+import { KHONG_DOT, khoaO } from '@/lib/so-lenh-ngay'
 import type {
   SclDong,
   SoCongDoanLenhPayload,
 } from '@/modules/dept/production/so-cong-doan-lenh.service'
 import { fmt } from '../../dinh-dang'
 import type { OChon } from './luoi-lenh'
+
+/** Bản đang bày của sổ: dòng đã gom theo mã hàng, mỗi dòng sổ mang nhãn đợt của nó. */
+export type SoXem = Omit<SoCongDoanLenhPayload, 'dong'> & {
+  dong: Record<string, (SclDong & { dot: string | null })[]>
+}
 
 /**
  * NGĂN SỬA NHANH (bản vẽ 01/12/2026 GDwpPjrf…, artboard C): bấm ô ngày → các dòng
@@ -29,13 +34,15 @@ export function NganSua({
   nhan,
   dong,
 }: {
-  p: SoCongDoanLenhPayload
+  p: SoXem
   o: OChon
   nhan: (c: string) => string
   dong: () => void
 }) {
   const router = useRouterBao()
   const ds = p.dong[`${khoaO(o.row_id, o.stage)}|${o.ngay}`] ?? []
+  // Ô gộp số của nhiều đợt giao → mỗi dòng sổ nói nó thuộc đợt nào.
+  const nhieuDot = new Set(ds.map((x) => x.dot)).size > 1
   const [nhap, setNhap] = useState<Record<string, { qty: string; defect: string }>>(() =>
     Object.fromEntries(
       ds.map((x) => [x.id, { qty: String(x.qty), defect: String(x.defect) }]),
@@ -142,10 +149,7 @@ export function NganSua({
                       <tr className="d">
                         <td>
                           {x.doc_no ? (
-                            <Link
-                              className="lnk num"
-                              href={phieuHref(x.doc_no)}
-                            >
+                            <Link className="lnk num" href={phieuHref(x.doc_no)}>
                               {x.doc_no}
                             </Link>
                           ) : (
@@ -176,6 +180,11 @@ export function NganSua({
                           </td>
                         ))}
                       </tr>
+                      {nhieuDot && (
+                        <tr className="sc">
+                          <td colSpan={4}>Đợt giao: {x.dot ?? KHONG_DOT}</td>
+                        </tr>
+                      )}
                       {sc && (
                         <tr className="sc">
                           <td colSpan={4}>
@@ -239,8 +248,7 @@ export function NganSua({
             {xong && <p className="ok">{xong}</p>}
             <p className="mut" style={{ fontSize: 11 }}>
               Sửa đi qua đúng “Lưu thay đổi” của trang phiếu: cùng quyền; số cũ + lý do
-              vào nhật ký sửa sổ; phiếu đã có biên bản lỗi thì biên bản báo
-              “sổ đã đổi”.
+              vào nhật ký sửa sổ; phiếu đã có biên bản lỗi thì biên bản báo “sổ đã đổi”.
             </p>
           </>
         )}

@@ -30,6 +30,7 @@ import {
 } from '@/lib/default-assembly'
 import { calcComponent } from '@/lib/component-needs'
 import { quyCachChiTiet } from '@/lib/quy-cach-chi-tiet'
+import { nhanDot } from '@/lib/lsx-sheet-cells'
 import { materializeDefaultAssembly } from './default-assembly.materialize'
 import { materializeFinishRow } from './finish-row.materialize'
 import { countsAsOfficial, type EntryDocStatus } from '@/lib/entry-doc-flow'
@@ -277,9 +278,8 @@ export type TransferSourceRow = {
   virtual?: boolean
 }
 
-const dotOf = (l: LsxLine): string | null =>
-  l.ship_label?.trim() ||
-  (l.ship_date ? `xuất ${l.ship_date.slice(8, 10)}/${l.ship_date.slice(5, 7)}` : null)
+// MỘT luật nhãn đợt cho Giao nhận và Sổ công đoạn — `nhanDot` (lib/lsx-sheet-cells).
+const dotOf = (l: LsxLine): string | null => nhanDot(l)
 
 const isMgmt = (u: User) => u.role === 'admin' || u.role === 'manager'
 
