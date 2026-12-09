@@ -43,16 +43,52 @@ const MM_PX = 96 / 25.4
  * số thu nhỏ để chiều cao vừa vùng in. Đo lúc màn hình đang hiện nhưng ép bề ngang
  * về bề ngang trang in trong lúc đo, nên không phụ thuộc cửa sổ trình duyệt.
  */
-function fitScale(body: HTMLElement, kho: Kho, padMm: number): number {
+/*
+ * GIÃN NGANG RỒI MỚI THU (09/12/2026, đơn 20 dòng khổ dọc). Bản trước thu nhỏ
+ * cả khối theo một hệ số, tức thu luôn BỀ NGANG: hệ số 0,55 thì bảng chỉ chiếm
+ * 55% bề ngang tờ giấy, hai bên trắng trơn, còn cột Tên / Ghi chú vẫn hẹp như
+ * cũ nên mỗi dòng xuống 3–5 hàng chữ — càng cao càng phải thu, chữ càng bé.
+ *
+ * Nay dựng thân phiếu RỘNG HƠN vùng in (availW / s) rồi thu đúng hệ số s: sau
+ * khi thu, bảng vẫn phủ kín bề ngang, cột chữ rộng ra nên dòng thấp xuống và
+ * hệ số cần thu cũng nhỏ đi. Tìm s lớn nhất còn vừa chiều cao bằng chia đôi —
+ * cao × s tăng theo s (rộng ra thì chỉ thấp đi), nên chia đôi là đúng.
+ */
+export function fitScale(
+  body: HTMLElement,
+  kho: Kho,
+  padMm: number,
+): { scale: number; widthPx: number } {
   const [pageW, pageH] = kho === 'portrait' ? [210, 297] : [297, 210]
   const availW = (pageW - 2 * padMm) * MM_PX
-  const availH = (pageH - 2 * padMm) * MM_PX
-  body.style.width = `${availW}px`
-  const h = body.getBoundingClientRect().height
-  body.style.width = ''
-  if (h <= 0) return 1
-  // Chừa 2% để làm tròn của máy in không đẩy dòng cuối sang tờ sau.
-  return Math.min(1, (availH * 0.98) / h)
+  // Chừa 4%: làm tròn của máy in và cỡ chữ tối thiểu của trình duyệt có thể
+  // làm bản in cao hơn số đo trên màn — dư 2% từng vẫn ra tờ thứ hai.
+  const availH = (pageH - 2 * padMm) * MM_PX * 0.96
+  /*
+   * ĐO HẸP HƠN 4% bề ngang sẽ in. Chia đôi luôn dừng NGAY MÉP một chỗ chữ vừa
+   * khít một dòng; lúc in, chữ dựng ở cỡ đã thu nên bề rộng lệch vài phần trăm,
+   * một chữ rớt xuống là MỌI dòng cao gấp đôi và phiếu tràn tờ hai (thử 40 dòng
+   * 09/12/2026: "Bank / 1"). Đo hẹp hơn = chữ khi in luôn còn chỗ thừa.
+   */
+  const heightAt = (s: number) => {
+    body.style.width = `${(availW / s) * 0.96}px`
+    return body.getBoundingClientRect().height
+  }
+  try {
+    const h1 = heightAt(1)
+    if (h1 <= 0 || h1 <= availH) return { scale: 1, widthPx: availW }
+    // Không thu dưới 0,45 — nhỏ hơn thì chữ 11px còn ~5px, không đọc nổi.
+    let lo = 0.45
+    let hi = 1
+    for (let i = 0; i < 10; i++) {
+      const mid = (lo + hi) / 2
+      if (heightAt(mid) * mid <= availH) lo = mid
+      else hi = mid
+    }
+    return { scale: lo, widthPx: availW / lo }
+  } finally {
+    body.style.width = ''
+  }
 }
 
 export function PrintToolbar({
@@ -105,10 +141,10 @@ export function PrintToolbar({
     const run = () => {
       const body = document.querySelector<HTMLElement>('[data-print-body]')
       if (!body) return
-      document.documentElement.style.setProperty(
-        '--print-fit',
-        fitScale(body, kho, padMm).toFixed(4),
-      )
+      const { scale, widthPx } = fitScale(body, kho, padMm)
+      const root = document.documentElement.style
+      root.setProperty('--print-fit', scale.toFixed(4))
+      root.setProperty('--print-body-w', `${widthPx.toFixed(1)}px`)
     }
     run()
     window.addEventListener('beforeprint', run)
@@ -141,7 +177,7 @@ export function PrintToolbar({
           }
           ${
             fitOnePage
-              ? `[data-print-body] { width: ${bodyW}; margin: 0 auto; zoom: var(--print-fit, 1); }`
+              ? `[data-print-body] { width: var(--print-body-w, ${bodyW}); margin: 0; zoom: var(--print-fit, 1); }`
               : ''
           }
         }

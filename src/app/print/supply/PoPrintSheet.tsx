@@ -501,7 +501,9 @@ export function PoPrintSheet({
                     c.align === 'left'
                       ? 'text-left'
                       : c.align === 'right'
-                        ? 'text-right'
+                        ? // Số / tiền KHÔNG bẻ dòng ("63.360/thùng" gãy đôi làm dòng
+                          // cao gấp đôi, phiếu phải thu nhỏ thêm) — chữ đi cột Tên / Ghi chú.
+                          'text-right whitespace-nowrap'
                         : ''
                   }`}
                 >
