@@ -501,17 +501,19 @@ describe('cập nhật số thực tế (B1 "Kho cho người mới", Q2/Q3)', (
     ])
   })
 
-  it('người khác có vai Kho: chỉ gửi — chờ trưởng kho duyệt, chưa đổi tồn', async () => {
+  /* Bỏ chờ duyệt (09/12/2026, chủ dự án): NV Kho ghi là đổi tồn ngay, vết ở đợt KK. */
+  it('người khác có vai Kho: ghi là đổi tồn ngay, không chờ trưởng kho', async () => {
+    vi.mocked(stocktakesRepo.findById).mockResolvedValue(
+      take({ id: 'dot9', code: 'KK-2026-0009', scope_kind: 'list', scope_ref: { nhanh: true, xuat_bu: { m513: [{ lsx_id: 'l-mx9', qty: 8 }] } }, status: 'review', created_by: 'u-nu', assigned_to: 'u-nu' }), // prettier-ignore
+    )
     const r = await stocktakesService.capNhatNhanh(nu, input)
-    expect(r).toEqual({ trang_thai: 'cho_duyet', id: 'dot9', code: 'KK-2026-0009' })
-    expect(vi.mocked(stocktakesRepo.patch).mock.calls[0][1]).toMatchObject({
-      status: 'review',
-    })
-    expect(stockService.createIssueDoc).not.toHaveBeenCalled()
-    expect(insertMovements).not.toHaveBeenCalled()
+    expect(r.trang_thai).toBe('da_ghi')
+    expect(vi.mocked(stocktakesRepo.insertLines).mock.calls[0][0][0]).toMatchObject({ counted_by: 'u-nu' }) // prettier-ignore
+    expect(stockService.createIssueDoc).toHaveBeenCalled()
+    expect(insertMovements).toHaveBeenCalled()
   })
 
-  it('duyệt cập nhật nhanh: chỉ trưởng kho; trưởng kho duyệt thì áp cả phiếu xuất bù', async () => {
+  it('đợt cập nhật nhanh CŨ còn chờ duyệt: chỉ trưởng kho; trưởng kho duyệt thì áp cả phiếu xuất bù', async () => {
     vi.mocked(stocktakesRepo.findById).mockResolvedValue(
       take({
         id: 'dot9',

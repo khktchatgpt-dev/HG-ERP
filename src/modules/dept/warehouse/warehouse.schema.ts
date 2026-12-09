@@ -165,6 +165,15 @@ export const docAdjustNgoaiSchema = z.object({
 })
 export type DocAdjustNgoaiInput = z.infer<typeof docAdjustNgoaiSchema>
 
+/** Sửa số lượng phiếu nhập tại chỗ (09/12/2026): số đúng của từng dòng sổ, 0 = bỏ dòng. */
+export const docSuaSoLuongSchema = z.object({
+  lines: z
+    .array(z.object({ id: z.string().uuid(), qty: z.number().min(0).max(1e12) }))
+    .min(1, 'Chưa đổi số dòng nào')
+    .max(2000),
+  reason: z.string().trim().max(500).nullish(),
+})
+
 export const docReverseSchema = z.object({
   reason: z.string().trim().min(1, 'Đảo phiếu phải kèm lý do').max(500),
 })
@@ -467,6 +476,9 @@ export const issueDocLineSchema = z.object({
   qty: z.coerce.number().positive(),
   shelf_location: z.string().trim().max(60).optional().nullable(),
   note: z.string().trim().max(500).optional().nullable(),
+  /** Đơn vị người gõ khi khác ĐVT kho + số đã gõ (0316). Máy chủ kiểm lại với hệ số lưu. */
+  dv: z.string().trim().min(1).max(30).optional().nullable(),
+  so_dv: z.coerce.number().positive().optional().nullable(),
 })
 
 /** Phiếu xuất kho (PXK — FR-WMS-05/06). BR-09: xuất theo LSX phải gắn LSX. */

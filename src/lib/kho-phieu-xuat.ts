@@ -7,6 +7,7 @@
  */
 
 import { maTheoHuong, type MaLyDoKho } from './kho-ma-ly-do'
+import { heSoCua, type DonViKhac } from './don-vi-khac'
 
 export type LoaiXuat = 'lsx' | 'daily'
 
@@ -25,6 +26,17 @@ export type DongXuat = VatTuChon & {
   qty_ok: number | null
   qty: number
   note: string
+  /**
+   * Gõ theo ĐƠN VỊ KHÁC (0314): `dv` = đơn vị đã chọn, `so_dv` = số gõ theo nó; `qty`
+   * vẫn là số theo ĐVT kho (= so_dv × hệ số, `veSoKho`). Không có = gõ thẳng ĐVT kho.
+   */
+  dv?: string
+  so_dv?: number
+  /**
+   * Đang mở ô khai đơn vị mới ngay dưới dòng (bản vẽ Xuất hàng 09/12/2026, Q5): chưa
+   * Lưu / Thôi thì CHƯA ghi sổ được — số đang gõ có thể là theo đơn vị sắp khai.
+   */
+  khai?: boolean
 }
 
 /**
@@ -266,6 +278,24 @@ export function tinhTongXuat(rows: DongXuat[]): { so_dong: number; tong: number 
   return { so_dong, tong }
 }
 
+/**
+ * Tổng của phiếu TÁCH theo ĐVT kho (bản vẽ 09/12/2026): "1,25 Kg · 2 Bì · 4 Đôi". Cộng
+ * Kg với Cái thành một số là số vô nghĩa (chân bảng cũ: "tổng chỉ để đếm"). Thứ tự theo
+ * dòng xuất hiện đầu tiên; đơn vị so không phân biệt hoa thường, giữ cách viết đầu tiên.
+ */
+export function tongTheoDvt(rows: DongXuat[]): { unit: string; qty: number }[] {
+  const m = new Map<string, { unit: string; qty: number }>()
+  for (const r of rows) {
+    // Dòng đang khai đơn vị: số đang gõ chưa biết theo đơn vị nào — chưa tính.
+    if (!(r.qty > 0) || r.khai) continue
+    const k = r.unit.trim().toLowerCase()
+    const cu = m.get(k)
+    if (cu) cu.qty = Number((cu.qty + r.qty).toFixed(6))
+    else m.set(k, { unit: r.unit, qty: r.qty })
+  }
+  return [...m.values()]
+}
+
 export type DauPhieuXuat = {
   loai: LoaiXuat
   lsx_id: string
@@ -292,6 +322,7 @@ export type KiemXuat =
         | 'khong_dong'
         | 'so_khong_hop_le'
         | 'vuot_ton'
+        | 'dang_khai_dv'
       message: string
       /** Ô phải sửa: tên ô đầu phiếu, hoặc chỉ số dòng. */
       focus: 'lenh' | 'ly_do' | 'dien_giai' | 'to' | number
@@ -337,6 +368,15 @@ export function kiemTruocGhiSoXuat(head: DauPhieuXuat, rows: DongXuat[]): KiemXu
       focus: 'to',
     }
   }
+  const iKhai = rows.findIndex((r) => r.khai)
+  if (iKhai >= 0) {
+    return {
+      ok: false,
+      reason: 'dang_khai_dv',
+      message: `${rows[iKhai].code} đang khai đơn vị — bấm Lưu đơn vị hoặc Thôi`,
+      focus: iKhai,
+    }
+  }
   const iSai = rows.findIndex((r) => !Number.isFinite(r.qty) || r.qty < 0)
   if (iSai >= 0) {
     return {
@@ -372,8 +412,11 @@ export function kiemTruocGhiSoXuat(head: DauPhieuXuat, rows: DongXuat[]): KiemXu
 }
 
 /** Xuất quá tồn dùng được — trả phần thiếu, null khi đủ hoặc chưa tra được tồn. */
-export function thieuTon(r: Pick<DongXuat, 'qty' | 'qty_ok'>): number | null {
-  if (r.qty_ok == null) return null
+export function thieuTon(
+  r: Pick<DongXuat, 'qty' | 'qty_ok'> & { khai?: boolean },
+): number | null {
+  // Đang khai đơn vị: số gõ có thể là theo đơn vị sắp khai — chưa so tồn được.
+  if (r.qty_ok == null || r.khai) return null
   return r.qty > r.qty_ok ? r.qty - r.qty_ok : null
 }
 
@@ -403,4 +446,31 @@ export function themTuLenh(
     them++
   }
   return { rows: out, them, trung }
+}
+
+/**
+ * Ghi chú của một dòng khi ghi sổ / in.
+ */
+export function ghiChuDongXuat(r: DongXuat): string | null {
+  // Từ 0316 "300 Con" nằm ở cột riêng của sổ (`unit_entered`/`qty_entered`), không
+  // nhét vào ghi chú nữa — in và trang phiếu bày từ cột đó.
+  return r.note.trim() || null
+}
+
+/**
+ * NHỚ ĐƠN VỊ LẦN TRƯỚC (Q2, bản vẽ 09/12/2026). Dòng vừa thêm (chưa gõ số, chưa chọn
+ * đơn vị) của mã lần trước xuất theo Con → chọn sẵn Con. Đơn vị không còn trong danh
+ * sách khai thì thôi — về ĐVT kho.
+ */
+export function apDvQuen(
+  rows: DongXuat[],
+  quen: Record<string, string>,
+  dvTheoMa: Record<string, DonViKhac[]>,
+): DongXuat[] {
+  return rows.map((r) => {
+    const u = quen[r.id]
+    if (!u || r.qty !== 0 || r.dv || r.khai) return r
+    const f = heSoCua(u, r.unit, dvTheoMa[r.id] ?? [])
+    return f == null || f === 1 ? r : { ...r, dv: u, so_dv: 0 }
+  })
 }

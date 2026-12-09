@@ -14,10 +14,7 @@ import { dotKeTiep } from '@/lib/kho-hang-ve'
 import { roCuaLenh, tomTatLenh } from '@/lib/kho-ton-lenh'
 import { dungDangDo, dungHomNay } from '@/lib/kho-ban-lam-viec'
 import { cheDoMacDinh, khopGiu } from '@/lib/kho-phu-trach'
-import {
-  nguoiGiuTheoDon,
-  phamViCuaToi,
-} from '@/modules/dept/warehouse/phu-trach.service'
+import { nguoiGiuTheoDon, phamViCuaToi } from '@/modules/dept/warehouse/phu-trach.service'
 import { thuocRo, TRANG_THAI } from './kiem-ke/kiem-ke.shared'
 import { HomNayScreen, type DongHangVe, type DongLenh } from './HomNayScreen'
 
@@ -60,9 +57,17 @@ export default async function HomNayPage() {
   // Nhận hàng: cùng tập + mốc với /warehouse/nhap (isIncoming + incomingBucket).
   const veAll = watch.rows.filter(isIncoming)
   // Hàng về "của tôi": cùng `cheDoMacDinh` + `khopGiu` màn Nhận hàng dùng khi mở ra.
-  const giuBy = await nguoiGiuTheoDon(veAll.map((p) => p.id), pv.pc, pv.thuKho)
+  const giuBy = await nguoiGiuTheoDon(
+    veAll.map((p) => p.id),
+    pv.pc,
+    pv.thuKho,
+  )
   const veCuaToi =
-    cheDoMacDinh(user.id, pv.nguoi, [...giuBy.values()].map((g) => g.giu)) === 'toi'
+    cheDoMacDinh(
+      user.id,
+      pv.nguoi,
+      [...giuBy.values()].map((g) => g.giu),
+    ) === 'toi'
   const ve = veAll
     .filter((p) => !veCuaToi || khopGiu(giuBy.get(p.id)?.giu ?? [], 'toi', user.id))
     .map((p) => ({ p, b: incomingBucket(p, today) }))

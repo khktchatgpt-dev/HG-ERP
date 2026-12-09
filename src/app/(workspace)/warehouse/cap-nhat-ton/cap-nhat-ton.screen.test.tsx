@@ -64,9 +64,13 @@ describe('CapNhatTonScreen', () => {
   /* K6 (28/10/2026): phần hụt chia được cho nhiều lệnh, phần dư nói ra là ghi thiếu. */
   it('chia phần hụt cho hai lệnh + phần dư ghi thiếu; vượt phần hụt thì chặn tại ô', async () => {
     api.mockResolvedValueOnce({
-      trang_thai: 'cho_duyet',
+      trang_thai: 'da_ghi',
       id: 'dot9',
       code: 'KK-2026-0009',
+      doc_id: 'd9',
+      doc_code: 'KK-2026-0009',
+      applied: 2,
+      xuat_bu: [],
     })
     dung(false)
     go('cn-tt-0', '700') // hụt 53
@@ -75,14 +79,14 @@ describe('CapNhatTonScreen', () => {
       screen.getByRole('textbox', { name: `Tổ đã lấy NH-0513 cho ${lenh}` }) as HTMLInputElement // prettier-ignore
     fireEvent.change(o('09/26-27 - MX'), { target: { value: '40' } })
     fireEvent.change(o('03/26-27 - ROSCO'), { target: { value: '20' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi trưởng kho duyệt' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi cập nhật' }))
     expect(api).not.toHaveBeenCalled()
     // Câu chặn nói tại dòng VÀ trên thanh chốt.
     expect(screen.getAllByText(/tổ đã lấy 60, nhiều hơn phần thiếu 53/)).toHaveLength(2)
     expect(document.activeElement?.id).toBe('cn-bu-0-0')
     fireEvent.change(o('03/26-27 - ROSCO'), { target: { value: '10' } })
     expect(screen.getByText(/Còn/).textContent).toMatch(/Còn 3 Cây không lệnh nào nhận → ghi thiếu/) // prettier-ignore
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi trưởng kho duyệt' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi cập nhật' }))
     await waitFor(() => expect(api).toHaveBeenCalledTimes(1))
     const body = (api.mock.calls[0][1] as { body: { lines: { xuat_bu: unknown }[] } })
       .body
@@ -113,14 +117,18 @@ describe('CapNhatTonScreen', () => {
 
   it('gửi đúng thân: số kiểu VN, chỉ dòng xuất bù mang lệnh', async () => {
     api.mockResolvedValueOnce({
-      trang_thai: 'cho_duyet',
+      trang_thai: 'da_ghi',
       id: 'dot9',
       code: 'KK-2026-0009',
+      doc_id: 'd9',
+      doc_code: 'KK-2026-0009',
+      applied: 2,
+      xuat_bu: [],
     })
     dung(false)
     go('cn-tt-0', '745')
     go('cn-tt-1', '1.300')
-    fireEvent.click(screen.getByRole('button', { name: 'Gửi trưởng kho duyệt' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi cập nhật' }))
     await waitFor(() => expect(api).toHaveBeenCalledTimes(1))
     const [url, opt] = api.mock.calls[0] as [string, { body: { lines: unknown[] } }]
     expect(url).toBe('/api/dept/warehouse/cap-nhat-ton')
@@ -128,6 +136,7 @@ describe('CapNhatTonScreen', () => {
       { material_id: 'm513', counted_qty: 745, ly_do: null, ghi_chu: null, xuat_bu: [{ lsx_id: 'l-mx9', qty: 8 }] }, // prettier-ignore
       { material_id: 'm606', counted_qty: 1300, ly_do: null, ghi_chu: null, xuat_bu: [] }, // prettier-ignore
     ])
-    expect(await screen.findByText(/chờ trưởng kho duyệt — tồn CHƯA đổi/)).toBeTruthy()
+    // Bỏ chờ duyệt (09/12/2026): ai có quyền ghi kho cũng đổi tồn ngay.
+    expect(await screen.findByText(/tồn đã đổi/)).toBeTruthy()
   })
 })

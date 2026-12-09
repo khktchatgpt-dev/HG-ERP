@@ -22,6 +22,7 @@ import {
   type GiaMua,
   type ThayDoi,
 } from './sua-ma-phu'
+import { KhoiDonViKhac, useDonViKhac } from './don-vi-khac'
 
 const soChu = (v: string) => (v.trim() === '' ? '' : String(docSoVn(v)))
 
@@ -146,6 +147,7 @@ function Form({
 
   const s = useMaterialCore({ active: true, initial: m ? coreFromMaterial(m) : { group_name: nhom ?? '' }, excludeCode: m?.code }) // prettier-ignore
   const { f } = s
+  const dvk = useDonViKhac(m?.id ?? null, f.unit)
   const set = (k: keyof MaterialCore) => (v: string) => s.setF((p) => ({ ...p, [k]: v }))
 
   const [kho, setKho] = useState({
@@ -200,7 +202,8 @@ function Form({
     (!f.group_name.trim() ? 'chọn nhóm' : null) ??
     (m && maSua.trim() === '' ? 'mã vật tư không để trống' : null) ??
     (!m && ma.rieng && !ma.code.trim() ? 'gõ mã riêng hoặc bấm “tự cấp mã”' : null) ??
-    (canDoiChieu ? `tích “đã đối chiếu” ${s.similar.length} mã gần giống` : null)
+    (canDoiChieu ? `tích “đã đối chiếu” ${s.similar.length} mã gần giống` : null) ??
+    dvk.chan
 
   async function ghi() {
     setBusy(true)
@@ -224,6 +227,14 @@ function Form({
           },
         },
       )
+      try {
+        await dvk.ghi(r.material.id)
+      } catch (e) {
+        // Mã đã lưu, chỉ bảng đơn vị khác hỏng — giữ hộp mở để bấm Lưu lại.
+        setLoiGhi(`mã đã lưu, đơn vị khác chưa lưu được: ${apiErrorText(e)}`)
+        setBusy(false)
+        return
+      }
       onSaved(
         r.material,
         !m
@@ -702,6 +713,8 @@ function Form({
               </label>
             </div>
           </div>
+
+          <KhoiDonViKhac d={dvk} dvtKho={f.unit} />
 
           {m && (
             <div className="kh-sec">

@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import { chuSoDv } from '@/lib/don-vi-khac'
 import { Conflict } from '@/server/http'
 import { cauKhoaSo, docLoiKhoa } from '@/lib/kho-kiem-ky'
 import { searchTokens } from '@/lib/search-text'
@@ -627,6 +628,8 @@ export type DocLine = Movement & {
    */
   bin_id?: string | null
   stock_status?: StockStatus
+  /** Số theo ĐƠN VỊ ĐÃ GÕ khi khác ĐVT kho: "300 Con" (0316) — in + trang phiếu bày. */
+  theo_dv?: string | null
 }
 
 const DOC_COLS =
@@ -1284,7 +1287,7 @@ export const docsRepo = {
       const q = db()
         .from('warehouse_movements')
         .select(
-          `${MV_COLS}, unit_cost, po_line_id, production_order_id, purchase_request_line_id, bin_id, stock_status, material:warehouse_materials(code, name, unit), po_line:supply_purchase_order_lines(qty_ordered)`,
+          `${MV_COLS}, unit_cost, po_line_id, production_order_id, purchase_request_line_id, bin_id, stock_status, unit_entered, qty_entered, material:warehouse_materials(code, name, unit), po_line:supply_purchase_order_lines(qty_ordered)`,
         )
         .eq('doc_id', docId)
         .order('created_at')
@@ -1318,6 +1321,10 @@ export const docsRepo = {
         purchase_request_line_id: (r.purchase_request_line_id as string | null) ?? null,
         bin_id: (r.bin_id as string | null) ?? null,
         stock_status: (r.stock_status as StockStatus | null) ?? 'ok',
+        theo_dv:
+          r.unit_entered && r.qty_entered != null
+            ? chuSoDv(num(r.qty_entered), r.unit_entered as string)
+            : null,
       } satisfies DocLine
     })
   },
@@ -1654,6 +1661,10 @@ export async function insertMovements(
     qty2_actual?: number | null
     /** Dòng đề nghị mua mà dòng sổ này nhập cho (0238). */
     purchase_request_line_id?: string | null
+    /** Đơn vị + số người GÕ khi khác ĐVT kho, kèm hệ số lúc đó (0316). `qty` vẫn theo ĐVT kho. */
+    unit_entered?: string | null
+    qty_entered?: number | null
+    factor_entered?: number | null
   }[],
 ): Promise<void> {
   const { error } = await db().from('warehouse_movements').insert(rows)

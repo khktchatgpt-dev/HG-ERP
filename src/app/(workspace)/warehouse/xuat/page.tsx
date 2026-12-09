@@ -2,6 +2,7 @@ import { authService } from '@/modules/core/auth/auth.service'
 import { canAction } from '@/modules/core/rbac/rbac.service'
 import { noiNhanService } from '@/modules/dept/warehouse/noi-nhan.service'
 import { stockRepo } from '@/modules/dept/warehouse/stock.repo'
+import { materialUnitsRepo } from '@/modules/dept/warehouse/material-units.repo'
 import { settingsService } from '@/modules/core/settings/settings.service'
 import { docTemplatesService } from '@/modules/core/doc-templates/doc-templates.service'
 import { todayVn } from '@/lib/date-vn'
@@ -21,7 +22,7 @@ export const dynamic = 'force-dynamic'
  */
 export default async function WarehouseIssuePage() {
   const user = await authService.requirePageUser()
-  const [noi, company, tpl, canEdit, tonSan] = await Promise.all([
+  const [noi, company, tpl, canEdit, tonSan, donViKhac, canKhaiDv] = await Promise.all([
     noiNhanService.list(user),
     // Xem bản in TRƯỚC khi ghi sổ (yêu cầu 16/09): mẫu 02-VT + khối công ty.
     settingsService.getAll(),
@@ -30,13 +31,23 @@ export default async function WarehouseIssuePage() {
       ? Promise.resolve(true)
       : canAction(user, 'warehouse.stock.write'),
     stockRepo.conTon(),
+    // Đơn vị khác (0314): gõ số theo Con / Thùng…, máy đổi về ĐVT kho.
+    materialUnitsRepo.listAll(),
+    user.role === 'admin'
+      ? Promise.resolve(true)
+      : canAction(user, 'warehouse.material.update'),
   ])
+  // Q2: mã đã khai đơn vị khác → đơn vị lần xuất trước (chờ danh sách mã ở trên).
+  const dvQuen = await materialUnitsRepo.donViXuatGanNhat(Object.keys(donViKhac))
 
   return (
     <XuatScreen
       noiNhan={noi.rows}
       gan={noi.gan}
       tonSan={tonSan}
+      donViKhac={donViKhac}
+      canKhaiDv={canKhaiDv}
+      dvQuen={dvQuen}
       today={todayVn()}
       nguoiLap={user.name ?? user.email}
       canEdit={canEdit}

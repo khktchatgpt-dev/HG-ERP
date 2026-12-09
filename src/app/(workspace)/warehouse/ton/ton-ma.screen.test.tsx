@@ -185,11 +185,11 @@ describe('TonKhoScreen · cập nhật số thực tế trong khung mã', () => 
     expect(screen.queryByRole('form', { name: 'Cập nhật số thực tế BAO0205' })).toBeNull()
   })
 
-  it('chưa gõ / khớp máy thì chặn tại chỗ, không gửi; không phải trưởng kho thì nút nói "Gửi trưởng kho duyệt"', () => {
+  it('chưa gõ / khớp máy thì chặn tại chỗ, không gửi; không phải trưởng kho vẫn ghi thẳng (bỏ chờ duyệt 09/12)', () => {
     api.mockResolvedValue({ ke: [], bienDong: [] })
     dung(false)
     const f = moKhoi()
-    expect(within(f).getByRole('button', { name: 'Gửi trưởng kho duyệt' })).toBeTruthy()
+    expect(within(f).getByRole('button', { name: 'Ghi — đổi tồn ngay' })).toBeTruthy()
     fireEvent.submit(f)
     expect(within(f).getByRole('alert').textContent).toBe('Chưa gõ số thực tế')
     go(f, '200')

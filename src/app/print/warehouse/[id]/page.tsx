@@ -227,6 +227,7 @@ export default async function WarehouseDocPrintPage({
           bo_qty_doc: du?.get(l.id) != null && du.get(l.id)!.con == null,
           du_cau: cauDongDu(du?.get(l.id), l.material_unit),
           qty: l.qty,
+          theo_dv: l.theo_dv,
           qty_rejected: l.qty_rejected,
           shelf_location: l.shelf_location,
           note: l.note,

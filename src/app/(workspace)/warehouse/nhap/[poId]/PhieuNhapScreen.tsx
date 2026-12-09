@@ -34,6 +34,7 @@ import { BaoSuCoSheet } from '../bao-su-co'
 import { DUONG, type NoiNhan } from './duong'
 import { DauPhieu, NhacSoNccSheet, O_LY_DO_LUI, O_SO_NCC } from './dau-phieu'
 import { LuoiNhan } from './luoi-nhan'
+import type { DonViDongNhan } from '@/lib/don-vi-khac'
 import { PhatSinh, type LechDong, type NgoaiDong } from './phat-sinh'
 import { cauDaGhiNhan, lechVuotConCho, tachDongGui, vaoKhuCho } from '@/lib/kho-lech-nhan'
 import { taiAnhPhieuGiao } from './anh-phieu-giao'
@@ -70,6 +71,7 @@ export function PhieuNhapScreen({
   dot,
   dots,
   rows: initialRows,
+  donVi = {},
   boQuaTuDo,
   today,
   nguoiNhan,
@@ -92,6 +94,8 @@ export function PhieuNhapScreen({
   /** Mọi đợt giao của đơn (việc 6) — để nhãn từng dòng và dải lịch giao. */
   dots: DotGiao[]
   rows: DongNhan[]
+  /** Dòng đơn → câu chặn / nhắc hệ số lô (`donViTheoDong`, 09/12/2026). */
+  donVi?: Record<string, DonViDongNhan>
   boQuaTuDo: number
   today: string
   nguoiNhan: string
@@ -198,6 +202,9 @@ export function PhieuNhapScreen({
         return c ? `${r.code ?? r.name}: ${c}` : null
       })
       .find(Boolean) ?? null
+  /* Đơn đặt khác ĐVT kho: chặn ngay ở màn (máy chủ chặn lại lần nữa) — chỉ dòng đang nhận. */
+  const chanDv =
+    rows.map((r) => (r.qty > 0 ? donVi[r.po_line_id]?.chan : null)).find(Boolean) ?? null
   const blocked = !canEdit
     ? 'Tài khoản này không có quyền ghi sổ kho'
     : ngay.muc !== 'ok'
@@ -206,9 +213,11 @@ export function PhieuNhapScreen({
         ? kiem.message
         : lechVuot
           ? lechVuot
-          : busy
-            ? 'Đang ghi sổ…'
-            : undefined
+          : chanDv
+            ? chanDv
+            : busy
+              ? 'Đang ghi sổ…'
+              : undefined
   const ghiDuoc = blocked == null
 
   /** Nút Ghi sổ / Ctrl+Enter: thiếu số phiếu NCC thì nhắc một lần trước (không chặn). */
@@ -482,6 +491,7 @@ export function PhieuNhapScreen({
       >
         <LuoiNhan
           rows={rows}
+          donVi={donVi}
           nhan={nhan}
           hasDots={dots.length > 0}
           dangTheoDot={!!dot}

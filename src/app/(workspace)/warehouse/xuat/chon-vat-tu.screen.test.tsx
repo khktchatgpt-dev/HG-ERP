@@ -46,6 +46,9 @@ function dung() {
       noiNhan={[{ id: 'n-kho', name: 'Kho', grp: 'khac', department_id: null }]}
       gan={[]}
       tonSan={TON}
+      donViKhac={{}}
+      canKhaiDv={false}
+      dvQuen={{}}
       today="2026-10-27"
       nguoiLap="Lê Khắc Hào"
       canEdit

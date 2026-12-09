@@ -18,8 +18,10 @@ import {
   nhoLyDo,
   type LyDoCau,
   thieuTon,
+  ghiChuDongXuat,
   themDong,
   themTuLenh,
+  apDvQuen,
   tinhTongXuat,
   type DauPhieuXuat,
   type DongXuat,
@@ -32,10 +34,9 @@ import { OTim } from '../_erp/o-tim'
 import { useCtrlEnter } from '../_erp/useCtrlEnter'
 import { DauXuat } from './dau-xuat'
 import { LuoiXuat } from './luoi-xuat'
+import { chuSoDv, type DonViKhac } from '@/lib/don-vi-khac'
 import { ChonNhieuHop, type LayHang } from './chon-nhieu'
-import { NganMa, ThanCoNgan, useNganMa } from '../_erp/ngan-ma'
 
-const fmt = (n: number) => n.toLocaleString('vi-VN')
 const fmtSo = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 })
 const KHONG_CO = new Set<string>()
 /** localStorage: câu lý do xuất (kèm loại) ghi gần đây trên máy này. */
@@ -56,8 +57,10 @@ type Bao = { tone: 'ok' | 'warn' | 'stop'; text: string }
  *
  * Đầu phiếu đi theo thứ tự câu hỏi thật (xuất cho → lệnh / lý do → tổ → ngày).
  * Thêm dòng bằng ô tìm TRÊN lưới (ngoài khung cuộn — danh sách gợi ý không bị
- * cắt). Một mã một dòng. Ngăn phải "Mã đang chọn" (05/12/2026) bày tồn theo kệ +
- * biến động gần nhất của dòng đang đứng — kiểm tra khỏi rời phiếu.
+ * cắt). Một mã một dòng. Dựng lại 09/12/2026 theo bản vẽ
+ * https://claude.ai/artifact/1k7KWAHnwjECPKkkf9GWrC (duyệt Q1–Q6): xuất theo ĐƠN VỊ
+ * KHÁC (0314) ngay trên dòng, cột "Sổ ghi" theo ĐVT kho, tổng tách theo ĐVT, thông tin
+ * mã mở DƯỚI dòng (bỏ ngăn phải — nó bóp cột Tên còn 24px ở 1280).
  *
  * CHỌN VẬT TƯ (27/10/2026 — "chọn loại vật tư quá chậm"): trang nạp sẵn các mã
  * CÒN TỒN kèm tồn dùng được (`tonSan`). Ô tìm lọc tại máy — gõ không gọi API,
@@ -77,6 +80,9 @@ export function XuatScreen({
   noiNhan,
   gan,
   tonSan,
+  donViKhac: donViKhacBanDau,
+  dvQuen,
+  canKhaiDv,
   today,
   nguoiLap,
   canEdit,
@@ -88,6 +94,12 @@ export function XuatScreen({
   gan: string[]
   /** Mã còn tồn dùng được, nạp sẵn — ô thêm dòng + hộp chọn nhiều lọc tại máy. */
   tonSan: VatTuTon[]
+  /** Đơn vị khác theo mã (0314) — ô Lần này cho gõ theo Con / Thùng… */
+  donViKhac: Record<string, DonViKhac[]>
+  /** Đơn vị lần xuất trước theo mã (Q2) — dòng mới chọn sẵn. */
+  dvQuen: Record<string, string>
+  /** Được khai đơn vị khác ngay trên dòng (`warehouse.material.update`). */
+  canKhaiDv: boolean
   today: string
   nguoiLap: string
   canEdit: boolean
@@ -95,6 +107,8 @@ export function XuatScreen({
   tpl: DocTemplate
 }) {
   const router = useRouter()
+  // Khai đơn vị tại chỗ cập nhật bảng ngay, không đợi tải lại trang.
+  const [donViKhac, setDonViKhac] = useState(donViKhacBanDau)
   const params = useSearchParams()
   const [head, setHead] = useState<DauPhieuXuat>({
     // Xuất kho KHÔNG chọn lệnh sản xuất (04/12/2026): Kho tự phân phối, chỉ ghi tổ/bộ phận nhận + lý do.
@@ -121,7 +135,6 @@ export function XuatScreen({
   }, [])
   const [rows, setRows] = useState<DongXuat[]>([])
   const [chonNhieu, setChonNhieu] = useState(false)
-  const ngan = useNganMa()
   /** Mã đang TÍCH ở ô gợi ý (Shift+Enter) — theo thứ tự tích; Enter thêm cả loạt. */
   const [tich, setTich] = useState<Map<string, VatTuTon>>(() => new Map())
   /** Đã bấm Ghi sổ ít nhất một lần — từ đó ô thiếu mới đỏ. */
@@ -141,6 +154,10 @@ export function XuatScreen({
     setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...p } : r)))
 
   const tong = useMemo(() => tinhTongXuat(rows), [rows])
+  /** Kệ theo mã — từ tồn nạp sẵn (cột Kệ của lưới). */
+  const keTheoMa = useMemo(() => new Map(tonSan.map((t) => [t.id, t.ke])), [tonSan])
+  /** Dòng đang khai đơn vị dở (Q5) — chặn ghi sổ, câu chặn nhảy tới ô khai. */
+  const iKhai = rows.findIndex((r) => r.khai)
   const kiem = useMemo(() => kiemTruocGhiSoXuat(head, rows), [head, rows])
   // Vượt tồn hiện NGAY khi gõ số, không đợi bấm Ghi sổ (server cũng chặn).
   const vuot = useMemo(
@@ -196,7 +213,7 @@ export function XuatScreen({
         text: `${vt.code} đã có ở dòng ${r.index + 1} — một mã một dòng, sửa số ở dòng đó.`,
       })
     else {
-      setRows(r.rows)
+      setRows(apDvQuen(r.rows, dvQuen, donViKhac))
       if (vt.qty_ok <= 0)
         setBao({
           tone: 'warn',
@@ -228,7 +245,7 @@ export function XuatScreen({
       rows,
       ds.map((vt) => ({ id: vt.id, code: vt.code, name: vt.name, unit: vt.unit, qty_ok: vt.qty_ok, qty: 0 })), // prettier-ignore
     )
-    setRows(r.rows)
+    setRows(apDvQuen(r.rows, dvQuen, donViKhac))
     setTich(new Map())
     const het = ds.filter((vt) => vt.qty_ok <= 0).map((vt) => vt.code)
     setBao({
@@ -327,7 +344,9 @@ export function XuatScreen({
               .map((r) => ({
                 material_id: r.id,
                 qty: r.qty,
-                note: r.note.trim() || null,
+                // 0316: sổ lưu đơn vị + số đã gõ; máy chủ kiểm lại với hệ số đang lưu.
+                ...(r.dv && r.so_dv ? { dv: r.dv, so_dv: r.so_dv } : {}),
+                note: ghiChuDongXuat(r),
               })),
           },
         },
@@ -364,7 +383,9 @@ export function XuatScreen({
     // đổi sang xuất lẻ chưa chọn lý do mà thanh đáy vẫn "Có lỗi, thử lại").
     setLoiGhi(null)
     if (!kiem.ok) {
-      if (typeof kiem.focus === 'number') {
+      if (kiem.reason === 'dang_khai_dv') {
+        document.getElementById(`xuat-khai-${kiem.focus}`)?.focus()
+      } else if (typeof kiem.focus === 'number') {
         if (kiem.focus >= 0) focusQty(kiem.focus)
         else document.getElementById('xuat-tim')?.focus()
       } else {
@@ -555,25 +576,15 @@ export function XuatScreen({
         </span>
       </div>
 
-      <ThanCoNgan
-        ngan={
-          <NganMa
-            vt={ngan.sel}
-            delta={-(rows.find((x) => x.id === ngan.sel?.id)?.qty ?? 0)}
-            mo={ngan.mo}
-            onDong={ngan.dong}
-          />
-        }
-      >
-        <LuoiXuat
-          rows={rows}
-          patch={patch}
-          xoa={(i) => setRows((rs) => rs.filter((_, j) => j !== i))}
-          tong={tong}
-          chon={ngan.chon}
-          selId={ngan.sel?.id ?? null}
-        />
-      </ThanCoNgan>
+      <LuoiXuat
+        rows={rows}
+        patch={patch}
+        xoa={(i) => setRows((rs) => rs.filter((_, j) => j !== i))}
+        keCua={(id) => keTheoMa.get(id) ?? null}
+        donViKhac={donViKhac}
+        canKhaiDv={canKhaiDv}
+        onDaKhai={(id, ds) => setDonViKhac((m) => ({ ...m, [id]: ds }))}
+      />
 
       {/* THANH CHỐT ĐÁY — nói vì sao chưa ghi sổ được bằng câu BẤM ĐƯỢC. */}
       <div className="kh-commit" role="group" aria-label="Ghi sổ phiếu xuất">
@@ -589,10 +600,6 @@ export function XuatScreen({
             </span>
           </span>
         )}
-        <span className="m">
-          <span className="k">Tổng lượng</span>
-          <span className="v">{fmt(tong.tong)}</span>
-        </span>
         {loiGhi ? (
           <span className="why" role="alert">
             Chưa ghi sổ được: {loiGhi}
@@ -600,6 +607,14 @@ export function XuatScreen({
         ) : blocked && !busy ? (
           <button type="button" className="why" onClick={ghiSo}>
             Chưa lưu được: {blocked}
+          </button>
+        ) : iKhai >= 0 ? (
+          <button
+            type="button"
+            className="why"
+            onClick={() => document.getElementById(`xuat-khai-${iKhai}`)?.focus()}
+          >
+            Chưa ghi sổ được: {rows[iKhai].code} đang khai đơn vị — bấm để tới ô khai
           </button>
         ) : vuot.length > 0 ? (
           <button
@@ -713,7 +728,8 @@ export function XuatScreen({
               material_unit: r.unit,
               qty_doc: null,
               qty: r.qty,
-              note: r.note || null,
+              theo_dv: r.dv && r.so_dv ? chuSoDv(r.so_dv, r.dv) : null,
+              note: ghiChuDongXuat(r),
             }))}
             company={company}
             tpl={tpl}

@@ -12,6 +12,7 @@ import { hienGiaPhieu } from '@/lib/kho-gia-phieu'
 import { duCuaPhieu, hienDu } from '@/lib/kho-nhan-du'
 import { nhanTruocPhieu } from '@/modules/dept/warehouse/nhan-du.repo'
 import { PhieuChiTietScreen } from './PhieuChiTietScreen'
+import { suaPhieuService } from '@/modules/dept/warehouse/sua-phieu.service'
 import type { DongDc } from './dieu-chinh-bang'
 
 export const metadata = { title: 'Kho · Chi tiết phiếu' }
@@ -53,12 +54,37 @@ export default async function PhieuChiTietPage({
   // Giá (B2, 07/12/2026): cùng hàm với phiếu in — số trên màn = số trên giấy.
   // Còn phải nhận lúc lập phiếu + "Dư x" (lib/kho-nhan-du, 07/12/2026) — song song với giá.
   const poLineIds = [...new Set(lines.map((l) => l.po_line_id).filter((x): x is string => !!x))] // prettier-ignore
-  const [giaRaw, truoc] = await Promise.all([
+  // Sửa số lượng TẠI CHỖ (09/12/2026): mọi phiếu nhập còn hiệu lực.
+  const taiChoDuoc =
+    doc.kind === 'receipt' &&
+    doc.status === 'posted' &&
+    !doc.reversal_of_code &&
+    !reversed_by
+  const [giaRaw, truoc, lichSuSua] = await Promise.all([
     (doc.kind === 'receipt' || doc.kind === 'issue') && doc.status === 'posted'
       ? giaPhieuService.cuaPhieu(user, doc)
       : null,
     nhap && poLineIds.length ? nhanTruocPhieu(doc.id, doc.created_at, poLineIds) : null,
+    doc.kind === 'receipt' ? suaPhieuService.lichSu(doc.id) : [],
   ])
+  const taiCho =
+    taiChoDuoc || lichSuSua.length > 0
+      ? {
+          dong: taiChoDuoc
+            ? lines
+                .filter((l) => l.direction === 'in')
+                .map((l) => ({
+                  id: l.id,
+                  code: l.material_code ?? '',
+                  name: l.material_name ?? '',
+                  unit: l.material_unit ?? '',
+                  qty: l.qty,
+                  qty_rejected: l.qty_rejected ?? 0,
+                }))
+            : [],
+          lichSu: lichSuSua,
+        }
+      : null
   const du = truoc
     ? hienDu(
         duCuaPhieu(lines, truoc),
@@ -159,6 +185,7 @@ export default async function PhieuChiTietPage({
       canEdit={canEdit}
       nhap={nhap}
       ngoai={ngoai}
+      taiCho={taiCho}
       gia={gia}
       du={du}
     />

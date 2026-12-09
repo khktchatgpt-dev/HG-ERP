@@ -51,6 +51,13 @@ vi.mock('@/modules/dept/production/components.repo', () => ({
 }))
 vi.mock('./warehouse.repo', () => ({ materialsRepo: { findById: vi.fn() } }))
 vi.mock('./warehouse.service', () => ({ isWarehouseUser: vi.fn() }))
+// Đơn vị của dòng đơn (09/12/2026): mặc định cùng ĐVT kho — không chặn.
+vi.mock('./material-units.repo', () => ({
+  materialUnitsRepo: {
+    dongDonVi: vi.fn(async () => []),
+    listAll: vi.fn(async () => ({})),
+  },
+}))
 // Đồng bộ đợt giao theo số nhận cộng dồn — có test riêng (lib/po-shipments); ở đây chỉ canh ĐƯỢC GỌI.
 vi.mock('@/modules/dept/supply/po-shipments.sync', () => ({
   syncShipmentsFromReceipts: vi.fn(),
@@ -121,6 +128,7 @@ import { componentMaterialNeeds } from '@/modules/dept/production/components.ser
 import { lsxBomNeeds } from '@/modules/dept/supply/lsx-bom-needs.repo'
 import { materialsRepo } from './warehouse.repo'
 import { isWarehouseUser } from './warehouse.service'
+import { materialUnitsRepo } from './material-units.repo'
 import { supplyRepo, poLineUnitCosts } from '@/modules/dept/supply/supply.repo'
 import { NHAN_DU_KHONG_TIEN } from '@/lib/kho-nhan-du'
 import { syncShipmentsFromReceipts } from '@/modules/dept/supply/po-shipments.sync'
@@ -215,6 +223,24 @@ describe('createReceiptDoc — phiếu nhập (FR-WMS-02/03, BR-08/10)', () => {
     "tồn đã cộng vào chưa?". Số này đọc lại từ sổ SAU khi ghi movement, nên nó
     vừa là câu trả lời vừa là phép kiểm. Ba thứ dễ sai, canh cả ba.
   */
+  /*
+    ĐƠN ĐẶT KHÁC ĐVT KHO (09/12/2026): NHO0107 đặt 142 Cây, sổ ghi 142 Kg. Máy chủ chặn
+    TRƯỚC khi cấp số phiếu — không ghi một dòng sổ nào.
+  */
+  it('dòng đơn đặt theo Cây cho mã tính Kg → 400, không ghi sổ', async () => {
+    vi.mocked(materialUnitsRepo.dongDonVi).mockResolvedValueOnce([
+      { id: 'pl1', line_unit: 'Cây', qty_ordered: 142, qty2: null, unit2: null, material_id: 'm1', code: 'NHO0107', dvt: 'Kg' }, // prettier-ignore
+    ])
+    vi.mocked(insertMovements).mockClear()
+    await expect(
+      stockService.createReceiptDoc(admin, {
+        po_id: 'po1',
+        lines: [{ material_id: 'm1', qty: 142, po_line_id: 'pl1' }],
+      }),
+    ).rejects.toThrow(/đơn đặt theo Cây, kho tính Kg/)
+    expect(insertMovements).not.toHaveBeenCalled()
+  })
+
   describe('stock_after — tồn sau khi ghi phiếu', () => {
     it('trả về tồn ĐỌC LẠI TỪ SỔ, không phải số tự cộng nhẩm', async () => {
       vi.mocked(docsRepo.nextCode).mockResolvedValue('PNK-2026-0090')

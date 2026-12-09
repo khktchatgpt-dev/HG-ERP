@@ -87,6 +87,8 @@ import {
 import { poTrackingRepo } from '@/modules/dept/supply/po-tracking.repo'
 import { tinhChenhLech } from '@/lib/dieu-chinh-nhap'
 import { LSX_XUAT_DUOC } from '@/lib/kho-phieu-xuat'
+import { chanDonViDongDon, heSoCua, khopSoGo } from '@/lib/don-vi-khac'
+import { materialUnitsRepo } from './material-units.repo'
 import { ghiChuDuKhongTien, tachPhanDu } from '@/lib/kho-nhan-du'
 
 type ReceiveInput = {
@@ -286,6 +288,74 @@ export type StockRowAvail = StockRow & {
   don_gia_bq: number | null
   /** Tồn × đơn giá bình quân. Null khi chưa có đơn giá. */
   gia_tri: number | null
+}
+
+/**
+ * ĐƠN VỊ ĐÃ GÕ trên phiếu xuất (0316, luật 4). Dòng gửi `dv` + `so_dv` thì máy chủ đọc
+ * hệ số ĐANG LƯU và kiểm `qty` khớp `so_dv × hệ số` (trong nửa đơn vị — chỗ cho "lấy
+ * hết"). Không tin phép đổi của trình duyệt: hệ số có thể vừa bị sửa ở máy khác. Trả
+ * hàm dựng ba cột `*_entered` cho từng dòng (dòng gõ theo ĐVT kho → không gì).
+ */
+/**
+ * ĐƠN ĐẶT THEO ĐƠN VỊ KHÁC ĐVT KHO → CHẶN NHẬN (09/12/2026). Phiếu nhập chép số của dòng
+ * đơn thẳng vào sổ: 142 Cây thành 142 Kg (NHO0107, hàng thật ≈ 300 Kg). Chặn ở máy chủ
+ * cho mọi đường nhận theo đơn — câu chặn nói ai gỡ và gỡ thế nào (`chanDonViDongDon`).
+ */
+async function chanDonViDon(lines: { po_line_id?: string | null; qty: number }[]) {
+  const ids = [...new Set(lines.filter((l) => l.po_line_id && l.qty > 0).map((l) => l.po_line_id as string))] // prettier-ignore
+  if (!ids.length) return
+  const dong = await materialUnitsRepo.dongDonVi(ids)
+  const lech = dong.filter((d) => d.line_unit?.trim())
+  if (!lech.length) return
+  const tatCa = await materialUnitsRepo.listAll()
+  const loi = lech
+    .map((d) => chanDonViDongDon(d.line_unit, d.dvt, tatCa[d.material_id] ?? [], d.code))
+    .filter((x): x is string => !!x)
+  if (loi.length) throw BadRequest(loi.join('\n'))
+}
+
+async function kiemDonViGo(
+  lines: {
+    material_id: string
+    qty: number
+    dv?: string | null
+    so_dv?: number | null
+  }[],
+) {
+  const co = lines.filter((l) => l.dv?.trim())
+  if (!co.length) return () => ({})
+  const [tatCa, mats] = await Promise.all([
+    materialUnitsRepo.listAll(),
+    Promise.all(
+      [...new Set(co.map((l) => l.material_id))].map((id) => materialsRepo.findById(id)),
+    ),
+  ])
+  const theoId = new Map(mats.filter((m) => m != null).map((m) => [m.id, m]))
+  const heSo = new Map<(typeof lines)[number], number>()
+  for (const l of co) {
+    const m = theoId.get(l.material_id)
+    if (!m) throw NotFound('Vật tư không tồn tại')
+    const f = heSoCua(l.dv as string, m.unit, tatCa[m.id] ?? [])
+    if (f == null || f === 1)
+      throw BadRequest(
+        `${m.code}: "${l.dv}" không phải đơn vị khác đã khai của mã — tải lại trang`,
+      )
+    if (!(Number(l.so_dv) > 0) || !khopSoGo(l.qty, Number(l.so_dv), f))
+      throw BadRequest(
+        `${m.code}: hệ số quy đổi "${l.dv}" vừa đổi ở máy khác — tải lại trang rồi gõ lại số`,
+      )
+    heSo.set(l, f)
+  }
+  return (l: (typeof lines)[number]) => {
+    const f = heSo.get(l)
+    return f == null
+      ? {}
+      : {
+          unit_entered: (l.dv as string).trim(),
+          qty_entered: Number(l.so_dv),
+          factor_entered: f,
+        }
+  }
 }
 
 export const stockService = {
@@ -995,6 +1065,7 @@ export const stockService = {
           throw BadRequest('Có dòng lệch không thuộc đơn này — tải lại phiếu rồi ghi lại')
       }
       // Kg cân thực KHÔNG bắt buộc (02/10/2026 — xem lib/can-kg): có thì ghi qty2_actual.
+      await chanDonViDon(input.lines)
     }
 
     /*
@@ -1250,10 +1321,14 @@ export const stockService = {
         qty: number
         shelf_location?: string | null
         note?: string | null
+        /** Đơn vị người gõ khi khác ĐVT kho (0316) — kèm `so_dv`. */
+        dv?: string | null
+        so_dv?: number | null
       }[]
     },
   ): Promise<{ id: string; code: string }> {
     await assertAction(user, 'warehouse.stock.write')
+    const goTheoDv = await kiemDonViGo(input.lines)
     if (input.kind === 'lsx') {
       if (!input.production_order_id) {
         throw BadRequest('BR-09: xuất theo LSX phải gắn LSX')
@@ -1358,6 +1433,7 @@ export const stockService = {
         warehouse_id: warehouseId,
         production_order_id:
           input.kind === 'lsx' ? (input.production_order_id ?? null) : null,
+        ...goTheoDv(l),
       })),
     )
 

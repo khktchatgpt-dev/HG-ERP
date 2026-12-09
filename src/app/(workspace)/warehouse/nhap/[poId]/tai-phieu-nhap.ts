@@ -11,6 +11,8 @@ import { docTemplatesService } from '@/modules/core/doc-templates/doc-templates.
 import { todayVn } from '@/lib/date-vn'
 import { dungLuoi } from '@/lib/kho-phieu-nhap'
 import { gopMa } from '@/lib/phieu-nhap-cho'
+import { donViTheoDong } from '@/lib/don-vi-khac'
+import { materialUnitsRepo } from '@/modules/dept/warehouse/material-units.repo'
 import type { NoiNhan, PhieuNhapScreen } from './PhieuNhapScreen'
 
 type Props = ComponentProps<typeof PhieuNhapScreen>
@@ -49,6 +51,7 @@ export async function taiPhieuNhap(
     cu,
     cuDong,
     cuDao,
+    donViTatCa,
   ] = await Promise.all([
     posService.detail(user, poId),
     poShipmentsRepo.listByPo(poId),
@@ -61,6 +64,7 @@ export async function taiPhieuNhap(
     suaId ? docsRepo.findById(suaId) : Promise.resolve(null),
     suaId ? docsRepo.redoLines(suaId) : Promise.resolve(null),
     suaId ? docsRepo.findReversalOf(suaId) : Promise.resolve(null),
+    materialUnitsRepo.listAll(),
   ])
 
   const chuaGui = noi === 'cung-ung' && po.status === 'approved'
@@ -115,6 +119,12 @@ export async function taiPhieuNhap(
       })
     : luoi.rows
 
+  /* Đơn đặt khác ĐVT kho → chặn; hệ số lô lệch danh mục → nhắc (09/12/2026). */
+  const donVi = donViTheoDong(
+    await materialUnitsRepo.dongDonVi(status_lines.map((s) => s.id)),
+    donViTatCa,
+  )
+
   return {
     kind: 'ok',
     props: {
@@ -149,6 +159,7 @@ export async function taiPhieuNhap(
         lines: s.lines,
       })),
       rows,
+      donVi,
       boQuaTuDo: bo_qua_tu_do,
       today: todayVn(),
       nguoiNhan: user.name ?? user.email,

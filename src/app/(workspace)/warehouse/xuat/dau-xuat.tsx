@@ -33,6 +33,9 @@ import { NoiNhanTim } from '../_erp/noi-nhan-tim'
  * GỘP MỘT Ô gõ thẳng — hai ô thì người gõ chỉ thấy ô chọn (0/33 phiếu có diễn giải).
  * Gõ là ra câu gợi ý kèm loại; câu chưa có thì Enter / Tab ghi luôn, loại đoán theo chữ
  * (dòng nhỏ dưới ô nói loại nào), ↓ đổi loại. Phiếu vẫn lưu mã + diễn giải như cũ.
+ *
+ * Dựng lại 09/12/2026 (Q6): đầu phiếu MỘT hàng — loại lý do lên nhãn, bỏ hàng nút "Hay
+ * dùng" (5 nơi hay dùng nay đứng đầu gợi ý của ô Nơi nhận). Trả một hàng cho lưới.
  */
 export function DauXuat({
   head,
@@ -67,7 +70,8 @@ export function DauXuat({
     <div className="kh-hc" role="group" aria-label="Đầu phiếu xuất">
       <div>
         <span className={k(thieuLyDo)}>
-          <i className="kh-buoc">1</i>Lý do{dienSan ? ' · điền sẵn' : ''}
+          <i className="kh-buoc">1</i>Lý do{dienSan ? ' · điền sẵn' : ''} · loại{' '}
+          {tenLoaiLyDo(head.ly_do)}
         </span>
         <OTim<LyDoCau>
           id="xuat-ly_do"
@@ -95,12 +99,6 @@ export function DauXuat({
           width={230}
           rong="Gõ lý do xuất"
         />
-        <span
-          className="kh-mut"
-          style={{ marginTop: 5, fontSize: 11, lineHeight: '22px' }}
-        >
-          loại {tenLoaiLyDo(head.ly_do)}
-        </span>
       </div>
 
       <div>
@@ -115,7 +113,8 @@ export function DauXuat({
           value={head.recipient_id ? { id: head.recipient_id, name: head.to } : null}
           onPick={(n) => setH({ to: n.name, recipient_id: n.id })}
           need={thieu('to')}
-          width={300}
+          width={260}
+          goiYGan
         />
       </div>
 

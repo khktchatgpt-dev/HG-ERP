@@ -41,7 +41,8 @@ export function PhuTrachScreen({ data }: { data: TrangPhuTrach }) {
   const thuKhoTen = data.thu_kho ? tenCua(data.thu_kho) : null
   const giuCua = (g: string) => nhap[g] ?? data.thu_kho
   // Số trên nút người = nhóm người đó GIỮ, kể cả nhóm chưa gán (thuộc thủ kho) — cùng `giuCua` lọc bảng.
-  const ganCua = (id: string) => data.nhom.filter((n) => giuCua(n.group_name) === id).length
+  const ganCua = (id: string) =>
+    data.nhom.filter((n) => giuCua(n.group_name) === id).length
   const chuaGan = data.nhom.filter((n) => !nhap[n.group_name]).length
 
   const khopQ = (g: string) =>

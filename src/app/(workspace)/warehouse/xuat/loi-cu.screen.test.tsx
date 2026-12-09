@@ -45,6 +45,9 @@ describe('Xuất hàng · lỗi máy chủ lần trước không che câu chặn
         noiNhan={[{ id: 'n-kho', name: 'Kho', grp: 'khac', department_id: null }]}
         gan={[]}
         tonSan={TON}
+        donViKhac={{}}
+        canKhaiDv={false}
+        dvQuen={{}}
         today="2026-10-28"
         nguoiLap="Lê Khắc Hào"
         canEdit

@@ -28,7 +28,8 @@ const VT = { id: 'm1', code: 'VIT0012', name: 'Vít tự khoan 4x16', unit: 'Cá
 const dung = () =>
   render(
     <HoanKhoScreen
-      noiNhan={[{ id: 'n-han', name: 'Tổ Hàn', grp: 'to', department_id: null }]} gan={[]}
+      noiNhan={[{ id: 'n-han', name: 'Tổ Hàn', grp: 'to', department_id: null }]}
+      gan={[]}
       today="2026-12-05"
       nguoiNhan="Thủ kho"
       canEdit

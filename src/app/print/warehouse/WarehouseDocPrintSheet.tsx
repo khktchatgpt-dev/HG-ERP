@@ -38,6 +38,8 @@ export type WarehousePrintLine = {
   /** Câu dưới tên vật tư: "Dư 7,5 kg · tính tiền theo giá đơn" / "Phần dư · NCC không tính tiền". */
   du_cau?: string | null
   qty: number
+  /** Số theo đơn vị đã gõ khi khác ĐVT kho: "300 Con" (0316) — cột "Theo ĐV xuất". */
+  theo_dv?: string | null
   qty_rejected?: number
   shelf_location?: string | null
   note?: string | null
@@ -86,6 +88,8 @@ export function WarehouseDocPrintSheet({
   const form = tpl.form_no ?? (isReceipt ? '01-VT' : '02-VT')
   const qtyDoc = (l: WarehousePrintLine) => l.qty_doc ?? l.qty + (l.qty_rejected ?? 0)
   const totalQty = lines.reduce((s, l) => s + l.qty, 0)
+  /** Cột "Theo ĐV xuất" chỉ khi có dòng gõ theo đơn vị khác — phiếu thường giữ nguyên mẫu. */
+  const coDv = lines.some((l) => l.theo_dv)
   const totalDoc = lines.reduce((s, l) => s + (l.bo_qty_doc ? 0 : qtyDoc(l)), 0)
   // Cộng số lượng CHỈ khi mọi dòng cùng ĐVT — 40 Cái + 1 Đôi không ra "41" (B1).
   const units = [...new Set(lines.map((l) => l.material_unit.trim()))]
@@ -173,7 +177,7 @@ export function WarehouseDocPrintSheet({
             <td rowSpan={2} className="border border-black px-1">
               ĐVT
             </td>
-            <td colSpan={2} className="border border-black px-1">
+            <td colSpan={coDv ? 3 : 2} className="border border-black px-1">
               Số lượng
             </td>
             {gia ? (
@@ -201,6 +205,11 @@ export function WarehouseDocPrintSheet({
             <td className="border border-black px-1">
               {isReceipt ? 'Thực nhập' : 'Thực xuất'}
             </td>
+            {coDv && (
+              <td className="border border-black px-1">
+                {isReceipt ? 'Theo ĐV nhập' : 'Theo ĐV xuất'}
+              </td>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -219,8 +228,9 @@ export function WarehouseDocPrintSheet({
                 {l.bo_qty_doc ? '' : qtyDoc(l).toLocaleString('vi-VN')}
               </td>
               <td className="border border-black px-1 font-semibold">
-                {l.qty.toLocaleString('vi-VN')}
+                {l.qty.toLocaleString('vi-VN', { maximumFractionDigits: 6 })}
               </td>
+              {coDv && <td className="border border-black px-1">{l.theo_dv ?? ''}</td>}
               {gia ? (
                 <>
                   <td className={`${c} text-right font-mono text-[11px]`}>
@@ -254,7 +264,7 @@ export function WarehouseDocPrintSheet({
           {lines.length === 0 && (
             <tr>
               <td
-                colSpan={8}
+                colSpan={coDv ? 9 : 8}
                 className="border border-black px-2 py-3 text-[11px] italic"
               >
                 (chưa có dòng nào)
@@ -273,6 +283,7 @@ export function WarehouseDocPrintSheet({
               {motDvt ? fmt(totalDoc) : 'x'}
             </td>
             <td className={c}>{motDvt ? fmt(totalQty) : 'x'}</td>
+            {coDv && <td className={c}>x</td>}
             <td className={c}>x</td>
             <td className={gia ? `${c} text-right font-mono text-[11px]` : c}>
               {gia ? fmt(gia.tong) : ''}

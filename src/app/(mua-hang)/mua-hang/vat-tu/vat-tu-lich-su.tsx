@@ -32,6 +32,7 @@ const NHAN: Record<string, string> = {
   group_name: 'Nhóm',
   note: 'Ghi chú',
   price_unit: 'Tính giá theo',
+  don_vi_khac: 'Đơn vị khác',
   last_purchase_price: 'Giá tham chiếu',
   default_supplier_id: 'NCC mặc định',
   over_tolerance_pct: 'Nhận vượt tối đa',

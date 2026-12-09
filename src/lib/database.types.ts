@@ -10053,6 +10053,51 @@ export type Database = {
           },
         ]
       }
+      warehouse_doc_edit_log: {
+        Row: {
+          changes: Json
+          doc_id: string
+          edited_at: string
+          edited_by: string | null
+          id: string
+          reason: string | null
+          summary: string
+        }
+        Insert: {
+          changes?: Json
+          doc_id: string
+          edited_at?: string
+          edited_by?: string | null
+          id?: string
+          reason?: string | null
+          summary: string
+        }
+        Update: {
+          changes?: Json
+          doc_id?: string
+          edited_at?: string
+          edited_by?: string | null
+          id?: string
+          reason?: string | null
+          summary?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warehouse_doc_edit_log_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "warehouse_docs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_doc_edit_log_edited_by_fkey"
+            columns: ["edited_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       warehouse_docs: {
         Row: {
           approved_at: string | null
@@ -10300,6 +10345,54 @@ export type Database = {
           },
         ]
       }
+      warehouse_material_units: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          factor: number
+          id: string
+          loai: string
+          material_id: string
+          unit: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          factor: number
+          id?: string
+          loai?: string
+          material_id: string
+          unit: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          factor?: number
+          id?: string
+          loai?: string
+          material_id?: string
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warehouse_material_units_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_material_units_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "warehouse_materials"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       warehouse_materials: {
         Row: {
           barcode: string | null
@@ -10452,6 +10545,9 @@ export type Database = {
       }
       warehouse_movements: {
         Row: {
+          factor_entered: number | null
+          qty_entered: number | null
+          unit_entered: string | null
           bin_id: string | null
           created_at: string
           created_by: string | null
@@ -10477,6 +10573,9 @@ export type Database = {
           warehouse_id: string | null
         }
         Insert: {
+          factor_entered?: number | null
+          qty_entered?: number | null
+          unit_entered?: string | null
           bin_id?: string | null
           created_at?: string
           created_by?: string | null
@@ -10502,6 +10601,9 @@ export type Database = {
           warehouse_id?: string | null
         }
         Update: {
+          factor_entered?: number | null
+          qty_entered?: number | null
+          unit_entered?: string | null
           bin_id?: string | null
           created_at?: string
           created_by?: string | null

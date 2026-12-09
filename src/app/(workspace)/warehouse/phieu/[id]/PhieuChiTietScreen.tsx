@@ -22,6 +22,9 @@ import { SuaPhieuSheet, type Kieu } from './sua-phieu'
 import { KgCanSheet } from './kg-can-sheet'
 import { DaoSheet } from './dao-sheet'
 import { SuaNgoaiDonSheet } from './sua-ngoai-don'
+import { SuaTaiChoSheet } from './sua-tai-cho'
+import type { DongSua } from '@/lib/kho-sua-phieu'
+import type { LichSuSua } from '@/modules/dept/warehouse/sua-phieu.repo'
 import type { DongDc } from './dieu-chinh-bang'
 import { BangDongKho, BangDongNhap } from './dong-phieu'
 import type { GiaPhieuHien } from '@/lib/kho-gia-phieu'
@@ -134,6 +137,7 @@ export function PhieuChiTietScreen({
   ngoai,
   gia,
   du = null,
+  taiCho = null,
 }: {
   doc: PhieuDoc
   lines: PhieuDong[]
@@ -149,6 +153,8 @@ export function PhieuChiTietScreen({
   gia: GiaPhieuHien | null
   /** Còn phải nhận lúc lập phiếu + câu "Dư x" theo id dòng (lib/kho-nhan-du). */
   du?: DuHien | null
+  /** Phiếu nhập còn hiệu lực: dòng sổ để sửa số lượng TẠI CHỖ + lịch sử sửa (09/12/2026). */
+  taiCho?: { dong: DongSua[]; lichSu: LichSuSua[] } | null
 }) {
   const khung = useRef<HTMLDivElement>(null)
   const beRong = useBeRong(khung)
@@ -157,9 +163,19 @@ export function PhieuChiTietScreen({
   const [sua, setSua] = useState<Kieu | null>(null)
   const [moKg, setMoKg] = useState(false)
   const [moNgoai, setMoNgoai] = useState(false)
+  const [moTaiCho, setMoTaiCho] = useState(false)
   const [tab, setTab] = useState<'hang' | 'lich-su'>('hang')
 
   const row = nhap?.row ?? null
+  const soSua = taiCho?.lichSu.length ?? 0
+  const mocSua = (taiCho?.lichSu ?? []).map((l) => ({
+    key: l.id,
+    at: l.luc,
+    label: 'Sửa số lượng',
+    actor: l.nguoi,
+    detail: l.ly_do ? `${l.tom_tat} — ${l.ly_do}` : l.tom_tat,
+    tone: 'warn' as const,
+  }))
   const daDao = !!reversedBy
   const tongQty = lines.reduce((s, l) => s + l.qty, 0)
   const thieu = row
@@ -210,7 +226,8 @@ export function PhieuChiTietScreen({
             why: whyQuyen ?? whySua,
             onClick: () => setSua('thong-tin'),
           },
-          { label: 'Sửa số lượng / dòng', why: whyQuyen ?? whySua, onClick: () => setSua('so-luong') }, // prettier-ignore
+          ...(taiCho ? [{ label: 'Sửa số lượng', why: whyQuyen ?? whySua, onClick: () => setMoTaiCho(true) }] : []), // prettier-ignore
+          { label: 'Lập lại phiếu (đảo + lập mới)', why: whyQuyen ?? whySua, onClick: () => setSua('so-luong') }, // prettier-ignore
           { label: 'Điều chỉnh chênh lệch', why: whyQuyen ?? whySua, onClick: () => setSua('chenh-lech') }, // prettier-ignore
           ...(dongKg.length > 0
             ? [{ label: `Ghi kg cân (${dongKg.length} dòng)`, why: whyQuyen ?? whySua, onClick: () => setMoKg(true) }] // prettier-ignore
@@ -223,7 +240,16 @@ export function PhieuChiTietScreen({
     <MenuNut
       label="Sửa phiếu"
       items={[
-        { label: 'Sửa số lượng', why: whyQuyen ?? whySua, onClick: () => setMoNgoai(true) }, // prettier-ignore
+        ...(taiCho ? [{ label: 'Sửa số lượng', why: whyQuyen ?? whySua, onClick: () => setMoTaiCho(true) }] : []), // prettier-ignore
+        { label: 'Điều chỉnh chênh lệch', why: whyQuyen ?? whySua, onClick: () => setMoNgoai(true) }, // prettier-ignore
+        { label: 'Đảo phiếu', nguy: true, why: whyQuyen ?? whyDao, onClick: () => setMoDao(true) }, // prettier-ignore
+      ]}
+    />
+  ) : taiCho ? (
+    <MenuNut
+      label="Sửa phiếu"
+      items={[
+        { label: 'Sửa số lượng', why: whyQuyen ?? whySua, onClick: () => setMoTaiCho(true) }, // prettier-ignore
         { label: 'Đảo phiếu', nguy: true, why: whyQuyen ?? whyDao, onClick: () => setMoDao(true) }, // prettier-ignore
       ]}
     />
@@ -475,25 +501,36 @@ export function PhieuChiTietScreen({
         </div>
       )}
 
-      {nhap && (
+      {(nhap || soSua > 0) && (
         <TabNgang
           label="Nội dung phiếu"
           tabs={[
-            { key: 'hang', label: 'Hàng nhập', n: nhap.dong.length, on: tab === 'hang', onClick: () => setTab('hang'), mau: 'c-nhap' }, // prettier-ignore
-            { key: 'lich-su', label: 'Lịch sử', n: nhap.lich_su.length, on: tab === 'lich-su', onClick: () => setTab('lich-su'), mau: 'c-mut' }, // prettier-ignore
+            { key: 'hang', label: 'Hàng nhập', n: nhap ? nhap.dong.length : lines.length, on: tab === 'hang', onClick: () => setTab('hang'), mau: 'c-nhap' }, // prettier-ignore
+            { key: 'lich-su', label: 'Lịch sử', n: (nhap?.lich_su.length ?? 0) + soSua, on: tab === 'lich-su', onClick: () => setTab('lich-su'), mau: 'c-mut' }, // prettier-ignore
           ]}
         />
       )}
 
-      {nhap && tab === 'lich-su' ? (
+      {(nhap || soSua > 0) && tab === 'lich-su' ? (
         <div
           className="kh-grid"
           role="tabpanel"
           aria-label="Lịch sử phiếu"
           style={{ padding: '12px 16px' }}
         >
-          <DongThoiGian marks={nhap.lich_su} />
-          {nhap.khac.length > 0 && (
+          {nhap && <DongThoiGian marks={nhap.lich_su} />}
+          {soSua > 0 && (
+            <>
+              <div
+                className="kh-mut"
+                style={{ fontSize: 11, fontWeight: 700, margin: '16px 0 6px' }}
+              >
+                ĐÃ SỬA SỐ LƯỢNG
+              </div>
+              <DongThoiGian marks={mocSua} />
+            </>
+          )}
+          {nhap && nhap.khac.length > 0 && (
             <div
               style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', gap: '4px 18px', alignItems: 'center', fontSize: 12.5 }} // prettier-ignore
             >
@@ -529,8 +566,10 @@ export function PhieuChiTietScreen({
       <ThanhTT
         left={
           row
-            ? 'Sửa thông tin không đổi tồn · sửa số lượng = đảo rồi lập lại · hàng đã dùng thì điều chỉnh chênh lệch'
-            : 'Phiếu đã ghi không sửa, không xoá — sai thì lập phiếu đảo, cả hai tờ cùng nằm trong sổ'
+            ? 'Sửa thông tin không đổi tồn · sửa số lượng đổi ngay trên phiếu, số cũ ở tab Lịch sử'
+            : taiCho
+              ? 'Sửa số lượng đổi ngay trên phiếu, số cũ ở tab Lịch sử · bỏ cả phiếu thì Đảo phiếu'
+              : 'Phiếu đã ghi không sửa, không xoá — sai thì lập phiếu đảo, cả hai tờ cùng nằm trong sổ'
         }
         right={<b>{nhap ? nhap.dong.length : lines.length} dòng</b>}
       />
@@ -555,6 +594,14 @@ export function PhieuChiTietScreen({
           dong={ngoai.dong}
           daChinh={ngoai.daChinh}
           onClose={() => setMoNgoai(false)}
+        />
+      )}
+      {taiCho && moTaiCho && (
+        <SuaTaiChoSheet
+          docId={doc.id}
+          code={doc.code}
+          dong={taiCho.dong}
+          onClose={() => setMoTaiCho(false)}
         />
       )}
     </KhoKhung>

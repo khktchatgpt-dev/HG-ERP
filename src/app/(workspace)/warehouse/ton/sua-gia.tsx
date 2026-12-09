@@ -59,7 +59,8 @@ export function SuaGia({
   if (!d) return null
 
   const suaDuoc = d.dong.filter((x) => x.vi_sao == null && x.qty > 0)
-  const dongChon = suaDuoc.find((x) => x.id === (chon ?? d.mac_dinh)) ?? suaDuoc[0] ?? null
+  const dongChon =
+    suaDuoc.find((x) => x.id === (chon ?? d.mac_dinh)) ?? suaDuoc[0] ?? null
   // Không dòng nào sửa được: nói vì sao (dòng mới nhất) — thường là "giá theo đơn mua".
   const viSao = suaDuoc.length === 0 ? (d.dong[0]?.vi_sao ?? null) : null
 
@@ -108,7 +109,13 @@ export function SuaGia({
       setLan((n) => n + 1)
       router.refresh()
     } catch (e) {
-      setLoi(e instanceof ApiError ? apiErrorText(e, 'Chưa lưu được giá') : e instanceof Error ? e.message : 'Chưa lưu được giá')
+      setLoi(
+        e instanceof ApiError
+          ? apiErrorText(e, 'Chưa lưu được giá')
+          : e instanceof Error
+            ? e.message
+            : 'Chưa lưu được giá',
+      )
     } finally {
       setBusy(false)
     }
@@ -122,7 +129,9 @@ export function SuaGia({
       {viSao ? (
         <p className="tm-gia-ghi">{viSao}</p>
       ) : !coTheSua ? (
-        <p className="tm-gia-ghi kh-mut">Trưởng kho hoặc Kế toán trưởng điền / sửa giá.</p>
+        <p className="tm-gia-ghi kh-mut">
+          Trưởng kho hoặc Kế toán trưởng điền / sửa giá.
+        </p>
       ) : !mo ? (
         <button type="button" className="kh-btn" onClick={() => setMo(true)}>
           Sửa đơn giá
@@ -147,8 +156,8 @@ export function SuaGia({
           </div>
           {chuaGia ? (
             <p className="kh-mut" style={{ margin: 0 }}>
-              Điền cho {suaDuoc.filter((x) => x.unit_cost == null).length} dòng nhập còn thiếu
-              giá ({suaDuoc[0]?.doc_code ?? '—'}…).
+              Điền cho {suaDuoc.filter((x) => x.unit_cost == null).length} dòng nhập còn
+              thiếu giá ({suaDuoc[0]?.doc_code ?? '—'}…).
             </p>
           ) : (
             <label className="o">
@@ -171,7 +180,9 @@ export function SuaGia({
           <label className="o">
             <span>
               Đơn giá mới (đ / {row.unit}, chưa VAT)
-              {dongChon?.unit_cost != null && !chuaGia && ` · đang ${tien(dongChon.unit_cost)}`}
+              {dongChon?.unit_cost != null &&
+                !chuaGia &&
+                ` · đang ${tien(dongChon.unit_cost)}`}
             </span>
             <input
               className={['kh-o num', daThu && (gia == null || gia <= 0) ? 'need' : '']
@@ -213,7 +224,9 @@ export function SuaGia({
               className="kh-o"
               value={ghiChu}
               onChange={(e) => setGhiChu(e.target.value)}
-              placeholder={lyDo === 'khac' ? 'bắt buộc khi lý do "Khác"' : 'vd. số hoá đơn'}
+              placeholder={
+                lyDo === 'khac' ? 'bắt buộc khi lý do "Khác"' : 'vd. số hoá đơn'
+              }
               aria-label={`Ghi chú sửa giá ${row.code}`}
             />
           </label>
@@ -233,7 +246,8 @@ export function SuaGia({
           <span className="kh-mut">Lịch sử giá</span>
           {d.nhat_ky.slice(0, 4).map((n) => (
             <span key={n.id}>
-              {dm(n.changed_at.slice(0, 10))} · {n.old_cost == null ? 'trống' : tien(n.old_cost)} →{' '}
+              {dm(n.changed_at.slice(0, 10))} ·{' '}
+              {n.old_cost == null ? 'trống' : tien(n.old_cost)} →{' '}
               <b className="kh-num">{tien(n.new_cost)}</b> · {nhanLyDoGia(n.reason)}
               {n.changed_by && <span className="kh-mut"> · {n.changed_by}</span>}
             </span>

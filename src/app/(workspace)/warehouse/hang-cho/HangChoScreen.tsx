@@ -418,9 +418,10 @@ function HopLam({
               <option value="">Để nguyên ở {lo.bin_code ?? 'kệ hiện tại'}</option>
             </select>
             {!keDen && (
-              <span role="note" style={{ color: "var(--kh-warn)", fontSize: 12 }}>
-                Hàng mở khoá thành DÙNG ĐƯỢC nhưng vẫn nằm ở {lo.bin_code ?? "kệ hiện tại"} — lẫn với
-                hàng khoá, người soạn hàng dễ lấy nhầm. Nên chọn kệ cất.
+              <span role="note" style={{ color: 'var(--kh-warn)', fontSize: 12 }}>
+                Hàng mở khoá thành DÙNG ĐƯỢC nhưng vẫn nằm ở{' '}
+                {lo.bin_code ?? 'kệ hiện tại'} — lẫn với hàng khoá, người soạn hàng dễ lấy
+                nhầm. Nên chọn kệ cất.
               </span>
             )}
           </label>

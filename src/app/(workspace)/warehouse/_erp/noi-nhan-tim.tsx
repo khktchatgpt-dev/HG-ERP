@@ -28,6 +28,7 @@ export function NoiNhanTim({
   need,
   disabled,
   width = 420,
+  goiYGan = false,
 }: {
   id?: string
   label: string
@@ -39,6 +40,11 @@ export function NoiNhanTim({
   need?: boolean
   disabled?: boolean
   width?: number
+  /**
+   * Nơi hay dùng đứng ĐẦU danh sách gợi ý (ô rỗng mở ra là thấy) thay cho hàng nút
+   * "Hay dùng" dưới ô — màn Xuất hàng dựng lại 09/12/2026 (Q6) để đầu phiếu một hàng.
+   */
+  goiYGan?: boolean
 }) {
   const [moi, setMoi] = useState<NoiNhan[]>([])
   const [loi, setLoi] = useState<string | null>(null)
@@ -65,7 +71,11 @@ export function NoiNhanTim({
   )
 
   const loc = (q: string): Opt[] => {
-    const ra: Opt[] = locNoiNhan(ds, q)
+    let ra: Opt[] = locNoiNhan(ds, q)
+    if (goiYGan && !q.trim() && hayDung.length > 0) {
+      const dau = new Set(hayDung.map((h) => h.id))
+      ra = [...hayDung, ...ra.filter((o) => !dau.has(o.id))]
+    }
     const ten = q.trim().replace(/\s+/g, ' ')
     if (ten.length >= 2 && !ds.some((d) => khopTen(d.name, ten)))
       ra.push({ id: '', name: ten, grp: doanNhom(ten), department_id: null, moi: true })
@@ -106,7 +116,10 @@ export function NoiNhanTim({
             ) : (
               <span style={{ display: 'flex', gap: 10, justifyContent: 'space-between' }}>
                 <span>{o.name}</span>
-                <span className="kh-mut">{NHOM_NOI_NHAN[o.grp]}</span>
+                <span className="kh-mut">
+                  {goiYGan && hayDung.some((h) => h.id === o.id) ? 'hay dùng · ' : ''}
+                  {NHOM_NOI_NHAN[o.grp]}
+                </span>
               </span>
             )
           }
@@ -124,7 +137,7 @@ export function NoiNhanTim({
           {loi}
         </div>
       )}
-      {hayDung.length > 0 && (
+      {!goiYGan && hayDung.length > 0 && (
         <div style={{ marginTop: 5 }} aria-label="Nơi nhận hay dùng">
           <span className="kh-mut" style={{ fontSize: 11 }}>
             Hay dùng:&nbsp;

@@ -26,8 +26,10 @@ vi.mock('@/lib/api', () => ({
 }))
 afterEach(cleanup)
 
-const oNguoi = () => screen.getByRole('combobox', { name: 'Người đếm' }) as HTMLSelectElement
-const tick = (ten: string) => fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(ten) }))
+const oNguoi = () =>
+  screen.getByRole('combobox', { name: 'Người đếm' }) as HTMLSelectElement
+const tick = (ten: string) =>
+  fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(ten) }))
 
 describe('Mở đợt kiểm kê · gợi ý người đếm', () => {
   it('nhóm cùng một người giữ → điền sẵn; thêm nhóm người khác → bỏ gợi ý, nói hai người', async () => {

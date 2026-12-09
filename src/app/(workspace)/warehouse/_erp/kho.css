@@ -2091,3 +2091,72 @@
   background: var(--kh-act-wash);
   color: var(--kh-act);
 }
+
+/* Đơn vị khác của mã (0314, 09/12/2026) — hộp Sửa mã: mỗi dòng "1 [A] = [n] [B]". */
+.kh.kh .kh-dvk {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 8px 10px;
+}
+.kh.kh .kh-dvk .r {
+  display: grid;
+  grid-template-columns: 14px 120px 14px 90px 120px 22px 132px 22px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.kh.kh .kh-dvk .mot,
+.kh.kh .kh-dvk .bang {
+  text-align: center;
+  font-family: var(--kh-mono);
+  color: var(--kh-ink3);
+}
+.kh.kh .kh-dvk .g {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Lưới phiếu xuất dựng lại 09/12/2026 (bản vẽ 1k7KWAHnwjECPKkkf9GWrC) — mỗi dòng MỘT
+   hàng: ô Xuất = số + đơn vị, cột Sổ ghi riêng; khai đơn vị + thông tin mã mở dưới dòng. */
+.kh.kh .kh-tb-xuat .ten1 {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kh.kh .kh-o-xuat {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.kh.kh .kh-o-xuat > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.kh.kh .kh-o-xuat > select {
+  flex: none;
+  width: 72px;
+}
+.kh.kh .kh-o-xuat > .dv {
+  flex: none;
+  width: 72px;
+  padding-left: 4px;
+}
+.kh.kh .kh-tb.kh-tb > tbody > tr.d.thieu > td:first-child {
+  box-shadow: inset 3px 0 var(--kh-stop);
+}
+.kh.kh .kh-khai-dv {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px 5px 136px;
+  font-size: 12.5px;
+}
+.kh.kh .kh-pl .kh-khai-dv {
+  padding-left: 0;
+}

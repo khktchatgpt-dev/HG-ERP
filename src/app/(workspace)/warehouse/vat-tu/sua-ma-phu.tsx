@@ -48,6 +48,7 @@ const NHAN: Record<string, string> = {
   needs_review: 'Chờ Kho rà',
   is_active: 'Trạng thái dùng',
   deleted: 'Đã xoá mã',
+  don_vi_khac: 'Đơn vị khác',
 }
 const NGUON: Record<string, string> = {
   manual: 'sửa tay',

@@ -3,7 +3,11 @@ import { canAction } from '@/modules/core/rbac/rbac.service'
 import { laTruongKho } from '@/modules/dept/warehouse/stocktakes.service'
 import { hangLenhService } from '@/modules/dept/warehouse/hang-lenh.service'
 import { stockService } from '@/modules/dept/warehouse/stock.service'
-import { gan, giaTriTonService, locRo } from '@/modules/dept/warehouse/gia-tri-ton.service'
+import {
+  gan,
+  giaTriTonService,
+  locRo,
+} from '@/modules/dept/warehouse/gia-tri-ton.service'
 import { tatCaCoTon } from '@/modules/dept/warehouse/ton-co-ton'
 import { materialTaxonomy } from '@/modules/dept/warehouse/taxonomy.service'
 import { todayVn } from '@/lib/date-vn'
@@ -99,7 +103,10 @@ export default async function TonKhoPage({
     return <TonLenhScreen lenh={lenh} chiTiet={chiTiet} ro={ro} mo={mo} today={today} />
   }
 
-  const { q, ro, roMacDinh, pv, nhomMacDinh, nhomHieuLuc, nhom } = await docBoLocTon(user, sp)
+  const { q, ro, roMacDinh, pv, nhomMacDinh, nhomHieuLuc, nhom } = await docBoLocTon(
+    user,
+    sp,
+  )
   const trang = Math.max(1, Number(sp.trang) || 1)
 
   // Chia tồn cho lệnh chạy SONG SONG với trang tồn; rổ "Tồn chung" chờ nó.

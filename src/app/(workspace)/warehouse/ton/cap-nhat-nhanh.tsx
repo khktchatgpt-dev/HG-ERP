@@ -41,20 +41,20 @@ const cauMotMa = (m: string) => {
  * "sao không cho cập nhật trực tiếp tại màn này mà phải sang màn khác"). Một mã:
  * gõ số đếm được → thấy chênh → (giảm hàng của lệnh) chọn "tổ đã lấy → xuất bù"
  * hay "hỏng / mất" → Ghi. Cùng luật + cùng route với màn Cập nhật số thực tế
- * (`lib/kho-cap-nhat-ton`, POST `cap-nhat-ton`): trưởng kho đổi tồn ngay, người
- * khác chờ trưởng kho duyệt. Màn riêng vẫn giữ cho việc cập nhật NHIỀU mã một lượt.
+ * (`lib/kho-cap-nhat-ton`, POST `cap-nhat-ton`): ghi là đổi tồn ngay (bỏ chờ
+ * duyệt 09/12/2026). Màn riêng vẫn giữ cho việc cập nhật NHIỀU mã một lượt.
  */
 export function CapNhatNhanh({
   row,
   cuaLenh,
-  laTruong,
   canEdit,
   onDong,
   onXong,
 }: {
   row: TonRow
   cuaLenh: CuaLenh
-  laTruong: boolean
+  /** Không còn dùng (bỏ chờ duyệt 09/12/2026) — giữ để chỗ gọi cũ không phải sửa. */
+  laTruong?: boolean
   canEdit: boolean
   onDong: () => void
   /** Ghi xong — câu báo cho khung mã. */
@@ -89,8 +89,7 @@ export function CapNhatNhanh({
   const dau: DauCapNhat = { ly_do_chung: lyDo, ghi_chu: ghiChu }
   const c = chenh(d)
   const thua = c != null && c > 1e-9
-  const gia =
-    giaChu.trim() === '' ? null : docSoVn(giaChu) || Number.NaN
+  const gia = giaChu.trim() === '' ? null : docSoVn(giaChu) || Number.NaN
   const loiGia = !thua
     ? null
     : gia == null
@@ -259,13 +258,11 @@ export function CapNhatNhanh({
         className="kh-btn p"
         aria-disabled={!!chan || busy || undefined}
       >
-        {busy ? 'Đang ghi…' : laTruong ? 'Ghi — đổi tồn ngay' : 'Gửi trưởng kho duyệt'}
+        {busy ? 'Đang ghi…' : 'Ghi — đổi tồn ngay'}
       </button>
       <p className="kh-mut">
-        {laTruong
-          ? 'Bạn là trưởng kho: ghi là đổi tồn ngay (phiếu kiểm kê, kèm phiếu xuất bù nếu có).'
-          : 'Ghi xong chờ trưởng kho duyệt ở Kiểm kê — tồn chưa đổi.'}{' '}
-        Enter hoặc Ctrl+Enter ghi · Esc đóng
+        Ghi là đổi tồn ngay — phiếu kiểm kê lưu người ghi, lý do, số trước → sau. Enter
+        hoặc Ctrl+Enter ghi · Esc đóng
       </p>
     </form>
   )

@@ -57,7 +57,7 @@ const DAU_MOI: DauCapNhat = { ly_do_chung: 'giao_kho', ghi_chu: '' }
  * vẽ C1–C3 ở https://claude.ai/artifact/QpEkCkMHdMhFhF3WYhEF7z (duyệt Q1–Q6
  * 27/10/2026). Thủ kho gõ số đếm được của vài mã; ghi là MỘT POST
  * `cap-nhat-ton` — server tạo đợt kiểm kê theo danh sách mã, tính lại chênh.
- * Trưởng kho: đổi tồn ngay. Người khác: chờ trưởng kho duyệt (Q2).
+ * Ghi là đổi tồn ngay cho mọi người có quyền ghi kho (bỏ chờ duyệt 09/12/2026).
  * Thông báo (trùng mã, tra tồn lỗi, lỗi ghi) hiện TẠI CHỖ, không toast.
  */
 export function CapNhatTonScreen({
@@ -193,11 +193,7 @@ export function CapNhatTonScreen({
         ctx={
           <>
             gõ số đếm được · máy tự ghi phần thừa / thiếu thành một phiếu kiểm kê ·{' '}
-            {laTruong ? (
-              <b>bạn là trưởng kho: ghi là đổi tồn ngay</b>
-            ) : (
-              <b>ghi xong chờ trưởng kho duyệt mới đổi tồn</b>
-            )}
+            <b>ghi là đổi tồn ngay</b> · lưu người ghi, lý do, số trước → sau
           </>
         }
         actions={
@@ -241,25 +237,12 @@ export function CapNhatTonScreen({
           </button>
         </div>
       )}
-      {ketQua?.trang_thai === 'cho_duyet' && (
-        <div className="kh-note" role="status">
-          <span className="tag">Đã gửi</span>
-          <span>
-            Đợt <b className="kh-num">{ketQua.code}</b> chờ trưởng kho duyệt — tồn CHƯA
-            đổi.
-          </span>
-          <Link href={`/warehouse/kiem-ke/${ketQua.id}`} className="kh-btn">
-            Mở đợt
-          </Link>
-          <button type="button" className="kh-btn dong" onClick={() => setKetQua(null)}>
-            Đóng
-          </button>
-        </div>
-      )}
       {choDuyet.length > 0 && (
         <div className="kh-note mut">
           <span className="tag">
-            {laTruong ? 'Chờ bạn duyệt' : 'Chờ trưởng kho duyệt'}
+            {laTruong
+              ? 'Còn chờ bạn duyệt (ghi trước 09/12)'
+              : 'Còn chờ trưởng kho duyệt (ghi trước 09/12)'}
           </span>
           <span className="cn-cho">
             {choDuyet.map((c) => (
@@ -413,7 +396,7 @@ export function CapNhatTonScreen({
             title={blocked}
             onClick={bamGhi}
           >
-            {busy ? 'Đang ghi…' : laTruong ? 'Ghi cập nhật' : 'Gửi trưởng kho duyệt'}
+            {busy ? 'Đang ghi…' : 'Ghi cập nhật'}
           </button>
         </span>
       </div>

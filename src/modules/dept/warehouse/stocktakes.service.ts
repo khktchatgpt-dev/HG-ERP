@@ -602,8 +602,13 @@ export const stocktakesService = {
   /**
    * CẬP NHẬT SỐ THỰC TẾ (B1 "Kho cho người mới", 27/10/2026) — một bước: tạo
    * đợt kiểm kê THEO DANH SÁCH MÃ, chốt sổ BÂY GIỜ, ghi luôn số đếm, đưa sang
-   * chờ duyệt. Trưởng kho (Q2) thì áp luôn; người khác dừng ở chờ duyệt, trưởng
-   * kho duyệt ở Kiểm kê như đợt thường.
+   * đổi tồn NGAY cho mọi người có quyền ghi kho.
+   *
+   * BỎ CHỜ DUYỆT (09/12/2026, chủ dự án: "cập nhật tồn kho phải chờ duyệt tôi thấy không
+   * cần thiết, chỉ cần ghi lại thông tin"). Trước đó chỉ trưởng kho áp luôn, người khác
+   * dừng ở chờ duyệt (Q2 27/10). Vết vẫn đủ: đợt KK-… giữ người ghi, lúc ghi, số trên
+   * máy → số đếm, lý do từng dòng; phiếu kiểm kê N4/X5 ghi đúng phần chênh. Đợt cũ còn
+   * nằm ở chờ duyệt thì vẫn duyệt ở Kiểm kê như trước (`approve`).
    *
    * Chênh tính ở server so với sổ lúc ghi — số "Trên máy" màn đã bày chỉ để
    * người gõ thấy trước. Dòng "tổ đã lấy" (Q3) lưu phần của TỪNG lệnh (K6) vào
@@ -628,10 +633,7 @@ export const stocktakesService = {
         don_gia?: number | null
       }[]
     },
-  ): Promise<
-    | { trang_thai: 'cho_duyet'; id: string; code: string }
-    | ({ trang_thai: 'da_ghi'; id: string; code: string } & KetQuaApDung)
-  > {
+  ): Promise<{ trang_thai: 'da_ghi'; id: string; code: string } & KetQuaApDung> {
     await assertWrite(user)
     const ghiChuChung = input.ghi_chu?.trim() || null
     const ids = input.lines.map((l) => l.material_id)
@@ -728,15 +730,14 @@ export const stocktakesService = {
     )
     await stocktakesRepo.patch(id, { status: 'review', freeze_at: freezeAt })
 
-    if (!(await laTruongKho(user))) return { trang_thai: 'cho_duyet', id, code }
     const take = await stocktakesRepo.findById(id)
     if (!take) throw new Error('Không đọc lại được đợt vừa ghi')
     try {
       const kq = await apDung(user, take, await stocktakesRepo.listLines(id))
       return { trang_thai: 'da_ghi', id, code, ...kq }
     } catch (e) {
-      // Áp hỏng thì HUỶ đợt vừa tạo kèm lý do — để lại nó ở "chờ duyệt" thì
-      // chính trưởng kho không duyệt được (người đếm không tự duyệt), thành rác.
+      // Áp hỏng thì HUỶ đợt vừa tạo kèm lý do — để lại nó ở "chờ duyệt" là rác:
+      // người đếm không tự duyệt được, mà luồng này không còn ai duyệt.
       await stocktakesRepo.patch(id, {
         status: 'cancelled',
         reject_reason: `Ghi không thành: ${e instanceof Error ? e.message : String(e)}`,

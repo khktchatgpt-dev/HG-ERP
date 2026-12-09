@@ -4,6 +4,8 @@ import {
   LY_DO_XUAT_LE,
   LY_DO_XUAT_MAC_DINH,
   canDienGiai,
+  ghiChuDongXuat,
+  apDvQuen,
   doanLoaiLyDo,
   dsLyDo,
   locLyDo,
@@ -18,6 +20,7 @@ import {
   themTuLenh,
   thieuTon,
   tinhTongXuat,
+  tongTheoDvt,
   type DongXuat,
 } from './kho-phieu-xuat'
 
@@ -80,6 +83,48 @@ describe('tinhTongXuat', () => {
     expect(tinhTongXuat([row('a', 10), row('b', 0), row('c', 2.5)])).toEqual({
       so_dong: 2,
       tong: 12.5,
+    })
+  })
+})
+
+describe('tongTheoDvt — tổng TÁCH theo ĐVT kho (bản vẽ 09/12/2026)', () => {
+  it('cộng theo từng đơn vị, không gộp Kg với Cái; bỏ dòng số 0', () => {
+    const r = (u: string, qty: number): DongXuat => ({ ...row(u + qty, qty), unit: u })
+    expect(
+      tongTheoDvt([r('Kg', 0.25), r('Bì', 2), r('kg', 1), r('Cái', 0), r('Đôi', 4)]),
+    ).toEqual([
+      { unit: 'Kg', qty: 1.25 },
+      { unit: 'Bì', qty: 2 },
+      { unit: 'Đôi', qty: 4 },
+    ])
+  })
+  it('dòng đang khai đơn vị chưa tính (số gõ chưa biết theo đơn vị nào)', () => {
+    expect(tongTheoDvt([{ ...row('a', 400), unit: 'Kg', khai: true }])).toEqual([])
+    expect(thieuTon({ qty: 400, qty_ok: 2, khai: true })).toBeNull()
+  })
+  it('cộng số lẻ 6 chữ số không trôi (1/3 kg ba lần = 1)', () => {
+    const r = (q: number): DongXuat => ({ ...row('x' + Math.random(), q), unit: 'Kg' })
+    expect(tongTheoDvt([r(0.333333), r(0.333333), r(0.333334)])).toEqual([
+      { unit: 'Kg', qty: 1 },
+    ])
+  })
+})
+
+describe('kiemTruocGhiSoXuat — dòng đang khai đơn vị (Q5)', () => {
+  it('chặn, chỉ tới đúng dòng, trước cả lỗi số', () => {
+    const h = head({
+      loai: 'daily',
+      lsx_id: '',
+      ly_do: LY_DO_XUAT_MAC_DINH,
+      to: 'Tổ Phôi',
+    })
+    expect(
+      kiemTruocGhiSoXuat(h, [row('a', 1), { ...row('b', 400), khai: true }]),
+    ).toEqual({
+      ok: false,
+      reason: 'dang_khai_dv',
+      message: 'VT-b đang khai đơn vị — bấm Lưu đơn vị hoặc Thôi',
+      focus: 1,
     })
   })
 })
@@ -307,5 +352,48 @@ describe('ô Lý do gộp một (09/12/2026) — gõ thẳng hoặc chọn, lo�
       { cau: 'c', ma: 'X7' },
     ])
     expect(nhoLyDo(gan, { cau: '  ', ma: 'X8' })).toEqual(gan)
+  })
+})
+
+describe('ghiChuDongXuat — chỉ ghi chú; "300 Con" ở cột riêng của sổ (0316)', () => {
+  const r = {
+    id: 'm',
+    code: 'NK-0042',
+    name: 'LĐN',
+    unit: 'Kg',
+    qty_ok: 1,
+    qty: 0.25,
+    note: '',
+  }
+  it('không đơn vị khác: chỉ ghi chú', () => {
+    expect(ghiChuDongXuat({ ...r, note: ' cho ghế ' })).toBe('cho ghế')
+    expect(ghiChuDongXuat(r)).toBeNull()
+  })
+  it('có đơn vị khác: KHÔNG nhét số vào ghi chú nữa (in hai lần)', () => {
+    expect(ghiChuDongXuat({ ...r, dv: 'Con', so_dv: 300 })).toBeNull()
+    expect(ghiChuDongXuat({ ...r, dv: 'Con', so_dv: 1200, note: 'ghế bank' })).toBe('ghế bank') // prettier-ignore
+  })
+})
+
+describe('apDvQuen — nhớ đơn vị lần xuất trước (Q2)', () => {
+  const ds = { m: [{ unit: 'Con', factor: 1 / 650 }] }
+  const r = {
+    id: 'm',
+    code: 'NK-0234',
+    name: 'LĐN',
+    unit: 'Kg',
+    qty_ok: 2,
+    qty: 0,
+    note: '',
+  }
+  it('dòng mới của mã lần trước xuất theo Con → chọn sẵn Con', () => {
+    expect(apDvQuen([r], { m: 'Con' }, ds)[0]).toMatchObject({ dv: 'Con', so_dv: 0 })
+  })
+  it('dòng đã gõ số / đã chọn đơn vị → không đụng', () => {
+    expect(apDvQuen([{ ...r, qty: 1 }], { m: 'Con' }, ds)[0].dv).toBeUndefined()
+    expect(apDvQuen([{ ...r, dv: 'Con', so_dv: 5 }], { m: 'Con' }, ds)[0].so_dv).toBe(5)
+  })
+  it('đơn vị nhớ đã bị gỡ khỏi danh mục → về ĐVT kho', () => {
+    expect(apDvQuen([r], { m: 'Thùng' }, ds)[0].dv).toBeUndefined()
   })
 })

@@ -50,7 +50,12 @@ export type TonRow = {
 }
 
 /** Tổng giá trị của CẢ rổ + tìm + nhóm đang xem (không chỉ trang này). */
-export type TongTon = { gia_tri: number; co_gia: number; chua_gia: number; homNay: string }
+export type TongTon = {
+  gia_tri: number
+  co_gia: number
+  chua_gia: number
+  homNay: string
+}
 
 const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 3 })
 const tien = (n: number) => Math.round(n).toLocaleString('vi-VN')
@@ -313,7 +318,7 @@ export function TonKhoScreen({
             chưa tính vào giá trị tồn.
             {coTheSuaGia && tong.chua_gia > 0 && (
               <>
-                {" "}
+                {' '}
                 <Link href="/warehouse/ton/dien-gia" className="kh-lnk">
                   Điền giá nhiều mã ›
                 </Link>
@@ -392,7 +397,10 @@ export function TonKhoScreen({
                   <th className="r" title="Hàng đạt — không gồm chờ kiểm, khoá">
                     Dùng được
                   </th>
-                  <th className="r" title="Bình quân gia quyền như Báo cáo tháng, chưa VAT">
+                  <th
+                    className="r"
+                    title="Bình quân gia quyền như Báo cáo tháng, chưa VAT"
+                  >
                     Đơn giá
                   </th>
                   <th className="r" title="Dùng được × Đơn giá">

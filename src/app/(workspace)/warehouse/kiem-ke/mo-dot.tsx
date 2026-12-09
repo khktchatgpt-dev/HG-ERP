@@ -211,8 +211,8 @@ export function MoDotHop({
       </label>
       {goiY.nguoi.length > 1 && (
         <p className="kh-mut" style={{ fontSize: 12, margin: 0 }}>
-          Nhóm đã chọn thuộc {goiY.nguoi.length} người: {goiY.nguoi.map(tenCua).join(' · ')} — chọn
-          người đếm.
+          Nhóm đã chọn thuộc {goiY.nguoi.length} người:{' '}
+          {goiY.nguoi.map(tenCua).join(' · ')} — chọn người đếm.
         </p>
       )}
       {goiY.id && !nguoiTay && nguoi === goiY.id && (

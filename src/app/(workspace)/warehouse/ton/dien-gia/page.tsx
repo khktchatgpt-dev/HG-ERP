@@ -1,5 +1,9 @@
 import { authService } from '@/modules/core/auth/auth.service'
-import { gan, giaTriTonService, locRo } from '@/modules/dept/warehouse/gia-tri-ton.service'
+import {
+  gan,
+  giaTriTonService,
+  locRo,
+} from '@/modules/dept/warehouse/gia-tri-ton.service'
 import { tatCaCoTon } from '@/modules/dept/warehouse/ton-co-ton'
 import { DienGiaScreen, type MaThieuGia } from './DienGiaScreen'
 

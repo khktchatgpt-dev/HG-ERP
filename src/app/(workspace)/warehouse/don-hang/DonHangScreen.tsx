@@ -434,8 +434,8 @@ export function DonHangScreen({
             <tfoot>
               <tr>
                 <td colSpan={hep ? 6 : 8}>
-                  {ds.length} / {dem.all} lệnh · Đơn mua = đơn đã duyệt trở đi (không gồm nháp,
-                  huỷ) · Ra kho chưa phiếu đếm MÃ
+                  {ds.length} / {dem.all} lệnh · Đơn mua = đơn đã duyệt trở đi (không gồm
+                  nháp, huỷ) · Ra kho chưa phiếu đếm MÃ
                 </td>
               </tr>
             </tfoot>

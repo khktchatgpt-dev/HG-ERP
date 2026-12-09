@@ -14,6 +14,8 @@ const ROOT = resolve(__dirname, '../../../..')
 const NOT_USAGE: Record<string, string> = {
   // Thuộc chính vật tư (quy đổi ĐVT), xoá mã thì đi theo là đúng.
   item_uom: 'quy đổi ĐVT của chính mã',
+  // Đơn vị khác của chính mã (0314, on delete cascade) — xoá mã thì đi theo là đúng.
+  warehouse_material_units: 'đơn vị khác của chính mã',
   // Nhật ký sửa của chính mã — giữ khi xoá là việc của bước 2 (đổi FK).
   warehouse_material_changes: 'nhật ký sửa của chính mã',
   // Đã drop ở 0084.

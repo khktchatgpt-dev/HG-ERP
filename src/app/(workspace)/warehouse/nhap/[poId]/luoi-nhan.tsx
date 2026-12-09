@@ -14,6 +14,7 @@ import { kgDuKien, lechKg } from '@/lib/can-kg'
 import { useBeRong } from '@/lib/use-be-rong'
 import { GoiY, OChu, OSo, docSoVn } from '../../_erp/o-nhap'
 import { NutMa, type MaDangChon } from '../../_erp/ngan-ma'
+import type { DonViDongNhan } from '@/lib/don-vi-khac'
 
 const TINH_TRANG: { value: TinhTrang; label: string }[] = [
   { value: 'ok', label: 'Đạt' },
@@ -38,6 +39,7 @@ const HEP = 900
  */
 export function LuoiNhan({
   rows,
+  donVi = {},
   nhan,
   hasDots,
   dangTheoDot,
@@ -53,6 +55,8 @@ export function LuoiNhan({
   selId,
 }: {
   rows: DongNhan[]
+  /** Câu đơn vị theo dòng đơn: chặn (đơn đặt khác ĐVT kho) / nhắc hệ số lô lệch. */
+  donVi?: Record<string, DonViDongNhan>
   /** Dòng thuộc đợt nào (`nhanDot`). */
   nhan: Map<string, NhanDot>
   hasDots: boolean
@@ -479,6 +483,23 @@ export function LuoiNhan({
                         </span>
                         <span style={{ flex: 1, minWidth: 0 }}>{oGhiChu(r, i)}</span>
                       </span>
+                    </td>
+                  </tr>
+                )}
+                {donVi[r.po_line_id] && (
+                  <tr className="phu">
+                    <td />
+                    <td
+                      colSpan={soCot - 1}
+                      role={donVi[r.po_line_id].chan ? 'alert' : undefined}
+                      style={{
+                        whiteSpace: 'normal',
+                        color: donVi[r.po_line_id].chan
+                          ? 'var(--kh-stop)'
+                          : 'var(--kh-warn)',
+                      }}
+                    >
+                      {donVi[r.po_line_id].chan ?? donVi[r.po_line_id].lo}
                     </td>
                   </tr>
                 )}

@@ -42,6 +42,9 @@ const dung = () =>
       noiNhan={[{ id: 'n-kho', name: 'Kho', grp: 'khac', department_id: null }]}
       gan={[]}
       tonSan={TON}
+      donViKhac={{}}
+      canKhaiDv={false}
+      dvQuen={{}}
       today="2026-11-25"
       nguoiLap="Hà Nguyễn Nữ"
       canEdit
@@ -109,7 +112,7 @@ describe('Xuất hàng · nhập bù phiếu viết tay', () => {
     )
     dung()
     expect(oLyDo().value).toBe('Cấp cho sản xuất')
-    expect(screen.getByText('loại Sản xuất')).toBeTruthy()
+    expect(screen.getByText(/loại Sản xuất/)).toBeTruthy()
     await ghiMotTo('10') // gõ "sửa chữa máy" → câu gợi ý của loại dùng chung · sửa chữa
     expect(guiDi()).toMatchObject({
       reason_code: 'X6',
@@ -192,7 +195,7 @@ describe('Xuất hàng · nhập bù phiếu viết tay', () => {
     fireEvent.keyDown(oLyDo(), { key: 'ArrowDown' })
     fireEvent.keyDown(oLyDo(), { key: 'Enter' })
     expect(oLyDo().value).toBe('sửa quạt hút bụi chuyền 2')
-    expect(screen.getByText('loại Sản xuất')).toBeTruthy()
+    expect(screen.getByText(/loại Sản xuất/)).toBeTruthy()
   })
 
   it('gõ dở rồi Tab sang ô khác → câu vẫn được nhận (không mất chữ vừa gõ)', () => {
@@ -208,7 +211,7 @@ describe('Xuất hàng · nhập bù phiếu viết tay', () => {
     })
     expect(oLyDo().value).toBe('thay nhám máy chà 3')
     expect(screen.queryByRole('listbox', { name: 'Lý do xuất' })).toBeNull()
-    expect(screen.getByText('loại Sản xuất')).toBeTruthy()
+    expect(screen.getByText(/loại Sản xuất/)).toBeTruthy()
   })
 
   it('xoá trắng ô rồi bấm ra ngoài → trả về lý do đang có, phiếu không bao giờ trống lý do', () => {

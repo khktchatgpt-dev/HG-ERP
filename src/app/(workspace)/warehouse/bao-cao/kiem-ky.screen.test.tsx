@@ -195,7 +195,9 @@ describe('Hộp chốt (B2 — Kế toán trưởng)', () => {
     const kk: KiemKyHien = {
       ...thang10,
       soChan: 1,
-      thangs: [thang('2026-10', { den: '2026-10-31', tonAm: [vt('BUL0085'), vt('BUL0089')] })],
+      thangs: [
+        thang('2026-10', { den: '2026-10-31', tonAm: [vt('BUL0085'), vt('BUL0089')] }),
+      ],
     }
     render(<KiemKyHop kk={kk} onClose={() => {}} onChot={onChot} />)
     fireEvent.click(screen.getByRole('button', { name: 'Chưa chốt được: 2 mã tồn âm' }))
@@ -205,8 +207,13 @@ describe('Hộp chốt (B2 — Kế toán trưởng)', () => {
   })
 
   it('máy chủ từ chối thì nói lý do tại chỗ, không đóng hộp', async () => {
-    const onChot = vi.fn().mockRejectedValue(new ApiError(409, 'Sổ kho đã chốt đến hết 31/10/2026'))
-    const kk: KiemKyHien = { ...thang10, thangs: [thang('2026-10', { den: '2026-10-31' })] }
+    const onChot = vi
+      .fn()
+      .mockRejectedValue(new ApiError(409, 'Sổ kho đã chốt đến hết 31/10/2026'))
+    const kk: KiemKyHien = {
+      ...thang10,
+      thangs: [thang('2026-10', { den: '2026-10-31' })],
+    }
     render(<KiemKyHop kk={kk} onClose={() => {}} onChot={onChot} />)
     fireEvent.click(screen.getByRole('button', { name: 'Chốt sổ đến 31/10/2026' }))
     expect((await screen.findByRole('alert')).textContent).toContain('Sổ kho đã chốt')
