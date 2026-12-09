@@ -48,6 +48,8 @@ type KetQua =
       doc_code: string
       applied: number
       xuat_bu: { id: string; code: string; lsx_code: string }[]
+      /** Mã vừa ghi, số trên máy → số đếm — màn giữ lại để người ghi thấy tồn đã đổi gì. */
+      dong?: { code: string; name: string; unit: string; truoc: number; sau: number }[]
     }
 
 const DAU_MOI: DauCapNhat = { ly_do_chung: 'giao_kho', ghi_chu: '' }
@@ -158,7 +160,9 @@ export function CapNhatTonScreen({
         method: 'POST',
         body: thanGui(dau, rows),
       })
-      setKetQua(r)
+      // Giữ lại mã vừa ghi (09/12/2026, Kho: "ghi xong không load thông tin").
+      const dongGhi = rows.map((d) => ({ code: d.code, name: d.name, unit: d.unit, truoc: d.tren_may, sau: d.thuc_te ?? d.tren_may })) // prettier-ignore
+      setKetQua(r.trang_thai === 'da_ghi' ? { ...r, dong: dongGhi } : r)
       setRows([])
       setDau(DAU_MOI)
       setDaThu(false)
@@ -235,6 +239,22 @@ export function CapNhatTonScreen({
           <button type="button" className="kh-btn dong" onClick={() => setKetQua(null)}>
             Đóng
           </button>
+        </div>
+      )}
+      {ketQua?.trang_thai === 'da_ghi' && (ketQua.dong?.length ?? 0) > 0 && (
+        <div className="kh-note mut" aria-label="Tồn vừa đổi">
+          <span className="tag">Tồn nay</span>
+          <span className="cn-cho">
+            {ketQua.dong!.map((d) => (
+              <span key={d.code}>
+                <b className="kh-num">{d.code}</b> {d.name} ·{' '}
+                <span className="kh-num">
+                  {d.truoc.toLocaleString('vi-VN')} →{' '}
+                  <b>{d.sau.toLocaleString('vi-VN')}</b> {d.unit}
+                </span>
+              </span>
+            ))}
+          </span>
         </div>
       )}
       {choDuyet.length > 0 && (

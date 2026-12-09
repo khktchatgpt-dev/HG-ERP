@@ -1,6 +1,9 @@
 import { db } from '@/server/db'
 import { isPoTemplate, type PoTemplate } from '@/lib/po-template'
-import { searchTokens } from '@/lib/search-text'
+import { searchTokens, xepTheoDoKhop } from '@/lib/search-text'
+
+/** Số mã khớp tối đa đem xếp theo độ khớp (một trang tìm hiếm khi khớp hơn). */
+const TRAN_XEP = 1000
 import { soMaLonNhat } from '@/lib/material-key'
 import type { MaterialUsage } from '@/lib/material-usage'
 import { supplierIdsIn, withSupplierNames } from '@/lib/material-change-display'
@@ -133,9 +136,11 @@ function toMaterial(row: Record<string, unknown>): Material {
 
 export const materialsRepo = {
   async list(filter: ListFilter): Promise<{ rows: Material[]; total: number }> {
+    const coTu = searchTokens(filter.q ?? '').length > 0
+    // Có từ khoá thì vòng đầu chỉ lấy id + mã + tên để xếp (xem dưới).
     let q = db()
       .from('warehouse_materials')
-      .select(COLS, { count: 'exact' })
+      .select(coTu ? 'id, code, name' : COLS, { count: 'exact' })
       .order('code', { ascending: true })
 
     if (filter.active_only) q = q.eq('is_active', true)
@@ -153,8 +158,37 @@ export const materialsRepo = {
 
     const from = (filter.page - 1) * filter.page_size
     const to = from + filter.page_size - 1
-    q = q.range(from, to)
 
+    /*
+     * Có từ khoá → xếp theo ĐỘ KHỚP, không theo mã (09/12/2026, Kho: gõ "phi 6
+     * đặc" không ra NH-1070 "phi 6 đặc" — hàng trăm mã CN…/BAO… khớp rời từng chữ
+     * đứng trước nó theo A→Z và chiếm hết 20 dòng). Lấy id+mã+tên của tối đa
+     * `TRAN_XEP` mã khớp, xếp (`xepTheoDoKhop`), cắt đúng trang, rồi mới nạp đủ cột.
+     */
+    if (coTu) {
+      const { data: ung, count, error: e1 } = await q.range(0, TRAN_XEP - 1)
+      if (e1) throw new Error(e1.message)
+      const xep = xepTheoDoKhop((ung ?? []) as unknown as { id: string; code: string; name: string }[], filter.q ?? '') // prettier-ignore
+      const ids = xep.slice(from, to + 1).map((r) => r.id)
+      if (ids.length === 0) return { rows: [], total: count ?? 0 }
+      const { data, error } = await db()
+        .from('warehouse_materials')
+        .select(COLS)
+        .in('id', ids)
+      if (error) throw new Error(error.message)
+      const theoId = new Map(
+        ((data as Record<string, unknown>[] | null) ?? []).map((r) => [
+          r.id as string,
+          r,
+        ]),
+      )
+      return {
+        rows: ids.flatMap((id) => (theoId.has(id) ? [toMaterial(theoId.get(id)!)] : [])),
+        total: count ?? 0,
+      }
+    }
+
+    q = q.range(from, to)
     const { data, count } = await q
     return {
       rows: ((data as Record<string, unknown>[] | null) ?? []).map(toMaterial),

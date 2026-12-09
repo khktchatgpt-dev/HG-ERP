@@ -69,3 +69,40 @@ export function searchMatcher(input: string): (fields: readonly unknown[]) => bo
     return toks.every((t) => hay.includes(t))
   }
 }
+
+/**
+ * XẾP KẾT QUẢ TÌM THEO ĐỘ KHỚP (09/12/2026, Kho: gõ "phi 6 đặc" không ra mã
+ * NH-1070 "phi 6 đặc", phải gõ mã). Lọc AND từng từ trúng hàng trăm mã, mà danh
+ * sách xếp theo MÃ A→Z rồi cắt 20 dòng — mã có tên trùng khớp nằm ở trang sau.
+ * Bậc: trùng mã · trùng tên · mã bắt đầu bằng · tên bắt đầu bằng · tên chứa
+ * nguyên cụm · đủ chữ trong tên/mã · còn lại. Cùng bậc thì tên ngắn trước (sát nghĩa hơn), rồi theo mã.
+ */
+export function bacKhop(code: string, name: string, q: string): number {
+  const k = normalizeSearch(q).replace(/\s+/g, ' ')
+  if (!k) return 9
+  const c = normalizeSearch(code)
+  const n = normalizeSearch(name).replace(/\s+/g, ' ')
+  if (c === k) return 0
+  if (n === k) return 1
+  if (c.startsWith(k)) return 2
+  if (n.startsWith(k)) return 3
+  if (n.includes(k)) return 4
+  // Đủ mọi chữ trong TÊN (rời nhau) trước mã chỉ khớp ở trường khác (ghi chú, quy cách…).
+  if (k.split(' ').every((t) => n.includes(t) || c.includes(t))) return 5
+  return 6
+}
+
+export function xepTheoDoKhop<T extends { code: string; name: string }>(
+  rows: T[],
+  q: string,
+): T[] {
+  return rows
+    .map((r) => ({ r, b: bacKhop(r.code, r.name ?? '', q) }))
+    .sort(
+      (a, b) =>
+        a.b - b.b ||
+        (a.r.name ?? '').length - (b.r.name ?? '').length ||
+        a.r.code.localeCompare(b.r.code),
+    )
+    .map((x) => x.r)
+}

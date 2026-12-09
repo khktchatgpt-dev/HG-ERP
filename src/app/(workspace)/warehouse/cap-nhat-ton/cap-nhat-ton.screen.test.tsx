@@ -138,5 +138,9 @@ describe('CapNhatTonScreen', () => {
     ])
     // Bỏ chờ duyệt (09/12/2026): ai có quyền ghi kho cũng đổi tồn ngay.
     expect(await screen.findByText(/tồn đã đổi/)).toBeTruthy()
+    // Ghi xong vẫn thấy mã nào đổi, số trên máy → số đếm (09/12/2026).
+    const tonNay = screen.getByLabelText('Tồn vừa đổi')
+    expect(tonNay.textContent).toMatch(/NH-0513/)
+    expect(tonNay.textContent).toMatch(/→ 745/)
   })
 })
