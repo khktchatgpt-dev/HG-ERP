@@ -2,7 +2,10 @@ import { db } from '@/server/db'
 import { chuSoDv } from '@/lib/don-vi-khac'
 import { Conflict } from '@/server/http'
 import { cauKhoaSo, docLoiKhoa } from '@/lib/kho-kiem-ky'
-import { searchTokens } from '@/lib/search-text'
+import { searchTokens, xepTheoDoKhop } from '@/lib/search-text'
+
+/** Số mã khớp tối đa đem xếp theo độ khớp (một trang tìm hiếm khi khớp hơn). */
+const TRAN_XEP = 1000
 import { summariseDoc, type DocSummary } from '@/lib/warehouse-doc-summary'
 import { dieuChinhCua } from '@/lib/da-ve'
 import { theoLo } from '@/server/theo-lo'
@@ -279,9 +282,10 @@ export const stockRepo = {
     page: number
     page_size: number
   }): Promise<{ rows: StockRow[]; total: number }> {
+    const coTu = searchTokens(filter.q ?? '').length > 0
     let q = db()
       .from('warehouse_stock')
-      .select(STOCK_COLS, { count: 'exact' })
+      .select(coTu ? 'material_id, code, name' : STOCK_COLS, { count: 'exact' })
       .eq('is_active', true)
       .order('code', { ascending: true })
 
@@ -300,6 +304,35 @@ export const stockRepo = {
     else if (filter.bucket === 'blocked') q = q.gt('qty_blocked', 0)
 
     const from = (filter.page - 1) * filter.page_size
+    /*
+      Có chữ tìm thì XẾP THEO ĐỘ KHỚP (09/12/2026): xếp mã A→Z rồi cắt trang thì
+      gõ "phi 6" ra hàng trăm mã khớp rời từng chữ đứng trước NH-1070 "phi 6
+      đặc". Lấy mã+tên của tối đa TRAN_XEP mã khớp, xếp, cắt trang, rồi mới nạp
+      đủ cột — cùng cách `warehouseRepo.list`.
+    */
+    if (coTu) {
+      const { data: ung, count } = await q.range(0, TRAN_XEP - 1)
+      const xep = xepTheoDoKhop(
+        (ung ?? []) as unknown as { material_id: string; code: string; name: string }[],
+        filter.q ?? '',
+      )
+      const ids = xep.slice(from, from + filter.page_size).map((r) => r.material_id)
+      if (ids.length === 0) return { rows: [], total: count ?? 0 }
+      const { data: du } = await db()
+        .from('warehouse_stock')
+        .select(STOCK_COLS)
+        .in('material_id', ids)
+      const theoId = new Map(
+        ((du as Record<string, unknown>[] | null) ?? []).map((r) => [
+          r.material_id as string,
+          r,
+        ]),
+      )
+      return {
+        rows: ids.flatMap((id) => (theoId.has(id) ? [rowOf(theoId.get(id)!)] : [])),
+        total: count ?? 0,
+      }
+    }
     const { data, count } = await q.range(from, from + filter.page_size - 1)
     return {
       rows: ((data as Record<string, unknown>[] | null) ?? []).map(rowOf),
