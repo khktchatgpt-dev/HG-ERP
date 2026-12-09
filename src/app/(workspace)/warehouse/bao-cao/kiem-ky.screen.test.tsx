@@ -121,7 +121,7 @@ describe('Hộp danh sách kiểm (B1 — chỉ đọc)', () => {
     const hang = screen.getAllByRole('row')
     expect(hang[1].textContent).toContain('09/2026')
     expect(hang[1].textContent).toContain('107 (KK thiếu)')
-    expect(hang[2].textContent).toContain('107 (cho lệnh)')
+    expect(hang[2].textContent).toContain('107 (cho SX)')
     expect(hang[2].textContent).toContain('51')
     expect(hang[2].textContent).toContain('338.798.111')
     expect(hang[2].textContent).toContain('4.118.042.091')

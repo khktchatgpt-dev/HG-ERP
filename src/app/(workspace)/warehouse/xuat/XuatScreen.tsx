@@ -12,9 +12,11 @@ import type { PrintCompany } from '@/app/print/PrintSheet'
 import type { DocTemplate } from '@/lib/doc-templates'
 import {
   LY_DO_XUAT_LE,
+  LY_DO_XUAT_MAC_DINH,
   kiemTruocGhiSoXuat,
   lyDoGhiSo,
-  nhoDienGiai,
+  nhoLyDo,
+  type LyDoCau,
   thieuTon,
   themDong,
   themTuLenh,
@@ -36,8 +38,13 @@ import { NganMa, ThanCoNgan, useNganMa } from '../_erp/ngan-ma'
 const fmt = (n: number) => n.toLocaleString('vi-VN')
 const fmtSo = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 })
 const KHONG_CO = new Set<string>()
-/** localStorage: diễn giải lý do xuất gõ gần đây trên máy này. */
-const DIEN_GIAI_GAN = 'kho-xuat-dien-giai'
+/** localStorage: câu lý do xuất (kèm loại) ghi gần đây trên máy này. */
+const LY_DO_GAN = 'kho-xuat-ly-do-gan'
+const laLyDoCau = (x: unknown): x is LyDoCau =>
+  !!x &&
+  typeof x === 'object' &&
+  typeof (x as LyDoCau).cau === 'string' &&
+  typeof (x as LyDoCau).ma === 'string'
 
 type Bao = { tone: 'ok' | 'warn' | 'stop'; text: string }
 
@@ -93,20 +100,21 @@ export function XuatScreen({
     // Xuất kho KHÔNG chọn lệnh sản xuất (04/12/2026): Kho tự phân phối, chỉ ghi tổ/bộ phận nhận + lý do.
     loai: 'daily',
     lsx_id: '',
-    ly_do: '',
+    // Điền sẵn "Cấp cho sản xuất" (09/12/2026) — xem `LY_DO_XUAT_MAC_DINH`.
+    ly_do: LY_DO_XUAT_MAC_DINH,
     to: '',
     recipient_id: null,
     nguoi_lay: '',
     dien_giai: '',
     doc_date: today,
   })
-  /** Diễn giải máy này gõ gần đây — gợi ý trước câu soạn sẵn (localStorage). */
-  const [ganDay, setGanDay] = useState<string[]>([])
+  /** Câu lý do máy này ghi gần đây — gợi ý trước câu soạn sẵn (localStorage). */
+  const [ganDay, setGanDay] = useState<LyDoCau[]>([])
   useEffect(() => {
     try {
-      const v: unknown = JSON.parse(localStorage.getItem(DIEN_GIAI_GAN) ?? '[]')
+      const v: unknown = JSON.parse(localStorage.getItem(LY_DO_GAN) ?? '[]')
       // eslint-disable-next-line react-hooks/set-state-in-effect -- đọc localStorage sau hydrate
-      if (Array.isArray(v)) setGanDay(v.filter((x): x is string => typeof x === 'string'))
+      if (Array.isArray(v)) setGanDay(v.filter(laLyDoCau))
     } catch {
       /* localStorage bị chặn — chỉ còn gợi ý soạn sẵn */
     }
@@ -278,7 +286,8 @@ export function XuatScreen({
     setHead((h) => ({
       loai: 'daily',
       lsx_id: '',
-      ly_do: '',
+      // Phiếu kế tiếp về lại lý do mặc định, không giữ lý do vừa dùng.
+      ly_do: LY_DO_XUAT_MAC_DINH,
       to: '',
       recipient_id: null,
       nguoi_lay: '',
@@ -325,10 +334,10 @@ export function XuatScreen({
       )
       setVuaGhi({ id: res.id, code: res.code, dong: tong.so_dong, to: head.to })
       if (head.dien_giai.trim()) {
-        const moi = nhoDienGiai(ganDay, head.dien_giai)
+        const moi = nhoLyDo(ganDay, { cau: head.dien_giai, ma: head.ly_do })
         setGanDay(moi)
         try {
-          localStorage.setItem(DIEN_GIAI_GAN, JSON.stringify(moi))
+          localStorage.setItem(LY_DO_GAN, JSON.stringify(moi))
         } catch {
           /* bỏ qua */
         }
@@ -358,7 +367,11 @@ export function XuatScreen({
       if (typeof kiem.focus === 'number') {
         if (kiem.focus >= 0) focusQty(kiem.focus)
         else document.getElementById('xuat-tim')?.focus()
-      } else document.getElementById(`xuat-${kiem.focus}`)?.focus()
+      } else {
+        // Lý do + diễn giải nay là MỘT ô (09/12/2026).
+        const o = kiem.focus === 'dien_giai' ? 'ly_do' : kiem.focus
+        document.getElementById(`xuat-${o}`)?.focus()
+      }
       return
     }
     void guiPhieu()
@@ -374,7 +387,12 @@ export function XuatScreen({
         ? kiem.message
         : undefined
   // Ngày đang ghi lùi (giữ lại sau khi nhập bù một tờ) cũng là thứ "Làm mới" xoá được.
-  const trong = rows.length === 0 && !head.to && head.doc_date === today
+  const trong =
+    rows.length === 0 &&
+    !head.to &&
+    head.doc_date === today &&
+    head.ly_do === LY_DO_XUAT_MAC_DINH &&
+    !head.dien_giai
 
   return (
     <KhoKhung label="Xuất hàng" onKeyDown={phimGhi}>
@@ -611,7 +629,7 @@ export function XuatScreen({
       </div>
 
       <ThanhTT
-        left="Mã lý do người chọn · tồn chỉ đổi khi ghi sổ"
+        left={`Lý do điền sẵn: ${LY_DO_XUAT_LE.find((x) => x.ma === LY_DO_XUAT_MAC_DINH)?.nhan ?? ''} — xuất việc khác thì gõ thẳng vào ô Lý do · tồn chỉ đổi khi ghi sổ`}
         right={<b>{rows.length} dòng</b>}
       />
 

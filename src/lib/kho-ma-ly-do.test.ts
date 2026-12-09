@@ -49,7 +49,8 @@ describe('mã lý do kho', () => {
   it('maTheoHuong giữ thứ tự khai và không lẫn hướng', () => {
     expect(maTheoHuong('in').map((x) => x.ma)).toEqual(['N1', 'N2', 'N3', 'N4'])
     expect(maTheoHuong('move').map((x) => x.ma)).toEqual(['C1', 'C2', 'C3'])
-    expect(maTheoHuong('out')).toHaveLength(7)
+    // X8 (0313) đứng ngay sau X1: cấp theo lệnh rồi tới cấp cho tổ không gắn lệnh.
+    expect(maTheoHuong('out').map((x) => x.ma)).toEqual(['X1', 'X8', 'X2', 'X3', 'X4', 'X5', 'X6', 'X7']) // prettier-ignore
   })
 
   it('laMaLyDo chặn mã lạ', () => {
@@ -68,6 +69,8 @@ describe('mã lý do kho', () => {
     expect(vaoGiaThanhLenh('X1')).toBe(true)
     expect(vaoGiaThanhLenh('X2')).toBe(true)
     expect(vaoGiaThanhLenh('X6')).toBe(false)
+    // X8 cấp cho tổ sản xuất KHÔNG gắn lệnh — không vào giá thành của lệnh nào.
+    expect(vaoGiaThanhLenh('X8')).toBe(false)
     expect(vaoGiaThanhLenh('X4')).toBe(false)
     expect(vaoGiaThanhLenh(null)).toBe(false)
   })
@@ -133,24 +136,30 @@ describe('suy mã cho dòng sổ cũ', () => {
  * Bảng DB giữ toàn vẹn FK, file TS giữ luật. Không canh thì đây đúng là hai
  * nguồn một sự thật — thứ mà chính bộ mã này sinh ra để dẹp.
  */
-describe('seed SQL 0197 khớp danh sách TS', () => {
-  const sql = readFileSync(
-    join(process.cwd(), 'supabase/migrations/0197_warehouse_reason_codes.sql'),
-    'utf8',
-  )
+describe('seed SQL 0197 + 0313 khớp danh sách TS', () => {
+  const doc = (ten: string) =>
+    readFileSync(join(process.cwd(), 'supabase/migrations', ten), 'utf8')
+  const sql = doc('0197_warehouse_reason_codes.sql')
+  // 0313 (09/12/2026) thêm X8 "Cấp cho sản xuất" — cùng khuôn câu insert.
+  const sqlX8 = doc('0313_kho_ma_ly_do_cap_san_xuat.sql')
   // Cắt từ CÂU LỆNH insert, không cắt từ lần xuất hiện đầu tiên của chuỗi:
   // header của migration có nhắc `on conflict (code) do nothing` trong lời giải
   // thích, nên tìm mốc cuối phải bắt đầu từ SAU câu insert.
-  const dau = sql.indexOf('insert into public.warehouse_reason_codes\n')
-  const than = sql.slice(dau, sql.indexOf('on conflict (code) do nothing', dau))
+  const seed = (s: string) => {
+    const dau = s.indexOf('insert into public.warehouse_reason_codes\n')
+    const than = s.slice(dau, s.indexOf('on conflict (code) do nothing', dau))
+    return [
+      ...than.matchAll(
+        /\('([NXC]\d)',\s*'([^']*)',\s*'(in|out|move)',\s*'\{([^}]*)\}',\s*(true|false),\s*(true|false),\s*(\d+)\)/g,
+      ),
+    ]
+  }
+  // Bảng bày theo `sort_order` — gộp hai lượt seed rồi xếp như DB xếp.
+  const dong = [...seed(sql), ...seed(sqlX8)].sort((a, b) => Number(a[7]) - Number(b[7]))
 
-  const dong = [
-    ...than.matchAll(
-      /\('([NXC]\d)',\s*'([^']*)',\s*'(in|out|move)',\s*'\{([^}]*)\}',\s*(true|false),\s*(true|false),\s*(\d+)\)/g,
-    ),
-  ]
-
-  it('đọc được đúng 14 dòng seed (regex không hỏng im lặng)', () => {
+  it('đọc được đủ dòng seed: 14 ở 0197 + 1 ở 0313 (regex không hỏng im lặng)', () => {
+    expect(seed(sql)).toHaveLength(14)
+    expect(seed(sqlX8).map((d) => d[1])).toEqual(['X8'])
     expect(dong).toHaveLength(MA_LY_DO_KHO.length)
   })
 
@@ -168,8 +177,9 @@ describe('seed SQL 0197 khớp danh sách TS', () => {
 
   it('sort_order tăng dần theo đúng thứ tự khai ở TS', () => {
     expect(dong.map((d) => d[1])).toEqual(MA_LY_DO_KHO.map((x) => x.ma))
+    // Không hai mã nào chung một `sort_order` — trùng là thứ tự bày tuỳ hứng DB.
     const thuTu = dong.map((d) => Number(d[7]))
-    expect([...thuTu].sort((a, b) => a - b)).toEqual(thuTu)
+    expect(new Set(thuTu).size).toBe(thuTu.length)
   })
 
   it('migration bật RLS và không đặt check constraint trên mã', () => {

@@ -30,8 +30,8 @@ export type DongXuat = VatTuChon & {
 /**
  * Mã lý do cho XUẤT LẺ: hướng ra, không cần duyệt, không phải cấp theo lệnh
  * (X1 — đường "Cho lệnh SX" đã gắn tự động), không phải trả NCC / kiểm kê
- * (hai đường đó có màn riêng). Còn lại: X2 bù hao ngoài định mức (vẫn gắn
- * lệnh), X6 dùng chung / sửa chữa, X7 khác.
+ * (hai đường đó có màn riêng). Còn lại: X8 cấp cho tổ sản xuất (không gắn lệnh),
+ * X2 bù hao ngoài định mức (vẫn gắn lệnh), X6 dùng chung / sửa chữa, X7 khác.
  */
 export const LY_DO_XUAT_LE: readonly MaLyDoKho[] = maTheoHuong('out').filter(
   (x) =>
@@ -40,6 +40,26 @@ export const LY_DO_XUAT_LE: readonly MaLyDoKho[] = maTheoHuong('out').filter(
     !x.doiUng.includes('po_line') &&
     !x.doiUng.includes('stocktake'),
 )
+
+/**
+ * LÝ DO ĐIỀN SẴN cho mỗi phiếu xuất mới (09/12/2026). Kho xuất gần như chỉ để cấp
+ * cho tổ sản xuất (đo 09/12: 32/33 phiếu gõ tay), nên phiếu mở ra đã mang sẵn lý do
+ * đó — thủ kho chỉ đổi khi xuất sửa máy / việc khác. Sau mỗi lần ghi sổ ô này VỀ LẠI
+ * mặc định chứ không giữ lý do vừa dùng: giữ "sửa chữa" là cả xấp phiếu cấp tổ sau
+ * đó mang nhầm mã mà không ai để ý.
+ */
+export const LY_DO_XUAT_MAC_DINH = 'X8'
+
+/**
+ * Lý do bày ở ô chọn của màn Xuất hàng, theo thứ tự hay dùng: mặc định đứng đầu.
+ * Bỏ mã đòi gắn LỆNH (X2) — phiếu xuất không chọn lệnh (04/12/2026).
+ */
+export const LY_DO_XUAT_CHON: readonly MaLyDoKho[] = [
+  ...LY_DO_XUAT_LE.filter((x) => x.ma === LY_DO_XUAT_MAC_DINH),
+  ...LY_DO_XUAT_LE.filter(
+    (x) => x.ma !== LY_DO_XUAT_MAC_DINH && !x.doiUng.includes('lsx'),
+  ),
+]
 
 /**
  * Trạng thái lệnh XUẤT vật tư được — một tập cho cả ô chọn lệnh của màn lẫn
@@ -70,11 +90,11 @@ export function canDienGiai(ma: string | null): boolean {
 }
 
 /**
- * GỢI Ý DIỄN GIẢI theo mã (05/12/2026, chủ dự án: "cho phép nhập lý do tuỳ ý hoặc
- * gợi ý"). Mã X* vẫn giữ để báo cáo gom được; diễn giải là chữ tự do, gợi ý chỉ để
- * gõ nhanh. Câu chính máy này gõ gần đây đứng trước câu soạn sẵn.
+ * CÂU GỢI Ý theo mã (05/12/2026, chủ dự án: "cho phép nhập lý do tuỳ ý hoặc gợi ý").
+ * Mã X* giữ để báo cáo gom được; câu là chữ tự do, gợi ý chỉ để gõ nhanh.
  */
 export const GOI_Y_DIEN_GIAI: Readonly<Record<string, readonly string[]>> = {
+  X8: ['Cấp bù hao hụt', 'Cấp đổi hàng lỗi'],
   X6: [
     'Sửa chữa máy',
     'Bảo trì máy định kỳ',
@@ -86,20 +106,6 @@ export const GOI_Y_DIEN_GIAI: Readonly<Record<string, readonly string[]>> = {
   X7: ['Làm mẫu', 'Hàng mẫu gửi khách', 'Dùng văn phòng', 'Cho mượn'],
 }
 
-export function goiYDienGiai(ma: string, ganDay: readonly string[]): string[] {
-  const out: string[] = []
-  const da = new Set<string>()
-  for (const c of [...ganDay, ...(GOI_Y_DIEN_GIAI[ma] ?? [])]) {
-    const t = c.trim()
-    const k = t.toLowerCase()
-    if (t && !da.has(k)) {
-      da.add(k)
-      out.push(t)
-    }
-  }
-  return out
-}
-
 /** Chữ ghi vào `reason` của phiếu: "X6 · Xuất dùng chung · sửa chữa — thay nhám máy chà". */
 export function lyDoGhiSo(ma: string, dienGiai: string): string | null {
   const x = LY_DO_XUAT_LE.find((l) => l.ma === ma)
@@ -108,14 +114,125 @@ export function lyDoGhiSo(ma: string, dienGiai: string): string | null {
   return `${x.ma} · ${x.nhan}${d ? ` — ${d}` : ''}`
 }
 
-/** Nhớ câu vừa ghi lên đầu danh sách gần đây (tối đa `max`, không trùng). */
-export function nhoDienGiai(ganDay: readonly string[], cau: string, max = 12): string[] {
-  const t = cau.trim()
-  if (!t) return [...ganDay]
-  return [t, ...ganDay.filter((c) => c.trim().toLowerCase() !== t.toLowerCase())].slice(
-    0,
-    max,
+/*
+ * ─── Ô LÝ DO GỘP MỘT (09/12/2026, chủ dự án: "phần lý do có cho nhập tay không") ───
+ * Trước đó là HAI ô: chọn loại (mã) + gõ diễn giải. Người gõ chỉ thấy ô chọn nên không
+ * biết gõ ở đâu (đo: 0/33 phiếu có diễn giải). Nay MỘT ô: gõ thẳng hoặc chọn câu gợi ý;
+ * loại (mã X8/X6/X7) đi theo câu — câu gợi ý mang sẵn loại, câu gõ tay thì đoán theo chữ
+ * và đổi được bằng dòng "Ghi … · loại khác". Phiếu vẫn lưu hai thứ như cũ: mã + diễn giải.
+ */
+
+/** Một dòng của ô Lý do: câu ghi lên phiếu + mã loại. `moi` = câu gõ tay chưa có trong gợi ý. */
+export type LyDoCau = { cau: string; ma: string; moi?: boolean }
+
+export const LY_DO_CAU_MAX = 300
+
+const LOAI_NGAN: Readonly<Record<string, string>> = {
+  X8: 'Sản xuất',
+  X6: 'Dùng chung · sửa chữa',
+  X7: 'Khác',
+}
+/** Tên NGẮN của loại — cột phải của danh sách gợi ý, dòng nhỏ dưới ô. */
+export const tenLoaiLyDo = (ma: string): string =>
+  LOAI_NGAN[ma] ?? LY_DO_XUAT_LE.find((x) => x.ma === ma)?.nhan ?? ma
+
+const gon = (s: string) => s.trim().replace(/\s+/g, ' ')
+const khoa = (s: string) => gon(s).toLowerCase()
+const boDau = (s: string) =>
+  khoa(s)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+const nhanMa = (ma: string) => LY_DO_XUAT_CHON.find((x) => x.ma === ma)?.nhan ?? ''
+
+/** Câu đang hiện trong ô: diễn giải nếu có, không thì chính tên loại. */
+export function lyDoHien(ma: string, dienGiai: string): LyDoCau | null {
+  const cau = gon(dienGiai) || nhanMa(ma)
+  return cau ? { cau, ma } : null
+}
+
+/** Câu vừa chọn → hai trường của phiếu. Chọn đúng tên loại thì diễn giải để trống. */
+export function tachLyDo(c: LyDoCau): { ly_do: string; dien_giai: string } {
+  const cau = gon(c.cau).slice(0, LY_DO_CAU_MAX)
+  return { ly_do: c.ma, dien_giai: khoa(cau) === khoa(nhanMa(c.ma)) ? '' : cau }
+}
+
+/**
+ * Đoán loại của câu GÕ TAY theo chữ (có dấu — "màu" không phải "mẫu"). Không khớp gì
+ * thì là việc chính của Kho: cấp cho sản xuất. Chỉ là xếp sẵn dòng đầu, người gõ đổi được.
+ */
+const DAU_HIEU: readonly [string, readonly string[]][] = [
+  ['X6', ['sửa', 'bảo trì', 'bảo dưỡng', 'vệ sinh', 'bảo hộ', 'dùng chung', 'nhà xưởng']],
+  ['X7', ['mẫu', 'văn phòng', 'mượn', 'biếu', 'tặng']],
+]
+export function doanLoaiLyDo(cau: string): string {
+  const t = khoa(cau)
+  return (
+    DAU_HIEU.find(([, tu]) => tu.some((x) => t.includes(x)))?.[0] ?? LY_DO_XUAT_MAC_DINH
   )
+}
+
+/**
+ * Mọi câu chọn được, theo thứ tự: câu máy này ghi gần đây → từng loại (tên loại rồi câu
+ * soạn sẵn). Tên loại đòi diễn giải ("Xuất khác") KHÔNG đứng một mình — chọn nó là phiếu
+ * không ghi sổ được. Một câu một dòng (không phân biệt hoa thường), câu gần đây thắng.
+ */
+export function dsLyDo(ganDay: readonly LyDoCau[]): LyDoCau[] {
+  const out: LyDoCau[] = []
+  const da = new Set<string>()
+  const them = (cau: string, ma: string) => {
+    const t = gon(cau)
+    if (!t || da.has(t.toLowerCase()) || !nhanMa(ma)) return
+    da.add(t.toLowerCase())
+    out.push({ cau: t, ma })
+  }
+  for (const g of ganDay) them(g.cau, g.ma)
+  for (const x of LY_DO_XUAT_CHON) {
+    if (!x.doiUng.includes('reason')) them(x.nhan, x.ma)
+    for (const c of GOI_Y_DIEN_GIAI[x.ma] ?? []) them(c, x.ma)
+  }
+  return out
+}
+
+/**
+ * Gợi ý theo chữ đang gõ (không phân biệt dấu). Chưa gõ gì → cả danh sách, câu ĐANG
+ * CHỌN đứng đầu (Enter / Tab ngang qua ô không đổi lý do). Câu chưa có trong danh sách
+ * → thêm ba dòng "ghi câu này" cho ba loại, loại đoán được đứng trước.
+ */
+export function locLyDo(
+  q: string,
+  ganDay: readonly LyDoCau[],
+  dang?: LyDoCau | null,
+): LyDoCau[] {
+  const tat = dsLyDo(ganDay)
+  const t = gon(q).slice(0, LY_DO_CAU_MAX)
+  if (!t) {
+    if (!dang) return tat
+    const i = tat.findIndex((x) => khoa(x.cau) === khoa(dang.cau))
+    return i < 0 ? [dang, ...tat] : [tat[i], ...tat.filter((_, j) => j !== i)]
+  }
+  const k = boDau(t)
+  const dung = tat.filter((x) => khoa(x.cau) === t.toLowerCase())
+  const khop = tat.filter((x) => !dung.includes(x) && boDau(x.cau).includes(k))
+  if (dung.length) return [...dung, ...khop]
+  const doan = doanLoaiLyDo(t)
+  const ma = [doan, ...LY_DO_XUAT_CHON.map((x) => x.ma).filter((m) => m !== doan)]
+  return [...khop, ...ma.map((m) => ({ cau: t, ma: m, moi: true }))]
+}
+
+/** Nhớ câu vừa ghi sổ lên đầu danh sách gần đây (tối đa `max`, một câu một dòng). */
+export function nhoLyDo(
+  ganDay: readonly LyDoCau[],
+  c: Pick<LyDoCau, 'cau' | 'ma'>,
+  max = 8,
+): LyDoCau[] {
+  const t = gon(c.cau)
+  const cu = ganDay.map((g) => ({ cau: g.cau, ma: g.ma }))
+  if (!t) return cu
+  return [
+    { cau: t, ma: c.ma },
+    ...cu.filter((g) => khoa(g.cau) !== t.toLowerCase()),
+  ].slice(0, max)
 }
 
 /**

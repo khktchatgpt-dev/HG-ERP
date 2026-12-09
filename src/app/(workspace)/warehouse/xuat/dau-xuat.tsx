@@ -1,18 +1,20 @@
 'use client'
 
+import { useMemo } from 'react'
 import { isoToVn } from '@/lib/date-vn'
 import type { NoiNhan } from '@/lib/kho-noi-nhan'
 import {
-  LY_DO_XUAT_LE,
-  canDienGiai,
-  goiYDienGiai,
+  LY_DO_XUAT_MAC_DINH,
+  locLyDo,
+  lyDoHien,
+  tachLyDo,
+  tenLoaiLyDo,
   type DauPhieuXuat,
+  type LyDoCau,
 } from '@/lib/kho-phieu-xuat'
 import { OChu, ONgay } from '../_erp/o-nhap'
+import { OTim } from '../_erp/o-tim'
 import { NoiNhanTim } from '../_erp/noi-nhan-tim'
-
-/** Lý do chọn được khi xuất — bỏ mã đòi gắn lệnh sản xuất (X2): xuất kho không chọn lệnh. */
-const LY_DO = LY_DO_XUAT_LE.filter((x) => !x.doiUng.includes('lsx'))
 
 /**
  * ĐẦU PHIẾU XUẤT — Kho lối ERP · B3, dải ô nhãn–giá trị theo THỨ TỰ CÂU HỎI THẬT:
@@ -21,6 +23,16 @@ const LY_DO = LY_DO_XUAT_LE.filter((x) => !x.doiUng.includes('lsx'))
  * chưa làm gì. State nằm ở màn.
  *
  * 04/12/2026: BỎ ô chọn lệnh sản xuất — Kho tự phân phối, phiếu xuất không gắn lệnh.
+ *
+ * 09/12/2026 (chủ dự án: "phần lý do xuất dùng khá bất tiện"): ô Lý do ĐIỀN SẴN "Cấp
+ * cho sản xuất" — việc của 32/33 phiếu đo được — thay vì bắt chọn lại ở mỗi phiếu giữa
+ * hai mã không mã nào đúng. Nhãn bỏ tiền tố mã (X6 · …): người chọn đọc chữ, mã vẫn ghi
+ * vào sổ. Đang để khác mặc định thì nhãn ô nói rõ, khỏi ghi nhầm cả phiếu.
+ *
+ * 09/12/2026 lần hai (chủ dự án: "phần lý do có cho nhập tay không"): Lý do + Diễn giải
+ * GỘP MỘT Ô gõ thẳng — hai ô thì người gõ chỉ thấy ô chọn (0/33 phiếu có diễn giải).
+ * Gõ là ra câu gợi ý kèm loại; câu chưa có thì Enter / Tab ghi luôn, loại đoán theo chữ
+ * (dòng nhỏ dưới ô nói loại nào), ↓ đổi loại. Phiếu vẫn lưu mã + diễn giải như cũ.
  */
 export function DauXuat({
   head,
@@ -39,57 +51,56 @@ export function DauXuat({
   today: string
   /** Ô còn thiếu sau khi đã bấm Ghi sổ. */
   thieu: (o: 'ly_do' | 'dien_giai' | 'to') => boolean
-  /** Diễn giải máy này gõ gần đây — gợi ý đứng trước câu soạn sẵn. */
-  ganDay: readonly string[]
+  /** Câu lý do máy này ghi gần đây — gợi ý đứng trước câu soạn sẵn. */
+  ganDay: readonly LyDoCau[]
 }) {
   const k = (need: boolean) => (need ? 'k need' : 'k')
-  const batBuoc = canDienGiai(head.ly_do)
-  const goiY = goiYDienGiai(head.ly_do, ganDay)
+  // Tham chiếu ỔN ĐỊNH: OTim đặt lại chữ trong ô mỗi khi `value` đổi tham chiếu.
+  const lyDo = useMemo(
+    () => lyDoHien(head.ly_do, head.dien_giai),
+    [head.ly_do, head.dien_giai],
+  )
+  const thieuLyDo = thieu('ly_do') || thieu('dien_giai')
+  const dienSan = head.ly_do === LY_DO_XUAT_MAC_DINH && !head.dien_giai
 
   return (
     <div className="kh-hc" role="group" aria-label="Đầu phiếu xuất">
       <div>
-        <span className={k(thieu('ly_do'))}>
-          <i className="kh-buoc">1</i>Lý do
+        <span className={k(thieuLyDo)}>
+          <i className="kh-buoc">1</i>Lý do{dienSan ? ' · điền sẵn' : ''}
         </span>
-        <select
+        <OTim<LyDoCau>
           id="xuat-ly_do"
-          className={thieu('ly_do') ? 'kh-o need' : 'kh-o'}
-          value={head.ly_do}
-          onChange={(e) => setH({ ly_do: e.target.value })}
-          aria-label="Lý do xuất"
-          style={{ width: 230 }}
-        >
-          <option value="">— chọn lý do —</option>
-          {LY_DO.map((x) => (
-            <option key={x.ma} value={x.ma}>
-              {x.ma} · {x.nhan}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Diễn giải TỰ DO kèm mã (05/12/2026): mã giữ để báo cáo gom, chữ thì gõ gì
-          cũng được; bấm vào ô thấy câu gợi ý. "Xuất khác" bắt buộc ghi. */}
-      <div style={{ width: 220 }}>
-        <span className={k(thieu('dien_giai'))}>
-          Diễn giải{batBuoc ? ' · bắt buộc' : ''}
-        </span>
-        <OChu
-          id="xuat-dien_giai"
-          value={head.dien_giai}
-          onCommit={(v) => setH({ dien_giai: v })}
-          placeholder={batBuoc ? 'ghi rõ xuất để làm gì' : 'gõ tự do hoặc chọn gợi ý'}
-          label="Diễn giải lý do xuất"
-          tone={thieu('dien_giai') ? 'need' : undefined}
-          maxLength={300}
-          list="xuat-dien-giai-goi-y"
+          loc={(q) => locLyDo(q, ganDay, lyDo)}
+          keyOf={(o) => `${o.ma}:${o.moi ? 'moi' : ''}:${o.cau}`}
+          textOf={(o) => o.cau}
+          value={lyDo}
+          giuChu
+          moKhiRong
+          chotKhiRoi
+          onPick={(o) => setH(tachLyDo(o))}
+          render={(o) => (
+            <span style={{ display: 'flex', gap: 18, justifyContent: 'space-between' }}>
+              {o.moi ? (
+                <span className="kh-lnk">Ghi “{o.cau}”</span>
+              ) : (
+                <span>{o.cau}</span>
+              )}
+              <span className="kh-mut">{tenLoaiLyDo(o.ma)}</span>
+            </span>
+          )}
+          label="Lý do xuất"
+          placeholder="gõ lý do hoặc chọn gợi ý"
+          tone={thieuLyDo ? 'need' : undefined}
+          width={230}
+          rong="Gõ lý do xuất"
         />
-        <datalist id="xuat-dien-giai-goi-y">
-          {goiY.map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
+        <span
+          className="kh-mut"
+          style={{ marginTop: 5, fontSize: 11, lineHeight: '22px' }}
+        >
+          loại {tenLoaiLyDo(head.ly_do)}
+        </span>
       </div>
 
       <div>

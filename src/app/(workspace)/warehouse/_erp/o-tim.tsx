@@ -48,6 +48,7 @@ export function OTim<T>({
   width,
   rong,
   moKhiRong = false,
+  chotKhiRoi = false,
 }: {
   id?: string
   items?: readonly T[]
@@ -91,6 +92,11 @@ export function OTim<T>({
    * hiện mục đã chọn chưa sửa; có nút ▾ ở mép phải. Chỉ dùng với `loc`.
    */
   moKhiRong?: boolean
+  /**
+   * Ô GÕ TỰ DO (`giuChu`): Tab / bấm sang chỗ khác khi đang gõ dở = lấy mục đang trỏ,
+   * như Enter. Không bật thì rời ô là bỏ chữ vừa gõ (đúng cho ô chọn trong danh mục).
+   */
+  chotKhiRoi?: boolean
 }) {
   const listId = useId()
   const [q, setQ] = useState(giuChu && value && textOf ? textOf(value) : '')
@@ -152,19 +158,6 @@ export function OTim<T>({
     }
   }, [q, mo, coLoc, tuServer])
 
-  // Bấm ra ngoài thì đóng.
-  useEffect(() => {
-    if (!mo) return
-    const ngoai = (e: MouseEvent) => {
-      if (!goc.current?.contains(e.target as Node)) {
-        setMo(false)
-        if (giuChu) setQ(value && textOf ? textOf(value) : '')
-      }
-    }
-    document.addEventListener('mousedown', ngoai)
-    return () => document.removeEventListener('mousedown', ngoai)
-  }, [mo, giuChu, value, textOf])
-
   const chon = (item: T) => {
     onPick(item)
     setMo(false)
@@ -172,6 +165,27 @@ export function OTim<T>({
     setQ(giuChu && textOf ? textOf(item) : '')
   }
   const hienDs = mo && (items || moKhiRong ? true : q.trim().length > 0)
+
+  // Rời ô: đóng danh sách, trả chữ về mục đang chọn — trừ ô `chotKhiRoi` đang gõ dở.
+  const roi = () => {
+    if (chotKhiRoi && giuChu && dangSua && q.trim() && hienDs && loc[at])
+      return chon(loc[at])
+    setMo(false)
+    if (giuChu) setQ(value && textOf ? textOf(value) : '')
+  }
+  const roiRef = useRef(roi)
+  useEffect(() => {
+    roiRef.current = roi
+  })
+  // Bấm ra ngoài thì đóng.
+  useEffect(() => {
+    if (!mo) return
+    const ngoai = (e: MouseEvent) => {
+      if (!goc.current?.contains(e.target as Node)) roiRef.current()
+    }
+    document.addEventListener('mousedown', ngoai)
+    return () => document.removeEventListener('mousedown', ngoai)
+  }, [mo])
   const oNhap = useRef<HTMLInputElement>(null)
   const [viTri, setViTri] = useState<{ top: number; left: number; w: number } | null>(
     null,
@@ -217,6 +231,11 @@ export function OTim<T>({
           setQ(e.target.value)
           setMo(true)
           setAt(0)
+        }}
+        // Tab sang ô khác (bấm chuột ra ngoài đã có `ngoai` lo; kéo thanh cuộn của
+        // danh sách không đổi ô đang focus nên không tính là rời).
+        onBlur={(e) => {
+          if (chotKhiRoi && e.relatedTarget) roiRef.current()
         }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') {

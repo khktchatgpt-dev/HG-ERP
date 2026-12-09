@@ -275,6 +275,13 @@ describe('issueDocSchema — BR-09 ở tầng schema', () => {
       ).toBe(true)
     expect(issueDocSchema.safeParse({ ...base, reason_code: 'N1' }).success).toBe(false)
   })
+
+  // 09/12/2026: X8 "Cấp cho sản xuất" là lý do màn Xuất điền sẵn — đi qua mà không cần diễn giải.
+  it('nhận X8 cấp cho sản xuất không kèm diễn giải; X7 thì vẫn bắt ghi', () => {
+    const base = { kind: 'daily', lines: [{ material_id: UUID, qty: 1 }] }
+    expect(issueDocSchema.safeParse({ ...base, reason_code: 'X8' }).success).toBe(true)
+    expect(issueDocSchema.safeParse({ ...base, reason_code: 'X7' }).success).toBe(false)
+  })
 })
 
 describe('receiptDocSchema — lùi ngày chứng từ (05/10/2026)', () => {

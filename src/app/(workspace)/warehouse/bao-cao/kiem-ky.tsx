@@ -32,7 +32,7 @@ function noiThang(ts: string[]): string {
 }
 
 const NHAN_COT_XUAT: Record<string, string> = {
-  choLenh: 'cho lệnh',
+  choLenh: 'cho SX',
   kkThieu: 'KK thiếu',
   xuatKhac: 'khác',
 }

@@ -52,9 +52,10 @@ describe('Xuất hàng · lỗi máy chủ lần trước không che câu chặn
         tpl={DEFAULT_DOC_TEMPLATES.PXK}
       />,
     )
-    fireEvent.change(document.getElementById('xuat-ly_do') as HTMLSelectElement, {
-      target: { value: 'X6' },
-    })
+    const lyDo = screen.getByRole('combobox', { name: 'Lý do xuất' })
+    fireEvent.focus(lyDo)
+    fireEvent.change(lyDo, { target: { value: 'sửa chữa máy' } })
+    fireEvent.keyDown(lyDo, { key: 'Enter' })
     const bp = screen.getByRole('combobox', { name: 'Nơi nhận' })
     fireEvent.focus(bp)
     fireEvent.change(bp, { target: { value: 'Kho' } })

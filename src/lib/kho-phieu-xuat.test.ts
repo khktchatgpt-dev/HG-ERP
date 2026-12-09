@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
+  LY_DO_XUAT_CHON,
   LY_DO_XUAT_LE,
-  goiYDienGiai,
+  LY_DO_XUAT_MAC_DINH,
+  canDienGiai,
+  doanLoaiLyDo,
+  dsLyDo,
+  locLyDo,
   lyDoGhiSo,
-  nhoDienGiai,
+  lyDoHien,
+  nhoLyDo,
+  tachLyDo,
   kiemTruocGhiSoXuat,
   type DauPhieuXuat,
   lyDoCanLenh,
@@ -23,8 +30,27 @@ const row = (id: string, qty = 0, qty_ok: number | null = 100): DongXuat => ({
 })
 
 describe('LY_DO_XUAT_LE — mã cho xuất lẻ', () => {
-  it('chỉ X2, X6, X7: không X1 (theo lệnh), X3 (trả NCC), X4 (cần duyệt), X5 (kiểm kê)', () => {
-    expect(LY_DO_XUAT_LE.map((x) => x.ma)).toEqual(['X2', 'X6', 'X7'])
+  it('chỉ X8, X2, X6, X7: không X1 (theo lệnh), X3 (trả NCC), X4 (cần duyệt), X5 (kiểm kê)', () => {
+    expect(LY_DO_XUAT_LE.map((x) => x.ma)).toEqual(['X8', 'X2', 'X6', 'X7'])
+  })
+  it('ô chọn của màn Xuất: mặc định đứng đầu, không mã đòi lệnh', () => {
+    expect(LY_DO_XUAT_CHON.map((x) => x.ma)).toEqual(['X8', 'X6', 'X7'])
+    expect(LY_DO_XUAT_CHON[0].ma).toBe(LY_DO_XUAT_MAC_DINH)
+    expect(LY_DO_XUAT_CHON.some((x) => lyDoCanLenh(x.ma))).toBe(false)
+  })
+  it('lý do điền sẵn ghi sổ được ngay: không đòi lệnh, không đòi diễn giải', () => {
+    expect(lyDoCanLenh(LY_DO_XUAT_MAC_DINH)).toBe(false)
+    expect(canDienGiai(LY_DO_XUAT_MAC_DINH)).toBe(false)
+    expect(
+      kiemTruocGhiSoXuat(
+        head({ loai: 'daily', lsx_id: '', ly_do: LY_DO_XUAT_MAC_DINH, to: 'Tổ Phôi' }),
+        [row('a', 1)],
+      ),
+    ).toEqual({ ok: true })
+    expect(lyDoGhiSo(LY_DO_XUAT_MAC_DINH, '')).toBe('X8 · Cấp cho sản xuất')
+    expect(lyDoGhiSo(LY_DO_XUAT_MAC_DINH, ' Cấp bù hao hụt ')).toBe(
+      'X8 · Cấp cho sản xuất — Cấp bù hao hụt',
+    )
   })
   it('X2 đòi gắn lệnh, X6/X7 không', () => {
     expect(lyDoCanLenh('X2')).toBe(true)
@@ -164,19 +190,122 @@ describe('diễn giải tự do + gợi ý (05/12/2026)', () => {
     ).toBe(true)
     expect(kiemTruocGhiSoXuat(head({ ...d, ly_do: 'X6' }), [row('a', 1)]).ok).toBe(true)
   })
-  it('gợi ý: câu gần đây trước, không trùng (không phân biệt hoa thường)', () => {
-    const g = goiYDienGiai('X6', ['thay nhám máy chà', 'sửa chữa máy'])
-    expect(g[0]).toBe('thay nhám máy chà')
-    expect(g.filter((c) => c.toLowerCase() === 'sửa chữa máy')).toHaveLength(1)
-  })
   it('chữ ghi sổ giữ mã + nhãn, nối diễn giải', () => {
     expect(lyDoGhiSo('X6', '')).toBe('X6 · Xuất dùng chung · sửa chữa')
     expect(lyDoGhiSo('X6', ' thay nhám ')).toBe(
       'X6 · Xuất dùng chung · sửa chữa — thay nhám',
     )
   })
-  it('nhớ câu: lên đầu, bỏ trùng, cắt theo max', () => {
-    expect(nhoDienGiai(['a', 'B', 'c'], 'b', 3)).toEqual(['b', 'a', 'c'])
-    expect(nhoDienGiai(['a'], '  ')).toEqual(['a'])
+})
+
+describe('ô Lý do gộp một (09/12/2026) — gõ thẳng hoặc chọn, loại đi theo câu', () => {
+  const cau = (ds: { cau: string }[]) => ds.map((x) => x.cau)
+
+  it('danh sách: câu gần đây trước, rồi từng loại; "Xuất khác" không đứng một mình', () => {
+    const ds = dsLyDo([{ cau: 'thay nhám máy chà 3', ma: 'X6' }])
+    expect(cau(ds).slice(0, 4)).toEqual([
+      'thay nhám máy chà 3',
+      'Cấp cho sản xuất',
+      'Cấp bù hao hụt',
+      'Cấp đổi hàng lỗi',
+    ])
+    expect(cau(ds)).toContain('Xuất dùng chung · sửa chữa')
+    expect(cau(ds)).not.toContain('Xuất khác')
+    expect(ds.find((x) => x.cau === 'Làm mẫu')?.ma).toBe('X7')
+  })
+  it('một câu một dòng: câu gần đây trùng câu soạn sẵn thì thắng, không phân biệt hoa thường', () => {
+    const ds = dsLyDo([{ cau: 'sửa chữa máy', ma: 'X6' }])
+    expect(ds[0]).toEqual({ cau: 'sửa chữa máy', ma: 'X6' })
+    expect(ds.filter((x) => x.cau.toLowerCase() === 'sửa chữa máy')).toHaveLength(1)
+  })
+  it('câu gần đây mang mã lạ (không có ở ô chọn) thì bỏ', () => {
+    expect(cau(dsLyDo([{ cau: 'trả hàng', ma: 'X3' }]))).not.toContain('trả hàng')
+  })
+
+  it('chưa gõ gì: cả danh sách, câu ĐANG CHỌN đứng đầu — Enter ngang qua không đổi lý do', () => {
+    const gan = [{ cau: 'thay nhám', ma: 'X6' }]
+    expect(locLyDo('', gan, lyDoHien('X8', ''))[0]).toEqual({
+      cau: 'Cấp cho sản xuất',
+      ma: 'X8',
+    })
+    expect(locLyDo('', gan, lyDoHien('X6', 'Sửa chữa máy'))[0].cau).toBe('Sửa chữa máy')
+    // câu gõ tay chưa ghi sổ (chưa vào "gần đây") vẫn đứng đầu
+    expect(locLyDo('', gan, { cau: 'cấp sơn bù', ma: 'X8' })[0].cau).toBe('cấp sơn bù')
+    expect(locLyDo('', gan)[0].cau).toBe('thay nhám')
+  })
+  it('gõ không dấu vẫn ra câu có dấu; kèm ba dòng "ghi câu này" khi chưa có câu y hệt', () => {
+    const r = locLyDo('sua', [])
+    expect(cau(r.filter((x) => !x.moi))).toEqual([
+      'Xuất dùng chung · sửa chữa',
+      'Sửa chữa máy',
+      'Sửa nhà xưởng',
+    ])
+    expect(r.filter((x) => x.moi).map((x) => x.ma)).toEqual(['X8', 'X6', 'X7'])
+  })
+  it('gõ đúng một câu có sẵn → câu đó đứng đầu, không đẻ dòng "ghi câu này"', () => {
+    const r = locLyDo('  làm MẪU ', [])
+    expect(r[0]).toEqual({ cau: 'Làm mẫu', ma: 'X7' })
+    expect(r.some((x) => x.moi)).toBe(false)
+  })
+  it('câu chưa có: dòng đầu là chính câu gõ, loại ĐOÁN theo chữ đứng trước', () => {
+    expect(locLyDo('cấp sơn bù ghế Ibiza đợt 2', [])[0]).toEqual({
+      cau: 'cấp sơn bù ghế Ibiza đợt 2',
+      ma: 'X8',
+      moi: true,
+    })
+    expect(locLyDo('sửa chữa máy cắt số 2', [])[0]).toMatchObject({ ma: 'X6', moi: true })
+    expect(locLyDo('gửi khách xem mẫu vải', []).filter((x) => x.moi)[0].ma).toBe('X7')
+  })
+  it('đoán loại theo chữ CÓ DẤU: "màu" không phải "mẫu"; không khớp gì → sản xuất', () => {
+    expect(doanLoaiLyDo('Thay nhám, vệ sinh máy')).toBe('X6')
+    expect(doanLoaiLyDo('cho mượn')).toBe('X7')
+    expect(doanLoaiLyDo('cấp sơn màu đen')).toBe('X8')
+    expect(doanLoaiLyDo('sua may')).toBe('X8')
+  })
+  it('câu dài quá 300 ký tự bị cắt — chữ ghi sổ không vượt trần 500 của máy chủ', () => {
+    const r = locLyDo('a'.repeat(400), [])[0]
+    expect(r.cau).toHaveLength(300)
+    expect(lyDoGhiSo(r.ma, tachLyDo(r).dien_giai)!.length).toBeLessThan(500)
+  })
+
+  it('câu chọn → hai trường của phiếu; chọn đúng tên loại thì diễn giải trống', () => {
+    expect(tachLyDo({ cau: 'Cấp cho sản xuất', ma: 'X8' })).toEqual({
+      ly_do: 'X8',
+      dien_giai: '',
+    })
+    expect(tachLyDo({ cau: 'Sửa chữa máy', ma: 'X6' })).toEqual({
+      ly_do: 'X6',
+      dien_giai: 'Sửa chữa máy',
+    })
+    expect(tachLyDo({ cau: '  cấp  sơn bù ', ma: 'X8', moi: true })).toEqual({
+      ly_do: 'X8',
+      dien_giai: 'cấp sơn bù',
+    })
+  })
+  it('mọi câu chọn được đều ghi sổ được — không câu nào rơi vào "thiếu diễn giải"', () => {
+    for (const c of [...dsLyDo([]), ...locLyDo('việc lạ chưa có', [])]) {
+      const h = head({ loai: 'daily', lsx_id: '', ...tachLyDo(c) })
+      expect(kiemTruocGhiSoXuat(h, [row('a', 1)]), c.cau + ' ' + c.ma).toEqual({
+        ok: true,
+      })
+    }
+  })
+  it('ô hiện diễn giải nếu có, không thì tên loại; mã trống → không có gì', () => {
+    expect(lyDoHien('X6', ' thay nhám ')).toEqual({ cau: 'thay nhám', ma: 'X6' })
+    expect(lyDoHien('X8', '')).toEqual({ cau: 'Cấp cho sản xuất', ma: 'X8' })
+    expect(lyDoHien('', '')).toBeNull()
+  })
+  it('nhớ câu kèm loại: lên đầu, bỏ trùng, cắt theo max; câu trống thì thôi', () => {
+    const gan = [
+      { cau: 'a', ma: 'X8' },
+      { cau: 'B', ma: 'X6' },
+      { cau: 'c', ma: 'X7' },
+    ]
+    expect(nhoLyDo(gan, { cau: 'b', ma: 'X7' }, 3)).toEqual([
+      { cau: 'b', ma: 'X7' },
+      { cau: 'a', ma: 'X8' },
+      { cau: 'c', ma: 'X7' },
+    ])
+    expect(nhoLyDo(gan, { cau: '  ', ma: 'X8' })).toEqual(gan)
   })
 })

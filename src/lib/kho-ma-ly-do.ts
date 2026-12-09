@@ -78,6 +78,21 @@ export const MA_LY_DO_KHO = [
     canDuyet: false,
     vaoGiaThanhLenh: true,
   },
+  /*
+   * X8 (0313, 09/12/2026) — CẤP CHO TỔ SẢN XUẤT, KHÔNG GẮN LỆNH. Từ 04/12 Kho tự
+   * phân phối: phiếu xuất không chọn lệnh, nên X1 (đòi lệnh) không dùng được, và
+   * ô Lý do chỉ còn X6 / X7. Đo 09/12: 33/33 phiếu gõ tay chọn X6 "dùng chung ·
+   * sửa chữa", kể cả 32 phiếu cấp cho tổ / khoán sản xuất — mã mất nghĩa phân
+   * loại. Không gắn lệnh nên KHÔNG vào giá thành của lệnh nào.
+   */
+  {
+    ma: 'X8',
+    nhan: 'Cấp cho sản xuất',
+    huong: 'out',
+    doiUng: ['department'],
+    canDuyet: false,
+    vaoGiaThanhLenh: false,
+  },
   {
     ma: 'X2',
     nhan: 'Cấp bù hao ngoài định mức',

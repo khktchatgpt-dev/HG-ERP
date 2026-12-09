@@ -36,7 +36,9 @@ export const NHAN_COT: Record<Cot, string> = {
   hoan: 'Hoàn SX',
   kkThua: 'KK thừa',
   nhapKhac: 'Nhập khác',
-  choLenh: 'Cho lệnh',
+  // 'Cho SX' từ 09/12/2026 (trước là 'Cho lệnh'): cột nhận thêm X8 — cấp cho tổ sản
+  // xuất không gắn lệnh, cách Kho xuất từ 04/12. Khoá `choLenh` giữ nguyên.
+  choLenh: 'Cho SX',
   kkThieu: 'KK thiếu',
   xuatKhac: 'Khác',
 }
@@ -85,6 +87,7 @@ const VAO_COT: Record<string, Cot> = {
   N4: 'kkThua',
   X1: 'choLenh',
   X2: 'choLenh',
+  X8: 'choLenh',
   X3: 'xuatKhac',
   X4: 'xuatKhac',
   X5: 'kkThieu',

@@ -56,7 +56,7 @@ const MA_COT: Record<Cot, string> = {
   hoan: 'N3 hoàn vật tư thừa từ sản xuất',
   kkThua: 'N4 thừa sau kiểm kê',
   nhapKhac: 'Dòng nhập cũ không suy được lý do',
-  choLenh: 'X1 cấp cho lệnh + X2 cấp bù hao',
+  choLenh: 'X1 cấp cho lệnh + X2 cấp bù hao + X8 cấp cho sản xuất (không gắn lệnh)',
   kkThieu: 'X5 thiếu sau kiểm kê',
   xuatKhac: 'X3 trả NCC · X4 huỷ · X6 dùng chung · X7 khác',
 }
