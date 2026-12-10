@@ -194,10 +194,9 @@ function Dong({ d, l, i }: { d: PhieuCtx; l: TpLine; i: number }) {
         {/* Dòng CỤM mang cluster = chính tên nó — khỏi lặp. */}
         {l.cluster && l.cluster !== l.name && <span className="mut">{l.cluster} · </span>}
         {l.name}
-        {l.dot != null && <span className="mut"> · đợt {fmt(l.dot)} SP</span>}
       </td>
-      <td className={cx('r num', l.needed == null && 'empty')}>
-        {l.needed == null ? '—' : fmt(l.needed)}
+      <td className={cx('r num', l.needed_ma == null && 'empty')}>
+        {l.needed_ma == null ? '—' : fmt(l.needed_ma)}
       </td>
       <td
         className={cx('r num', xem.done == null && 'empty', xem.vuot && 'vuot')}

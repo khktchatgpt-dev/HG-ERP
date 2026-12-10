@@ -36,7 +36,7 @@ const opt: TuyChonDanSo = {
     {
       id: 'l1',
       code: '1/26-27',
-      dong: [{ id: 'd1', ma: 'FDA50089N', ten: 'Ghế', dot: '', qty: 10 }],
+      dong: [{ id: 'd1', ma: 'FDA50089N', ten: 'Ghế', qty: 10 }],
     },
   ],
   mac_dinh: { team: 't1', stage: 'han' },

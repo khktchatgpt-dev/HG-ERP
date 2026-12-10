@@ -5,6 +5,10 @@ vi.mock('./components.repo', () => ({
     listByLsx: vi.fn(),
     replaceAll: vi.fn(),
     usedStages: vi.fn(async () => new Map<string, Set<string>>()),
+    usedRows: vi.fn(async () => ({
+      stages: new Map<string, Set<string>>(),
+      counts: new Map<string, number>(),
+    })),
     saveMerged: vi.fn(),
     phieuCuaDong: vi.fn(),
     donPhieuRong: vi.fn(),
@@ -87,6 +91,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(componentsRepo.listByLsx).mockResolvedValue([])
   vi.mocked(componentsRepo.usedStages).mockResolvedValue(new Map())
+  vi.mocked(componentsRepo.usedRows).mockResolvedValue({
+    stages: new Map(),
+    counts: new Map(),
+  })
   vi.mocked(transfersRepo.phieuKhoaBang).mockResolvedValue([])
   vi.mocked(productionRepo.findById).mockResolvedValue(LSX as never)
   vi.mocked(lsxLinesRepo.listLines).mockResolvedValue([LINE] as never)
@@ -532,6 +540,19 @@ describe('khoá bảng khi lệnh có phiếu giao nhận (15/11/2026)', () => {
     const r = await componentsService.list(thongKe, 'lsx1')
     expect(r.locked_by_entries).toBe(true)
     expect(r.locked_pgt).toEqual(['PGT-2026-0003'])
+  })
+
+  it('list: dòng đã có số trả kèm công đoạn + SỐ DÒNG SỔ gắn vào nó (10/12/2026)', async () => {
+    vi.mocked(componentsRepo.listByLsx).mockResolvedValue([])
+    vi.mocked(entriesRepo.existsForLsx).mockResolvedValue(true)
+    vi.mocked(componentsRepo.usedRows).mockResolvedValue({
+      stages: new Map([['c1', new Set(['phoi', 'han'])]]),
+      counts: new Map([['c1', 7]]),
+    })
+    const r = await componentsService.list(thongKe, 'lsx1')
+    expect(r.used_ids).toEqual(['c1'])
+    expect(r.used_stages).toEqual({ c1: ['phoi', 'han'] })
+    expect(r.used_counts).toEqual({ c1: 7 })
   })
 
   it('list: không sổ, không phiếu giao → không khoá', async () => {

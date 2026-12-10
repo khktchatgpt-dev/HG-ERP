@@ -24,9 +24,12 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
     !(r.stages && r.stages.length > 0)
   const nhomLabel = new Map(p.groups.map((g) => [g.code, g.label]))
   const fixedTail = 196 // cột Lộ trình
-  const xoaW = 52 // cột Xoá — "Xoá?" lúc hỏi lại; lưới chỉ có ~1.100px khi sidebar mở
+  // Cột Xoá vừa chữ dài nhất của nút ("Xoá cả số?"): 52px từng cắt mất "Xoá + số" ở mép
+  // phải (đo 10/12/2026: nút 64px trong ô 52px). Phần nới lấy từ cột Ghi chú (co giãn),
+  // bề rộng tối thiểu của lưới giữ nguyên — sidebar mở lưới chỉ còn ~1.100px.
+  const xoaW = 84
   const minW =
-    cols.reduce((a, c) => a + (c.width || 160), 0) + fixedTail + (editable ? xoaW : 0)
+    cols.reduce((a, c) => a + (c.width || 128), 0) + fixedTail + (editable ? xoaW : 0)
   const nCols = cols.length + 1 + (editable ? 1 : 0)
   const tongCt = d.rowsHien.reduce((a, r) => a + (num(r.qty_per_unit) ?? 0), 0)
   const tongKg = d.rowsHien.reduce(
@@ -99,6 +102,7 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
                 .length -
               mua
             const mo = moNgoai.has(l.id)
+            const g = d.dotCua(l.id)
             const tomTat = [
               ...ngoai
                 .reduce((m, r) => {
@@ -129,23 +133,10 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
                       {' '}
                       · {l.product_name}
                     </span>{' '}
-                    {/* Gom theo mã (bản vẽ 15/11 SNZSog1E… Q2): nói số đợt + tổng SL, khai một lần. */}
-                    {(() => {
-                      const g = d.dotCua(l.id)
-                      return g.dot > 1 ? (
-                        <>
-                          · {fmt(g.dot)} đợt · {fmt(g.sl)} {l.unit}
-                          <span className="mut" style={{ fontWeight: 400 }}>
-                            {' '}
-                            — khai một lần, áp cho cả {fmt(g.dot)} đợt
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          · × {fmt(l.qty)} {l.unit}
-                        </>
-                      )
-                    })()}
+                    {/* Thống kê làm theo TỔNG của mã trên cả lệnh (chủ dự án 10/12/2026: "thống
+                        kê không thể chia đợt") — đầu nhóm chỉ nói tổng số lượng; lệnh chia mấy
+                        dòng giao hàng là việc của máy, không bày ở đây. */}
+                    · × {fmt(g.sl)} {l.unit}
                   </td>
                   <td
                     colSpan={nCols - Math.min(5, cols.length)}
@@ -242,6 +233,15 @@ function Dong({ d, r, route }: { d: DinhHinhCtx; r: Draft; route: string | null 
   const frameNoKg = r.group_code === 'FRAME' && !r.dm_kg.trim()
   const hoi = d.xoaCho === r.key
   const coSo = d.coSo(r)
+  // Hai dòng trùng cụm + tên mà nhập được (lib/gom-dot-ma): nói trước Lưu sẽ nhập làm một.
+  const nhapVao = d.biNhap.get(r.key)
+  const dauTen = nhapVao
+    ? {
+        text: 'nhập',
+        tone: 'b',
+        title: `Trùng cụm + tên với dòng "${nhapVao.name}" (dòng không bị đổi tên) — Lưu nhập dòng này vào dòng kia: CT/SP, kg, nhóm… theo dòng kia; số đã ghi giữ nguyên.`,
+      }
+    : undefined
   return (
     <tr className={cx('d', hoi && 'xoa')}>
       {cols.map((c, cIdx) => {
@@ -271,6 +271,7 @@ function Dong({ d, r, route }: { d: DinhHinhCtx; r: Draft; route: string | null 
                 col={c}
                 value={value}
                 prefix={c.key === 'cluster' && r.kind === 'assembly' ? 'CỤM' : undefined}
+                suffix={c.key === 'name' ? dauTen : undefined}
                 groups={p.groups}
                 disabled={!editable}
                 onCommit={(v) => d.patch(r.key, { [c.key]: v } as Partial<Draft>)}
@@ -334,6 +335,8 @@ function O(p: {
   col: EditCol
   value: string
   prefix?: string
+  /** Nhãn nhỏ SAU ô gõ (ô tên: "nhập" = Lưu sẽ nhập vào dòng trùng tên) — tooltip nói rõ. */
+  suffix?: { text: string; tone: string; title: string }
   groups: { code: string; label: string }[]
   disabled: boolean
   onCommit: (v: string) => void
@@ -397,6 +400,15 @@ function OInner(p: Parameters<typeof O>[0]) {
         onPaste={p.onPaste}
         aria-label={p.ariaLabel}
       />
+      {p.suffix && (
+        <span
+          className={cx('pill', p.suffix.tone)}
+          style={{ marginRight: 4, flex: 'none' }}
+          title={p.suffix.title}
+        >
+          {p.suffix.text}
+        </span>
+      )}
     </span>
   )
 }

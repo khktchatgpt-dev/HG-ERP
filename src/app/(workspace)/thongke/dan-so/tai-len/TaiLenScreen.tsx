@@ -46,7 +46,7 @@ export function TaiLenScreen() {
                 {d.buoc !== 'chon' && !ghi && (
                   <ApNut onClick={d.reset}>Chọn file khác</ApNut>
                 )}
-                {ghi && <ApNut onClick={d.dung}>Dừng sau đợt này</ApNut>}
+                {ghi && <ApNut onClick={d.dung}>Dừng sau lượt này</ApNut>}
                 {d.buoc === 'xem' && (
                   <ApNut primary onClick={d.ghi} why={d.whyGhi}>
                     {`Ghi ${fmt(d.tongO)} ô`}
@@ -256,9 +256,6 @@ function Xem({ d, kq }: { d: TaiLenCtx; kq: TaiLenKetQua }) {
                           ) : (
                             <span className="done">
                               {xd.qua_cum ? `Khớp cụm: ${xd.qua_cum}` : 'Khớp'}
-                              {xd.phan && xd.phan.length > 1
-                                ? ` · chia ${xd.phan.length} đợt`
-                                : ''}
                             </span>
                           )}
                         </td>
@@ -329,7 +326,7 @@ function KetQuaMau({ d, kq }: { d: TaiLenCtx; kq: TaiLenKetQua }) {
       )}
       {!xong && (
         <div className="sx-note" role="status">
-          <b>Đang ghi.</b> Đừng đóng trang. Ghi từng đợt 10 ngày; mất mạng giữa chừng thì
+          <b>Đang ghi.</b> Đừng đóng trang. Ghi từng lượt 10 ngày; mất mạng giữa chừng thì
           mở lại, chọn lại file và bấm Ghi tiếp — ô đã ghi tự bỏ qua.
         </div>
       )}

@@ -112,24 +112,8 @@ export function LuoiXem({ d }: { d: DanSoCtx }) {
                         {x.van_de[0]}
                       </span>
                     ) : (
-                      <span
-                        className="done"
-                        title={
-                          x.phan && x.phan.length > 0
-                            ? 'Lấp theo thứ tự đợt: ' +
-                              x.phan
-                                .map(
-                                  (p) =>
-                                    `đợt ${p.dot} +${fmt(Object.values(p.theo_ngay).reduce((t, v) => t + v, 0))}`,
-                                )
-                                .join(' · ')
-                            : undefined
-                        }
-                      >
+                      <span className="done">
                         {x.qua_cum ? `Khớp cụm: ${x.qua_cum}` : 'Khớp'}
-                        {x.phan && x.phan.length > 1
-                          ? ` · chia ${x.phan.length} đợt`
-                          : ''}
                       </span>
                     )}
                   </td>

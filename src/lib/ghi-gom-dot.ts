@@ -241,11 +241,3 @@ export function chiaDot(
   }
   return res
 }
-
-/** "đợt 1: 108 · đợt 2: 12" — nói trên dòng đang gõ số sẽ rơi vào đâu. */
-export function chiaText(c: ChiaRa[]): string {
-  return c
-    .filter((x) => x.qty > 0)
-    .map((x) => `${(x.dot ?? 'đợt').toLowerCase()}: ${x.qty.toLocaleString('vi-VN')}`)
-    .join(' · ')
-}

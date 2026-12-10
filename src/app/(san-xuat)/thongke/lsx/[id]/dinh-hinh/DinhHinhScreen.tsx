@@ -41,6 +41,7 @@ export function DinhHinhScreen(props: DinhHinhProps) {
   const nChuaNap = maChuaDinhHinh.length - nChuaDm
   const maSeed = maCua(d.chuaDinhMuc)
   const khaiRieng = d.rowsHien.filter((r) => r.stages != null).length
+  const soBiXoa = d.boCoSo.reduce((a, x) => a + x.soDong, 0)
 
   return (
     <SxKhung bare label={`Bảng chi tiết ${p.lsx.code}`}>
@@ -50,10 +51,8 @@ export function DinhHinhScreen(props: DinhHinhProps) {
           title="Bảng chi tiết (BOM Kỹ thuật)"
           ctx={
             <>
-              {p.lsx.customer_name} · <b>{tatCaMa.length}</b> mã
-              {tatCaMa.length < p.orderLines.length &&
-                ` (${p.orderLines.length} dòng SP)`}{' '}
-              · <b>{d.rowsHien.length}</b> dòng ·{' '}
+              {p.lsx.customer_name} · <b>{tatCaMa.length}</b> mã ·{' '}
+              <b>{d.rowsHien.length}</b> dòng ·{' '}
               {p.lsxClosed ? (
                 <span className="pill m">lệnh đã kết thúc</span>
               ) : p.lockedByEntries ? (
@@ -118,15 +117,11 @@ export function DinhHinhScreen(props: DinhHinhProps) {
               aria-label="Lọc SP"
             >
               <option value="">tất cả</option>
-              {d.linesHien.map((l) => {
-                const g = d.dotCua(l.id)
-                return (
-                  <option key={l.id} value={l.id}>
-                    {l.product_code}
-                    {g.dot > 1 ? ` · ${g.dot} đợt` : ''}
-                  </option>
-                )
-              })}
+              {d.linesHien.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.product_code}
+                </option>
+              ))}
             </select>
           </label>
           <span className="sx-leg" style={{ padding: 0, border: 0 }}>
@@ -157,7 +152,14 @@ export function DinhHinhScreen(props: DinhHinhProps) {
         {d.boCoSo.length > 0 && (
           <div className="sx-note">
             <span>
-              <b>Lưu sẽ xoá luôn số đã ghi</b> của {d.boCoSo.length} dòng đã bỏ:{' '}
+              <b>Lưu sẽ xoá luôn số đã ghi</b> của {d.boCoSo.length} dòng đã bỏ
+              {soBiXoa > 0 && (
+                <>
+                  {' '}
+                  — <b>{soBiXoa.toLocaleString('vi-VN')}</b> dòng sổ
+                </>
+              )}
+              :{' '}
               {d.boCoSo
                 .slice(0, 4)
                 .map(
@@ -216,10 +218,10 @@ export function DinhHinhScreen(props: DinhHinhProps) {
           <div className="sx-cb">
             <span className="sum">
               Sắp lưu <b>{d.rowsHien.length}</b> dòng
-              {d.rowsLuu.length !== d.rowsHien.length && (
+              {d.biNhap.size > 0 && (
                 <>
                   {' '}
-                  → <b>{d.rowsLuu.length}</b> dòng vào lệnh (nhân theo đợt)
+                  · nhập <b>{d.biNhap.size}</b> dòng trùng tên làm một
                 </>
               )}{' '}
               · cập nhật theo dòng (dòng có sổ giữ nguyên số)

@@ -6,12 +6,12 @@ import { api, apiErrorText } from '@/lib/api'
 import { isSingleCell, parsePasteGrid, pasteFootprint } from '@/lib/entry-paste'
 import { chuanHoaO } from '@/lib/so-o-luoi'
 import { khoaCum } from '@/lib/khoa-cum'
-import { nhanTheoDot, nhomGomTheoMa } from '@/lib/gom-dot-ma'
+import { giuKhoa, gopBangTheoMa, lopCua, moTheoDot } from '@/lib/gom-dot-ma'
 import { khoaChiTiet } from '@/lib/lo-trinh-nhom'
 import {
   EDIT_COLS,
   cellId,
-  chuKyDong,
+  chuKyNhap,
   emptyDraft,
   num,
   readMore,
@@ -33,7 +33,16 @@ export type TabKey = 'chi_tiet' | 'lo_trinh'
  */
 export function useDinhHinh(p: DinhHinhProps) {
   const router = useRouter()
-  const [rows, setRows] = useState<Draft[]>(() => p.initialRows.map(toDraft))
+  // ── MỖI MÃ MỘT BẢNG (bản vẽ 15/11/2026 SNZSog1E…, Q2; 10/12/2026: gom cả khi các
+  // đợt đang lệch — lib/gom-dot-ma). Bảng bày = hợp các dòng của mọi đợt, đặt trên
+  // dòng lệnh đại diện; đợt đi theo bị ẩn; Lưu áp cho mọi đợt của mã ĐÃ SỬA.
+  const gop = useMemo(
+    () => (p.gomTheoMa ? gopBangTheoMa(p.orderLines, p.initialRows) : null),
+    [p.gomTheoMa, p.orderLines, p.initialRows],
+  )
+  const [rows, setRows] = useState<Draft[]>(() =>
+    (gop ? gop.rows : p.initialRows).map(toDraft),
+  )
   // `tab` chỉ còn màn gộp Lộ trình công đoạn dùng ngầm (ma trận); màn Bảng chi
   // tiết không có tab nữa (04/11/2026) — giữ để `goFirst` đưa về lưới.
   const [tab, setTab] = useState<TabKey>('chi_tiet')
@@ -66,93 +75,103 @@ export function useDinhHinh(p: DinhHinhProps) {
   // 30/11/2026: lệnh có sổ vẫn sửa được — Lưu ghép theo dòng, chỉ dòng có số không bỏ được.
   const editable = p.canEdit && !p.lsxClosed
 
-  // ── GOM ĐỢT THEO MÃ (bản vẽ 15/11/2026 SNZSog1E…, Q2) ───────────────────
-  // Quyết MỘT LẦN theo bảng lúc mở màn (gõ dở không làm nhóm tự tách / nhập).
-  // Đợt đi theo bị ẩn; mọi sửa nằm trên đại diện; Lưu chép sang các đợt.
-  const gom = useMemo(() => {
-    if (!p.gomTheoMa) return new Map<string, string[]>()
-    const by = new Map<string, InitialRow[]>()
-    for (const r of p.initialRows)
-      by.set(r.production_order_line_id, [
-        ...(by.get(r.production_order_line_id) ?? []),
-        r,
-      ])
-    return nhomGomTheoMa(p.orderLines, (id) => by.get(id) ?? [], chuKyDong)
-  }, [p.gomTheoMa, p.initialRows, p.orderLines])
+  // Nhận lại bảng từ máy chủ sau khi Lưu (router.refresh) — mẫu "điều chỉnh state theo
+  // prop". Chỉ khi không còn gì sửa dở; khoá React của dòng giữ nguyên nên ô đang gõ
+  // không bị dựng lại. Thiếu bước này thì hai dòng vừa nhập làm một vẫn nằm hai dòng
+  // trên màn, dòng vừa thêm vẫn không có id.
+  const [nguon, setNguon] = useState(p.initialRows)
+  if (nguon !== p.initialRows) {
+    setNguon(p.initialRows)
+    if (gop && !dirty) setRows((cu) => giuKhoa(cu, gop.rows.map(toDraft), gop))
+  }
+
+  const gom = useMemo(() => gop?.gom ?? new Map<string, string[]>(), [gop])
   const diTheo = useMemo(() => new Set([...gom.values()].flat()), [gom])
-  /** Dòng lệnh BÀY (đại diện + mã một đợt + đợt không gom được). */
+  /** Dòng lệnh BÀY (đại diện của mã nhiều đợt + mã một đợt). */
   const linesHien = useMemo(
     () => p.orderLines.filter((l) => !diTheo.has(l.id)),
     [p.orderLines, diTheo],
   )
-  /** Số đợt + tổng SL một nhóm bày (đại diện gồm cả đợt đi theo). */
-  const dotCua = (lineId: string) => {
-    const ids = new Set([lineId, ...(gom.get(lineId) ?? [])])
-    const ls = p.orderLines.filter((l) => ids.has(l.id))
-    return { dot: ls.length, sl: ls.reduce((a, l) => a + l.qty, 0) }
-  }
   const rowsHien = useMemo(
     () => rows.filter((r) => !diTheo.has(r.production_order_line_id)),
     [rows, diTheo],
   )
+  // Bộ dòng GỐC của mọi đợt: mã không ai sửa gửi lại nguyên (sửa mã A không tự đưa các
+  // đợt đang lệch của mã B về một bảng); dòng đang có giữ phần riêng của đợt.
+  const goc = useMemo(() => p.initialRows.map(toDraft), [p.initialRows])
+  const gocTheoId = useMemo(
+    () => new Map(goc.filter((r) => r.id).map((r) => [r.id!, r])),
+    [goc],
+  )
+  const bayDau = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const r of (gop?.rows ?? []).map(toDraft))
+      m.set(
+        r.production_order_line_id,
+        `${m.get(r.production_order_line_id) ?? ''}${chuKyNhap(r)}\n`,
+      )
+    return m
+  }, [gop])
   /**
-   * Bộ dòng đem lưu — đại diện nhân ra mọi đợt của mã. Dòng chép sang đợt đi theo
-   * mang id của ĐÚNG dòng tương ứng ở đợt đó (cùng vị trí lúc mở màn — gom chỉ khi
-   * hai bộ giống hệt theo thứ tự), để Lưu cập nhật tại chỗ cả đợt đi theo, sổ của
-   * đợt đó không bị coi là dòng bỏ đi (30/11/2026).
+   * Bộ dòng đem lưu — dòng bày nhân ra mọi đợt của mã, mỗi dòng mang id của ĐÚNG dòng
+   * tương ứng ở đợt đó (lib/gom-dot-ma.moTheoDot): Lưu cập nhật tại chỗ, số của đợt
+   * nào ở lại đợt đó; đợt chưa có dòng thì thêm. Thứ màn này không cho sửa (lộ trình,
+   * vật tư gắn, số cây) mỗi đợt giữ của riêng nó.
    */
-  const idTheoDot = useMemo(() => {
-    const idTheoDot = new Map<string, string>()
-    const by = new Map<string, InitialRow[]>()
-    for (const r of p.initialRows)
-      by.set(r.production_order_line_id, [
-        ...(by.get(r.production_order_line_id) ?? []),
-        r,
-      ])
-    for (const [daiDien, cacDot] of gom) {
-      const goc = by.get(daiDien) ?? []
-      for (const dot of cacDot)
-        (by.get(dot) ?? []).forEach((r, i) => {
-          const g = goc[i]?.id
-          if (g && r.id) idTheoDot.set(`${g}|${dot}`, r.id)
-        })
-    }
-    return idTheoDot
-  }, [gom, p.initialRows])
-  const rowsLuu = useMemo(() => {
-    return nhanTheoDot(rowsHien, gom).map((r) =>
-      r.id && idTheoDot.has(`${r.id}|${r.production_order_line_id}`)
-        ? { ...r, id: idTheoDot.get(`${r.id}|${r.production_order_line_id}`)! }
-        : r,
-    )
-  }, [rowsHien, gom, idTheoDot])
+  const moRa = useMemo(() => {
+    if (!gop) return { rows: rowsHien, nhap: [] as [Draft, Draft][] }
+    const nay = new Map<string, string>()
+    for (const r of rowsHien)
+      nay.set(
+        r.production_order_line_id,
+        `${nay.get(r.production_order_line_id) ?? ''}${chuKyNhap(r)}\n`,
+      )
+    return moTheoDot(rowsHien, gop, {
+      rieng: (id) => {
+        const g = gocTheoId.get(id)
+        return (
+          g && {
+            stages: g.stages,
+            first_stage: g.first_stage,
+            final_stage: g.final_stage,
+            material_id: g.material_id,
+            material_type: g.material_type,
+            pcs_per_bar: g.pcs_per_bar,
+          }
+        )
+      },
+      giuNguyen: (dd) => {
+        if ((nay.get(dd) ?? '') !== (bayDau.get(dd) ?? '')) return null
+        const ids = new Set([dd, ...(gop.gom.get(dd) ?? [])])
+        return goc.filter((r) => ids.has(r.production_order_line_id))
+      },
+    })
+  }, [gop, rowsHien, goc, gocTheoId, bayDau])
+  const rowsLuu = moRa.rows
+  /** Dòng bày sẽ bị NHẬP vào dòng trùng (loại, cụm, tên) ở các đợt khác → dòng nhận. */
+  const biNhap = useMemo(() => new Map(moRa.nhap.map(([x, y]) => [x.key, y])), [moRa])
   /**
-   * Dòng đã có số — không bỏ được (server cũng chặn). Dòng đại diện khi gom theo mã
-   * tính cả số của dòng tương ứng ở các đợt đi theo.
+   * Tổng số lượng của mã trên CẢ LỆNH (cộng mọi dòng giao hàng của mã). Thống kê làm
+   * theo tổng đơn hàng, không chia đợt (chủ dự án 10/12/2026) — màn không bày số đợt.
    */
-  const coSoIds = useMemo(() => {
-    const used = new Set(p.usedIds)
-    const out = new Set(p.usedIds)
-    for (const [k, id] of idTheoDot) if (used.has(id)) out.add(k.split('|')[0])
-    return out
-  }, [p.usedIds, idTheoDot])
-  const coSo = (r: Draft) => !!r.id && coSoIds.has(r.id)
-  /** Công đoạn đã có số của dòng (gom theo mã: cả các đợt đi theo) — không bỏ khỏi lộ trình được. */
-  const soCongDoan = useMemo(() => {
-    const out = new Map<string, Set<string>>()
-    const them = (id: string, st: readonly string[]) => {
-      const s = out.get(id) ?? new Set<string>()
-      for (const x of st) s.add(x)
-      out.set(id, s)
+  const dotCua = (lineId: string) => {
+    const ids = new Set([lineId, ...(gom.get(lineId) ?? [])])
+    return {
+      sl: p.orderLines.filter((l) => ids.has(l.id)).reduce((x, l) => x + l.qty, 0),
     }
-    for (const [id, st] of Object.entries(p.usedStages)) them(id, st)
-    for (const [k, id] of idTheoDot) {
-      const st = p.usedStages[id]
-      if (st) them(k.split('|')[0], st)
-    }
-    return out
-  }, [p.usedStages, idTheoDot])
-  const soO = (r: Draft, stage: string) => !!r.id && !!soCongDoan.get(r.id)?.has(stage)
+  }
+  /** Dòng chi tiết đứng sau một dòng bày: dòng tương ứng ở các đợt (mã một đợt: chính nó). */
+  const thanhVien = (r: { id?: string | null; lop?: string | null }): string[] => {
+    const lop = gop ? lopCua(r, gop) : null
+    if (lop) return [...(gop!.thanhVien.get(lop)?.values() ?? [])]
+    return r.id ? [r.id] : []
+  }
+  const daDung = useMemo(() => new Set(p.usedIds), [p.usedIds])
+  /** Dòng đã có số (ở BẤT KỲ đợt nào của mã) — bỏ dòng = xoá kèm số, phải xác nhận. */
+  const coSo = (r: Draft) => thanhVien(r).some((id) => daDung.has(id))
+  /** Công đoạn đã có số của dòng (mọi đợt của mã) — không bỏ khỏi lộ trình được. */
+  const soO = (r: Draft, stage: string) =>
+    thanhVien(r).some((id) => p.usedStages[id]?.includes(stage))
 
   useEffect(() => {
     if (!editable) return
@@ -200,17 +219,36 @@ export function useDinhHinh(p: DinhHinhProps) {
    */
   const boCoSo = useMemo(() => {
     const con = new Set(rowsLuu.map((r) => r.id).filter((x): x is string => !!x))
-    return p.initialRows
-      .filter((r) => r.id && p.usedIds.includes(r.id) && !con.has(r.id))
-      .map((r) => ({
-        id: r.id!,
+    // Một dòng bày = dòng tương ứng ở nhiều đợt → gộp theo lớp, cộng số dòng sổ.
+    const out = new Map<
+      string,
+      {
+        id: string
+        name: string
+        kind: 'part' | 'assembly'
+        stages: string[]
+        soDong: number
+      }
+    >()
+    for (const r of p.initialRows) {
+      if (!r.id || !daDung.has(r.id) || con.has(r.id)) continue
+      const lop = (gop ? lopCua(r, gop) : null) ?? r.id
+      const x = out.get(lop) ?? {
+        id: r.id,
         name: r.name || '(chưa tên)',
         kind: r.kind,
-        stages: (p.usedStages[r.id!] ?? []).map(
-          (s) => p.stageCfg.find((x) => x.code === s)?.label ?? s,
-        ),
-      }))
-  }, [rowsLuu, p.initialRows, p.usedIds, p.usedStages, p.stageCfg])
+        stages: [],
+        soDong: 0,
+      }
+      for (const st of p.usedStages[r.id] ?? []) {
+        const nhan = p.stageCfg.find((c) => c.code === st)?.label ?? st
+        if (!x.stages.includes(nhan)) x.stages.push(nhan)
+      }
+      x.soDong += p.usedCounts?.[r.id] ?? 0
+      out.set(lop, x)
+    }
+    return [...out.values()]
+  }, [rowsLuu, p.initialRows, daDung, gop, p.usedStages, p.usedCounts, p.stageCfg])
   const xinXoa = (k: string) => {
     if (xoaCho !== k) {
       setXoaCho(k)
@@ -429,11 +467,13 @@ export function useDinhHinh(p: DinhHinhProps) {
         )
         return
       }
-      setRows(got.map(toDraft))
+      // Gom theo mã: chỉ giữ dòng của đại diện — Lưu nhân ra các đợt.
+      const nap = got.filter((r) => !diTheo.has(r.production_order_line_id))
+      setRows(nap.map(toDraft))
       setBoVua(null)
       setDirty(true)
       setThongBao(
-        `Đã nạp ${got.length} dòng${source === 'bom' ? ' từ BOM kỹ thuật' : ' từ lệnh trước'} — bản nháp trên màn, soát rồi Lưu mới ghi vào lệnh`,
+        `Đã nạp ${nap.length} dòng${source === 'bom' ? ' từ BOM kỹ thuật' : ' từ lệnh trước'} — bản nháp trên màn, soát rồi Lưu mới ghi vào lệnh`,
       )
     } catch (e) {
       setLoi(apiErrorText(e, 'Không nạp được'))
@@ -684,6 +724,7 @@ export function useDinhHinh(p: DinhHinhProps) {
     xinXoa,
     coSo,
     soO,
+    biNhap,
     boVua,
     boCoSo,
     hoanTac,

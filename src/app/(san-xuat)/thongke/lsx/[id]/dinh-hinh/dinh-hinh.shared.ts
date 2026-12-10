@@ -31,6 +31,8 @@ export type InitialRow = {
   note: string | null
   /** Dòng CỤM mà hồ sơ SP chưa khai SL cụm / SP — ô CT/SP để trống, ghi "chưa có". */
   cum_chua_khai?: boolean
+  /** Khoá lớp khi gom theo mã (lib/gom-dot-ma) — dòng tương ứng ở các đợt của mã. */
+  lop?: string | null
 }
 
 /** Một dòng đang gõ. Ô số giữ CHUỖI để gõ "0,53" không bị nhảy. */
@@ -60,6 +62,8 @@ export type Draft = {
   note: string
   /** Xem `InitialRow.cum_chua_khai`. Gõ số vào thì lưu kèm ghi ngược hồ sơ SP. */
   cum_chua_khai: boolean
+  /** Xem `InitialRow.lop`; dòng thêm mới = trống. */
+  lop: string | null
 }
 
 export type OrderLine = {
@@ -85,6 +89,8 @@ export type DinhHinhProps = {
   usedIds: string[]
   /** id dòng → công đoạn đã có số — màn Lộ trình khoá ô ✓ đó (01/12/2026). */
   usedStages: Record<string, string[]>
+  /** id dòng → số dòng sổ / gia công / giao nhận gắn vào nó — câu "Xoá + số" nói mất bao nhiêu. */
+  usedCounts?: Record<string, number>
   /** Số phiếu PBS đang khoá bảng — để câu chặn nói đúng số. */
   pbsCount: number
   /** Mã các phiếu đó — câu chặn bày link tới từng phiếu ở Sổ theo ngày (15/11/2026). */
@@ -96,8 +102,9 @@ export type DinhHinhProps = {
   /** SP mở sẵn — id dòng lệnh (Lộ trình công đoạn) hoặc MÃ HÀNG (`?sp=` từ Ghi sản lượng). */
   initialSp?: string
   /**
-   * Gom các đợt cùng mã hàng có bộ chi tiết giống nhau thành MỘT nhóm, lưu thì chép
-   * cho mọi đợt (bản vẽ 15/11 SNZSog1E… Q2). Chỉ màn Bảng chi tiết bật.
+   * Mỗi mã hàng MỘT bảng: các đợt cùng mã bày một nhóm (hợp các dòng theo tên), lưu
+   * áp cho mọi đợt (bản vẽ 15/11 SNZSog1E… Q2; từ 10/12/2026 gom cả khi các đợt đang
+   * lệch — lib/gom-dot-ma). Chỉ màn Bảng chi tiết bật.
    */
   gomTheoMa?: boolean
   /**
@@ -107,27 +114,8 @@ export type DinhHinhProps = {
   canSeedProfile?: boolean
 }
 
-/** Chữ ký nội dung một dòng chi tiết — so hai đợt cùng mã có cùng bộ không. */
-export const chuKyDong = (r: InitialRow): string =>
-  JSON.stringify([
-    r.kind,
-    r.cluster,
-    r.name,
-    r.group_code,
-    r.material_id,
-    r.spec_thickness_mm,
-    r.spec_width_mm,
-    r.spec_length_mm,
-    r.wall_thickness_mm,
-    r.unit,
-    r.qty_per_unit,
-    r.dm_kg,
-    r.qty_per_assembly,
-    r.first_stage,
-    r.final_stage,
-    r.stages ?? null,
-    r.note,
-  ])
+/** Chữ ký nội dung một dòng đang gõ (bỏ khoá React) — so bảng đang bày với lúc mở màn. */
+export const chuKyNhap = (d: Draft): string => JSON.stringify({ ...d, key: '' })
 
 /** Cột GÕ ĐƯỢC theo thứ tự trên lưới — trục ngang của bàn phím và vùng dán. */
 export type EditCol = {
@@ -190,6 +178,7 @@ export function toDraft(r: InitialRow): Draft {
     stages: r.stages ?? null,
     note: r.note ?? '',
     cum_chua_khai: !!r.cum_chua_khai,
+    lop: r.lop ?? null,
   }
 }
 

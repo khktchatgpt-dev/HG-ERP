@@ -130,6 +130,7 @@ export async function loadDinhHinhProps(
     lockedByEntries: data.locked_by_entries,
     usedIds: data.used_ids,
     usedStages: data.used_stages,
+    usedCounts: data.used_counts,
     pbsCount: pbs.length,
     pbsNos: pbs.map((x) => x.doc_no),
     pgtNos: data.locked_pgt,

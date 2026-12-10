@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chiaDot, chiaText, gomTheoMaHang, khoaGom, type PhanDot } from './ghi-gom-dot'
+import { chiaDot, gomTheoMaHang, khoaGom, type PhanDot } from './ghi-gom-dot'
 
 const line = (over: Record<string, unknown> = {}) => ({
   component_id: 'c',
@@ -115,7 +115,6 @@ describe('chiaDot', () => {
       ['d1', 108],
       ['d2', 12],
     ])
-    expect(chiaText(c)).toBe('đợt 1: 108 · đợt 2: 12')
   })
   it('trừ cả số đang chờ duyệt; dư dồn vào đợt cuối', () => {
     const c = chiaDot(

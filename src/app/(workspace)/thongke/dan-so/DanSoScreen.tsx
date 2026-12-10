@@ -94,7 +94,7 @@ export function DanSoScreen({
                   <ApNut primary onClick={d.ghi} why={d.whyGhi} busy={d.dangGhi}>
                     {d.xem ? `Ghi ${fmt(d.xem.tom_tat.o_ghi)} ô` : 'Ghi'}
                   </ApNut>
-                  {d.dangGhi && <ApNut onClick={d.dung}>Dừng sau đợt này</ApNut>}
+                  {d.dangGhi && <ApNut onClick={d.dung}>Dừng sau lượt này</ApNut>}
                 </ApNhom>
               )}
               {d.buoc === 'xong' && (
@@ -135,8 +135,7 @@ export function DanSoScreen({
                   <option value="">Theo cột Mã SP của file</option>
                   {dongSP.map((x) => (
                     <option key={x.id} value={x.id}>
-                      {x.ma} {x.ten}
-                      {x.dot ? ` · ${x.dot}` : ''} · SL {fmt(x.qty)}
+                      {x.ma} {x.ten} · SL {fmt(x.qty)}
                     </option>
                   ))}
                 </select>
@@ -295,8 +294,8 @@ function BuocXem({ d }: { d: DanSoCtx }) {
               (từ ngày {d.tienDo.hien.slice(8)}/{d.tienDo.hien.slice(5, 7)})
             </>
           )}{' '}
-          — ghi từng đợt 10 ngày. Đừng đóng trang. Mất mạng giữa chừng thì mở lại, dán lại
-          và bấm Ghi tiếp: ô đã ghi tự bỏ qua.
+          — ghi từng lượt 10 ngày. Đừng đóng trang. Mất mạng giữa chừng thì mở lại, dán
+          lại và bấm Ghi tiếp: ô đã ghi tự bỏ qua.
           <div className="sx-ds-pr" aria-hidden="true">
             <i
               style={{
@@ -437,7 +436,6 @@ function BuocXong({ d }: { d: DanSoCtx }) {
           <tr>
             <th>Mã SP</th>
             <th>Tên</th>
-            <th>Đợt</th>
             <th className="r">Chi tiết</th>
             <th className="r">Số lượng ghi</th>
             <th className="r">Thêm mới</th>
@@ -448,7 +446,6 @@ function BuocXong({ d }: { d: DanSoCtx }) {
             <tr key={i}>
               <td className="num">{m.ma}</td>
               <td>{m.ten}</td>
-              <td>{m.dot || '—'}</td>
               <td className="r num">{m.so_ct}</td>
               <td className="r num">{fmt(m.tong)}</td>
               <td className="r num">{m.moi > 0 ? m.moi : ''}</td>

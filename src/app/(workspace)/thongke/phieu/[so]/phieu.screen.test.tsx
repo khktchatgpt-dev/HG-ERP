@@ -63,11 +63,13 @@ const line = (o: Partial<TpLine> & { id: string; name: string }): TpLine => ({
   component_id: `C-${o.id}`,
   product_code: '2723876-A',
   product_name: 'IBIZA Sofa',
-  dot: null,
   cluster: null,
   sort: 1,
   needed: 300,
   done: 100,
+  // Mã một dòng lệnh: số cả lệnh = số của dòng (ca nhiều đợt tự ghi đè).
+  needed_ma: o.needed !== undefined ? o.needed : 300,
+  done_ma: o.done !== undefined ? o.done : 100,
   shipped: 0,
   qty: 100,
   defect: 0,
@@ -108,6 +110,57 @@ function payload(over: Partial<PhieuPayload> = {}): PhieuPayload {
 
 const o = (label: string) => screen.getByLabelText(label) as HTMLInputElement
 const thanh = () => screen.getByRole('region', { name: 'Thay đổi chưa lưu' })
+
+describe('Trang phiếu — theo tổng đơn hàng, không bày đợt (10/12/2026)', () => {
+  /** Mọi chữ người dùng đọc được: nội dung + tooltip + nhãn trợ năng. */
+  const chuNguoiDoc = (el: HTMLElement) =>
+    [
+      el.textContent ?? '',
+      ...[...el.querySelectorAll('[title]')].map((x) => x.getAttribute('title') ?? ''),
+      ...[...el.querySelectorAll('[aria-label]')].map(
+        (x) => x.getAttribute('aria-label') ?? '',
+      ),
+    ].join('\n')
+
+  it('một chi tiết nằm ở hai dòng lệnh: hai dòng sổ cùng Cần / Đã làm của cả lệnh, không chữ "đợt"', () => {
+    const { container } = render(
+      <PhieuScreen
+        p={payload({
+          lines: [
+            line({
+              id: 'a1',
+              name: 'Ống chân',
+              qty: 108,
+              needed: 108,
+              done: 108,
+              needed_ma: 3728,
+              done_ma: 120,
+            }),
+            line({
+              id: 'a2',
+              name: 'Ống chân',
+              qty: 12,
+              needed: 3620,
+              done: 12,
+              needed_ma: 3728,
+              done_ma: 120,
+            }),
+          ],
+        })}
+      />,
+    )
+    const o2 = (tr: Element) =>
+      [...tr.querySelectorAll('td')].slice(2, 4).map((td) => td.textContent)
+    const dong = [...container.querySelectorAll('table.sx-tp tbody tr')]
+    expect(dong.map(o2)).toEqual([
+      ['3.728', '120'],
+      ['3.728', '120'],
+    ])
+    // Dòng lệnh đầu đã đủ (108/108) nhưng cả lệnh còn thiếu → không tô vượt.
+    expect(container.querySelector('td.vuot')).toBeNull()
+    expect(chuNguoiDoc(container)).not.toMatch(/đợt/i)
+  })
+})
 
 describe('Trang phiếu', () => {
   it('bày đầu phiếu, bốn dòng, chân tổng — và sạch a11y', async () => {

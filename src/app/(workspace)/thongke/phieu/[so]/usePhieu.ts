@@ -122,7 +122,7 @@ export function usePhieu(p: PhieuPayload) {
     const s = soSau(l, drafts[l.id], labelOf)
     const qty = s.qty ?? l.qty
     const kg = qty !== l.qty ? scaleKg(l.kg, l.qty, qty, l.dm_kg) : l.kg
-    const done = l.done == null ? null : r2(l.done - l.qty + qty)
+    const done = l.done_ma == null ? null : r2(l.done_ma - l.qty + qty)
     return { s, qty, kg, done, vuot: vuotPhaiLam(l, qty) }
   }
   const tong = useMemo(() => {
@@ -146,8 +146,10 @@ export function usePhieu(p: PhieuPayload) {
         kg += k
         coKg = true
       }
+      // Hai dòng của cùng một chi tiết (ghi thêm, hay máy chia sang dòng lệnh sau) cho
+      // cùng một câu vượt — nói một lần.
       const v = vuotPhaiLam(l, q)
-      if (v) vuot.push(v.text)
+      if (v && !vuot.includes(v.text)) vuot.push(v.text)
     }
     return {
       n,

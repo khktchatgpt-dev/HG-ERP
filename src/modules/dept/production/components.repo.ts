@@ -194,7 +194,18 @@ export const componentsRepo = {
    * là mất số; bỏ công đoạn có số khỏi lộ trình là số đó không còn được đếm.
    */
   async usedStages(productionOrderId: string): Promise<Map<string, Set<string>>> {
+    return (await componentsRepo.usedRows(productionOrderId)).stages
+  },
+
+  /**
+   * Như `usedStages`, kèm SỐ DÒNG (sổ + gia công + giao nhận) gắn vào từng dòng chi
+   * tiết — màn Bảng chi tiết nói "Xoá + số" sẽ mất bao nhiêu dòng sổ (10/12/2026).
+   */
+  async usedRows(
+    productionOrderId: string,
+  ): Promise<{ stages: Map<string, Set<string>>; counts: Map<string, number> }> {
     const out = new Map<string, Set<string>>()
+    const counts = new Map<string, number>()
     for (const t of [
       'production_entries',
       'production_outsource_entries',
@@ -214,9 +225,10 @@ export const componentsRepo = {
         const s = out.get(r.component_id) ?? new Set<string>()
         if (r.stage) s.add(r.stage)
         out.set(r.component_id, s)
+        counts.set(r.component_id, (counts.get(r.component_id) ?? 0) + 1)
       }
     }
-    return out
+    return { stages: out, counts }
   },
 
   /**

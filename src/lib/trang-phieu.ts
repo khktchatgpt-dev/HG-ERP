@@ -54,15 +54,21 @@ export type TpLine = {
   component_id: string
   product_code: string | null
   product_name: string | null
-  /** SL SP của dòng lệnh — chỉ có khi mã hàng nằm ở NHIỀU dòng lệnh (mỗi đợt một dòng). */
-  dot: number | null
   name: string
   cluster: string | null
   /** Thứ tự trong Bảng chi tiết. */
   sort: number
+  /** Cần của ĐÚNG dòng chi tiết mà dòng sổ này ghi vào (một dòng lệnh) — cho luật, không bày. */
   needed: number | null
-  /** Đã làm luỹ kế ở công đoạn này — cùng ô Hồ sơ lệnh (đã gồm dòng này). */
+  /** Đã làm luỹ kế của đúng dòng chi tiết đó — cùng ô Hồ sơ lệnh (đã gồm dòng này). */
   done: number | null
+  /**
+   * Cần / Đã làm của CHI TIẾT trên CẢ LỆNH — cộng mọi dòng lệnh cùng mã (mỗi đợt giao một
+   * dòng). Đây là số màn BÀY và so "vượt": thống kê làm theo tổng đơn hàng, không chia
+   * đợt (chủ dự án 10/12/2026). Mã một dòng lệnh thì bằng `needed` / `done`.
+   */
+  needed_ma: number | null
+  done_ma: number | null
   /** Đã giao tổ sau (phiếu giao tổ) — xoá phiếu mà "xong" tụt dưới số này thì chặn. */
   shipped: number | null
   qty: number
@@ -383,19 +389,20 @@ export function dongDoi(
 /**
  * Vượt phải làm — KHÔNG chặn, chỉ nói tại chỗ (bản vẽ: "Ống chân — đã làm 3.922 /
  * phải làm 3.060, vượt 862"). `qtyMoi` là ô Đạt đang gõ: số "đã làm" tính theo nó.
+ * So trên TỔNG của chi tiết trên cả lệnh (`needed_ma` / `done_ma`), không theo từng đợt.
  */
 export function vuotPhaiLam(
-  l: Pick<TpLine, 'name' | 'needed' | 'done' | 'qty'>,
+  l: Pick<TpLine, 'name' | 'needed_ma' | 'done_ma' | 'qty'>,
   qtyMoi: number,
 ): { done: number; vuot: number; text: string } | null {
-  if (l.needed == null || l.done == null || l.needed <= 0) return null
-  const done = r2(l.done - l.qty + qtyMoi)
-  if (done <= l.needed) return null
-  const vuot = r2(done - l.needed)
+  if (l.needed_ma == null || l.done_ma == null || l.needed_ma <= 0) return null
+  const done = r2(l.done_ma - l.qty + qtyMoi)
+  if (done <= l.needed_ma) return null
+  const vuot = r2(done - l.needed_ma)
   return {
     done,
     vuot,
-    text: `${l.name} — đã làm ${so(done)} / phải làm ${so(l.needed)}, vượt ${so(vuot)}`,
+    text: `${l.name} — đã làm ${so(done)} / phải làm ${so(l.needed_ma)}, vượt ${so(vuot)}`,
   }
 }
 

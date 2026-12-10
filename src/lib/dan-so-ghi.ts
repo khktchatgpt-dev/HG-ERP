@@ -22,14 +22,14 @@ export function chiaDot<T>(ds: T[], co: number): T[][] {
   return out
 }
 
-/** Gộp kết quả các đợt: phiếu nối nhau; theo mã SP gộp theo (mã, đợt) với số chi tiết là HỢP id. */
+/** Gộp kết quả các lượt ghi: phiếu nối nhau; theo MÃ SP với số chi tiết là HỢP khoá chi tiết. */
 export function gopKetQua(parts: KetQuaGhi[]): KetQuaGhi {
   const cuoi = parts[parts.length - 1]
   const ma = new Map<string, KetQuaGhi['theo_ma'][number]>()
   const ids = new Map<string, Set<string>>()
   for (const p of parts) {
     for (const m of p.theo_ma) {
-      const k = `${m.ma}|${m.dot}|${m.ten}`
+      const k = `${m.ma}|${m.ten}`
       const g = ma.get(k) ?? { ...m, tong: 0, moi: 0, so_ct: 0, ct_ids: [] }
       g.tong += m.tong
       g.moi += m.moi

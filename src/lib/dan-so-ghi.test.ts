@@ -40,11 +40,10 @@ const kq = (p: Partial<KetQuaGhi>): KetQuaGhi => ({
 })
 
 describe('gopKetQua', () => {
-  it('nối phiếu, cộng số lượng theo (mã, đợt), đếm chi tiết bằng hợp id', () => {
+  it('nối phiếu, cộng số lượng theo mã, đếm chi tiết bằng hợp khoá', () => {
     const m = (ct: string[], tong: number, moi = 0) => ({
       ma: 'SP1',
       ten: 'Ghế',
-      dot: 'Xuất 11.11',
       so_ct: ct.length,
       ct_ids: ct,
       tong,

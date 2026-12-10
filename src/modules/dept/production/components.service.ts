@@ -293,14 +293,15 @@ export const componentsService = {
   /** Đọc: mọi NV đã đăng nhập (xưởng xem việc phải làm, kho/GĐ tra cứu). */
   async list(_user: User, lsxId: string) {
     const { lsx, orderLines } = await lsxWithLines(lsxId)
-    const [lines, coSo, pgt, daDung] = await Promise.all([
+    const [lines, coSo, pgt, dung] = await Promise.all([
       componentsRepo.listByLsx(lsxId),
       // Báo TRƯỚC cho UI khoá bảng (banner) thay vì để người nhập bấm Lưu rồi
       // mới ăn 400 — save vẫn chặn ở dưới làm lớp cuối.
       entriesRepo.existsForLsx(lsxId),
       transfersRepo.phieuKhoaBang(lsxId),
-      componentsRepo.usedStages(lsxId),
+      componentsRepo.usedRows(lsxId),
     ])
+    const daDung = dung.stages
     return {
       lsx_status: lsx.status,
       /**
@@ -315,6 +316,8 @@ export const componentsService = {
       used_ids: [...daDung.keys()],
       /** id dòng → công đoạn đã có số — màn Lộ trình khoá đúng ô đó (01/12/2026). */
       used_stages: Object.fromEntries([...daDung].map(([id, s]) => [id, [...s]])),
+      /** id dòng → số dòng sổ / gia công / giao nhận gắn vào nó — câu "Xoá + số" nói mất bao nhiêu. */
+      used_counts: Object.fromEntries(dung.counts),
       /** Mã phiếu giao đang khoá bảng — câu khoá nói đúng phiếu. */
       locked_pgt: pgt,
       order_lines: orderLines,

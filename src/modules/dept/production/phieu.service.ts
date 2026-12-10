@@ -14,6 +14,7 @@ import type { User } from '@/modules/core/users/users.repo'
 import { resolveTeamStage } from '@/lib/stage-for-dept'
 import { vnTodayIso } from '@/lib/local-date'
 import { COUNT_LEVEL_LABEL, countLevelOf, resolveStageConfigs } from '@/lib/stage-config'
+import { khoaDong } from '@/lib/gom-dot-ma'
 import type { SdgNcr } from '@/lib/so-da-ghi'
 import {
   dauDoi,
@@ -92,38 +93,63 @@ async function napDong(user: User, doc: Pick<EntryDoc, 'id' | 'production_order_
     entriesRepo.listForReview({ ...XA, docId: doc.id }),
     lsxDossierService.get(user, doc.production_order_id).catch(() => null),
   ])
+  // Thống kê làm theo TỔNG của mã trên cả lệnh, không chia đợt (chủ dự án 10/12/2026):
+  // lệnh lưu mỗi mã × đợt một dòng, nên một chi tiết có thể nằm ở nhiều dòng lệnh. Trang
+  // phiếu gom các dòng đó theo (mã, loại, cụm, tên) — CÙNG khoá với Bảng chi tiết — để
+  // bày Cần / Đã làm của chi tiết trên cả lệnh và xếp dòng theo mã, không theo đợt.
+  const khoaCt = (code: string, r: DossierRow) =>
+    `${code}|${khoaDong({ kind: r.tier, cluster: r.cluster, name: r.name })}`
   const rowById = new Map<
     string,
-    { row: DossierRow; code: string; name: string; qty: number; thuTu: number }
+    { row: DossierRow; code: string; name: string; khoa: string; thuTu: number }
   >()
-  const soDongTheoMa = new Map<string, number>()
+  const cungCt = new Map<string, DossierRow[]>()
+  const thuTuMa = new Map<string, number>()
   dossier?.lines.forEach((l, i) => {
-    soDongTheoMa.set(l.product_code, (soDongTheoMa.get(l.product_code) ?? 0) + 1)
-    for (const r of l.rows)
+    if (!thuTuMa.has(l.product_code)) thuTuMa.set(l.product_code, i)
+    for (const r of l.rows) {
+      const khoa = khoaCt(l.product_code, r)
+      cungCt.set(khoa, [...(cungCt.get(khoa) ?? []), r])
       rowById.set(r.id, {
         row: r,
         code: l.product_code,
         name: l.product_name,
-        qty: l.qty,
+        khoa,
         thuTu: i,
       })
+    }
   })
+  /** Thứ tự của chi tiết trong bảng: dòng ĐỨNG TRÊN NHẤT trong các dòng của nó ở phiếu. */
+  const thuTuCt = new Map<string, number>()
+  for (const e of entries) {
+    const khoa = rowById.get(e.component_id)?.khoa
+    if (!khoa) continue
+    const s = e.component_sort ?? 9999
+    if (s < (thuTuCt.get(khoa) ?? Infinity)) thuTuCt.set(khoa, s)
+  }
+  const r2 = (n: number) => Math.round(n * 100) / 100
   const lines = entries
     .map((e) => {
       const hit = rowById.get(e.component_id)
       const cell = hit?.row.cells[e.stage]
+      // Cùng chi tiết ở các dòng lệnh khác của mã, có đi qua công đoạn này.
+      const cung = hit ? (cungCt.get(hit.khoa) ?? [hit.row]) : []
+      const coO = cung.filter((r) => r.cells[e.stage])
       const line: TpLine = {
         id: e.id,
         component_id: e.component_id,
         product_code: hit?.code ?? null,
         // Hồ sơ lệnh lùi về mã khi SP không có tên — trùng mã thì khỏi bày lặp.
         product_name: hit && hit.name !== hit.code ? hit.name : null,
-        dot: hit && (soDongTheoMa.get(hit.code) ?? 0) > 1 ? hit.qty : null,
         name: e.component_name ?? '?',
         cluster: e.component_cluster,
         sort: e.component_sort ?? 9999,
         needed: hit ? hit.row.total_needed : null,
         done: cell ? cell.done : null,
+        needed_ma: hit
+          ? r2((cell ? coO : cung).reduce((t, r) => t + r.total_needed, 0))
+          : null,
+        done_ma: cell ? r2(coO.reduce((t, r) => t + r.cells[e.stage].done, 0)) : null,
         shipped: cell ? cell.shipped : null,
         qty: e.qty,
         defect: e.defect_qty,
@@ -134,14 +160,23 @@ async function napDong(user: User, doc: Pick<EntryDoc, 'id' | 'production_order_
         defect_code: e.defect_code,
         defect_reason: e.defect_reason ?? '',
       }
-      return { line, thuTu: hit?.thuTu ?? 9999, at: e.created_at }
+      return {
+        line,
+        ma: hit ? (thuTuMa.get(hit.code) ?? 9999) : 9999,
+        ct: hit ? (thuTuCt.get(hit.khoa) ?? 9999) : (e.component_sort ?? 9999),
+        khoa: hit?.khoa ?? '',
+        thuTu: hit?.thuTu ?? 9999,
+        at: e.created_at,
+      }
     })
-    // Thứ tự dòng lệnh → thứ tự trong Bảng chi tiết: dòng ghi thêm sau vẫn nằm đúng
-    // chỗ của nó, như tờ định mức.
+    // Thứ tự MÃ trên lệnh → thứ tự chi tiết trong Bảng chi tiết → các dòng của CÙNG chi
+    // tiết đứng liền nhau (dòng ghi thêm, dòng máy tự chia sang dòng lệnh sau).
     .sort(
       (a, b) =>
+        a.ma - b.ma ||
+        a.ct - b.ct ||
+        a.khoa.localeCompare(b.khoa) ||
         a.thuTu - b.thuTu ||
-        a.line.sort - b.line.sort ||
         a.at.localeCompare(b.at) ||
         a.line.id.localeCompare(b.line.id),
     )

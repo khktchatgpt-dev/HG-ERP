@@ -19,7 +19,7 @@ import {
 } from '@/lib/gio-cong'
 import { dongBo, maMacDinh, TAT_CA_MA, xepTheoCum, type DongBo } from '@/lib/ghi-nhom'
 import { khoaCum } from '@/lib/khoa-cum'
-import { chiaDot, chiaText } from '@/lib/ghi-gom-dot'
+import { chiaDot } from '@/lib/ghi-gom-dot'
 import {
   buildEditCols,
   cellId,
@@ -425,13 +425,6 @@ export function useGhi(p: GhiProps) {
     date === sheet.today
       ? (sheet.targets.find((t) => t.team_id === teamId)?.qty ?? null)
       : null
-  /** Nhãn "đợt 1: 108 · đợt 2: 12" cho dòng gom đang gõ — rỗng khi một đợt. */
-  const chiaCua = (l: (typeof allRows)[number]['l']): string => {
-    if (l.parts.length < 2) return ''
-    const d = drafts[l.component_id]
-    if (!d || num(d.qty) <= 0) return ''
-    return chiaText(chiaDot(l.parts, { qty: num(d.qty), defect: 0, rework: 0, kg: null }))
-  }
 
   /** Nhãn của liên kết gỡ chặn + việc nó làm (theo mức chặn của nút Ghi sổ). */
   const goBlocked = (): { label: string; run: () => void } | null => {
@@ -733,7 +726,6 @@ export function useGhi(p: GhiProps) {
     motMa,
     nhomChon,
     chiTieu,
-    chiaCua,
     warnings,
     setWarnings,
     loi,
