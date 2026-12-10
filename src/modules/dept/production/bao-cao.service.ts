@@ -1,5 +1,6 @@
 import { entriesRepo } from './entries.repo'
 import { componentsRepo } from './components.repo'
+import { jobsRepo } from './jobs.repo'
 import { productionRepo } from './production.repo'
 import { lsxLinesRepo } from './lsx-lines.repo'
 import { transfersRepo } from './transfers.repo'
@@ -9,9 +10,10 @@ import { defectCodesRepo } from './defect-codes.repo'
 import { REPORT_MAX_DAYS } from './reports.service'
 import { departmentsRepo } from '@/modules/core/departments/departments.repo'
 import { resolveTeamStage } from '@/lib/stage-for-dept'
-import { resolveStageConfigs, type CountLevel } from '@/lib/stage-config'
+import { countingOf, resolveStageConfigs, type CountLevel } from '@/lib/stage-config'
 import { countsAsOfficial, type EntryDocStatus } from '@/lib/entry-doc-flow'
 import { totalKey, transferTotals, wipNumbers } from '@/lib/wip-numbers'
+import { ngayApDungPgt, phieuSoDuTuDuLieu } from './so-du-dau.service'
 import { shiftIso, vnTodayIso } from '@/lib/local-date'
 import { BadRequest } from '@/server/http'
 import { entryDocsRepo } from './entry-docs.repo'
@@ -260,12 +262,14 @@ export const baoCaoService = {
 
     // ── 3 · Sửa lại còn treo (mọi kỳ, lệnh đang chạy) + 4 · Tồn công đoạn ──
     const activeIds = active.map((l) => l.id)
-    const [allEntries, comps, lines, rawTransfers, docs] = await Promise.all([
+    const [allEntries, comps, lines, rawTransfers, docs, jobs, cutoff] = await Promise.all([
       entriesRepo.listByLsxWithStatusBulk(activeIds),
       componentsRepo.listByLsxBulk(activeIds),
       lsxLinesRepo.listLinesBulk(activeIds),
       transfersRepo.listRawByLsxBulk(activeIds),
       transferDocsRepo.listByLsxBulk(activeIds),
+      jobsRepo.listByLsxBulk(activeIds),
+      ngayApDungPgt(),
     ])
     const compById = new Map(comps.map((c) => [c.id, c]))
     const lineCode = new Map(lines.map((l) => [l.id, l.product_code]))
@@ -355,7 +359,17 @@ export const baoCaoService = {
       }
       return best ? best.used : null
     }
-    const totals = transferTotals(docs, rawTransfers)
+    // Từ ngày áp dụng (GĐ1·1, 10/12/2026): tồn theo phiếu + số dư đầu, không
+    // suy từ sổ công đoạn kế — cùng nguồn với Hồ sơ lệnh và Giao nhận.
+    const soDu = phieuSoDuTuDuLieu({
+      cutoff,
+      lines,
+      components: comps,
+      jobs,
+      entries: allEntries.filter((e) => countsAsOfficial(e.doc_status as EntryDocStatus)),
+      counting: countingOf(stagesCat),
+    })
+    const totals = transferTotals([...docs, ...soDu.docs], [...rawTransfers, ...soDu.lines])
     const docById = new Map(docs.map((d) => [d.id, d]))
     const choNhan = new Map<string, number>()
     for (const t of rawTransfers) {
@@ -373,7 +387,7 @@ export const baoCaoService = {
         shipped: t?.shipped ?? 0,
         received: null,
         used: 0,
-        next_used: nextUsedOf(compId, stage),
+        next_used: cutoff ? null : nextUsedOf(compId, stage),
       })
       const cn = choNhan.get(k) ?? 0
       if (n.on_hand <= 0.001 && cn <= 0) continue

@@ -22,6 +22,7 @@ import {
   transferTotals,
   wipNumbers,
 } from '@/lib/wip-numbers'
+import { ngayApDungPgt, phieuSoDuTuDuLieu } from './so-du-dau.service'
 import {
   FINISH_ROW_NAME,
   finishRouteOverride,
@@ -619,6 +620,7 @@ export async function loadEntrySheet(
     transferDocs,
     orderGroups,
     todayTargets,
+    cutoff,
   ] = await Promise.all([
     componentsRepo.listByLsxBulk(ids),
     lsxLinesRepo.listLinesBulk(ids),
@@ -632,13 +634,25 @@ export async function loadEntrySheet(
     transferDocsRepo.listByLsxBulk(ids),
     lsxLinesRepo.listGroupsBulk(ids),
     targetsRepo.listByDate(vnTodayIso()),
+    ngayApDungPgt(),
   ])
   const groupById = new Map(orderGroups.map((g) => [g.id, g]))
   // Phiếu giao tổ (0289): "đã giao" / "đã nhận" per (dòng × công đoạn).
-  const pgt = transferTotals(transferDocs, transfers)
   if (lines.length === 0) return null
   const lsxById = new Map(scope.map((l) => [l.id, l]))
   const counting = countingOf(stagesCat)
+  // Từ ngày áp dụng (GĐ1·1, 10/12/2026): "đã nhận" chỉ từ phiếu + phiếu số dư
+  // đầu — không suy từ sổ công đoạn trước. Cùng nguồn với Hồ sơ lệnh.
+  const theoPhieu = cutoff != null
+  const soDu = phieuSoDuTuDuLieu({
+    cutoff,
+    lines,
+    components,
+    jobs,
+    entries: entries.filter((e) => countsAsOfficial(e.doc_status as EntryDocStatus)),
+    counting,
+  })
+  const pgt = transferTotals([...transferDocs, ...soDu.docs], [...transfers, ...soDu.lines])
 
   const plannedByLine = new Map<string, string[]>()
   for (const j of [...jobs].sort((a, b) => a.seq - b.seq)) {
@@ -843,6 +857,7 @@ export async function loadEntrySheet(
                         received: receivedOrFallback(
                           pgt.get(totalKey(x.id, stage)),
                           last ? (doneByCompStage.get(`${x.id}|${last}`) ?? 0) : null,
+                          theoPhieu,
                         ),
                         total: calcComponent(
                           {
@@ -869,6 +884,7 @@ export async function loadEntrySheet(
             receivedOrFallback(
               pg,
               prev ? (doneByCompStage.get(`${c.id}|${prev}`) ?? 0) : null,
+              theoPhieu,
             ),
           used: usedHere.get(c.id) ?? 0,
         })
@@ -930,6 +946,7 @@ export async function loadEntrySheet(
           const received = receivedOrFallback(
             pgt.get(totalKey(c.id, stage)),
             prevStage ? (doneByCompStage.get(`${c.id}|${prevStage}`) ?? 0) : null,
+            theoPhieu,
           )
           return {
             total,

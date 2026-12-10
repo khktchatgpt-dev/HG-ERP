@@ -35,6 +35,7 @@ import { materializeDefaultAssembly } from './default-assembly.materialize'
 import { materializeFinishRow } from './finish-row.materialize'
 import { countsAsOfficial, type EntryDocStatus } from '@/lib/entry-doc-flow'
 import { totalKey, transferTotals, wipNumbers } from '@/lib/wip-numbers'
+import { ngayApDungPgt, phieuSoDuTuDuLieu } from './so-du-dau.service'
 import { vnTodayIso } from '@/lib/local-date'
 import { tomTatPhieu, type PgtTomTat } from '@/lib/pgt-list'
 import { tomChoGiao, xepChoGiao, type ChoGiaoTom } from '@/lib/pgt-cho-giao'
@@ -311,8 +312,8 @@ async function loadSource(
   }
 }> {
   await loadLsx(lsxId)
-  const [components, lines, jobs, entries, docs, rawLines, stagesCat] = await Promise.all(
-    [
+  const [components, lines, jobs, entries, docs, rawLines, stagesCat, cutoff] =
+    await Promise.all([
       componentsRepo.listByLsx(lsxId),
       lsxLinesRepo.listLines(lsxId),
       jobsRepo.listByLsx(lsxId),
@@ -320,11 +321,12 @@ async function loadSource(
       transferDocsRepo.listByLsxBulk([lsxId]),
       transfersRepo.listRawByLsx(lsxId),
       productionRepo.listStages(),
-    ],
-  )
+      ngayApDungPgt(),
+    ])
   const ctx = dungNguon(
     { components, lines, jobs, entries, docs, rawLines },
     countingOf(stagesCat),
+    cutoff,
   )
   return { rows: tinhNguon(ctx, stage), ctx }
 }
@@ -337,6 +339,8 @@ type NguonVao = {
     component_id: string
     stage: string
     qty: number
+    defect_qty?: number | null
+    rework_qty?: number | null
     doc_status: string
     entry_date: string
   }[]
@@ -354,7 +358,7 @@ type NguonCtx = {
 }
 
 /** Dữ liệu MỘT lệnh → ngữ cảnh tính nguồn ở mọi công đoạn (đọc DB một lần). */
-function dungNguon(v: NguonVao, counting: Counting): NguonCtx {
+function dungNguon(v: NguonVao, counting: Counting, cutoff: string | null = null): NguonCtx {
   const planned = new Map<string, string[]>()
   for (const j of [...v.jobs].sort((a, b) => a.seq - b.seq)) {
     const arr = planned.get(j.production_order_line_id) ?? []
@@ -373,7 +377,19 @@ function dungNguon(v: NguonVao, counting: Counting): NguonCtx {
     planned,
     counting,
     done,
-    totals: transferTotals(v.docs, v.rawLines),
+    // Từ ngày áp dụng (GĐ1·1, 10/12/2026): phiếu số dư đầu cộng vào như một
+    // phiếu đã nhận — "tồn" = xong − đã giao theo phiếu, không suy từ sổ sau.
+    totals: (() => {
+      const sd = phieuSoDuTuDuLieu({
+        cutoff,
+        lines: v.lines,
+        components: v.components,
+        jobs: v.jobs,
+        entries: v.entries.filter((e) => countsAsOfficial(e.doc_status as EntryDocStatus)),
+        counting,
+      })
+      return transferTotals([...v.docs, ...sd.docs], [...v.rawLines, ...sd.lines])
+    })(),
   }
 }
 
@@ -382,12 +398,15 @@ function dungNguon(v: NguonVao, counting: Counting): NguonCtx {
  * MỘT lượt cho cả loạt lệnh (bulk), rồi chạy đúng `tinhNguon` của lưới Lập
  * phiếu từng công đoạn — số trên hàng = số lưới bày khi bấm "Lập phiếu ›".
  */
-async function tinhChoGiao(): Promise<ChoGiaoRow[]> {
+async function tinhChoGiao(
+  /** Ngày áp dụng ép tay (đo thử trước khi bật); bỏ trống = đọc settings. */
+  ngay?: string | null,
+): Promise<ChoGiaoRow[]> {
   const active = await productionRepo.listActive()
   const ids = active.map((l) => l.id)
   if (!ids.length) return []
-  const [components, lines, jobs, entries, docs, rawLines, stagesCat] = await Promise.all(
-    [
+  const [components, lines, jobs, entries, docs, rawLines, stagesCat, cutoff] =
+    await Promise.all([
       componentsRepo.listByLsxBulk(ids),
       lsxLinesRepo.listLinesBulk(ids),
       jobsRepo.listByLsxBulk(ids),
@@ -395,8 +414,8 @@ async function tinhChoGiao(): Promise<ChoGiaoRow[]> {
       transferDocsRepo.listByLsxBulk(ids),
       transfersRepo.listRawByLsxBulk(ids),
       productionRepo.listStages(),
-    ],
-  )
+      ngay !== undefined ? ngay : ngayApDungPgt(),
+    ])
   const counting = countingOf(stagesCat)
   const theo = <T extends { production_order_id: string }>(xs: T[]) => {
     const m = new Map<string, T[]>()
@@ -424,6 +443,7 @@ async function tinhChoGiao(): Promise<ChoGiaoRow[]> {
         rawLines: tOf(lsx.id),
       },
       counting,
+      cutoff,
     )
     const maxNgay = (xs: string[]) =>
       xs.length ? xs.reduce((a, b) => (a > b ? a : b)) : null

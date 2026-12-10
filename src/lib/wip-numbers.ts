@@ -159,8 +159,16 @@ export function transferTotals(
 export function receivedOrFallback(
   total: TransferTotal | undefined,
   prevDone: number | null,
+  /**
+   * TỒN THEO PHIẾU (đặc tả WIP-TRF-01, Q1 duyệt 10/12/2026): từ ngày áp dụng,
+   * chưa có phiếu là chưa sang — không suy "đã nhận" từ sổ công đoạn trước nữa.
+   * Phần đã sang TRƯỚC ngày áp dụng nằm trong phiếu số dư đầu (lib/so-du-dau).
+   * Đầu lộ trình (prevDone null) vẫn null: không có khái niệm nhận.
+   */
+  theoPhieu = false,
 ): number | null {
   if (total?.has_inbound) return total.received
+  if (theoPhieu) return prevDone == null ? null : 0
   return prevDone
 }
 

@@ -6,6 +6,7 @@ import { jobsRepo, type Job } from './jobs.repo'
 import { entriesRepo } from './entries.repo'
 import { transfersRepo } from './transfers.repo'
 import { transferDocsRepo } from './transfer-docs.repo'
+import { ngayApDungPgt, phieuSoDuTuDuLieu } from './so-du-dau.service'
 import { transferDocsService, type PgtDocView } from './transfer-docs.service'
 import { departmentsRepo } from '@/modules/core/departments/departments.repo'
 import { productsRepo } from '@/modules/dept/technical/technical.repo'
@@ -120,6 +121,7 @@ export type DossierPayload = {
 
 export const lsxDossierService = {
   async get(user: User, lsxId: string): Promise<DossierPayload> {
+    const cutoffP = ngayApDungPgt().catch(() => null)
     const lsx = await productionRepo.findById(lsxId)
     if (!lsx) throw NotFound('Lệnh không tồn tại')
     const [
@@ -149,9 +151,21 @@ export const lsxDossierService = {
       entriesRepo.listByLsx(lsxId),
       lsxLinesRepo.listGroups(lsxId),
     ])
+    const cutoff = await cutoffP
+    // Từ ngày áp dụng (GĐ1·1, 10/12/2026): tồn theo phiếu + phiếu số dư đầu,
+    // không suy "đã giao" từ sổ công đoạn sau — cùng nguồn với màn Giao nhận.
+    const theoPhieu = cutoff != null
     const counting = countingOf(stagesCat)
     const cfg = resolveStageConfigs(stagesCat)
-    const totals = transferTotals(docs, rawTransfers)
+    const soDu = phieuSoDuTuDuLieu({
+      cutoff,
+      lines,
+      components,
+      jobs: jobs.map((j) => ({ ...j, production_order_id: lsxId })),
+      entries,
+      counting,
+    })
+    const totals = transferTotals([...docs, ...soDu.docs], [...rawTransfers, ...soDu.lines])
     const viewById = new Map(summary.components.map((v) => [v.id, v]))
     const syncedByLine = new Map(summary.synced_by_line.map((s) => [s.order_line_id, s]))
 
@@ -203,17 +217,19 @@ export const lsxDossierService = {
           done: s.done,
           shipped: t?.shipped ?? 0,
           // Đầu lộ trình của dòng gộp: "đã nhận" suy từ dòng con (headRecv).
-          received: receivedOrFallback(t, prev ? prev.done : headRecv),
+          received: receivedOrFallback(t, prev ? prev.done : headRecv, theoPhieu),
           used: s.done + s.defect + s.rework,
           // Công đoạn kế đã ghi sổ = hàng đã đi dù không lập PGT (10/11/2026).
-          next_used: next ? next.done + next.defect + next.rework : tailNext,
+          next_used: theoPhieu ? null : next ? next.done + next.defect + next.rework : tailNext,
         })
         cells[s.stage] = {
           ...n,
           defect: s.defect,
           rework: s.rework,
           received_estimated:
-            !t?.has_inbound && (prev != null || (i === 0 && headRecv != null)),
+            !theoPhieu &&
+            !t?.has_inbound &&
+            (prev != null || (i === 0 && headRecv != null)),
         }
       })
       return {
@@ -278,7 +294,7 @@ export const lsxDossierService = {
           const last = pv.summary.stages.at(-1)?.stage
           return [
             {
-              received: receivedOrFallback(t, last ? doneAt(pv, last) : null),
+              received: receivedOrFallback(t, last ? doneAt(pv, last) : null, theoPhieu),
               total: pv.total_needed,
             },
           ]
