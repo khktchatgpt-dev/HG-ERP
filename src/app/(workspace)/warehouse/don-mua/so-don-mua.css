@@ -3,14 +3,24 @@
  * (lớp gốc lặp đôi `.kh.kh` để thắng cascade của khung).
  */
 
-/* Cột "Khớp": dòng vật tư khớp ô tìm, mã tô nền vàng nhạt. */
-.kh.kh .sdm-khop {
-  color: var(--kh-ink3);
+/*
+ * Dòng vật tư khớp ô tìm, bày ngay dưới đơn (11/12/2026, thay cột "Khớp" chỉ bày
+ * dòng đầu + "+n"). Thấp hơn dòng đơn, nền trắng, mã tô vàng nhạt.
+ */
+.kh.kh .kh-tb.kh-tb > tbody > tr.sdm-dong > td {
+  background: #fff;
+  border-top: 0;
+  color: var(--kh-ink2);
+  cursor: pointer;
+  font-size: 12px;
+  height: 24px;
   overflow: hidden;
+  padding-bottom: 2px;
+  padding-top: 2px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.kh.kh .sdm-khop mark {
+.kh.kh .kh-tb tr.sdm-dong mark {
   background: #fff3b0;
   color: var(--kh-ink);
   font-family: var(--kh-mono);

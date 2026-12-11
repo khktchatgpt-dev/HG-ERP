@@ -1,6 +1,6 @@
 import { ngayQua } from './npl-theo-lenh'
 import { tinhDon, type KdDong, type KdTinh } from './kho-don-theo-lenh'
-import { searchMatcher } from './search-text'
+import { normalizeSearch, searchTokens } from './search-text'
 
 /**
  * KHO · SỔ ĐƠN MUA (B1, 07/12/2026 — bản vẽ
@@ -97,10 +97,7 @@ export function buildSoDonMua(v: SdmVao): SdmDon[] {
     const raw = dongByPo.get(d.id) ?? []
     // Đơn huỷ chỉ vào sổ khi CÒN HÀNG của nó trong kho (đã về hoặc ở khu chờ, Q2).
     // Huỷ mà hàng đã trả NCC / đảo hết thì không còn gì để Kho làm — bỏ.
-    if (
-      d.status === 'cancelled' &&
-      !raw.some((x) => x.received > EPS || x.khu_cho > EPS)
-    )
+    if (d.status === 'cancelled' && !raw.some((x) => x.received > EPS || x.khu_cho > EPS))
       continue
     const kd: KdDong[] = raw.map((x) => ({
       id: x.id,
@@ -228,16 +225,53 @@ export const LOC_TRONG: SdmLoc = { q: '', lenh: '', ncc: '', nhom: '', nguoi: ''
 export const dangLoc = (l: SdmLoc) =>
   !!(l.q.trim() || l.lenh || l.ncc || l.nhom || l.nguoi || l.ky)
 
-/** Dòng của đơn khớp ô tìm theo mã / tên vật tư — cột "Khớp". */
-export function dongKhop(d: SdmDon, q: string): SdmDong[] {
-  if (!q.trim()) return []
-  const khop = searchMatcher(q)
-  return d.dong.filter((x) => khop([x.ma, x.ten]))
+/**
+ * TÌM TRONG MỘT ĐƠN (11/12/2026, Kho: "tìm tên vật tư ra cả đơn không có vật tư
+ * đó"). Trước đây mọi chữ dò trên CẢ ĐƠN GỘP LẠI — "xốp D16 920" khớp đơn có "xốp"
+ * ở dòng này, "D16" ở dòng khác, "920" trong mã lệnh. Nay xét theo bậc:
+ *
+ *   1. Có dòng chứa ĐỦ mọi chữ (mã + tên vật tư) → khớp, bày các dòng đó.
+ *   2. Mọi chữ nằm ở trường của đơn (mã đơn, NCC, lệnh, số phiếu NCC) → khớp cả
+ *      đơn, không bày dòng nào.
+ *   3. Trộn ("PO-0323 xốp", "Phúc Lâm D16"): chữ nào không có trong dòng thì phải
+ *      nằm ở trường của đơn VÀ đủ "nặng" — có chữ cái và dài ≥ 3, hoặc toàn số mà
+ *      dài ≥ 4. Không thì "phi 6" ăn số 6 trong "PO-2026-…" rồi bày mọi dòng
+ *      "phi 8"; "xốp D16 920" ăn số phiếu NCC "PG-920" rồi bày dòng D16 1500.
+ */
+const nangTu = (t: string) => (/[a-z]/.test(t) ? t.length >= 3 : t.length >= 4)
+/**
+ * Từ khoá phải ĐỨNG ĐẦU một từ / một con số (đo 11/12: "phi 6" từng ra 23 đơn —
+ * phi 16, 0.6 ly, "gra-phi-t", "Dol-phi-n"):
+ *   · bắt đầu bằng chữ cái → chữ đứng trước không phải chữ cái ("phi" khớp
+ *     "phi 6", "Ø-phi" nhưng không khớp "graphit"); sau chữ số thì được ("x40");
+ *   · bắt đầu bằng chữ số → trước nó không phải chữ số / dấu thập phân ("6" khớp
+ *     "phi 6", "6m", "BL6x20", "SON0112" khi gõ "0112"; không khớp "16", "0.6").
+ */
+function coTu(hay: string, t: string): boolean {
+  const truocCam = /^\d/.test(t) ? /[\d.,]/ : /[a-z]/
+  for (let i = hay.indexOf(t); i >= 0; i = hay.indexOf(t, i + 1))
+    if (i === 0 || !truocCam.test(hay[i - 1])) return true
+  return false
 }
+export function timTrongDon(d: SdmDon, q: string): { khop: boolean; dong: SdmDong[] } {
+  const toks = searchTokens(q, 8)
+  if (toks.length === 0) return { khop: true, dong: [] }
+  const chu = d.dong.map((x) => normalizeSearch(`${x.ma} ${x.ten}`))
+  const du = d.dong.filter((_, i) => toks.every((t) => coTu(chu[i], t)))
+  if (du.length) return { khop: true, dong: du }
+  const truong = normalizeSearch([d.code, d.ncc, ...d.lenh, ...d.so_ncc].join(' '))
+  if (toks.every((t) => coTu(truong, t))) return { khop: true, dong: [] }
+  const tron = d.dong.filter((_, i) =>
+    toks.every((t) => coTu(chu[i], t) || (nangTu(t) && coTu(truong, t))),
+  )
+  return { khop: tron.length > 0, dong: tron }
+}
+
+/** Dòng của đơn khớp ô tìm — bày dưới đơn. Rỗng khi khớp ở trường của đơn. */
+export const dongKhop = (d: SdmDon, q: string): SdmDong[] => timTrongDon(d, q).dong
 
 /** Lọc mọi trục TRỪ rổ — số trên tab đếm trên tập này. */
 export function locDon(ds: readonly SdmDon[], l: SdmLoc, today: string): SdmDon[] {
-  const khop = searchMatcher(l.q)
   return ds.filter((d) => {
     if (l.lenh === NGOAI_LENH ? d.lenh.length > 0 : l.lenh && !d.lenh.includes(l.lenh))
       return false
@@ -246,13 +280,7 @@ export function locDon(ds: readonly SdmDon[], l: SdmLoc, today: string): SdmDon[
     if (l.nhom && !d.dong.some((x) => x.nhom === l.nhom)) return false
     if (l.ky && !(d.phieu_cuoi && ngayQua(d.phieu_cuoi, today) <= Number(l.ky)))
       return false
-    return khop([
-      d.code,
-      d.ncc,
-      ...d.lenh,
-      ...d.so_ncc,
-      ...d.dong.flatMap((x) => [x.ma, x.ten]),
-    ])
+    return timTrongDon(d, l.q).khop
   })
 }
 

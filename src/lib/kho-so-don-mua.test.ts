@@ -9,6 +9,8 @@ import {
   dsTrongRo,
   khuChoChu,
   roHien,
+  timTrongDon,
+  type SdmDon,
   type SdmVao,
 } from './kho-so-don-mua'
 
@@ -273,5 +275,97 @@ describe('soDonMuaUrl', () => {
   })
   it('tu=ngoai chỉ khi có từ khoá', () => {
     expect(soDonMuaUrl('PO-0323', true)).toBe('/warehouse/don-mua?q=PO-0323&tu=ngoai')
+  })
+})
+
+describe('timTrongDon — khớp theo TỪNG DÒNG, không rải chữ khắp đơn', () => {
+  const dong = (ma: string, ten: string) => ({
+    ma,
+    ten,
+    dvt: 'Tấm',
+    dat: 100,
+    ve: 0,
+    con: 100,
+    khu_cho: 0,
+    nhom: null,
+  })
+  const don = (code: string, lenh: string, ...ds: ReturnType<typeof dong>[]): SdmDon => ({
+    id: code, code, status: 'confirmed', lenh: [lenh], ncc: 'Mút Xốp HÀ BẮC', hen: null,
+    tinh: 'chua_ve', tre: null, dong_du: 0, dong_tong: ds.length, su_co: 0, phieu: 0,
+    phieu_cuoi: null, nguoi: 'Nga', so_ncc: ['PG-920'], dong: ds,
+  }) // prettier-ignore
+  const A = don(
+    'PO-2026-0323',
+    '06/26-27 - MX',
+    dong('XM-0159', 'Xốp tấm D16 920x85x10mm'),
+    dong('XM-0158', 'Xốp tấm D10 1510x910x10mm'),
+  )
+  // Có "xốp", "D16" và "920" — nhưng ở BA dòng khác nhau / số phiếu NCC.
+  const B = don(
+    'PO-2026-0400',
+    '01/26-27 - GIGA',
+    dong('XM-0160', 'Xốp tấm D16 1500x85x10mm'),
+    dong('PHI-8', 'Thép phi 8 đặc'),
+  )
+  const ma = (d: SdmDon, q: string) => timTrongDon(d, q).dong.map((x) => x.ma)
+
+  it('chữ rải ở nhiều dòng / số phiếu không còn kéo đơn vào', () => {
+    expect(timTrongDon(A, 'xốp D16 920').khop).toBe(true)
+    expect(ma(A, 'xốp D16 920')).toEqual(['XM-0159'])
+    expect(timTrongDon(B, 'xốp D16 920').khop).toBe(false)
+  })
+
+  it('bày MỌI dòng khớp, không chỉ dòng đầu', () => {
+    expect(ma(A, 'xop tam')).toEqual(['XM-0159', 'XM-0158'])
+  })
+
+  it('tìm theo mã đơn / NCC / lệnh: khớp cả đơn, không bày dòng', () => {
+    expect(timTrongDon(A, 'PO-2026-0323')).toEqual({ khop: true, dong: [] })
+    expect(timTrongDon(B, 'giga')).toEqual({ khop: true, dong: [] })
+    expect(timTrongDon(A, 'mx').khop).toBe(true)
+  })
+
+  it('trộn trường đơn + vật tư: chỉ dòng có phần vật tư', () => {
+    expect(ma(A, 'PO-2026-0323 D10')).toEqual(['XM-0158'])
+    expect(ma(A, '0323 D10')).toEqual(['XM-0158'])
+    expect(ma(B, 'giga D16')).toEqual(['XM-0160'])
+    expect(timTrongDon(B, 'PO-2026-0323 D10').khop).toBe(false)
+  })
+
+  it('chữ ngắn không mượn trường đơn: "phi 6" không ra dòng phi 8', () => {
+    // "6" nằm trong "PO-2026-0400" nhưng ngắn quá, không được tính.
+    expect(timTrongDon(B, 'phi 6').khop).toBe(false)
+    expect(ma(B, 'phi 8')).toEqual(['PHI-8'])
+  })
+
+  it('chữ số đứng đầu con số: "6" không ăn "16" hay "0.6"', () => {
+    const C = don(
+      'PO-2026-0500',
+      '01/26-27 - LAURA',
+      dong('ST-0014', 'Sắt đặc phi 6'),
+      dong('NH-0572', 'Nhôm phi 16x1'),
+      dong('SAT0543', 'Thép ống phi 15.9 x 0.6mm'),
+    )
+    expect(ma(C, 'phi 6')).toEqual(['ST-0014'])
+    expect(ma(C, 'phi 16')).toEqual(['NH-0572'])
+    expect(ma(C, '0.6')).toEqual(['SAT0543'])
+    expect(timTrongDon(C, '0500').khop).toBe(true)
+  })
+
+  it('chữ đứng đầu từ: "phi" không ăn "graphit", "Dolphin"', () => {
+    const D = don(
+      'PO-2026-0501',
+      '01/26-27 - LAURA',
+      dong('BAN-1', 'Bàn khung nhôm, sơn graphit'),
+      dong('KINH-1', 'Kính sơn màu — Dolphin grey'),
+      dong('NH-1', 'Nhôm phi 25'),
+    )
+    expect(ma(D, 'phi')).toEqual(['NH-1'])
+    expect(ma(D, 'son')).toEqual(['BAN-1', 'KINH-1'])
+    expect(timTrongDon(D, 'laura').khop).toBe(true)
+  })
+
+  it('ô trống: khớp mọi đơn', () => {
+    expect(timTrongDon(B, '  ')).toEqual({ khop: true, dong: [] })
   })
 })
