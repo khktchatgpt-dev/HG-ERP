@@ -78,6 +78,40 @@ describe('gomTheoMaHang', () => {
     expect(chan.parts.map((p) => p.component_id)).toEqual(['a1', 'a2'])
     expect(chan.days).toEqual([{ date: '2026-11-12', qty: 5, docs: 1 }])
   })
+  it('còn lại tính theo TỔNG của mã: đợt ghi dư bù cho đợt chưa có số', () => {
+    // Lệnh 02 ROSCO, Băng 1 · Thanh LK chân trước (11/12/2026): số vượt nằm cả ở đợt
+    // trước, đợt cuối chưa ghi gì. Cộng "còn" từng đợt ra 1.336 trong khi cả mã đã dư.
+    const out = gomTheoMaHang([
+      group({
+        order_line_id: 'l1',
+        lines: [line({ component_id: 'a1', needed: 9576, done: 11256, remaining: 0 })],
+      }),
+      group({
+        order_line_id: 'l2',
+        dot: 'Chưa rõ đợt',
+        dot_sort: 1,
+        lines: [line({ component_id: 'a2', needed: 1336, done: 0, remaining: 1336 })],
+      }),
+    ])
+    const l = out[0].lines[0]
+    expect([l.needed, l.done, l.remaining]).toEqual([10912, 11256, 0])
+    // Từng đợt vẫn giữ "còn" của riêng nó — chiaDot lấp đợt thiếu trước.
+    expect(l.parts.map((p) => p.remaining)).toEqual([0, 1336])
+  })
+  it('còn lại theo tổng: thiếu thật thì ra đúng phần thiếu của cả mã', () => {
+    const out = gomTheoMaHang([
+      group({
+        order_line_id: 'l1',
+        lines: [line({ component_id: 'a1', needed: 4788, done: 4847, remaining: 0 })],
+      }),
+      group({
+        order_line_id: 'l2',
+        dot_sort: 1,
+        lines: [line({ component_id: 'a2', needed: 668, done: 0, remaining: 668 })],
+      }),
+    ])
+    expect(out[0].lines[0].remaining).toBe(609)
+  })
   it('khả dụng: null khi mọi đợt null, cộng khi có', () => {
     const out = gomTheoMaHang([
       group({ lines: [line({ available: null })] }),

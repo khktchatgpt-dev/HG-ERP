@@ -81,8 +81,9 @@ export type NhomGom<L extends DongGoc, G extends NhomGoc<L>> = Omit<G, 'lines'> 
 
 /**
  * Gom các dòng lệnh cùng (lệnh, mã hàng) thành một nhóm; trong nhóm gom dòng
- * cùng khoá. Cộng cần / đã làm / chờ / còn / hôm nay / nhịp ngày; khả dụng cộng
- * khi có, null khi mọi đợt đều null (đầu lộ trình). Giữ thứ tự xuất hiện đầu.
+ * cùng khoá. Cộng cần / đã làm / chờ / hôm nay / nhịp ngày; CÒN = cần − đã làm của
+ * cả mã (không cộng "còn" từng đợt); khả dụng cộng khi có, null khi mọi đợt đều
+ * null (đầu lộ trình). Giữ thứ tự xuất hiện đầu.
  * `component_id` của dòng gom = khoá gom (ổn định giữa các lần tải).
  */
 export function gomTheoMaHang<L extends DongGoc, G extends NhomGoc<L>>(
@@ -151,7 +152,12 @@ export function gomTheoMaHang<L extends DongGoc, G extends NhomGoc<L>>(
       cur.needed += l.needed
       cur.done += l.done
       cur.pending += l.pending
-      cur.remaining += l.remaining
+      // CÒN LẠI theo TỔNG của mã (11/12/2026), không cộng "còn" từng đợt: số dư ghi
+      // dồn vào một đợt (chiaDot đẩy phần vượt về đợt cuối) phải bù cho đợt còn thiếu.
+      // Lệnh 02 ROSCO, Băng 1 · Thanh LK chân trước: phải làm 10.912, đã làm 11.256
+      // mà màn bày "còn 1.336" vì đợt cuối chưa có số. `parts` giữ nguyên "còn" từng
+      // đợt cho chiaDot.
+      cur.remaining = Math.round(Math.max(0, cur.needed - cur.done) * 100) / 100
       cur.today_qty += l.today_qty
       cur.available =
         cur.available == null && l.available == null
