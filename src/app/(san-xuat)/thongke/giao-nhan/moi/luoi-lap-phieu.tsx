@@ -8,6 +8,7 @@ import {
   type SpNhom,
   type TickNhom,
 } from '@/lib/pgt-nhom'
+import { tiLe } from '@/lib/ton-btp'
 import { cx, fmt, num, type SourceRow } from '../giao-nhan.shared'
 import { LUOI, oCum, type LapPhieuCtx } from './useLapPhieu'
 
@@ -20,17 +21,16 @@ import { LUOI, oCum, type LapPhieuCtx } from './useLapPhieu'
 export function LuoiLapPhieu({ d }: { d: LapPhieuCtx }) {
   const cd = d.stageLabel(d.tuCd)
 
-  if (!d.lsxId || !d.tuCd) {
+  if (!d.lsxId) {
     return (
       <div className="sx-grid">
-        <div className="sx-fine">
-          {!d.tuCd
-            ? 'Chọn tổ giao ở ô “Từ”.'
-            : 'Chọn lệnh — lưới bày các dòng của lệnh đi qua công đoạn giao.'}
+        <div className="pg-emp">
+          <b>Chọn lệnh ở ô đầu tiên.</b> Lưới bày các dòng của lệnh đi qua công đoạn giao.
         </div>
       </div>
     )
   }
+  if (!d.tuCd) return <BangCap d={d} />
   if (d.nguonLoi) return <div className="sx-err">{d.nguonLoi}</div>
   if (d.nguon == null) {
     return (
@@ -60,39 +60,56 @@ export function LuoiLapPhieu({ d }: { d: LapPhieuCtx }) {
     s.cums.filter((c) => c.rows.some((r) => r.component_id in d.giao)),
   )
   const spChon = new Set(cumChon.map((c) => c.sp)).size
+  // Vạch Tồn so trong CÙNG CẤP (SP so SP, cụm so cụm, chi tiết so chi tiết).
+  const dinh = {
+    sp: Math.max(0, ...d.nhom.map((x) => x.on_hand)),
+    cum: Math.max(0, ...d.nhom.flatMap((x) => x.cums.map((c) => c.on_hand))),
+    ct: Math.max(
+      0,
+      ...d.nhom.flatMap((x) => x.cums.flatMap((c) => c.cts.map((t) => t.on_hand))),
+    ),
+  }
 
   return (
     <>
-      <div className="sx-hc">
-        <label className="c" style={{ width: 260 }}>
-          Lọc
-          <input
-            value={d.loc}
-            onChange={(e) => d.setLoc(e.target.value)}
-            placeholder="SP, cụm, chi tiết…"
-            style={{ flex: 1 }}
-          />
-        </label>
-        <label className="c">
-          <input
-            type="checkbox"
-            checked={d.chiConTon}
-            onChange={(e) => d.setChiConTon(e.target.checked)}
-          />
-          còn tồn
-        </label>
-        <button type="button" className="lnk" onClick={d.moHet}>
+      <div className="pg-loc">
+        <input
+          className="tb3-in"
+          value={d.loc}
+          onChange={(e) => d.setLoc(e.target.value)}
+          placeholder="Tìm SP, cụm, chi tiết…"
+          aria-label="Lọc dòng"
+        />
+        <span className="tb3-seg" role="group" aria-label="Dòng bày">
+          <button
+            type="button"
+            className={d.chiConTon ? 'on' : undefined}
+            aria-pressed={d.chiConTon}
+            onClick={() => d.setChiConTon(true)}
+          >
+            Còn tồn
+          </button>
+          <button
+            type="button"
+            className={!d.chiConTon ? 'on' : undefined}
+            aria-pressed={!d.chiConTon}
+            onClick={() => d.setChiConTon(false)}
+          >
+            Tất cả
+          </button>
+        </span>
+        <button type="button" className="sx-btn" onClick={d.moHet}>
           Mở hết
         </button>
-        <button type="button" className="lnk" onClick={d.gapHet}>
+        <button type="button" className="sx-btn" onClick={d.gapHet}>
           Gập hết
         </button>
         {d.dongGiao.length > 0 && (
-          <button type="button" className="lnk mut" onClick={d.xoaSo}>
-            Bỏ chọn tất cả
+          <button type="button" className="sx-btn" onClick={d.xoaSo}>
+            Bỏ chọn
           </button>
         )}
-        <span className="sp mut num">
+        <span className="n">
           {fmt(d.nhom.length)} SP · {fmt(nCum)} cụm · {fmt(d.hien.length)} /{' '}
           {fmt(d.nguon.length)} dòng
         </span>
@@ -139,7 +156,7 @@ export function LuoiLapPhieu({ d }: { d: LapPhieuCtx }) {
               </tr>
             )}
             {d.nhom.map((s) => (
-              <NhomSp key={s.key} s={s} d={d} />
+              <NhomSp key={s.key} s={s} d={d} dinh={dinh} />
             ))}
           </tbody>
           <tfoot>
@@ -201,7 +218,143 @@ function Tick({
 
 const so = (unit: string | null, n: number) => (unit ? fmt(n) : '—')
 
-function NhomSp({ s, d }: { s: SpNhom<SourceRow>; d: LapPhieuCtx }) {
+type Dinh = { sp: number; cum: number; ct: number }
+
+/** Ô Tồn có vạch dữ liệu (bản vẽ RZL2DquF… khung 3) — so trong cùng cấp. */
+function Ton({
+  unit,
+  q,
+  max,
+  dv = '',
+}: {
+  unit: string | null
+  q: number
+  max: number
+  dv?: string
+}) {
+  if (!unit || q <= 0) return <td className="r num empty">{unit ? fmt(q) : '—'}</td>
+  return (
+    <td className="r num vach">
+      <span>
+        {fmt(q)}
+        {dv}
+      </span>
+      <i aria-hidden>
+        <b style={{ width: `${tiLe(q, max)}%` }} />
+      </i>
+    </td>
+  )
+}
+
+/**
+ * Chưa chọn tổ giao (Q2 bản vẽ RZL2DquF…, 10/12/2026): bày các CẶP TỔ đang có hàng
+ * chờ giao của lệnh — cùng hàm tab Chờ giao. Bấm một hàng = chọn tổ giao; tổ nhận
+ * tự điền theo lộ trình khi nguồn tải xong. Công đoạn có hai tổ (Sơn) thì không đoán.
+ */
+function BangCap({ d }: { d: LapPhieuCtx }) {
+  const rows = d.choGiao
+  const toCua = (st: string | null) =>
+    st ? d.p.teams.filter((t) => t.stage_code === st).map((t) => t.name) : []
+  const dinh = new Map<string, number>()
+  for (const r of rows ?? [])
+    for (const [u, q] of r.ton) dinh.set(u, Math.max(dinh.get(u) ?? 0, q))
+  return (
+    <div className="sx-grid">
+      <div className="pg-emp">
+        {rows == null ? (
+          'Đang tìm hàng chờ giao của lệnh…'
+        ) : rows.length === 0 ? (
+          <>
+            <b>Lệnh này chưa có hàng làm xong mà chưa giao.</b> Chọn tổ giao ở ô Từ để
+            giao trước khi ghi sổ, hoặc ghi sản lượng trước.
+          </>
+        ) : (
+          <>
+            <b>Lệnh đang có hàng chờ giao ở {fmt(rows.length)} công đoạn.</b> Bấm một dòng
+            để điền Từ → Đến, hoặc chọn tổ ở ô Từ.
+          </>
+        )}
+      </div>
+      {rows && rows.length > 0 && (
+        <table className="sx-tb pg-cap">
+          <colgroup>
+            <col style={{ width: 240 }} />
+            <col style={{ width: 260 }} />
+            <col style={{ width: 70 }} />
+            <col style={{ width: 160 }} />
+            <col style={{ width: 60 }} />
+            <col style={{ width: 28 }} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>Từ tổ · công đoạn</th>
+              <th>Đến (kế tiếp theo lộ trình)</th>
+              <th className="r">Mục</th>
+              <th className="r">Chờ giao</th>
+              <th>ĐV</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const tu = toCua(r.stage)
+              const den = toCua(r.next_stage)
+              return r.ton.map(([u, q], i) => (
+                <tr
+                  key={`${r.stage}|${u}`}
+                  className="d"
+                  tabIndex={i === 0 ? 0 : -1}
+                  onClick={() => d.chonCap(r.stage)}
+                  onKeyDown={(e) => e.key === 'Enter' && d.chonCap(r.stage)}
+                >
+                  <td>
+                    {i === 0 && (
+                      <>
+                        {tu.join(' / ') || <span className="mut">chưa có tổ</span>}
+                        <span className="mut"> · {d.stageLabel(r.stage)}</span>
+                      </>
+                    )}
+                  </td>
+                  <td>
+                    {i === 0 &&
+                      (!r.next_stage ? (
+                        <span className="mut">hết lộ trình</span>
+                      ) : (
+                        <>
+                          {den.join(' / ') || d.stageLabel(r.next_stage)}
+                          <span className="mut">
+                            {' · '}
+                            {den.length > 1
+                              ? 'chọn một tổ'
+                              : den.length === 0
+                                ? 'chưa có tổ gắn công đoạn này'
+                                : den[0] === d.stageLabel(r.next_stage)
+                                  ? ''
+                                  : d.stageLabel(r.next_stage)}
+                          </span>
+                        </>
+                      ))}
+                  </td>
+                  <td className="r num">{i === 0 ? fmt(r.muc) : ''}</td>
+                  <td className="r num vach">
+                    <span>{fmt(q)}</span>
+                    <i aria-hidden>
+                      <b style={{ width: `${tiLe(q, dinh.get(u) ?? 0)}%` }} />
+                    </i>
+                  </td>
+                  <td className="mut">{u}</td>
+                  <td className="chev">›</td>
+                </tr>
+              ))
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}
+
+function NhomSp({ s, d, dinh }: { s: SpNhom<SourceRow>; d: LapPhieuCtx; dinh: Dinh }) {
   const mo = d.spMo(s.key)
   const st = tickNhom(s.rows, d.giao)
   const chon = s.rows.filter((r) => r.component_id in d.giao)
@@ -238,7 +391,7 @@ function NhomSp({ s, d }: { s: SpNhom<SourceRow>; d: LapPhieuCtx }) {
         <td className={cx('r num', s.shipped === 0 && 'empty')}>
           {so(s.unit, s.shipped)}
         </td>
-        <td className="r num">{so(s.unit, s.on_hand)}</td>
+        <Ton unit={s.unit} q={s.on_hand} max={dinh.sp} />
         <td className="r num">
           {chon.length === 0 ? (
             ''
@@ -261,12 +414,12 @@ function NhomSp({ s, d }: { s: SpNhom<SourceRow>; d: LapPhieuCtx }) {
         </td>
         <td />
       </tr>
-      {mo && s.cums.map((c) => <NhomCum key={c.key} c={c} d={d} />)}
+      {mo && s.cums.map((c) => <NhomCum key={c.key} c={c} d={d} dinh={dinh} />)}
     </>
   )
 }
 
-function NhomCum({ c, d }: { c: CumNhom<SourceRow>; d: LapPhieuCtx }) {
+function NhomCum({ c, d, dinh }: { c: CumNhom<SourceRow>; d: LapPhieuCtx; dinh: Dinh }) {
   // Cụm là chính thứ giao (Hàn trở đi) → gõ thẳng ở dòng cụm, không có gì để mở.
   const coCon = !c.motThu
   const mo = coCon && d.cumDangMo(c.key)
@@ -310,9 +463,7 @@ function NhomCum({ c, d }: { c: CumNhom<SourceRow>; d: LapPhieuCtx }) {
         <td className={cx('r num', c.shipped === 0 && 'empty')}>
           {so(c.unit, c.shipped)}
         </td>
-        <td className={cx('r num', c.unit && c.on_hand <= 0 && 'empty')}>
-          {so(c.unit, c.on_hand)}
-        </td>
+        <Ton unit={c.unit} q={c.on_hand} max={dinh.cum} />
         {coCon ? (
           <td className="r num mut">
             {ctChon.length === 0 ? (
@@ -330,7 +481,7 @@ function NhomCum({ c, d }: { c: CumNhom<SourceRow>; d: LapPhieuCtx }) {
         )}
         {coCon ? <td /> : <OGhiChu rows={c.rows} ten={c.cum} d={d} />}
       </tr>
-      {mo && c.cts.map((t) => <DongCt key={t.key} t={t} d={d} />)}
+      {mo && c.cts.map((t) => <DongCt key={t.key} t={t} d={d} dinh={dinh} />)}
     </>
   )
 }
@@ -398,7 +549,7 @@ function OGhiChu({ rows, ten, d }: { rows: SourceRow[]; ten: string; d: LapPhieu
   )
 }
 
-function DongCt({ t, d }: { t: CtNhom<SourceRow>; d: LapPhieuCtx }) {
+function DongCt({ t, d, dinh }: { t: CtNhom<SourceRow>; d: LapPhieuCtx; dinh: Dinh }) {
   const st = tickNhom(t.rows, d.giao)
   const lac = t.rows.some((r) => num(d.giao[r.component_id]) > 0 && d.lacTuyen(r))
   const dv = d.dvChung ? '' : ` ${t.unit ?? ''}`
@@ -424,10 +575,7 @@ function DongCt({ t, d }: { t: CtNhom<SourceRow>; d: LapPhieuCtx }) {
       <td className="r num">{so(t.unit, t.need)}</td>
       <td className={cx('r num', t.done === 0 && 'empty')}>{so(t.unit, t.done)}</td>
       <td className={cx('r num', t.shipped === 0 && 'empty')}>{so(t.unit, t.shipped)}</td>
-      <td className={cx('r num', t.on_hand <= 0 && 'empty')}>
-        {so(t.unit, t.on_hand)}
-        {dv}
-      </td>
+      <Ton unit={t.unit} q={t.on_hand} max={dinh.ct} dv={dv} />
       <OGiao k={t.key} rows={t.rows} ten={t.name} on_hand={t.on_hand} d={d} />
       <OGhiChu rows={t.rows} ten={t.name} d={d} />
     </tr>

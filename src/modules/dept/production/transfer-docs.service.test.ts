@@ -266,6 +266,54 @@ describe('B1 lập phiếu trang riêng (02/12/2026)', () => {
     ])
   })
 
+  it('nhận ngay (10/12/2026): phiếu ra đời đã nhận, số nhận = số giao', async () => {
+    await transferDocsService.create(tk, {
+      ...createInput([{ component_id: U.p1, qty: 10 }]),
+      from_stage: 'phoi',
+      to_stage: 'han',
+      receiver_name: ' Lâm ',
+      nhan_ngay: true,
+    })
+    expect(vi.mocked(transferDocsRepo.insert).mock.calls[0][0]).toMatchObject({
+      status: 'da_nhan',
+      received_by: 'u-tk',
+      receiver_name: 'Lâm',
+    })
+    expect(transferDocsRepo.insertLines).toHaveBeenCalledWith([
+      expect.objectContaining({ qty: 10, received_qty: 10, diff_reason: null }),
+    ])
+  })
+
+  it('nhận ngay hộ tổ khác mà không ghi tên người nhận → 400, không ghi gì', async () => {
+    await expect(
+      transferDocsService.create(tk, {
+        ...createInput([{ component_id: U.p1, qty: 10 }]),
+        from_stage: 'phoi',
+        to_stage: 'han',
+        to_team_id: U.dNguoi,
+        nhan_ngay: true,
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      message: expect.stringContaining('Nhận luôn'),
+    })
+    expect(transferDocsRepo.insert).not.toHaveBeenCalled()
+  })
+
+  it('không nhận ngay: như cũ — chờ nhận, số nhận trống', async () => {
+    await transferDocsService.create(tk, {
+      ...createInput([{ component_id: U.p1, qty: 10 }]),
+      from_stage: 'phoi',
+      to_stage: 'han',
+    })
+    expect(vi.mocked(transferDocsRepo.insert).mock.calls[0][0]).not.toHaveProperty(
+      'status',
+    )
+    expect(transferDocsRepo.insertLines).toHaveBeenCalledWith([
+      expect.objectContaining({ received_qty: null }),
+    ])
+  })
+
   it('nguồn có "cần" theo định mức × SL dòng SP', async () => {
     const rows = await transferDocsService.source(tk, U.lsx, 'phoi')
     expect(rows.map((x) => [x.name, x.need])).toEqual([

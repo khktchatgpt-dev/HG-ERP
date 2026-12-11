@@ -131,6 +131,19 @@ export function ApNut({
   )
 }
 
+/**
+ * Một nhóm nút của Action Pane có nhãn nhỏ phía trên (Xem · Liên quan · Tạo…) —
+ * dáng Dynamics, dùng trong `.tb3-ap` (Tồn BTP, Lập phiếu, Giao nhận — 10/12/2026).
+ */
+export function ApNhomNhan({ lb, children }: { lb: string; children: ReactNode }) {
+  return (
+    <div className="g">
+      <span className="lb">{lb}</span>
+      <div className="row">{children}</div>
+    </div>
+  )
+}
+
 export type TabMuc = {
   key: string
   label: ReactNode

@@ -67,18 +67,39 @@ export function BangPhieu({ d }: { d: GiaoNhanCtx }) {
         <tbody>
           {rows.length === 0 && (
             <tr>
-              <td
-                colSpan={cot}
-                className="mut"
-                style={{ height: 60, textAlign: 'center' }}
-              >
-                {tab === 'cho_nhan'
-                  ? `Không có phiếu nào chờ ${d.team?.name ?? 'tổ nào'} nhận — tổ giao chưa lập phiếu, hoặc đổi tổ ở thanh lọc`
-                  : tab === 'nhan_tre'
-                    ? 'Không phiếu nào chờ nhận quá 1 ngày — tổ nhận đang theo kịp'
-                    : tab === 'co_chenh'
-                      ? 'Không phiếu nào nhận lệch số giao trong kỳ này'
-                      : 'Không có phiếu trong kỳ / bộ lọc này — nới kỳ "Từ" hoặc chọn "mọi tổ"'}
+              <td colSpan={cot} className="mut o-rong">
+                {tab === 'cho_nhan' || tab === 'da_giao' ? (
+                  <>
+                    <b>
+                      Không có phiếu nào chờ{' '}
+                      {tab === 'cho_nhan' ? (d.team?.name ?? 'tổ') : 'tổ khác'} nhận.
+                    </b>{' '}
+                    Phiếu lập với “Nhận luôn” (mặc định) đi thẳng sang Đã nhận. Muốn giao
+                    hàng: sang tab{' '}
+                    <button
+                      type="button"
+                      className="lnk"
+                      onClick={() => d.setTab('cho_giao')}
+                    >
+                      Chờ giao ({fmt(d.counts.cho_giao)})
+                    </button>{' '}
+                    và bấm một hàng.
+                  </>
+                ) : tab === 'nhan_tre' ? (
+                  <>
+                    <b>Không phiếu nào chờ nhận quá 1 ngày</b> — tổ nhận đang theo kịp.
+                  </>
+                ) : tab === 'co_chenh' ? (
+                  <>
+                    <b>Không phiếu nào nhận lệch số giao trong kỳ này.</b> Nới kỳ “Từ” để
+                    xem xa hơn.
+                  </>
+                ) : (
+                  <>
+                    <b>Không có phiếu trong kỳ / bộ lọc này.</b> Nới kỳ “Từ” hoặc chọn
+                    “mọi tổ”.
+                  </>
+                )}
               </td>
             </tr>
           )}

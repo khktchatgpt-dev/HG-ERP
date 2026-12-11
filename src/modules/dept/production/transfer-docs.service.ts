@@ -1,5 +1,6 @@
 import { transferDocsRepo, type TransferDoc } from './transfer-docs.repo'
 import { transfersRepo, type Transfer } from './transfers.repo'
+import { gopTon, type SpTon, type TonDong } from '@/lib/ton-btp'
 import { componentsRepo, type ComponentRow } from './components.repo'
 import { productionRepo, type ProductionOrderWithOrders } from './production.repo'
 import { entriesRepo } from './entries.repo'
@@ -251,6 +252,25 @@ export type PgtDetail = {
   to_head: string | null
 }
 
+/** Dòng màn TỒN BTP (GĐ1·2): dòng nguồn lập phiếu ở một công đoạn + lệnh + đang giao đi. */
+export type TonBtpRow = TransferSourceRow & {
+  lsx_id: string
+  lsx_code: string
+  customer_name: string
+  stage: string
+  /** Σ phiếu đã giao từ công đoạn này mà tổ nhận chưa xác nhận. */
+  dang_giao: number
+}
+
+/** Tổng quan + Tồn BTP: danh sách phiếu (cùng tab) + dòng tồn. */
+export type LuanChuyenPayload = DanhSachPayload & {
+  ton: TonDong[]
+  /** Tên + SL đơn từng mã SP của lệnh đang chạy (bản vẽ v2 Tồn BTP, Q4). */
+  sp: SpTon[]
+  /** Số phiếu giao của lệnh còn chờ tổ nhận (dải trường tầng 2, Q3). */
+  phieu_cho: Record<string, number>
+}
+
 export type TransferSourceRow = {
   component_id: string
   name: string
@@ -358,7 +378,11 @@ type NguonCtx = {
 }
 
 /** Dữ liệu MỘT lệnh → ngữ cảnh tính nguồn ở mọi công đoạn (đọc DB một lần). */
-function dungNguon(v: NguonVao, counting: Counting, cutoff: string | null = null): NguonCtx {
+function dungNguon(
+  v: NguonVao,
+  counting: Counting,
+  cutoff: string | null = null,
+): NguonCtx {
   const planned = new Map<string, string[]>()
   for (const j of [...v.jobs].sort((a, b) => a.seq - b.seq)) {
     const arr = planned.get(j.production_order_line_id) ?? []
@@ -385,7 +409,9 @@ function dungNguon(v: NguonVao, counting: Counting, cutoff: string | null = null
         lines: v.lines,
         components: v.components,
         jobs: v.jobs,
-        entries: v.entries.filter((e) => countsAsOfficial(e.doc_status as EntryDocStatus)),
+        entries: v.entries.filter((e) =>
+          countsAsOfficial(e.doc_status as EntryDocStatus),
+        ),
         counting,
       })
       return transferTotals([...v.docs, ...sd.docs], [...v.rawLines, ...sd.lines])
@@ -402,9 +428,29 @@ async function tinhChoGiao(
   /** Ngày áp dụng ép tay (đo thử trước khi bật); bỏ trống = đọc settings. */
   ngay?: string | null,
 ): Promise<ChoGiaoRow[]> {
-  const active = await productionRepo.listActive()
+  return (await tinhBulk(ngay)).cho_giao
+}
+
+/**
+ * MỘT lượt đọc DB cho mọi lệnh đang chạy → hai thứ cùng nguồn `tinhNguon`:
+ * hàng Chờ giao (lệnh × công đoạn) và dòng Tồn BTP (lệnh × dòng × công đoạn,
+ * GĐ1·2 10/12/2026). Tổng quan cộng từ dòng Tồn BTP — ba màn một số.
+ */
+async function tinhBulk(
+  ngay?: string | null,
+  /** Chỉ một lệnh (Lập phiếu lúc chưa chọn tổ — bản vẽ RZL2DquF… Q2, 10/12/2026). */
+  chiLenh?: string,
+): Promise<{
+  cho_giao: ChoGiaoRow[]
+  ton: TonBtpRow[]
+  sp: SpTon[]
+  phieu_cho: Record<string, number>
+}> {
+  const active = (await productionRepo.listActive()).filter(
+    (l) => !chiLenh || l.id === chiLenh,
+  )
   const ids = active.map((l) => l.id)
-  if (!ids.length) return []
+  if (!ids.length) return { cho_giao: [], ton: [], sp: [], phieu_cho: {} }
   const [components, lines, jobs, entries, docs, rawLines, stagesCat, cutoff] =
     await Promise.all([
       componentsRepo.listByLsxBulk(ids),
@@ -432,7 +478,29 @@ async function tinhChoGiao(
     theo(rawLines),
   ]
   const out: ChoGiaoRow[] = []
+  const ton: TonBtpRow[] = []
+  const sp = new Map<string, SpTon>()
+  const phieuCho: Record<string, number> = {}
   for (const lsx of active) {
+    for (const l of lOf(lsx.id)) {
+      const k = `${lsx.id}|${l.product_code}`
+      const o = sp.get(k)
+      if (o) o.qty += Number(l.qty)
+      else
+        sp.set(k, {
+          lsx_id: lsx.id,
+          product_code: l.product_code,
+          name: (l.name_vi || l.name_foreign || '').replace(/\s+/g, ' ').trim(),
+          customer_code:
+            l.customer_item_code && l.customer_item_code !== l.product_code
+              ? l.customer_item_code
+              : null,
+          qty: Number(l.qty),
+          unit: l.unit,
+        })
+    }
+    const cho = dOf(lsx.id).filter((d) => d.status === 'da_giao' && !d.reverses_doc_id)
+    if (cho.length) phieuCho[lsx.id] = cho.length
     const ctx = dungNguon(
       {
         components: cOf(lsx.id),
@@ -447,8 +515,34 @@ async function tinhChoGiao(
     )
     const maxNgay = (xs: string[]) =>
       xs.length ? xs.reduce((a, b) => (a > b ? a : b)) : null
+    // Đang giao đi = phiếu đã giao, tổ nhận chưa xác nhận (theo dòng × công đoạn giao).
+    const dangGiao = new Map<string, number>()
+    const choIds = new Set(
+      dOf(lsx.id)
+        .filter((d) => d.status === 'da_giao' && !d.reverses_doc_id)
+        .map((d) => d.id),
+    )
+    const fromOf = new Map(dOf(lsx.id).map((d) => [d.id, d.from_stage]))
+    for (const t of tOf(lsx.id)) {
+      if (!t.doc_id || !choIds.has(t.doc_id)) continue
+      const k = totalKey(t.component_id, fromOf.get(t.doc_id) ?? '')
+      dangGiao.set(k, (dangGiao.get(k) ?? 0) + Number(t.qty))
+    }
     for (const s of stagesCat) {
-      const tom = tomChoGiao(tinhNguon(ctx, s.code))
+      const nguon = tinhNguon(ctx, s.code)
+      for (const r of nguon) {
+        const dg = dangGiao.get(totalKey(r.component_id, s.code)) ?? 0
+        if (r.done <= 0 && dg <= 0) continue
+        ton.push({
+          ...r,
+          lsx_id: lsx.id,
+          lsx_code: lsx.code,
+          customer_name: lsx.customer_name,
+          stage: s.code,
+          dang_giao: Math.round(dg * 1000) / 1000,
+        })
+      }
+      const tom = tomChoGiao(nguon)
       if (!tom) continue
       out.push({
         ...tom,
@@ -476,7 +570,7 @@ async function tinhChoGiao(
       })
     }
   }
-  return xepChoGiao(out)
+  return { cho_giao: xepChoGiao(out), ton, sp: [...sp.values()], phieu_cho: phieuCho }
 }
 
 /**
@@ -809,15 +903,32 @@ export const transferDocsService = {
     user: User,
     f: { tu: string; den: string; lsxId?: string | null },
   ): Promise<DanhSachPayload> {
-    const [docs, lsxAll, depts, stagesCat, choGiao, laTk, laTt] = await Promise.all([
+    const p: Partial<LuanChuyenPayload> = await this.luanChuyen(user, f)
+    delete p.ton
+    delete p.sp
+    delete p.phieu_cho
+    return p as DanhSachPayload
+  },
+
+  /**
+   * Tổng quan + Tồn BTP (GĐ1·2, 10/12/2026): như danh sách + dòng tồn từng
+   * (lệnh × dòng × công đoạn). Ô đếm Tổng quan = số trên tab danh sách (cùng
+   * `trongTab` ở client), lưới công đoạn = Σ dòng tồn — không hàm đếm thứ hai.
+   */
+  async luanChuyen(
+    user: User,
+    f: { tu: string; den: string; lsxId?: string | null },
+  ): Promise<LuanChuyenPayload> {
+    const [docs, lsxAll, depts, stagesCat, bulk, laTk, laTt] = await Promise.all([
       transferDocsRepo.listForRange(f),
       productionRepo.listByStatus(['approved', 'in_progress', 'completed']),
       departmentsRepo.list(),
       productionRepo.listStages(),
-      tinhChoGiao(),
+      tinhBulk(),
       isProductionStat(user),
       isProductionLeader(user),
     ])
+    const choGiao = bulk.cho_giao
     const teams = depts
       .filter((d) => d.workspace_id === 'production')
       .map((d) => ({
@@ -842,6 +953,9 @@ export const transferDocsService = {
       cho_giao: f.lsxId ? choGiao.filter((r) => r.lsx_id === f.lsxId) : choGiao,
       vai: laTk ? 'thong_ke' : laTt ? 'to_truong' : 'quan_ly',
       today: vnTodayIso(),
+      ton: gopTon(f.lsxId ? bulk.ton.filter((r) => r.lsx_id === f.lsxId) : bulk.ton),
+      sp: bulk.sp,
+      phieu_cho: bulk.phieu_cho,
     }
   },
 
@@ -987,6 +1101,14 @@ export const transferDocsService = {
    * không giao được cụm cho Nguội trước lượt ghi sổ đầu — trong khi xưởng
    * thật là hàng đi trước sổ. `create` vật chất hoá nó lúc lập phiếu.
    */
+  /**
+   * Hàng Chờ giao của MỘT lệnh (lệnh × công đoạn còn hàng) — bảng "cặp tổ" ở Lập
+   * phiếu khi chưa chọn tổ (Q2 bản vẽ RZL2DquF…). Cùng tinhBulk với tab Chờ giao.
+   */
+  async choGiaoLenh(_user: User, lsxId: string): Promise<ChoGiaoRow[]> {
+    return (await tinhBulk(undefined, lsxId)).cho_giao
+  },
+
   async source(user: User, lsxId: string, stage: string): Promise<TransferSourceRow[]> {
     return (await loadSource(user, lsxId, stage)).rows
   },
@@ -1095,6 +1217,16 @@ export const transferDocsService = {
     if (!teamOk(input.from_team_id) || !teamOk(input.to_team_id)) {
       throw BadRequest('Tổ giao / tổ nhận phải là tổ xưởng')
     }
+    // Nhận ngay = nhận hộ lúc lập: cùng luật với `act` nhận — người ngoài tổ
+    // nhận phải ghi tên người nhận hàng thật.
+    const nhanNgay = input.nhan_ngay === true
+    if (
+      nhanNgay &&
+      !input.receiver_name?.trim() &&
+      !(isMgmt(user) || user.department_id === input.to_team_id)
+    ) {
+      throw BadRequest('Nhận luôn hộ tổ nhận — ghi tên người nhận hàng thật')
+    }
     // Nguồn đọc TRƯỚC khi vật chất hoá: hàng cụm mặc nhiên còn mang "xong" suy
     // từ sổ chi tiết; sau khi thành dòng thật nó chưa có sổ riêng (= 0) và
     // cảnh báo vượt tồn sẽ kêu oan.
@@ -1183,6 +1315,13 @@ export const transferDocsService = {
       ...(input.receiver_name?.trim()
         ? { receiver_name: input.receiver_name.trim() }
         : {}),
+      ...(nhanNgay
+        ? {
+            status: 'da_nhan',
+            received_by: user.id,
+            received_at: new Date().toISOString(),
+          }
+        : {}),
     })
     // Dòng = 'issue' VÀO tổ nhận cho công đoạn nhận (đúng nghĩa 0090).
     await transferDocsRepo.insertLines(
@@ -1198,7 +1337,7 @@ export const transferDocsService = {
         note: l.note?.trim() || null,
         created_by: user.id,
         doc_id: doc.id,
-        received_qty: null,
+        received_qty: nhanNgay ? l.qty : null,
         diff_reason: null,
       })),
     )

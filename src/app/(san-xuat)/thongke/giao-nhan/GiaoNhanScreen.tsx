@@ -1,16 +1,15 @@
 'use client'
 
 import {
-  ApNhom,
+  ApNhomNhan,
   ApNut,
-  DauTrang,
   SxKhung,
   TabNgang,
   ThanhTT,
 } from '@/app/(workspace)/production/_erp/khung'
 import type { Chieu } from '@/lib/pgt-list'
 import { CHIP_TL, type ChipTL } from '@/lib/pgt-theo-lenh'
-import { cx, TAB_LABEL, type Payload } from './giao-nhan.shared'
+import { cx, TAB_LABEL, type Payload, type Tab } from './giao-nhan.shared'
 import { BangChoGiao } from './bang-cho-giao'
 import { BangPhieu } from './bang-phieu'
 import { BangTheoLenh } from './bang-theo-lenh'
@@ -31,8 +30,16 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/
  * phiếu nào cần tôi động vào?" — mỗi phiếu một hàng, bấm hàng mở trang phiếu
  * (`/thongke/giao-nhan/[số]`: nhận, nhận hộ, huỷ, đảo, in). Gồm cả lệnh đã xong.
  */
-export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | null }) {
-  const d = useGiaoNhan(data, gui)
+export function GiaoNhanScreen({
+  data,
+  gui,
+  tabDau = null,
+}: {
+  data: Payload
+  gui: string | null
+  tabDau?: Tab | null
+}) {
+  const d = useGiaoNhan(data, gui, tabDau)
   const { p } = d
   const choNhan = d.counts.cho_nhan
   const lsxChon = p.ky.lsx
@@ -42,41 +49,49 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
   return (
     <SxKhung bare label="Giao nhận">
       <div className="sx-body">
-        <DauTrang
-          crumb="Ghi sổ"
-          title="Giao nhận"
-          ctx={
-            d.team ? (
-              <>
-                đang xem: <b>{d.team.name}</b>
-              </>
-            ) : (
-              'mọi tổ'
-            )
-          }
-          actions={
-            <>
-              <ApNhom>
-                <ApNut href="/thongke/ghi">Ghi sản lượng</ApNut>
-                <ApNut onClick={() => window.open(d.inHomNay, '_blank')}>
-                  In phiếu hôm nay
-                </ApNut>
-              </ApNhom>
-              <ApNhom>
-                <ApNut
-                  primary
-                  href={
-                    lsxChon
-                      ? `/thongke/giao-nhan/moi?lsx=${lsxChon}`
-                      : '/thongke/giao-nhan/moi'
-                  }
-                >
-                  ＋ Lập phiếu giao
-                </ApNut>
-              </ApNhom>
-            </>
-          }
-        />
+        {/* Đầu trang hai dòng + Action Pane chia nhóm (Q5 bản vẽ RZL2DquF…, 10/12/2026). */}
+        <div className="tb3-ph">
+          <div className="t">
+            <span className="crumb">Luân chuyển BTP</span>
+            <h1>
+              Giao nhận{' '}
+              <span className="mut" style={{ fontWeight: 400, fontSize: 12.5 }}>
+                · {d.team ? <>đang xem {d.team.name}</> : 'mọi tổ'}
+              </span>
+            </h1>
+          </div>
+          <div className="tb3-ap" role="toolbar" aria-label="Thao tác">
+            <ApNhomNhan lb="Liên quan">
+              <ApNut href="/thongke/ghi">Ghi sản lượng</ApNut>
+              <ApNut
+                href={
+                  lsxChon
+                    ? `/thongke/giao-nhan/ton?lsx=${lsxChon}`
+                    : '/thongke/giao-nhan/ton'
+                }
+              >
+                Tồn BTP
+              </ApNut>
+            </ApNhomNhan>
+            <ApNhomNhan lb="In · Xuất">
+              <ApNut onClick={() => window.open(d.inHomNay, '_blank')}>
+                Phiếu hôm nay
+              </ApNut>
+            </ApNhomNhan>
+            <ApNhomNhan lb="Tạo">
+              <ApNut
+                primary
+                href={
+                  lsxChon
+                    ? `/thongke/giao-nhan/moi?lsx=${lsxChon}`
+                    : '/thongke/giao-nhan/moi'
+                }
+              >
+                ＋ Lập phiếu giao
+              </ApNut>
+            </ApNhomNhan>
+          </div>
+        </div>
 
         <TabNgang
           label="Phiếu giao tổ"

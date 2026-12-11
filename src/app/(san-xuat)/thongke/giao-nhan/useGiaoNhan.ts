@@ -1,9 +1,10 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
 import { api, apiErrorText } from '@/lib/api'
 import { useRouterBao } from '@/lib/tai-trang'
 import { DS_TABS, trongTab, type Chieu } from '@/lib/pgt-list'
+import { mucCuaTab } from '@/lib/pgt-muc'
 import { dsTheoLenh, trongChipTL, CHIP_TL, type ChipTL } from '@/lib/pgt-theo-lenh'
 import type { ChoGiao, Payload, Row, Tab } from './giao-nhan.shared'
 
@@ -12,15 +13,52 @@ import type { ChoGiao, Payload, Row, Tab } from './giao-nhan.shared'
  * máy chủ (URL); tổ / chiều / tab / tìm lọc tại chỗ bằng `trongTab` — cùng hàm
  * cho số trên tab và hàng bày ra. Nhận / huỷ / đảo làm ở trang phiếu.
  */
-export function useGiaoNhan(p: Payload, gui: string | null = null) {
+export function useGiaoNhan(
+  p: Payload,
+  gui: string | null = null,
+  tabDau: Tab | null = null,
+) {
   const router = useRouterBao()
   const [teamId, setTeamId] = useState<string>(p.me?.team_id ?? '')
   const [chieu, setChieu] = useState<Chieu>('ca')
   // Q1 (bản vẽ KjjNMh9p…, 03/12/2026): Thống kê + quản lý mở vào Chờ giao (việc
   // phải làm), tổ trưởng — bên nhận — mở vào Chờ nhận.
-  const [tab, setTab] = useState<Tab>(
-    p.vai === 'to_truong' ? 'cho_nhan' : p.vai === 'quan_ly' ? 'theo_lenh' : 'cho_giao',
+  const [tab, setTabState] = useState<Tab>(
+    tabDau ??
+      (p.vai === 'to_truong'
+        ? 'cho_nhan'
+        : p.vai === 'quan_ly'
+          ? 'theo_lenh'
+          : 'cho_giao'),
   )
+  // URL chưa mang `muc` (vào từ link cũ / tab theo vai): ghi một lần để mục menu
+  // sáng đúng tab đang mở — không thì "Phiếu giao" sáng khi tổ trưởng mở Chờ nhận.
+  useEffect(() => {
+    const u = new URL(window.location.href)
+    if (u.searchParams.get('muc')) return
+    u.searchParams.set('muc', mucCuaTab(tab))
+    window.history.replaceState(null, '', u)
+    // chỉ lúc mở trang
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // Điều chỉnh state theo prop: bấm mục menu khác khi đang ở trang.
+  const [tabDauCu, setTabDauCu] = useState(tabDau)
+  if (tabDau !== tabDauCu) {
+    setTabDauCu(tabDau)
+    if (tabDau) setTabState(tabDau)
+  }
+  /**
+   * Đổi tab = ghi `?muc=` lên URL để mục menu Luân chuyển BTP sáng theo (GĐ1·2).
+   * `replaceState(null, …)`: state null, không thì Next không đồng bộ
+   * `useSearchParams` (bẫy B2 05/11/2026).
+   */
+  const setTab = (t: Tab) => {
+    setTabState(t)
+    const u = new URL(window.location.href)
+    u.searchParams.set('muc', mucCuaTab(t))
+    u.searchParams.delete('tab')
+    window.history.replaceState(null, '', u)
+  }
   const [tim, setTim] = useState('')
   const [thongBao, setThongBao] = useState<string | null>(
     gui ? `Đã gửi phiếu ${gui} — chờ tổ nhận xác nhận` : null,
@@ -136,8 +174,12 @@ export function useGiaoNhan(p: Payload, gui: string | null = null) {
     const k = { tu: p.ky.tu, den: p.ky.den, lsx: p.ky.lsx, ...patch }
     const qs = new URLSearchParams({ tu: k.tu, den: k.den })
     if (k.lsx) qs.set('lsx', k.lsx)
+    // Giữ tab đang mở qua lượt tải lại (prop `tabDau` = tab hiện tại → không đổi).
+    qs.set('muc', mucCuaTab(tabDung))
+    qs.set('tab', tabDung)
     router.replace(`/thongke/giao-nhan?${qs}`)
   }
+  const moLapPhieu = (r: ChoGiao) => router.push(lapPhieu(r))
   const moLenh = (id: string) => router.push(`/thongke/giao-nhan/lenh/${id}`)
   const moPhieu = (r: Row) =>
     router.push(`/thongke/giao-nhan/${encodeURIComponent(r.doc_no)}`)
@@ -230,6 +272,7 @@ export function useGiaoNhan(p: Payload, gui: string | null = null) {
     inHomNay,
     toCua,
     lapPhieu,
+    moLapPhieu,
     tim,
     setTim,
     doiLoc,

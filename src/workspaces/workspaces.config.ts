@@ -922,10 +922,50 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
             icon: 'file-text',
             capability: 'production.record',
           },
+        ],
+      },
+      // LUÂN CHUYỂN BTP (GĐ1·2 đặc tả ERP-MFG-WIP-TRF-01, bản vẽ M8h3HuCy… v3, duyệt
+      // Q7 10/12/2026): sáu mục thay một mục "Giao nhận". Bốn mục giữa cùng trang danh
+      // sách phiếu, khác `?muc=` (lib/pgt-muc) — tab trên trang ghi lại `muc` nên mục
+      // sáng luôn khớp tab. Vào trang không mang `muc` thì "Phiếu giao" sáng.
+      {
+        heading: 'Luân chuyển BTP',
+        items: [
           {
-            href: '/thongke/giao-nhan',
-            label: 'Giao nhận',
-            icon: 'arrow-right-left',
+            href: '/thongke/giao-nhan/tong-quan',
+            label: 'Tổng quan',
+            icon: 'tower-control',
+            capability: 'production.record',
+          },
+          {
+            href: '/thongke/giao-nhan?muc=giao',
+            label: 'Phiếu giao',
+            icon: 'arrow-up-from-line',
+            capability: 'production.record',
+            defaultTab: true,
+          },
+          {
+            href: '/thongke/giao-nhan?muc=nhan',
+            label: 'Phiếu nhận',
+            icon: 'arrow-down-to-line',
+            capability: 'production.record',
+          },
+          {
+            href: '/thongke/giao-nhan/ton',
+            label: 'Tồn BTP',
+            icon: 'boxes',
+            capability: 'production.record',
+          },
+          {
+            href: '/thongke/giao-nhan?muc=lich-su',
+            label: 'Lịch sử',
+            icon: 'history',
+            capability: 'production.record',
+          },
+          {
+            href: '/thongke/giao-nhan?muc=chenh',
+            label: 'Chênh lệch',
+            icon: 'triangle-alert',
             capability: 'production.record',
           },
         ],

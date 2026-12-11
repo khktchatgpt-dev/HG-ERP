@@ -41,6 +41,12 @@ export const transferDocCreateSchema = z
     /** Người giao / nhận hàng thật — gõ tự do, mặc định tổ trưởng (0310, Q4 02/12/2026). */
     giver_name: z.string().trim().max(100).optional().nullable(),
     receiver_name: z.string().trim().max(100).optional().nullable(),
+    /**
+     * NHẬN MỘT NHỊP (chủ dự án chốt 10/12/2026: Thống kê ghi hộ cả hai phía):
+     * phiếu ra đời ở trạng thái đã nhận, số nhận = số giao từng dòng. Nhận lệch
+     * thì bỏ cờ này rồi nhận ở trang phiếu (đường hai nhịp vẫn giữ).
+     */
+    nhan_ngay: z.boolean().optional(),
     lines: z
       .array(
         z.object({

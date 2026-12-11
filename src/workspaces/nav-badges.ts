@@ -21,10 +21,7 @@ import { poReviewService } from '@/modules/dept/supply/po-review.service'
 import { tasksService } from '@/modules/workflow/tasks/tasks.service'
 import type { User } from '@/modules/core/users/users.repo'
 import { cheDoMacDinh, khopGiu } from '@/lib/kho-phu-trach'
-import {
-  nguoiGiuTheoDon,
-  phamViCuaToi,
-} from '@/modules/dept/warehouse/phu-trach.service'
+import { nguoiGiuTheoDon, phamViCuaToi } from '@/modules/dept/warehouse/phu-trach.service'
 import type { NavBadge, WorkspaceId } from './workspaces.config'
 
 /**
@@ -105,7 +102,7 @@ async function productionBadges(user: User): Promise<Record<string, number>> {
     if (team) {
       const docs = await transferDocsRepo.listByLsxBulk(rows.map((r) => r.lsx.id))
       const n = docs.filter((d) => choNhan(d, team.id)).length
-      if (n > 0) out['/thongke/giao-nhan'] = n
+      if (n > 0) out['/thongke/giao-nhan?muc=nhan'] = n
     }
   }
   return out
@@ -132,8 +129,16 @@ async function warehouseBadges(user: User): Promise<Record<string, number>> {
   ])
   const dangVe = rows.filter((p) => incomingBucket(p, today) != null)
   const pv = await phamViCuaToi(user)
-  const giuBy = await nguoiGiuTheoDon(dangVe.map((p) => p.id), pv.pc, pv.thuKho)
-  const cheDo = cheDoMacDinh(user.id, pv.nguoi, [...giuBy.values()].map((g) => g.giu))
+  const giuBy = await nguoiGiuTheoDon(
+    dangVe.map((p) => p.id),
+    pv.pc,
+    pv.thuKho,
+  )
+  const cheDo = cheDoMacDinh(
+    user.id,
+    pv.nguoi,
+    [...giuBy.values()].map((g) => g.giu),
+  )
   const ganVe = dangVe.filter((p) => {
     const b = incomingBucket(p, today)
     return (
