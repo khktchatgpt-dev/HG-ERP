@@ -30,8 +30,8 @@ const HEP = 900
 /**
  * LƯỚI PHIẾU NHẬP — Kho lối ERP · B2 (bản vẽ K-3), viết tay không kit. Ba cột số
  * Đặt / Đã về / Còn chờ đứng yên, chỉ Lần này · Kg cân · Tình trạng · Ghi chú gõ
- * được (Tình trạng tạm ẩn từ 26/10/2026 — `CHO_GHI_HANG_KHOA`). Câu nhắc hiện NGAY DƯỚI Ô (thiếu, vào khoá, vượt dung sai — bấm được để
- * ghi lý do).
+ * được (Tình trạng tạm ẩn từ 26/10/2026 — `CHO_GHI_HANG_KHOA`). Câu nhắc hiện NGAY DƯỚI Ô (thiếu, vào khoá, dư — dư ngoài dung sai
+ * chọn tính tiền + lý do ở hộp Đối chiếu khi Ghi sổ, `./doi-chieu-du`).
  *
  * Khung < 1150px: Ghi chú thành nút ✎ (● khi đã có chữ) mở DÒNG PHỤ ngay dưới;
  * dòng "Sai quy cách" luôn mở dòng phụ — ghi chú bắt buộc, và thanh chốt nhảy
@@ -46,8 +46,6 @@ export function LuoiNhan({
   coKg,
   busy,
   patch,
-  moHopLyDo,
-  coLyDoVuot,
   tong,
   conCho,
   kgCan,
@@ -65,8 +63,6 @@ export function LuoiNhan({
   coKg: boolean
   busy: boolean
   patch: (i: number, p: Partial<DongNhan>) => void
-  moHopLyDo: () => void
-  coLyDoVuot: boolean
   tong: { tong_dat: number; tong_da_ve: number; lan_nay: number; so_dong_nhan: number; vao_khoa: number; dung_duoc: number } // prettier-ignore
   conCho: number
   kgCan: number
@@ -187,9 +183,8 @@ export function LuoiNhan({
                     {nutDienDu(r, i)}
                     {sp?.kind === 'thieu' && <GoiY>còn thiếu {fmt(sp.n)}</GoiY>}
                     {vuot && !vuot.trong_dung_sai && (
-                      <GoiY tone="warn" onClick={moHopLyDo}>
-                        vượt {vuot.pct.toFixed(0)}% ·{' '}
-                        {coLyDoVuot ? 'đã có lý do' : 'ghi lý do'}
+                      <GoiY tone="warn">
+                        dư {fmt(vuot.vuot)} · {vuot.pct.toFixed(0)}%
                       </GoiY>
                     )}
                   </>
@@ -367,14 +362,13 @@ export function LuoiNhan({
                               {r.over_tolerance_pct}%
                             </GoiY>
                           ) : (
+                            // Dư ngoài dung sai: chỉ báo — tính tiền + lý do chọn ở hộp
+                            // "Đối chiếu với đơn" khi bấm Ghi sổ (11/12/2026).
                             <GoiY
                               tone="warn"
-                              onClick={moHopLyDo}
-                              title="Vượt ngưỡng của mã — bấm để ghi lý do nhận vượt"
+                              title="Nhận dư so với phần còn chờ — chọn tính tiền và lý do khi Ghi sổ"
                             >
-                              vượt {vuot.pct.toFixed(0)}% · dung sai{' '}
-                              {r.over_tolerance_pct}% ·{' '}
-                              {coLyDoVuot ? 'đã có lý do' : 'ghi lý do'}
+                              dư {fmt(vuot.vuot)} {r.unit} · {vuot.pct.toFixed(0)}%
                             </GoiY>
                           ))}
                       </>

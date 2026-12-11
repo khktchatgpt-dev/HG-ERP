@@ -413,6 +413,22 @@ export const receiptDocSchema = z
      * false / bỏ trống → tính tiền theo giá đơn như trước.
      */
     over_free: z.boolean().optional(),
+    /**
+     * NHẬN DƯ THEO TỪNG DÒNG (11/12/2026, `lib/kho-doi-chieu`): hộp "Đối chiếu với
+     * đơn" của Kho gửi mỗi dòng đơn dư một mục — tính tiền hay không + lý do. Có
+     * mục là ngầm `allow_over`; dòng dư nào thiếu mục thì máy chủ chặn. Màn nhận
+     * hàng bên Cung ứng vẫn dùng bộ `allow_over`/`over_reason`/`over_free` cũ.
+     */
+    over_lines: z
+      .array(
+        z.object({
+          po_line_id: z.string().uuid(),
+          free: z.boolean(),
+          reason: z.string().trim().min(1, 'Ghi lý do nhận dư').max(300),
+        }),
+      )
+      .max(200)
+      .optional(),
     lines: z.array(receiptDocLineSchema).min(1, 'Phiếu phải có ít nhất 1 dòng').max(200),
     /**
      * LỆCH GHI TRÊN DÒNG (B3 06/12/2026, `lib/kho-lech-nhan`) — mỗi mục thành một sự

@@ -551,6 +551,61 @@ describe('createReceiptDoc — phiếu nhập (FR-WMS-02/03, BR-08/10)', () => {
     expect(doc.note).toBe('[Nhận vượt] NCC chạy dư · phần dư NCC không tính tiền')
   })
 
+  it('nhận dư THEO DÒNG (over_lines): tính tiền + lý do dán vào dòng sổ và ghi chú phiếu', async () => {
+    vi.mocked(docsRepo.nextCode).mockResolvedValue('PNK-2026-0012')
+    vi.mocked(supplyRepo.refreshStatusFromReceipts).mockResolvedValue('received')
+    vi.mocked(poLineUnitCosts).mockResolvedValue(new Map([['pl1', 52_000]]))
+
+    await stockService.createReceiptDoc(admin, {
+      po_id: 'po1',
+      over_lines: [{ po_line_id: 'pl1', free: false, reason: 'Đơn đặt sai số' }],
+      lines: [{ material_id: 'm1', qty: 1200, po_line_id: 'pl1' }],
+    })
+
+    const rows = vi.mocked(insertMovements).mock.calls[0][0]
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ qty: 1200, unit_cost: 52_000, note: '[Lý do dư] Đơn đặt sai số' }) // prettier-ignore
+    const doc = vi.mocked(docsRepo.insert).mock.calls[0][0]
+    expect(doc.note).toBe('[Nhận vượt] VT-001: Đơn đặt sai số')
+  })
+
+  it('over_lines không tính tiền → tách dòng giá 0, mang cả lý do lẫn dấu dư', async () => {
+    vi.mocked(docsRepo.nextCode).mockResolvedValue('PNK-2026-0013')
+    vi.mocked(supplyRepo.refreshStatusFromReceipts).mockResolvedValue('received')
+    vi.mocked(poLineUnitCosts).mockResolvedValue(new Map([['pl1', 52_000]]))
+
+    await stockService.createReceiptDoc(admin, {
+      po_id: 'po1',
+      over_lines: [{ po_line_id: 'pl1', free: true, reason: 'NCC chạy dư' }],
+      lines: [{ material_id: 'm1', qty: 1018, po_line_id: 'pl1' }],
+    })
+
+    const rows = vi.mocked(insertMovements).mock.calls[0][0]
+    expect(rows.map((r) => [r.qty, r.unit_cost])).toEqual([[1000, 52_000], [18, 0]]) // prettier-ignore
+    expect(rows[1].note).toBe(`[Lý do dư] NCC chạy dư · ${NHAN_DU_KHONG_TIEN}`)
+    expect(vi.mocked(docsRepo.insert).mock.calls[0][0].note).toBe(
+      '[Nhận vượt] VT-001: NCC chạy dư (không tính tiền)',
+    )
+  })
+
+  it('over_lines thiếu mục cho một dòng dư → 409, chưa ghi gì', async () => {
+    vi.mocked(supplyRepo.lineStatus).mockResolvedValue([
+      { id: 'pl1', po_id: 'po1', material_id: 'm1', qty_ordered: 1000, qty_received: 0, qty_rejected: 0, qty_missing: 1000, qty_open: 1000, qty_khu_cho: 0, closed_short_at: null, over_tolerance_pct: 0, material_code: 'VT-001', material_name: 'Nhôm 25x50', material_unit: 'cây' }, // prettier-ignore
+      { id: 'pl2', po_id: 'po1', material_id: 'm2', qty_ordered: 10, qty_received: 0, qty_rejected: 0, qty_missing: 10, qty_open: 10, qty_khu_cho: 0, closed_short_at: null, over_tolerance_pct: 0, material_code: 'VT-002', material_name: 'Vít', material_unit: 'con' }, // prettier-ignore
+    ])
+    await expect(
+      stockService.createReceiptDoc(admin, {
+        po_id: 'po1',
+        over_lines: [{ po_line_id: 'pl1', free: false, reason: 'NCC chạy dư' }],
+        lines: [
+          { material_id: 'm1', qty: 1200, po_line_id: 'pl1' },
+          { material_id: 'm2', qty: 12, po_line_id: 'pl2' },
+        ],
+      }),
+    ).rejects.toMatchObject({ status: 409, code: 'OVER_RECEIPT' })
+    expect(insertMovements).not.toHaveBeenCalled()
+  })
+
   it('báo hàng về cho NGƯỜI PHỤ TRÁCH đơn, không chỉ admin/quản lý', async () => {
     vi.mocked(docsRepo.nextCode).mockResolvedValue('PNK-2026-0010')
     vi.mocked(supplyRepo.refreshStatusFromReceipts).mockResolvedValue('partial')
