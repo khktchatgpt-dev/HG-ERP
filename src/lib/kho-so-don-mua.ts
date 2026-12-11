@@ -298,3 +298,23 @@ export const TINH_NHAN: Record<KdTinh, string> = {
   du: 'Về đủ',
   huy: 'Đã huỷ',
 }
+
+/**
+ * ĐỊA CHỈ SỔ ĐƠN MUA (11/12/2026, Kho: "tìm xong xem đơn, quay lại phải tìm lại từ
+ * đầu"). Ô tìm nằm trên URL (`?q=`) để nút Back và link "Kho › Đơn mua" trả về đúng
+ * kết quả. `tu=ngoai` = mở từ "Tìm trong mọi đơn →" ở màn khác: lượt đó bỏ qua bộ
+ * lọc đã nhớ (không thì một bộ lọc cũ giấu mất kết quả) — giữ trên URL tới khi người
+ * dùng tự chọn lọc, để quay lại vẫn bỏ qua như lúc mở.
+ */
+export const URL_SO_DON_MUA = '/warehouse/don-mua'
+export function soDonMuaUrl(q: string, tuNgoai = false): string {
+  const s = new URLSearchParams()
+  const k = q.trim()
+  if (k) s.set('q', k)
+  if (k && tuNgoai) s.set('tu', 'ngoai')
+  const qs = s.toString()
+  return qs ? `${URL_SO_DON_MUA}?${qs}` : URL_SO_DON_MUA
+}
+/** sessionStorage: địa chỉ sổ vừa xem (link quay lại ở trang một đơn) + đơn vừa mở. */
+export const KHOA_URL_SO = 'kho-so-don-mua-url'
+export const KHOA_DON_MO = 'kho-so-don-mua-mo'

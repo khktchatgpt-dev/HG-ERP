@@ -2,8 +2,9 @@
 
 import '../don-hang/don-hang.css'
 import './so-don-mua.css'
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { FileSpreadsheet } from 'lucide-react'
 import { useRouterBao } from '@/lib/tai-trang'
 import { isoToVn } from '@/lib/date-vn'
@@ -26,6 +27,9 @@ import {
   type SdmKy,
   type SdmLoc,
   type SdmRo,
+  KHOA_DON_MO,
+  KHOA_URL_SO,
+  soDonMuaUrl,
 } from '@/lib/kho-so-don-mua'
 import { ApNhom, ApNut, DauTrang, KhoKhung, Rong, TabNgang, ThanhTT } from '../_erp/khung'
 import { donHref } from '../don-hang/don-hang.shared'
@@ -75,19 +79,22 @@ function docNho(s: string): Nho {
 export function SoDonMuaScreen({
   dons,
   today,
-  qDau,
 }: {
   dons: SdmDon[]
   /** Ngày VN (YYYY-MM-DD) từ server — client không đọc đồng hồ. */
   today: string
-  /** Từ khoá mang sang từ Nhận hàng. */
-  qDau: string
 }) {
+  // Từ khoá đọc từ URL ở PHÍA TRÌNH DUYỆT, không nhận qua prop từ server: bấm Back
+  // thì Next dựng lại màn từ payload lưu lúc mở đầu (prop cũ = ô tìm trống), còn
+  // `useSearchParams` theo đúng địa chỉ hiện tại — gồm cả `replaceState` bên dưới.
+  const sp = useSearchParams()
+  const qDau = sp.get('q')?.trim().slice(0, 80) ?? ''
+  const tuNgoai = sp.get('tu') === 'ngoai'
   const router = useRouterBao()
   const [nhoRaw, ghiNho] = useLocalPref(KHOA, JSON.stringify(NHO_DAU))
   // Mở từ "Tìm trong mọi đơn →": bỏ qua bộ lọc đã nhớ cho lượt này, để từ khoá
   // không bị một bộ lọc cũ giấu mất kết quả.
-  const [boQuaNho, setBoQuaNho] = useState(!!qDau)
+  const [boQuaNho, setBoQuaNho] = useState(!!qDau && tuNgoai)
   const nho = boQuaNho ? NHO_DAU : docNho(nhoRaw)
   const [q, setQ] = useState(qDau)
   const loc: SdmLoc = { ...nho, q }
@@ -96,6 +103,31 @@ export function SoDonMuaScreen({
     setBoQuaNho(false)
     ghiNho(JSON.stringify({ ...nho, ...p }))
   }
+
+  // Ô tìm lên URL (thay, không thêm lịch sử — Back vẫn về màn trước đó) + nhớ địa
+  // chỉ cho link "Kho › Đơn mua" ở trang một đơn. State PHẢI null: Next coi state
+  // mang cờ nội bộ là lệnh của chính nó (xem CLAUDE.md, phân công việc).
+  const url = soDonMuaUrl(q, boQuaNho)
+  useEffect(() => {
+    if (location.pathname + location.search !== url) history.replaceState(null, '', url)
+    try {
+      sessionStorage.setItem(KHOA_URL_SO, url)
+    } catch {
+      // trình duyệt chặn lưu — link quay lại về sổ trống, không phải lỗi
+    }
+  }, [url])
+
+  // Đơn vừa mở: tô dòng + cuộn tới + đặt con trỏ khi quay lại sổ.
+  const [donMo, ghiDonMo] = useLocalPref(KHOA_DON_MO, '', 'session')
+  const bang = useRef<HTMLTableSectionElement>(null)
+  useEffect(() => {
+    if (!donMo) return
+    const tr = bang.current?.querySelector<HTMLElement>(`tr[data-id="${donMo}"]`)
+    tr?.scrollIntoView({ block: 'center' })
+    tr?.focus({ preventScroll: true })
+    // Chỉ lúc vào màn: gõ tìm tiếp thì không giật con trỏ về dòng cũ.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const khung = useRef<HTMLDivElement>(null)
   const beRong = useBeRong(khung)
@@ -129,7 +161,10 @@ export function SoDonMuaScreen({
     for (const [k, v] of Object.entries(loc)) if (v) s.set(k, v)
     return `/api/dept/warehouse/don-mua/excel?${s}`
   }
-  const mo = (id: string) => router.push(donHref(id))
+  const mo = (id: string) => {
+    ghiDonMo(id)
+    router.push(donHref(id))
+  }
   const phim = (e: KeyboardEvent<HTMLTableRowElement>, id: string) => {
     if (e.key === 'Enter') {
       e.preventDefault()
@@ -317,14 +352,16 @@ export function SoDonMuaScreen({
                 {coKhop && <th>Khớp “{q.trim()}”</th>}
               </tr>
             </thead>
-            <tbody>
+            <tbody ref={bang}>
               {ds.map((d) => {
                 const kc = khuChoChu(d, so)
                 const khop = coKhop ? dongKhop(d, q) : []
                 return (
                   <tr
                     key={d.id}
-                    className="d"
+                    data-id={d.id}
+                    className={d.id === donMo ? 'd sdm-vua' : 'd'}
+                    title={d.id === donMo ? 'Đơn vừa mở' : undefined}
                     tabIndex={0}
                     onClick={() => mo(d.id)}
                     onKeyDown={(e) => phim(e, d.id)}
@@ -334,7 +371,10 @@ export function SoDonMuaScreen({
                         href={donHref(d.id)}
                         className="kh-ma kd-lnk"
                         tabIndex={-1}
-                        onClick={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          ghiDonMo(d.id)
+                        }}
                       >
                         {d.code}
                       </Link>

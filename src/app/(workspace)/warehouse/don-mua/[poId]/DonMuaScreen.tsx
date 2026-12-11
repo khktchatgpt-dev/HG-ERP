@@ -10,6 +10,8 @@ import { tinhDon, type KdDong } from '@/lib/kho-don-theo-lenh'
 import { ngayQua } from '@/lib/npl-theo-lenh'
 import { maGon } from '@/lib/kho-don-mua-trang'
 import { useBeRong } from '@/lib/use-be-rong'
+import { useLocalPref } from '@/lib/use-local-pref'
+import { KHOA_URL_SO, URL_SO_DON_MUA } from '@/lib/kho-so-don-mua'
 import {
   ApNhom,
   ApNut,
@@ -66,6 +68,9 @@ export function DonMuaScreen({
   const [suCo, setSuCo] = useState(false)
   const khung = useRef<HTMLDivElement>(null)
   const beRong = useBeRong(khung)
+  // "Kho › Đơn mua" về đúng lượt tìm vừa xem (sổ ghi địa chỉ vào sessionStorage).
+  const [soDaXem] = useLocalPref(KHOA_URL_SO, URL_SO_DON_MUA, 'session')
+  const veSo = /^\/warehouse\/don-mua(\?|$)/.test(soDaXem) ? soDaXem : URL_SO_DON_MUA
 
   const doiTab = (t: DonTab) => {
     setTab(t)
@@ -172,7 +177,7 @@ export function DonMuaScreen({
             </>
           ) : (
             <>
-              Kho › <Link href="/warehouse/don-mua">Đơn mua</Link>
+              Kho › <Link href={veSo}>Đơn mua</Link>
             </>
           )
         }

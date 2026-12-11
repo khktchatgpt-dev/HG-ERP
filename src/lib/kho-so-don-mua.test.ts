@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  soDonMuaUrl,
   LOC_TRONG,
   NGOAI_LENH,
   buildSoDonMua,
@@ -259,5 +260,18 @@ describe('rổ, lọc, xếp', () => {
         String,
       ),
     ).toBeNull()
+  })
+})
+
+describe('soDonMuaUrl', () => {
+  it('không từ khoá → địa chỉ gốc, bỏ cả tu', () => {
+    expect(soDonMuaUrl('')).toBe('/warehouse/don-mua')
+    expect(soDonMuaUrl('   ', true)).toBe('/warehouse/don-mua')
+  })
+  it('mã hoá từ khoá có dấu và khoảng trắng, cắt hai đầu', () => {
+    expect(soDonMuaUrl('  xốp D16 ')).toBe('/warehouse/don-mua?q=x%E1%BB%91p+D16')
+  })
+  it('tu=ngoai chỉ khi có từ khoá', () => {
+    expect(soDonMuaUrl('PO-0323', true)).toBe('/warehouse/don-mua?q=PO-0323&tu=ngoai')
   })
 })

@@ -35,3 +35,12 @@
   width: 128px;
   flex: none;
 }
+
+/* Đơn vừa mở (quay lại từ trang một đơn): vạch xanh bên trái + nền nhạt. */
+/* Lặp `.kh-tb` + `tbody` để thắng nền sọc chẵn lẻ (`.kh-tb.kh-tb > tbody > tr.d:nth-child(even)`). */
+.kh.kh .kh-tb.kh-tb > tbody > tr.d.sdm-vua > td {
+  background: var(--kh-act-wash);
+}
+.kh.kh .kh-tb tr.d.sdm-vua > td:first-child {
+  box-shadow: inset 3px 0 0 var(--kh-act);
+}

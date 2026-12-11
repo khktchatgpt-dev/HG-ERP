@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { soDonMuaUrl } from '@/lib/kho-so-don-mua'
 
 /**
  * "Tìm trong mọi đơn mua →" (B3, 07/12/2026, bản vẽ M3/M5): màn nào chỉ bày một
@@ -15,7 +16,7 @@ export function TimMoiDon({
   const k = q.trim()
   if (!k) return null
   return (
-    <Link href={`/warehouse/don-mua?q=${encodeURIComponent(k)}`} className={className}>
+    <Link href={soDonMuaUrl(k, true)} className={className}>
       Tìm “{k}” trong mọi đơn mua →
     </Link>
   )
