@@ -126,6 +126,8 @@ export function PhieuNhapScreen({
   const [overFree, setOverFree] = useState<boolean | null>(null)
   const [overFreeDraft, setOverFreeDraft] = useState<boolean | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
+  /** Đã bấm "Xác nhận nhận vượt" khi hộp còn thiếu — bày câu thiếu gì ở chân hộp. */
+  const [bamThieu, setBamThieu] = useState(false)
   /** Xem bản in TRƯỚC khi ghi sổ — vẽ bằng ĐÚNG component của trang in. */
   const [xemIn, setXemIn] = useState(false)
   /** Hộp Báo sự cố ngay trên phiếu — đường của hàng sai quy cách khi "Sai quy cách" tạm ẩn. */
@@ -164,9 +166,17 @@ export function PhieuNhapScreen({
     [rows],
   )
 
+  /** Hộp nhận vượt còn thiếu gì — nút xác nhận nói đúng câu này, không mờ im lặng. */
+  const thieuHop = [
+    overDraft.trim() === '' ? 'ghi lý do nhận vượt' : null,
+    overFreeDraft == null ? 'chọn phần dư có tính tiền hay không' : null,
+  ].filter(Boolean)
+  const cauThieuHop = thieuHop.length > 0 ? `Còn phải ${thieuHop.join(' và ')}` : null
+
   const moHopLyDo = () => {
     setOverDraft(overReason)
     setOverFreeDraft(overFree)
+    setBamThieu(false)
     setSheetOpen(true)
   }
 
@@ -590,6 +600,11 @@ export function PhieuNhapScreen({
           onClose={() => setSheetOpen(false)}
           footer={
             <>
+              {bamThieu && cauThieuHop && (
+                <span className="chua kh-stop" role="alert">
+                  {cauThieuHop}
+                </span>
+              )}
               <button
                 type="button"
                 className="kh-btn"
@@ -600,8 +615,13 @@ export function PhieuNhapScreen({
               <button
                 type="button"
                 className="kh-btn p"
-                disabled={overDraft.trim() === '' || overFreeDraft == null}
+                aria-disabled={cauThieuHop ? true : undefined}
+                title={cauThieuHop ?? undefined}
                 onClick={() => {
+                  if (cauThieuHop) {
+                    setBamThieu(true)
+                    return
+                  }
                   setOverReason(overDraft)
                   setOverFree(overFreeDraft)
                   setSheetOpen(false)
