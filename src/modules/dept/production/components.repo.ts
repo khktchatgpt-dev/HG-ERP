@@ -473,6 +473,15 @@ export const componentsRepo = {
       note: string | null
       dm_kg?: number | null
       qty_per_assembly?: number | null
+      // Chép dòng đang có sang đợt khác cùng mã (Dán sổ, 11/12/2026) mang đủ cấu hình.
+      material_id?: string | null
+      material_type?: string | null
+      spec_thickness_mm?: number | null
+      spec_width_mm?: number | null
+      spec_length_mm?: number | null
+      wall_thickness_mm?: number | null
+      pcs_per_bar?: number | null
+      stages?: string[] | null
     }[],
   ): Promise<string[]> {
     const ids: string[] = []

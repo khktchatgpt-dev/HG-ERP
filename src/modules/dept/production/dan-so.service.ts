@@ -13,6 +13,7 @@ import { calcComponent } from '@/lib/component-needs'
 import { khoaDong } from '@/lib/gom-dot-ma'
 import { chuan, cotNgayMau, khopChiTiet, type CtLenh, type MauTo } from '@/lib/dan-so'
 import { componentRoute, routeForGroup } from '@/lib/stage-route'
+import { cuoiTruocCum } from '@/lib/chi-tiet-trong-cum'
 import { countingOf, resolveStageConfigs } from '@/lib/stage-config'
 import { resolveCountingPlan } from '@/lib/default-assembly'
 import { finishRouteOverride } from '@/lib/finish-stages'
@@ -203,13 +204,81 @@ function thongSoCum(
       )
     : null
   if (!asm) return { cluster: cum || null, final_stage: null, qty_per_assembly: null }
-  const route = routeForGroup('FRAME')
-  const idx = asm.first_stage ? route.indexOf(asm.first_stage) : -1
   const per = Number(asm.qty_per_unit)
   return {
     cluster: asm.cluster ?? asm.name,
-    final_stage: idx > 0 ? route[idx - 1] : null,
+    // Cùng luật với dòng gõ tay ở Bảng chi tiết — lib/chi-tiet-trong-cum.
+    final_stage: cuoiTruocCum(asm.first_stage, 'FRAME'),
     qty_per_assembly: per > 0 ? qty / per : null,
+  }
+}
+
+/** Chi tiết sắp thêm vào một dòng lệnh; `mau` = dòng đang có của nó ở đợt khác cùng mã. */
+type CtMoi = {
+  key: string
+  lineId: string
+  row: DanSoInput['rows'][number]
+  mau: ComponentRow | null
+}
+
+/**
+ * Dòng đem thêm vào bảng chi tiết. Mã đã có chi tiết này ở đợt khác thì CHÉP nguyên dòng
+ * đang có (cụm, CT/SP, kg, quy cách, lộ trình) — bảng chi tiết là một cho cả mã, đợt nào
+ * cũng phải ra cùng một dòng. Chưa có ở đợt nào thì dựng từ dòng của file. Dòng mới xếp
+ * cuối dòng lệnh của nó (repo đặt thứ tự), lượt Lưu bảng chi tiết sau sẽ đánh số lại.
+ */
+function dongThem(lsxId: string, components: ComponentRow[], m: CtMoi) {
+  const c = m.mau
+  if (c) {
+    return {
+      production_order_id: lsxId,
+      production_order_line_id: m.lineId,
+      kind: c.kind,
+      cluster: c.cluster,
+      name: c.name,
+      group_code: c.group_code,
+      material_id: c.material_id,
+      material_type: c.material_type,
+      spec_thickness_mm: c.spec_thickness_mm,
+      spec_width_mm: c.spec_width_mm,
+      spec_length_mm: c.spec_length_mm,
+      wall_thickness_mm: c.wall_thickness_mm,
+      unit: c.unit,
+      qty_per_unit: Number(c.qty_per_unit),
+      dm_kg: c.dm_kg,
+      pcs_per_bar: c.pcs_per_bar,
+      qty_per_assembly: c.qty_per_assembly,
+      first_stage: c.first_stage,
+      final_stage: c.final_stage,
+      stages: c.stages,
+      note: c.note,
+    }
+  }
+  const cum = thongSoCum(components, m.lineId, m.row.cum, m.row.ct_sp ?? 1)
+  return {
+    production_order_id: lsxId,
+    production_order_line_id: m.lineId,
+    kind: 'part' as const,
+    cluster: cum.cluster,
+    name: m.row.ten,
+    // Nhóm FRAME = khung, đi phôi → hàn → nguội → sơn. Có dòng cụm cùng tên thì chi tiết
+    // thuộc cụm đó (tên cụm của lệnh, dừng trước công đoạn ghép).
+    group_code: 'FRAME',
+    material_id: null,
+    material_type: null,
+    spec_thickness_mm: null,
+    spec_width_mm: null,
+    spec_length_mm: null,
+    wall_thickness_mm: null,
+    unit: null,
+    qty_per_unit: m.row.ct_sp ?? 1,
+    dm_kg: m.row.dm ?? null,
+    pcs_per_bar: null,
+    qty_per_assembly: cum.qty_per_assembly,
+    first_stage: null,
+    final_stage: cum.final_stage,
+    stages: null,
+    note: 'Thêm từ Dán sổ Excel',
   }
 }
 
@@ -340,6 +409,10 @@ async function tinh(input: DanSoInput, user: User) {
   const canhBao: string[] = []
   const conLai = new Map<string, number>() // chỗ còn trống của từng chi tiết khi lấp đợt
   const moiCuaDong = new Map<string, number>() // khoá thêm mới → số lần (báo trùng trong file)
+  // Mã nhiều dòng lệnh: hàng của file (theo vị trí) → MỌI dòng lệnh của mã còn thiếu chi
+  // tiết này, kèm dòng đang có của nó ở đợt khác (11/12/2026). `ghi` thêm vào tất cả,
+  // không chỉ đợt nhận số — không thì bảng chi tiết của các đợt lệch nhau.
+  const moiDot = new Map<number, { lineIds: string[]; mau: ComponentRow | null }>()
 
   // Công đoạn đếm CỤM (hàn · nguội · sơn…): tờ Excel vẫn liệt kê theo chi tiết đại diện của cụm,
   // nhưng số là số CỤM → ghi vào dòng cụm của đợt. Tìm cụm theo cụm của chi tiết khớp, rồi theo
@@ -379,7 +452,7 @@ async function tinh(input: DanSoInput, user: User) {
     ),
   ]
 
-  const dong = input.rows.map((r): DongXem => {
+  const dong = input.rows.map((r, viTri): DongXem => {
     const vanDe: string[] = []
     let line: (typeof lines)[number] | null = null
     let ngoaiLenh = false
@@ -492,8 +565,23 @@ async function tinh(input: DanSoInput, user: User) {
         const loi = luotDi(comp0)
         if (loi) vanDe.push(`"${comp0.name}": ${loi}`)
       }
+      // Chi tiết đã có ở đợt khác của mã: đợt thiếu sẽ nhận bản chép của dòng đó, nên số
+      // cần của đợt thiếu tính theo chính dòng đó (không theo cột CT/SP của file) — xem
+      // trước và các lượt ghi sau khi dòng đã thêm phải ra cùng một số.
+      const mau = coMoi ? (comp0 ?? null) : null
       const canCua = (d: Dot) =>
-        d.comp ? need(d.comp) : (r.ct_sp ?? 1) * (qtyByLine.get(d.line.id) ?? 0)
+        d.comp
+          ? need(d.comp)
+          : mau
+            ? calcComponent(
+                {
+                  qty_per_unit: mau.qty_per_unit,
+                  dm_kg: mau.dm_kg,
+                  pcs_per_bar: mau.pcs_per_bar,
+                },
+                qtyByLine.get(d.line.id) ?? 0,
+              ).total_needed
+            : (r.ct_sp ?? 1) * (qtyByLine.get(d.line.id) ?? 0)
       const lamCua = (d: Dot) => (d.comp ? (daLam.get(d.comp.id) ?? 0) : 0)
       const o: DongXem['o'] = {}
       let tongGhi = 0
@@ -548,7 +636,13 @@ async function tinh(input: DanSoInput, user: User) {
           )
         }
       }
-      if (coMoi && vanDe.length === 0) tomTat.moi++
+      if (coMoi && vanDe.length === 0) {
+        tomTat.moi++
+        moiDot.set(viTri, {
+          lineIds: cs.filter((x) => !x.comp).map((x) => x.line.id),
+          mau,
+        })
+      }
       if (vanDe.length) tomTat.chan++
       return {
         hang: r.hang,
@@ -707,6 +801,7 @@ async function tinh(input: DanSoInput, user: User) {
     label,
     lineCuaComp,
     components,
+    moiDot,
   }
 }
 
@@ -1020,38 +1115,24 @@ export const danSoService = {
 
     // 1) Chi tiết mới → bảng chi tiết (chỉ THÊM). Làm trước, ghi sổ sau. Một lượt insert cho
     // cả loạt (trước đây từng dòng một — 412 chi tiết mất ~2,5 phút).
-    type Moi = { key: string; lineId: string; row: (typeof input.rows)[number] }
-    const moi: Moi[] = []
+    // Mã nhiều dòng lệnh: thêm vào MỌI dòng lệnh của mã còn thiếu chi tiết đó (11/12/2026).
+    // Trước đó chỉ dòng lệnh nào nhận số mới có dòng mới — số chưa lấp tới đợt sau thì đợt
+    // sau thiếu dòng, bảng chi tiết của mã lệch giữa các đợt (lệnh 02 ROSCO: 28 dòng).
+    const moi: CtMoi[] = []
     for (let i = 0; i < r.dong.length; i++) {
       const d = r.dong[i]
       const row = input.rows[i]
       if (d.kieu === 'moi' && !d.phan) {
         const line = r.lines.find((l) => l.id === d.line_id) ?? null
-        if (line) moi.push({ key: `s:${i}`, lineId: line.id, row })
+        if (line) moi.push({ key: `s:${i}`, lineId: line.id, row, mau: null })
       }
-      for (const pp of d.phan ?? []) {
-        if (pp.comp_id.startsWith('moi:')) {
-          moi.push({ key: pp.comp_id, lineId: pp.comp_id.split(':')[2], row })
-        }
+      const dot = r.moiDot.get(i)
+      for (const lineId of dot?.lineIds ?? []) {
+        moi.push({ key: `moi:${row.hang}:${lineId}`, lineId, row, mau: dot!.mau })
       }
     }
-    const idMoi = await componentsRepo.insertMany(
-      moi.map((m) => ({
-        production_order_id: input.lsx_id,
-        production_order_line_id: m.lineId,
-        kind: 'part' as const,
-        name: m.row.ten,
-        // Nhóm FRAME = khung, đi phôi → hàn → nguội → sơn. Có dòng cụm cùng tên thì chi tiết
-        // thuộc cụm đó (tên cụm của lệnh, dừng trước công đoạn ghép).
-        group_code: 'FRAME',
-        unit: null,
-        qty_per_unit: m.row.ct_sp ?? 1,
-        first_stage: null,
-        note: 'Thêm từ Dán sổ Excel',
-        dm_kg: m.row.dm ?? null,
-        ...thongSoCum(r.components, m.lineId, m.row.cum, m.row.ct_sp ?? 1),
-      })),
-    )
+    const them = moi.map((m) => dongThem(input.lsx_id, r.components, m))
+    const idMoi = await componentsRepo.insertMany(them)
     const moiId = new Map<number, string>()
     const moiDot = new Map<string, string>()
     moi.forEach((m, k) => {
@@ -1086,17 +1167,7 @@ export const danSoService = {
     // Kết quả bày theo MÃ (gộp mọi dòng lệnh của mã); một chi tiết ở nhiều dòng lệnh đếm MỘT.
     const maCuaDong = new Map(r.lines.map((l) => [l.id, l.product_code]))
     const khoaCt = new Map(r.components.map((c) => [c.id, khoaDong(c)]))
-    moi.forEach((m, k) =>
-      khoaCt.set(
-        idMoi[k],
-        khoaDong({
-          kind: 'part',
-          cluster: thongSoCum(r.components, m.lineId, m.row.cum, m.row.ct_sp ?? 1)
-            .cluster,
-          name: m.row.ten,
-        }),
-      ),
-    )
+    them.forEach((t, k) => khoaCt.set(idMoi[k], khoaDong(t)))
     const maCuaCt = (id: string) => maCuaDong.get(r.lineCuaComp.get(id) ?? '')
     const tong = new Map<string, { cts: Set<string>; q: number }>()
     const canhBao: string[] = [...r.canhBao]
@@ -1158,7 +1229,8 @@ export const danSoService = {
       luc: new Date().toISOString(),
       theo_ma: theoMa,
       phieu,
-      moi_tao: moiId.size + moiDot.size,
+      // Đếm CHI TIẾT, không đếm dòng: một chi tiết thêm vào chín dòng lệnh của mã là một.
+      moi_tao: [...moiTheoMa.values()].reduce((a, s) => a + s.size, 0),
       canh_bao: [...new Set(canhBao)],
     }
   },

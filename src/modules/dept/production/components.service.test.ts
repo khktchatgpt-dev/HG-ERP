@@ -598,6 +598,56 @@ describe('khoá bảng khi lệnh có phiếu giao nhận (15/11/2026)', () => {
     expect(componentsRepo.replaceAll).not.toHaveBeenCalled()
   })
 
+  it('save: chi tiết GÕ TAY thêm vào cụm đã có dòng cụm → dừng trước công đoạn cụm bắt đầu; dòng đang có giữ nguyên (11/12/2026)', async () => {
+    // Lệnh 02 ROSCO, ghế Sofa: "Pat LK mê chân sau" gõ tay vào Cụm mê mang công đoạn
+    // cuối trống → đi hết phôi → hàn → nguội → sơn, hiện lẻ ở Hàn cạnh dòng cụm.
+    const cum = {
+      id: 'cum',
+      production_order_line_id: 'line1',
+      kind: 'assembly',
+      cluster: 'Cụm mê',
+      name: 'Cụm mê',
+      group_code: 'FRAME',
+      first_stage: 'han',
+      qty_per_unit: 1,
+    }
+    const cu = {
+      id: 'cu',
+      production_order_line_id: 'line1',
+      kind: 'part',
+      cluster: 'Cụm mê',
+      name: 'Thanh cũ',
+      group_code: 'FRAME',
+      qty_per_unit: 2,
+    }
+    vi.mocked(componentsRepo.listByLsx).mockResolvedValue([cum, cu] as never)
+    vi.mocked(componentsRepo.usedStages).mockResolvedValue(new Map())
+    await componentsService.save(thongKe, 'lsx1', [
+      cum,
+      cu,
+      {
+        production_order_line_id: 'line1',
+        cluster: 'cụm mê',
+        name: 'Pat LK mê chân sau',
+        group_code: 'FRAME',
+        qty_per_unit: 2,
+      },
+      {
+        production_order_line_id: 'line1',
+        cluster: null,
+        name: 'Thanh rời',
+        group_code: 'FRAME',
+        qty_per_unit: 1,
+      },
+    ] as never)
+    const ke = vi.mocked(componentsRepo.saveMerged).mock.calls.at(-1)![1]
+    expect(ke.them.map((t) => [t.row.name, t.row.final_stage ?? null])).toEqual([
+      ['Pat LK mê chân sau', 'phoi'],
+      ['Thanh rời', null],
+    ])
+    expect(ke.sua.find((s) => s.id === 'cu')!.row.final_stage ?? null).toBeNull()
+  })
+
   it('save: bỏ dòng đã có sổ → chặn, nói tên, KHÔNG ghi gì', async () => {
     vi.mocked(componentsRepo.saveMerged).mockClear()
     vi.mocked(componentsRepo.listByLsx).mockResolvedValue([

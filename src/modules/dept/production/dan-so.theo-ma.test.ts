@@ -44,7 +44,10 @@ const db = vi.hoisted(() => {
     // Đợt 11.11: 54 bộ (cần 108 ống) · đợt 15.01: 1.810 bộ (cần 3.620 ống).
     lines: [line('D1', 0, 54, 'Xuất 11.11'), line('D2', 1, 1810, 'Xuất 15.01')],
     comps: [comp('ong-1', 'D1'), comp('ong-2', 'D2')],
+    comp,
     ghi: [] as { entry_date: string; entries: { component_id: string; qty: number }[] }[],
+    /** Dòng `insertMany` nhận — chi tiết thêm vào bảng chi tiết. */
+    them: [] as Record<string, unknown>[],
   }
 })
 
@@ -82,7 +85,11 @@ vi.mock('./entries.service', () => ({
 vi.mock('./components.repo', () => ({
   componentsRepo: {
     listByLsx: vi.fn(async () => db.comps),
-    insertMany: vi.fn(async () => []),
+    insertMany: vi.fn(async (rows: Record<string, unknown>[]) => {
+      const ids = rows.map((_, i) => `moi-${db.them.length + i + 1}`)
+      db.them.push(...rows)
+      return ids
+    }),
     insertOne: vi.fn(),
   },
 }))
@@ -140,6 +147,8 @@ const input = (rows: unknown[], lineId: string | null = null) =>
 
 beforeEach(() => {
   db.ghi.length = 0
+  db.them.length = 0
+  db.comps.length = 2
 })
 
 describe('Dán sổ — theo mã, không chia đợt', () => {
@@ -200,5 +209,85 @@ describe('Dán sổ — theo mã, không chia đợt', () => {
       },
     ])
     expect(JSON.stringify(k)).not.toMatch(/đợt/i)
+  })
+})
+
+/**
+ * CHI TIẾT MỚI THÊM VÀO MỌI DÒNG LỆNH CỦA MÃ (11/12/2026). Trước đó chỉ dòng lệnh nào nhận
+ * số mới có dòng mới: số chưa lấp tới đợt sau thì đợt sau thiếu dòng — lệnh 02 ROSCO lệch
+ * 28 dòng giữa các đợt, Ghi sản lượng bày "Phải làm" thiếu phần của đợt chưa có dòng.
+ */
+describe('Dán sổ — chi tiết mới vào mọi dòng lệnh của mã', () => {
+  const hangMoi = (soLuong: number) => ({
+    hang: 7,
+    cum: '',
+    ten: 'La bịt chân',
+    ma_sp: '2723876-A',
+    ct_sp: 4,
+    dm: 0.12,
+    o: { '2026-11-10': soLuong },
+    sai: [],
+  })
+
+  it('chưa có ở đợt nào, số chỉ đủ lấp đợt đầu: vẫn thêm vào CẢ HAI dòng lệnh', async () => {
+    // Đợt đầu cần 4 × 54 = 216; dán 50 → cả 50 nằm ở đợt đầu, đợt sau chưa nhận số nào.
+    const k = await danSoService.ghi(thongKe, input([hangMoi(50)]))
+    expect(db.them.map((t) => t.production_order_line_id)).toEqual(['D1', 'D2'])
+    expect(db.them).toEqual([
+      expect.objectContaining({ name: 'La bịt chân', qty_per_unit: 4, dm_kg: 0.12 }),
+      expect.objectContaining({ name: 'La bịt chân', qty_per_unit: 4, dm_kg: 0.12 }),
+    ])
+    expect(db.ghi).toEqual([
+      { entry_date: '2026-11-10', entries: [{ component_id: 'moi-1', qty: 50 }] },
+    ])
+    // Màn báo theo CHI TIẾT: một chi tiết mới, không phải hai dòng.
+    expect(k.moi_tao).toBe(1)
+    expect(k.theo_ma).toEqual([
+      expect.objectContaining({ ma: '2723876-A', so_ct: 1, tong: 50, moi: 1 }),
+    ])
+    expect(JSON.stringify(k)).not.toMatch(/đợt/i)
+  })
+
+  it('đã có ở đợt đầu, thiếu ở đợt sau: thêm vào đợt thiếu bằng BẢN CHÉP của dòng đang có', async () => {
+    // Dòng đang có nằm trong cụm, 6 cái / SP, dừng ở phôi; file không có cột Cụm và ghi
+    // CT/SP = 4. Đợt thiếu phải ra đúng dòng đang có, không ra một dòng khác cụm, khác số.
+    db.comps.push({
+      ...db.comp('la-1', 'D1'),
+      cluster: 'Khung mặt bàn',
+      name: 'La bịt chân',
+      qty_per_unit: 6,
+      qty_per_assembly: 3,
+      dm_kg: 0.2,
+      final_stage: 'phoi',
+      sort_order: 5,
+    } as never)
+    const xem = await danSoService.xem(thongKe, input([hangMoi(30)]))
+    // Cần của cả mã tính theo dòng đang có: 6 × (54 + 1.810), không theo CT/SP của file.
+    expect(xem.dong[0]).toMatchObject({ kieu: 'moi', van_de: [], can: 11184 })
+    expect(xem.tom_tat.moi).toBe(1)
+
+    await danSoService.ghi(thongKe, input([hangMoi(30)]))
+    expect(db.them).toEqual([
+      expect.objectContaining({
+        production_order_line_id: 'D2',
+        kind: 'part',
+        cluster: 'Khung mặt bàn',
+        name: 'La bịt chân',
+        group_code: 'FRAME',
+        qty_per_unit: 6,
+        qty_per_assembly: 3,
+        dm_kg: 0.2,
+        final_stage: 'phoi',
+      }),
+    ])
+    // Số vẫn vào dòng đang có ở đợt đầu (còn chỗ: cần 324), đợt sau chỉ nhận dòng.
+    expect(db.ghi).toEqual([
+      { entry_date: '2026-11-10', entries: [{ component_id: 'la-1', qty: 30 }] },
+    ])
+  })
+
+  it('đã có ở mọi dòng lệnh thì không thêm gì', async () => {
+    await danSoService.ghi(thongKe, input([hang(120, '2723876-A')]))
+    expect(db.them).toEqual([])
   })
 })

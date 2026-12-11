@@ -16,6 +16,7 @@ import {
   type MaterialNeed,
 } from '@/lib/component-needs'
 import { componentRoute, routeForGroup } from '@/lib/stage-route'
+import { datCuoiChoChiTietMoi } from '@/lib/chi-tiet-trong-cum'
 import { ghepBangChiTiet } from '@/lib/ghep-bang-chi-tiet'
 import { isUnshaped, needsRoute, type ShapingRow } from '@/lib/shaping-status'
 import { countingOf, resolveStageConfigs, splitClusterRoute } from '@/lib/stage-config'
@@ -383,9 +384,14 @@ export const componentsService = {
       productionRepo.listStages(),
     ])
     const nhan = (s: string) => (catalog ?? []).find((x) => x.code === s)?.label ?? s
+    // 11/12/2026: chi tiết GÕ TAY thêm vào một cụm đã có dòng cụm thì dừng ngay trước
+    // công đoạn cụm bắt đầu, như dòng nạp từ BOM và dòng thêm từ Dán sổ. Trước đó nó
+    // mang công đoạn cuối trống → đi hết lộ trình nhóm, hiện lẻ ở Hàn · Nguội · Sơn
+    // cạnh dòng cụm (lệnh 02 ROSCO, ghế Sofa). Chỉ dòng CHƯA có id; dòng đang có giữ
+    // nguyên — lib/chi-tiet-trong-cum.
     const ke = ghepBangChiTiet(
       cu,
-      input,
+      datCuoiChoChiTietMoi(input),
       daDung,
       nhan,
       (r) =>
