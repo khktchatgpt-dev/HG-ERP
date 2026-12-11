@@ -566,7 +566,7 @@ describe('createReceiptDoc — phiếu nhập (FR-WMS-02/03, BR-08/10)', () => {
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ qty: 1200, unit_cost: 52_000, note: '[Lý do dư] Đơn đặt sai số' }) // prettier-ignore
     const doc = vi.mocked(docsRepo.insert).mock.calls[0][0]
-    expect(doc.note).toBe('[Nhận vượt] VT-001: Đơn đặt sai số')
+    expect(doc.note).toBeNull() // lý do ở dòng sổ, không chép vào ghi chú phiếu (Q5)
   })
 
   it('over_lines không tính tiền → tách dòng giá 0, mang cả lý do lẫn dấu dư', async () => {
@@ -583,9 +583,7 @@ describe('createReceiptDoc — phiếu nhập (FR-WMS-02/03, BR-08/10)', () => {
     const rows = vi.mocked(insertMovements).mock.calls[0][0]
     expect(rows.map((r) => [r.qty, r.unit_cost])).toEqual([[1000, 52_000], [18, 0]]) // prettier-ignore
     expect(rows[1].note).toBe(`[Lý do dư] NCC chạy dư · ${NHAN_DU_KHONG_TIEN}`)
-    expect(vi.mocked(docsRepo.insert).mock.calls[0][0].note).toBe(
-      '[Nhận vượt] VT-001: NCC chạy dư (không tính tiền)',
-    )
+    expect(vi.mocked(docsRepo.insert).mock.calls[0][0].note).toBeNull()
   })
 
   it('over_lines thiếu mục cho một dòng dư → 409, chưa ghi gì', async () => {

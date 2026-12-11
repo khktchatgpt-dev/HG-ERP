@@ -90,7 +90,7 @@ import { LSX_XUAT_DUOC } from '@/lib/kho-phieu-xuat'
 import { chanDonViDongDon, heSoCua, khopSoGo } from '@/lib/don-vi-khac'
 import { materialUnitsRepo } from './material-units.repo'
 import { ghiChuDuKhongTien, tachPhanDu } from '@/lib/kho-nhan-du'
-import { ghiChuLyDoDu, ghiChuNhanVuot } from '@/lib/kho-doi-chieu'
+import { ghiChuLyDoDu } from '@/lib/kho-doi-chieu'
 
 type ReceiveInput = {
   material_id: string
@@ -1039,10 +1039,12 @@ export const stockService = {
     let toleranceNotes = new Map<string, string>()
     /** Phần dư NCC KHÔNG tính tiền (07/12/2026): dòng đơn → lượng dư, tách dòng giá 0. */
     let duKhongTien = new Map<string, number>()
-    /** Nhận dư theo dòng (11/12/2026): dòng đơn → lý do, dán vào dòng sổ + ghi chú phiếu. */
+    /**
+     * Nhận dư theo dòng (11/12/2026): dòng đơn → lý do, dán vào DÒNG SỔ ("[Lý do dư] …").
+     * Không chép vào ghi chú phiếu (Q5) — phiếu in bày ở khối "Chênh lệch so với đơn".
+     */
     const duTheoDong = new Map((input.over_lines ?? []).map((o) => [o.po_line_id, o]))
     const choVuot = (input.allow_over ?? false) || duTheoDong.size > 0
-    let ghiChuVuot: string | null = null
     if (input.po_id) {
       po = await supplyRepo.poStatus(input.po_id)
       if (!po) throw NotFound('Đơn đặt (PO) không tồn tại')
@@ -1069,13 +1071,6 @@ export const stockService = {
           doiChieu.over
             .filter((o) => duTheoDong.get(o.po_line_id)!.free)
             .map((o) => [o.po_line_id, o.qty_received - Math.max(0, o.qty_missing)]),
-        )
-        const maCua = new Map(doiChieu.lines.map((l) => [l.id, l.material_code ?? l.material_name])) // prettier-ignore
-        ghiChuVuot = ghiChuNhanVuot(
-          doiChieu.over.map((o) => {
-            const d = duTheoDong.get(o.po_line_id)!
-            return { ma: maCua.get(o.po_line_id) ?? o.material_name, reason: d.reason, free: d.free } // prettier-ignore
-          }),
         )
       } else if (input.allow_over && input.over_free)
         duKhongTien = new Map(
@@ -1152,9 +1147,9 @@ export const stockService = {
     // Lùi ngày (05/10/2026) đứng SAU ghi chú người lập: dấu "Sửa lại PNK-…"
     // phải ở đầu để `suaLaiTu` đọc được.
     const noteGoc = [input.note?.trim(), ghiChuLui].filter(Boolean).join(' · ') || null
-    const docNote = ghiChuVuot
-      ? [noteGoc, ghiChuVuot].filter(Boolean).join(' · ')
-      : input.allow_over
+    // Lối cũ (màn Cung ứng): một lý do cả phiếu vẫn vào ghi chú phiếu.
+    const docNote =
+      input.allow_over && duTheoDong.size === 0
         ? `${noteGoc ? `${noteGoc} · ` : ''}[Nhận vượt] ${input.over_reason ?? ''}${input.over_free ? ' · phần dư NCC không tính tiền' : ''}`.trim()
         : noteGoc
     const doc = await docsRepo.insert({
@@ -2320,7 +2315,6 @@ async function assertReceiptLinesMatchPo(
 ): Promise<{
   notes: Map<string, string>
   over: OverReceipt[]
-  lines: { id: string; material_code: string | null; material_name: string }[]
 }> {
   const poLines = await supplyRepo.lineStatus(poId)
   /*
@@ -2350,7 +2344,6 @@ async function assertReceiptLinesMatchPo(
   return {
     notes: new Map(check.within.map((w) => [w.po_line_id, withinToleranceNote(w)])),
     over: check.over,
-    lines: stockLines,
   }
 }
 

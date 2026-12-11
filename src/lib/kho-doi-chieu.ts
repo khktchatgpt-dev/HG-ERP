@@ -97,15 +97,117 @@ export function docLyDoDu(note: string | null | undefined): string | null {
 }
 
 /**
- * Ghi chú phiếu khi nhận dư theo từng dòng: "[Nhận vượt] VT-1: NCC chạy dư ·
- * VT-2: Cân theo cuộn (không tính tiền)". Máy chủ ghi, màn xem trước bản in dựng
- * cùng hàm để hai bên một chữ.
+ * KHỐI "CHÊNH LỆCH SO VỚI ĐƠN" trên phiếu in nhập (B2, Q5): một hàng cho mỗi
+ * dòng đơn có dư hoặc thiếu trên phiếu. Không dư không thiếu thì không có hàng —
+ * và phiếu nào không có hàng nào thì không in khối.
  */
-export function ghiChuNhanVuot(
-  ds: readonly { ma: string; reason: string; free: boolean }[],
-): string | null {
-  if (!ds.length) return null
-  return `[Nhận vượt] ${ds
-    .map((d) => `${d.ma}: ${d.reason}${d.free ? ' (không tính tiền)' : ''}`)
-    .join(' · ')}`
+export type ChenhLech = {
+  ma: string
+  dvt: string
+  /** Còn phải nhận lúc lập phiếu. */
+  con: number
+  /** Thực nhập lần này (gồm QC loại). */
+  nhan: number
+  du: number
+  /** Còn chờ NCC giao — Kho không chốt thiếu (Q6). */
+  thieu: number
+  /** Chỉ khi dư: true = phần dư tính tiền. null = không dư. */
+  tinh_tien: boolean | null
+  /** Tiền phần dư (dư × đơn giá) khi tính tiền và biết giá; null = không in số. */
+  tien: number | null
+  ly_do: string | null
+}
+
+const EPS_CL = 1e-9
+
+export function dongChenhLech(x: {
+  ma: string
+  dvt: string
+  con: number
+  nhan: number
+  khong_tien: boolean
+  don_gia: number | null
+  ly_do: string | null
+}): ChenhLech | null {
+  const du = x.nhan - x.con > EPS_CL ? x.nhan - x.con : 0
+  const thieu = x.con - x.nhan > EPS_CL ? x.con - x.nhan : 0
+  if (du === 0 && thieu === 0) return null
+  const tinh = du > 0 ? !x.khong_tien : null
+  return {
+    ma: x.ma,
+    dvt: x.dvt,
+    con: x.con,
+    nhan: x.nhan,
+    du,
+    thieu,
+    tinh_tien: tinh,
+    tien: tinh && x.don_gia != null ? du * x.don_gia : null,
+    ly_do: du > 0 ? x.ly_do : null,
+  }
+}
+
+/**
+ * Lý do dư của phiếu CŨ (trước 11/12/2026: một lý do cho cả phiếu, nằm ở ghi chú
+ * phiếu dạng "[Nhận vượt] lý do · phần dư NCC không tính tiền").
+ */
+export function lyDoDuPhieuCu(docNote: string | null | undefined): string | null {
+  if (!docNote) return null
+  const i = docNote.indexOf('[Nhận vượt] ')
+  if (i < 0) return null
+  return (
+    docNote
+      .slice(i + '[Nhận vượt] '.length)
+      .replace(' · phần dư NCC không tính tiền', '')
+      .trim() || null
+  )
+}
+
+/**
+ * Khối chênh lệch từ dòng sổ của phiếu đã ghi. `con` lấy từ `duCuaPhieu` (chỉ
+ * dòng ĐẦU của mỗi dòng đơn có số); thực nhập cộng mọi dòng cùng dòng đơn.
+ */
+export function chenhLechPhieu(
+  lines: readonly {
+    id: string
+    po_line_id: string | null
+    material_code: string
+    material_unit: string
+    qty: number
+    qty_rejected?: number
+    note?: string | null
+  }[],
+  con: (lineId: string) => { con: number | null; khong_tien: boolean; la_du_khong_tien: boolean } | undefined, // prettier-ignore
+  donGia: (lineId: string) => number | null,
+  docNote?: string | null,
+): ChenhLech[] {
+  const nhan = new Map<string, number>()
+  const lyDo = new Map<string, string>()
+  const giaCua = new Map<string, number>()
+  for (const l of lines) {
+    if (!l.po_line_id) continue
+    nhan.set(l.po_line_id, (nhan.get(l.po_line_id) ?? 0) + l.qty + (l.qty_rejected ?? 0))
+    const r = docLyDoDu(l.note)
+    if (r && !lyDo.has(l.po_line_id)) lyDo.set(l.po_line_id, r)
+    const d = con(l.id)
+    const g = donGia(l.id)
+    // Giá phần dư = giá dòng tính tiền (dòng dư không tiền mang giá 0).
+    if (g != null && !d?.la_du_khong_tien && !giaCua.has(l.po_line_id)) giaCua.set(l.po_line_id, g) // prettier-ignore
+  }
+  const cu = lyDoDuPhieuCu(docNote)
+  const out: ChenhLech[] = []
+  for (const l of lines) {
+    const d = l.po_line_id ? con(l.id) : undefined
+    if (!l.po_line_id || d?.con == null) continue
+    const row = dongChenhLech({
+      ma: l.material_code,
+      dvt: l.material_unit,
+      con: d.con,
+      nhan: nhan.get(l.po_line_id) ?? 0,
+      khong_tien: d.khong_tien,
+      don_gia: giaCua.get(l.po_line_id) ?? null,
+      ly_do: lyDo.get(l.po_line_id) ?? cu,
+    })
+    if (row) out.push(row)
+  }
+  return out
 }

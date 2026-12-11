@@ -26,7 +26,14 @@ import {
   tinhTong,
   type DongNhan,
 } from '@/lib/kho-phieu-nhap'
-import { CHON_DU_TRONG, duGui, ghiChuNhanVuot, lyDoChu, type ChonDu } from '@/lib/kho-doi-chieu'
+import {
+  CHON_DU_TRONG,
+  dongChenhLech,
+  duGui,
+  lyDoChu,
+  type ChenhLech,
+  type ChonDu,
+} from '@/lib/kho-doi-chieu'
 import { HopDoiChieu } from './doi-chieu-du'
 import Link from 'next/link'
 import { ListChecks, TriangleAlert } from 'lucide-react'
@@ -623,17 +630,12 @@ export function PhieuNhapScreen({
               supplier_doc_no: supplierDocNo.trim() || null,
               counterparty: counterparty.trim() || null,
               creator_name: nguoiNhan,
-              // Cùng cách server ghép: ghi chú phiếu, rồi lý do nhận vượt.
+              // Cùng cách server ghép: ghi chú phiếu, rồi lùi ngày. Lý do dư in ở khối
+              // "Chênh lệch so với đơn" bên dưới, không chép vào ghi chú (Q5).
               note:
                 [
                   ghiChuPhieu(suaLai, ghiChu),
                   luiXa && lyDoLui.trim() ? ghiChuLuiNgay(ngay.lui, lyDoLui) : null,
-                  ghiChuNhanVuot(
-                    dongDu
-                      .map((d) => ({ d, c: chonDu[d.r.po_line_id] ?? CHON_DU_TRONG }))
-                      .filter(({ c }) => lyDoChu(c) !== '')
-                      .map(({ d, c }) => ({ ma: d.r.code, reason: lyDoChu(c), free: c.free === true })), // prettier-ignore
-                  ),
                 ]
                   .filter(Boolean)
                   .join(' · ') || null,
@@ -651,7 +653,7 @@ export function PhieuNhapScreen({
                 material_code: r.code,
                 material_name: r.name,
                 material_unit: r.unit,
-                qty_doc: r.qty_ordered,
+                qty_doc: r.qty_open, // còn phải nhận — như bản in thật
                 qty: r.qty,
                 note:
                   r.status === 'blocked'
@@ -660,6 +662,21 @@ export function PhieuNhapScreen({
               }))}
             company={company}
             tpl={tpl}
+            chenhLech={rows
+              .filter((r) => r.editable && r.qty > 0)
+              .map((r) => {
+                const c = chonDu[r.po_line_id] ?? CHON_DU_TRONG
+                return dongChenhLech({
+                  ma: r.code,
+                  dvt: r.unit,
+                  con: r.qty_open,
+                  nhan: r.qty,
+                  khong_tien: c.free === true,
+                  don_gia: giaDong[r.po_line_id] ?? null,
+                  ly_do: lyDoChu(c) || null,
+                })
+              })
+              .filter((x): x is ChenhLech => x != null)}
           />
         </HopThoai>
       )}
