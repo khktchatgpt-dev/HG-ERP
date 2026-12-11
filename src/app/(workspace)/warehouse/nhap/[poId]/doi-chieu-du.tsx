@@ -219,9 +219,7 @@ export function HopDoiChieu({
                     <option value="">— chọn lý do —</option>
                     {LY_DO_DU.map((x) => (
                       <option key={x.key} value={x.key}>
-                        {x.key === 'dat_sai_so'
-                          ? 'Đơn đặt sai số — báo Cung ứng'
-                          : x.label}
+                        {x.label}
                       </option>
                     ))}
                   </select>
