@@ -48,7 +48,11 @@ export type SdmDon = {
   phieu: number
   /** Ngày phiếu nhập gần nhất (YYYY-MM-DD). */
   phieu_cuoi: string | null
+  /** Người phụ trách đơn (`assigned_to`, đơn cũ chưa giao thì người lập). */
   nguoi: string
+  /** Chức danh + số điện thoại của người phụ trách — để Kho gọi khi hàng vướng. */
+  nguoi_chuc: string | null
+  nguoi_sdt: string | null
   /** Số phiếu giao của NCC (trên đơn + trên các phiếu nhập) — cho ô tìm. */
   so_ncc: string[]
   dong: SdmDong[]
@@ -64,6 +68,8 @@ export type SdmVao = {
     lenh: string[]
     ncc: string
     nguoi: string
+    nguoi_chuc?: string | null
+    nguoi_sdt?: string | null
     so_ncc: string | null
   }[]
   dongs: {
@@ -134,6 +140,8 @@ export function buildSoDonMua(v: SdmVao): SdmDon[] {
         null,
       ),
       nguoi: d.nguoi,
+      nguoi_chuc: d.nguoi_chuc ?? null,
+      nguoi_sdt: d.nguoi_sdt ?? null,
       so_ncc: [
         ...new Set(
           [d.so_ncc, ...phieu.map((p) => p.so_ncc)].filter((x): x is string => !!x),
@@ -346,3 +354,21 @@ export function soDonMuaUrl(q: string, tuNgoai = false): string {
 /** sessionStorage: địa chỉ sổ vừa xem (link quay lại ở trang một đơn) + đơn vừa mở. */
 export const KHOA_URL_SO = 'kho-so-don-mua-url'
 export const KHOA_DON_MO = 'kho-so-don-mua-mo'
+
+/**
+ * NGƯỜI PHỤ TRÁCH ĐƠN (bước 3, 11/12/2026, Kho: "nên có thông tin người đảm nhận
+ * đơn để liên hệ"). Đo 11/12: 273 đơn / 5 người, chỉ một người có số điện thoại —
+ * thiếu số thì NÓI RA ("chưa có số điện thoại") chứ không để trống.
+ */
+export type LienHe = { ten: string; chuc: string | null; sdt: string | null }
+/** Tên gọn cho cột hẹp: hai chữ cuối ("Đặng Thị Thanh Nga" → "Thanh Nga"). */
+export function tenGon(ten: string): string {
+  const w = ten.trim().split(/\s+/).filter(Boolean)
+  return w.length <= 2 ? w.join(' ') : w.slice(-2).join(' ')
+}
+/** Một dòng liên hệ cho chú thích: tên · chức danh · số (hoặc "chưa có số"). */
+export function lienHeChu(l: LienHe): string {
+  return [l.ten || 'Chưa rõ người phụ trách', l.chuc, l.sdt ?? 'chưa có số điện thoại']
+    .filter(Boolean)
+    .join(' · ')
+}

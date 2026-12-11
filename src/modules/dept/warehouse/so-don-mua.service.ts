@@ -31,12 +31,12 @@ export async function loadSoDonMua(today: string): Promise<SdmDon[]> {
       donRaw.map((d) => d.assigned_to ?? d.created_by).filter((x): x is string => !!x),
     ),
   ]
-  const [dongRaw, soDong, lenh, tenNcc, tenNguoi] = await Promise.all([
+  const [dongRaw, soDong, lenh, tenNcc, lienHe] = await Promise.all([
     nplTheoLenhRepo.dongCuaDon(poIds),
     soDonMuaRepo.soDong(poIds),
     nplTheoLenhRepo.lenhTheoId(lenhIds),
     nplTheoLenhRepo.tenNcc(nccIds),
-    nplTheoLenhRepo.tenNguoi(nguoiIds),
+    soDonMuaRepo.lienHe(nguoiIds),
   ])
   // Dòng phí / dịch vụ (0234) không phải hàng nhận vào kho.
   const dongHang = dongRaw.filter((d) => d.line_kind !== 'phi')
@@ -67,7 +67,11 @@ export async function loadSoDonMua(today: string): Promise<SdmDon[]> {
         ),
       ],
       ncc: d.supplier_id ? tenNganNcc(tenNcc.get(d.supplier_id) ?? '') : '',
-      nguoi: tenNguoi.get(d.assigned_to ?? d.created_by ?? '') ?? '',
+      ...((l) => ({
+        nguoi: l?.ten ?? '',
+        nguoi_chuc: l?.chuc ?? null,
+        nguoi_sdt: l?.sdt ?? null,
+      }))(lienHe.get(d.assigned_to ?? d.created_by ?? '')),
       so_ncc: d.supplier_doc_no,
     })),
     dongs: dongHang.map((d) => {

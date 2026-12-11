@@ -10,6 +10,8 @@ import {
   khuChoChu,
   roHien,
   timTrongDon,
+  tenGon,
+  lienHeChu,
   type SdmDon,
   type SdmVao,
 } from './kho-so-don-mua'
@@ -292,7 +294,7 @@ describe('timTrongDon — khớp theo TỪNG DÒNG, không rải chữ khắp đ
   const don = (code: string, lenh: string, ...ds: ReturnType<typeof dong>[]): SdmDon => ({
     id: code, code, status: 'confirmed', lenh: [lenh], ncc: 'Mút Xốp HÀ BẮC', hen: null,
     tinh: 'chua_ve', tre: null, dong_du: 0, dong_tong: ds.length, su_co: 0, phieu: 0,
-    phieu_cuoi: null, nguoi: 'Nga', so_ncc: ['PG-920'], dong: ds,
+    phieu_cuoi: null, nguoi: 'Nga', nguoi_chuc: null, nguoi_sdt: null, so_ncc: ['PG-920'], dong: ds,
   }) // prettier-ignore
   const A = don(
     'PO-2026-0323',
@@ -367,5 +369,25 @@ describe('timTrongDon — khớp theo TỪNG DÒNG, không rải chữ khắp đ
 
   it('ô trống: khớp mọi đơn', () => {
     expect(timTrongDon(B, '  ')).toEqual({ khop: true, dong: [] })
+  })
+})
+
+describe('người phụ trách', () => {
+  it('tên gọn: hai chữ cuối', () => {
+    expect(tenGon('Đặng Thị Thanh Nga')).toBe('Thanh Nga')
+    expect(tenGon('  Nguyễn  Đình Huy ')).toBe('Đình Huy')
+    expect(tenGon('Huy')).toBe('Huy')
+    expect(tenGon('')).toBe('')
+  })
+  it('chú thích liên hệ nói rõ khi thiếu số', () => {
+    expect(
+      lienHeChu({ ten: 'Nguyễn Đình Huy', chuc: 'mua hàng', sdt: '0905 123 456' }),
+    ).toBe('Nguyễn Đình Huy · mua hàng · 0905 123 456')
+    expect(lienHeChu({ ten: 'Đặng Thị Thanh Nga', chuc: null, sdt: null })).toBe(
+      'Đặng Thị Thanh Nga · chưa có số điện thoại',
+    )
+    expect(lienHeChu({ ten: '', chuc: null, sdt: null })).toBe(
+      'Chưa rõ người phụ trách · chưa có số điện thoại',
+    )
   })
 })

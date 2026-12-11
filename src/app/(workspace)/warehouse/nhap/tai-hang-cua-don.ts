@@ -5,6 +5,7 @@ import { hangLenhService } from '@/modules/dept/warehouse/hang-lenh.service'
 import { loadReceiptBatches } from '@/modules/dept/supply/po-receipts.service'
 import { khuChoVaoTheoPhieu } from '@/modules/dept/supply/khu-cho.repo'
 import { supplyRepo } from '@/modules/dept/supply/supply.repo'
+import { soDonMuaRepo } from '@/modules/dept/warehouse/so-don-mua.repo'
 import { HttpError } from '@/server/http'
 import { todayVn } from '@/lib/date-vn'
 
@@ -29,17 +30,21 @@ export async function taiHangCuaDon(user: User, poId: string) {
   }
   const { po, lines, status_lines, extra_lsx, warehouse_docs } = detail
   const lineIds = lines.map((l) => l.id).filter((x): x is string => !!x)
-  const [shipments, { issues }, phieuDong, batches, khuChoVao, anh] = await Promise.all([
-    posService.listShipments(user, po.id),
-    // Sổ sự cố của đơn (0213) — Kho xem + báo (Bước 3); đóng là việc của Cung ứng.
-    poTrackingService.forPo(user, po.id),
-    // Cột "Đã nhận ở phiếu" (bản vẽ 3, Q16): phiếu nhập đã ghi cho từng dòng.
-    hangLenhService.phieuTheoDong(user, lineIds),
-    // B2 (07/12/2026): lưới dòng × phiếu — CÙNG nguồn "Đợt n" trang đơn Cung ứng.
-    loadReceiptBatches([po.id]).then((m) => m[po.id] ?? []),
-    khuChoVaoTheoPhieu(lineIds),
-    supplyRepo.anhPhieuGiao(po.id),
-  ])
+  const nguoiId = po.assigned_to ?? po.created_by
+  const [shipments, { issues }, phieuDong, batches, khuChoVao, anh, lienHe] =
+    await Promise.all([
+      posService.listShipments(user, po.id),
+      // Sổ sự cố của đơn (0213) — Kho xem + báo (Bước 3); đóng là việc của Cung ứng.
+      poTrackingService.forPo(user, po.id),
+      // Cột "Đã nhận ở phiếu" (bản vẽ 3, Q16): phiếu nhập đã ghi cho từng dòng.
+      hangLenhService.phieuTheoDong(user, lineIds),
+      // B2 (07/12/2026): lưới dòng × phiếu — CÙNG nguồn "Đợt n" trang đơn Cung ứng.
+      loadReceiptBatches([po.id]).then((m) => m[po.id] ?? []),
+      khuChoVaoTheoPhieu(lineIds),
+      supplyRepo.anhPhieuGiao(po.id),
+      // Người phụ trách + số điện thoại (bước 3, 11/12/2026) — cùng nguồn với sổ Đơn mua.
+      nguoiId ? soDonMuaRepo.lienHe([nguoiId]) : Promise.resolve(new Map()),
+    ])
   const st = new Map(status_lines.map((s) => [s.id, s]))
   const dotCuaDong = new Map<string, number[]>()
   const songs = shipments
@@ -61,6 +66,7 @@ export async function taiHangCuaDon(user: User, poId: string) {
       extra_lsx: extra_lsx.map((x) => x.code),
       expected_at: po.expected_at ? po.expected_at.slice(0, 10) : null,
       assignee_name: po.assignee_name ?? null,
+      phu_trach: (nguoiId && lienHe.get(nguoiId)) || null,
       // Thông tin đơn Kho cần khi nhận (01/12/2026, chủ dự án: "trang sơ sài").
       ordered_at: po.ordered_at ? po.ordered_at.slice(0, 10) : null,
       contract_no: po.contract_no ?? null,

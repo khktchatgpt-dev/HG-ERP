@@ -30,6 +30,8 @@ import {
   KHOA_DON_MO,
   KHOA_URL_SO,
   soDonMuaUrl,
+  lienHeChu,
+  tenGon,
 } from '@/lib/kho-so-don-mua'
 import { ApNhom, ApNut, DauTrang, KhoKhung, Rong, TabNgang, ThanhTT } from '../_erp/khung'
 import { donHref } from '../don-hang/don-hang.shared'
@@ -134,8 +136,9 @@ export function SoDonMuaScreen({
   const khung = useRef<HTMLDivElement>(null)
   const beRong = useBeRong(khung)
   const hep = beRong > 0 && beRong < 1000
-  // Dưới 1.180px (sidebar mở ở 1280) bỏ cột Người mua: các cột cố định đã chiếm
-  // ~985px, NCC là cột co giãn duy nhất — không bỏ thì nó bị bóp về 0.
+  // Dưới 1.180px (sidebar mở ở 1280) bỏ cột "Nhận cuối" và cột Phụ trách chỉ còn
+  // tên: NCC là cột co giãn duy nhất, không nhường thì nó bị bóp về 0. Cột Phụ
+  // trách thì GIỮ (bước 3, 11/12/2026) — trước đây nó bị bỏ ở đúng khổ Kho dùng.
   const vua = beRong > 0 && beRong < 1180
 
   const chon = useMemo(() => {
@@ -182,8 +185,10 @@ export function SoDonMuaScreen({
     }
   }
 
-  const hienNguoi = !vua
-  const cot = 8 + (hep ? 0 : 1) + (hienNguoi ? 1 : 0)
+  const hienCuoi = !hep && !vua
+  // Dưới 1.000px cột Phụ trách cũng nhường NCC — người phụ trách vào chú thích ô NCC.
+  const hienPhuTrach = !hep
+  const cot = 8 + (hienCuoi ? 1 : 0) + (hienPhuTrach ? 1 : 0)
   return (
     <KhoKhung label="Đơn mua">
       <DauTrang
@@ -265,9 +270,9 @@ export function SoDonMuaScreen({
           value={nho.nguoi}
           className={nho.nguoi ? 'on' : undefined}
           onChange={(e) => dat({ nguoi: e.target.value })}
-          aria-label="Người mua"
+          aria-label="Người phụ trách đơn"
         >
-          <option value="">Mọi người mua</option>
+          <option value="">Mọi phụ trách</option>
           {chon.nguoi.map((n) => (
             <option key={n} value={n}>
               {n}
@@ -303,7 +308,7 @@ export function SoDonMuaScreen({
           }
           lyDo={
             coLoc
-              ? 'Ô tìm hoặc bộ lọc Lệnh / NCC / Nhóm / Người mua / Ngày nhận đang thu hẹp danh sách.'
+              ? 'Ô tìm hoặc bộ lọc Lệnh / NCC / Nhóm / Phụ trách / Ngày nhận đang thu hẹp danh sách.'
               : 'Không đơn mua đã duyệt nào ở tình trạng này.'
           }
           tiep={
@@ -328,8 +333,8 @@ export function SoDonMuaScreen({
               <col style={{ width: 76 }} />
               <col style={{ width: 96 }} />
               <col style={{ width: 64 }} />
-              {!hep && <col style={{ width: 86 }} />}
-              {hienNguoi && <col style={{ width: 150 }} />}
+              {hienCuoi && <col style={{ width: 86 }} />}
+              {hienPhuTrach && <col style={{ width: vua ? 104 : 196 }} />}
             </colgroup>
             <thead>
               <tr>
@@ -350,8 +355,12 @@ export function SoDonMuaScreen({
                 >
                   Phiếu
                 </th>
-                {!hep && <th className="r">Nhận cuối</th>}
-                {hienNguoi && <th>Người mua</th>}
+                {hienCuoi && <th className="r">Nhận cuối</th>}
+                {hienPhuTrach && (
+                  <th title="Người Cung ứng phụ trách đơn — rê chuột xem chức danh, số điện thoại">
+                    Phụ trách
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody ref={bang}>
@@ -396,7 +405,14 @@ export function SoDonMuaScreen({
                           </>
                         )}
                       </td>
-                      <td className="sdm-cat" title={d.ncc}>
+                      <td
+                        className="sdm-cat"
+                        title={
+                          hienPhuTrach
+                            ? d.ncc
+                            : `${d.ncc}\nPhụ trách: ${lienHeChu({ ten: d.nguoi, chuc: d.nguoi_chuc, sdt: d.nguoi_sdt })}`
+                        }
+                      >
                         {d.ncc || <span className="kh-empty">—</span>}
                       </td>
                       <td className="r kh-num">
@@ -424,13 +440,36 @@ export function SoDonMuaScreen({
                           <span className="kh-empty">—</span>
                         )}
                       </td>
-                      <td className="r kh-num">
+                      <td
+                        className="r kh-num"
+                        title={
+                          d.phieu_cuoi
+                            ? `Phiếu nhập gần nhất ${isoToVn(d.phieu_cuoi)}`
+                            : undefined
+                        }
+                      >
                         {d.phieu || <span className="kh-empty">0</span>}
                       </td>
-                      {!hep && <td className="r kh-num kh-mut">{ngan(d.phieu_cuoi)}</td>}
-                      {hienNguoi && (
-                        <td className="sdm-cat" title={d.nguoi}>
-                          {d.nguoi}
+                      {hienCuoi && (
+                        <td className="r kh-num kh-mut">{ngan(d.phieu_cuoi)}</td>
+                      )}
+                      {hienPhuTrach && (
+                        <td
+                          className="sdm-cat"
+                          title={lienHeChu({
+                            ten: d.nguoi,
+                            chuc: d.nguoi_chuc,
+                            sdt: d.nguoi_sdt,
+                          })}
+                        >
+                          {d.nguoi ? (
+                            tenGon(d.nguoi)
+                          ) : (
+                            <span className="kh-empty">—</span>
+                          )}
+                          {!vua && d.nguoi_sdt && (
+                            <span className="kh-mut kh-num"> · {d.nguoi_sdt}</span>
+                          )}
                         </td>
                       )}
                     </tr>
