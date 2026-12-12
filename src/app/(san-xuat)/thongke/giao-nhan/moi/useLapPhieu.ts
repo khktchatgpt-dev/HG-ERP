@@ -41,6 +41,9 @@ export const LUOI = 'pg-luoi'
 /** Mở Lập phiếu có điền sẵn: từ Chờ giao / Tồn BTP, hoặc phiếu NỐI (giao bù · giao lại). */
 export type ChonLap = { tu?: string; cd?: string; ct?: string[]; noi?: PhieuNoi }
 
+/** Công đoạn không có dòng nào — hằng để memo không chạy lại mỗi lần vẽ. */
+const KHONG_DONG: SourceRow[] = []
+
 export function useLapPhieu(p: LapPhieuPayload, chon: ChonLap = {}) {
   const router = useRouterBao()
   const team = (id: string) => p.teams.find((t) => t.id === id) ?? null
@@ -64,8 +67,12 @@ export function useLapPhieu(p: LapPhieuPayload, chon: ChonLap = {}) {
   const [nhanLuon, setNhanLuon] = useState(true)
   const [note, setNote] = useState(chon.noi?.nhan ?? '')
 
-  const [nguon, setNguon] = useState<SourceRow[] | null>(null)
-  const [nguonLoi, setNguonLoi] = useState<string | null>(null)
+  /** Nguồn MỌI công đoạn của lệnh, tải một lượt — đổi tổ / công đoạn không gọi lại máy chủ. */
+  const [tatCa, setTatCa] = useState<{
+    lsx: string
+    by: Record<string, SourceRow[]>
+  } | null>(null)
+  const [nguonLoi, setNguonLoi] = useState<{ lsx: string; msg: string } | null>(null)
   const [giao, setGiao] = useState<Record<string, string>>({})
   const [ghiChu, setGhiChu] = useState<Record<string, string>>({})
   const [loc, setLoc] = useState('')
@@ -85,19 +92,27 @@ export function useLapPhieu(p: LapPhieuPayload, chon: ChonLap = {}) {
   const [busy, setBusy] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
 
-  // Tải nguồn mỗi khi (lệnh, công đoạn giao) đổi. Đổi thì số đã gõ không còn nghĩa.
+  // Tải nguồn MỘT lần mỗi lệnh (mọi công đoạn) — trước 12/12/2026 mỗi lần chọn tổ
+  // giao khác công đoạn là gọi lại 2–4 s ("mỗi khi chọn tổ sẽ load lại").
   useEffect(() => {
-    if (!lsxId || !tuCd) return
+    if (!lsxId) return
     let huy = false
-    api<SourceRow[]>(
-      `/api/dept/production/giao-nhan/nguon?lsx=${lsxId}&stage=${encodeURIComponent(tuCd)}`,
-    )
-      .then((rows) => !huy && setNguon(rows))
-      .catch((e) => !huy && setNguonLoi(apiErrorText(e, 'Không tải được dòng của lệnh')))
+    api<Record<string, SourceRow[]>>(`/api/dept/production/giao-nhan/nguon?lsx=${lsxId}`)
+      .then((by) => !huy && setTatCa({ lsx: lsxId, by }))
+      .catch(
+        (e) =>
+          !huy &&
+          setNguonLoi({
+            lsx: lsxId,
+            msg: apiErrorText(e, 'Không tải được dòng của lệnh'),
+          }),
+      )
     return () => {
       huy = true
     }
-  }, [lsxId, tuCd])
+  }, [lsxId])
+  const nguon: SourceRow[] | null =
+    tatCa && tatCa.lsx === lsxId && tuCd ? (tatCa.by[tuCd] ?? KHONG_DONG) : null
   // Bảng CẶP TỔ còn hàng của lệnh (Q2 bản vẽ RZL2DquF…, 10/12/2026): bày khi chưa
   // chọn tổ giao; bấm một hàng là điền Từ (+ Đến theo lộ trình khi nguồn tải xong).
   const [choGiao, setChoGiao] = useState<{ lsx: string; rows: ChoGiaoRow[] } | null>(null)
@@ -134,8 +149,6 @@ export function useLapPhieu(p: LapPhieuPayload, chon: ChonLap = {}) {
     }
   }
   const datLaiNguon = () => {
-    setNguon(null)
-    setNguonLoi(null)
     setGiao({})
     setGhiChu({})
     setCumMo(new Set())
@@ -506,7 +519,7 @@ export function useLapPhieu(p: LapPhieuPayload, chon: ChonLap = {}) {
     nguon: lsxId && tuCd ? nguon : [],
     choGiao: lsxId && choGiao?.lsx === lsxId ? choGiao.rows : null,
     chonCap,
-    nguonLoi,
+    nguonLoi: nguonLoi && nguonLoi.lsx === lsxId ? nguonLoi.msg : null,
     giao,
     setGiao,
     ghiChu,

@@ -161,7 +161,8 @@ export type TransferDocActionInput = z.infer<typeof transferDocActionSchema>
 
 export const transferSourceQuerySchema = z.object({
   lsx: z.string().uuid(),
-  stage: stageCode,
+  /** Bỏ trống = nguồn của MỌI công đoạn một lượt (Lập phiếu đổi tổ không tải lại). */
+  stage: stageCode.optional(),
 })
 export const transferInboxQuerySchema = z.object({
   lsx: z.string().uuid().optional(),

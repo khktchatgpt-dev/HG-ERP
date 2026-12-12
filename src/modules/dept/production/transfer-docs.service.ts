@@ -391,16 +391,8 @@ async function loadLsx(lsxId: string) {
 async function loadSource(
   _user: User,
   lsxId: string,
-  stage: string,
-): Promise<{
-  rows: TransferSourceRow[]
-  ctx: {
-    components: ComponentRow[]
-    lines: LsxLine[]
-    planned: Map<string, string[]>
-    counting: Counting
-  }
-}> {
+  stage: string | null,
+): Promise<{ rows: TransferSourceRow[]; ctx: NguonCtx }> {
   await loadLsx(lsxId)
   const [components, lines, jobs, entries, docs, rawLines, stagesCat, cutoff] =
     await Promise.all([
@@ -418,7 +410,7 @@ async function loadSource(
     countingOf(stagesCat),
     cutoff,
   )
-  return { rows: tinhNguon(ctx, stage), ctx }
+  return { rows: stage ? tinhNguon(ctx, stage) : [], ctx }
 }
 
 type NguonVao = {
@@ -1324,6 +1316,28 @@ export const transferDocsService = {
 
   async source(user: User, lsxId: string, stage: string): Promise<TransferSourceRow[]> {
     return (await loadSource(user, lsxId, stage)).rows
+  },
+
+  /**
+   * Nguồn của MỌI công đoạn một lượt (12/12/2026, chủ dự án: "mỗi khi chọn tổ sẽ
+   * load lại"). Dữ liệu vốn tải theo cả lệnh, chỉ `tinhNguon` cắt theo công đoạn —
+   * nên tính hết một lần, Lập phiếu đổi tổ / công đoạn là lấy ra, không gọi lại.
+   * Công đoạn không có dòng nào thì bỏ khỏi kết quả.
+   */
+  async sourceAll(
+    user: User,
+    lsxId: string,
+  ): Promise<Record<string, TransferSourceRow[]>> {
+    const [{ ctx }, stagesCat] = await Promise.all([
+      loadSource(user, lsxId, null),
+      productionRepo.listStages(),
+    ])
+    const out: Record<string, TransferSourceRow[]> = {}
+    for (const s of stagesCat) {
+      const rows = tinhNguon(ctx, s.code)
+      if (rows.length) out[s.code] = rows
+    }
+    return out
   },
 
   /** Tổ giao lập phiếu → da_giao. Giao vượt tồn: cảnh báo, không chặn. */
