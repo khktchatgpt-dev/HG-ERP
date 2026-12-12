@@ -4589,7 +4589,7 @@
       không thấy dòng nào. Nay cột co theo màn + lưới tối thiểu 900 px (tên ≥ 240 px).
    2. Đầu phiếu 8 ô một hàng: ở 1024 ô Từ / Đến / Người giao / nhận còn 3–6 chữ. Hẹp thì
       xuống hai hàng.
-   3. Bảng cuộn ngang (ma trận công đoạn, Chờ giao): cột đầu ghim trái để không mất tên. */
+   3. Bảng cuộn ngang: cột đầu ghim trái để không mất tên (luật chung, cuối mục). */
 .sx.sx col.pg-c-ck {
   width: 34px;
 }
@@ -4644,21 +4644,34 @@
     grid-column: 3 / 5;
   }
 }
-.sx.sx .sx-tb.sx-tb.sx-dt > * > tr > :first-child,
-.sx.sx .sx-tb.sx-tb.sx-cg > * > tr > :first-child {
+/* Cột đầu MỌI lưới của khu ghim trái — ở 1024 cả 9 lưới Thống kê tràn ngang 110–390 px
+   (Ghi sản lượng, Phiếu đã ghi, trang phiếu, Sổ công đoạn, Năng suất, Báo cáo, Tồn BTP,
+   Hồ sơ lệnh…), kéo sang phải là mất tên dòng. Ô nào cũng đã có nền đặc nên chỉ cần
+   sticky. Lưới vừa khung thì không thấy khác gì. */
+.sx.sx .sx-tb.sx-tb > * > tr > :first-child {
   position: sticky;
   left: 0;
-  box-shadow: inset -1px 0 0 var(--sx-hair);
 }
-.sx.sx .sx-tb.sx-tb.sx-dt > thead > tr > :first-child,
-.sx.sx .sx-tb.sx-tb.sx-cg > thead > tr > :first-child {
+.sx.sx .sx-tb.sx-tb > thead > tr > :first-child {
   z-index: 3;
 }
-.sx.sx .sx-tb.sx-tb.sx-dt > tbody > tr > :first-child,
-.sx.sx .sx-tb.sx-tb.sx-cg > tbody > tr > :first-child {
+.sx.sx .sx-tb.sx-tb > tbody > tr > :first-child {
   z-index: 1;
 }
-.sx.sx .sx-tb.sx-tb.sx-dt > tfoot > tr > :first-child,
-.sx.sx .sx-tb.sx-tb.sx-cg > tfoot > tr > :first-child {
+.sx.sx .sx-tb.sx-tb > tfoot > tr > :first-child {
   z-index: 2;
+}
+/* Ô gộp nhiều cột (hàng ngày, dòng tổng, hàng rỗng) mà ghim cả ô thì che mất các cột
+   bên cạnh — để ô cuộn theo lưới, chỉ ghim phần chữ bọc trong .sx-ghim. */
+.sx.sx .sx-tb.sx-tb > tbody > tr > td[colspan]:first-child {
+  position: static;
+}
+.sx.sx .sx-tb.sx-tb > tfoot > tr > td[colspan]:first-child {
+  position: sticky;
+  left: auto;
+}
+.sx.sx .sx-ghim {
+  position: sticky;
+  left: 8px;
+  display: inline-block;
 }

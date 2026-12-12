@@ -150,9 +150,11 @@ export function PhieuDaGhiScreen({ p, init }: { p: PhieuDaGhiPayload; init: PdgI
                   <Fragment key={g.date}>
                     <tr className="dayr">
                       <td colSpan={SO_COT}>
-                        {thu(g.date)} {dmy(g.date)}{' '}
-                        <span className="mut">
-                          · {fmt(g.rows.length)} phiếu · {fmt(g.n_lines)} dòng
+                        <span className="sx-ghim">
+                          {thu(g.date)} {dmy(g.date)}{' '}
+                          <span className="mut">
+                            · {fmt(g.rows.length)} phiếu · {fmt(g.n_lines)} dòng
+                          </span>
                         </span>
                       </td>
                     </tr>
@@ -167,13 +169,15 @@ export function PhieuDaGhiScreen({ p, init }: { p: PhieuDaGhiPayload; init: PdgI
               <tfoot>
                 <tr>
                   <td colSpan={4}>
-                    {fmt(d.tong.n)} phiếu · {fmt(d.tong.lines)} dòng
-                    {d.tong.qty_note && (
-                      <span className="mut" style={{ fontWeight: 400 }}>
-                        {' '}
-                        · {d.tong.qty_note}
-                      </span>
-                    )}
+                    <span className="sx-ghim">
+                      {fmt(d.tong.n)} phiếu · {fmt(d.tong.lines)} dòng
+                      {d.tong.qty_note && (
+                        <span className="mut" style={{ fontWeight: 400 }}>
+                          {' '}
+                          · {d.tong.qty_note}
+                        </span>
+                      )}
+                    </span>
                   </td>
                   <td className="r num">{fmt(d.tong.lines)}</td>
                   <td className="r num">{d.tong.qty == null ? '—' : fmt(d.tong.qty)}</td>
