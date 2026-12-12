@@ -13,16 +13,19 @@ const soVn = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 6
  * sửa trực tiếp"). Gõ số đúng từng dòng, Lưu là số đổi NGAY trên phiếu này — tồn,
  * "đã về" của đơn mua, giá trị phiếu tự tính lại. Không sinh phiếu đảo / điều
  * chỉnh; số cũ lưu ở tab Lịch sử. Luật so + câu chặn ở `lib/kho-sua-phieu` (cùng
- * hàm máy chủ dùng).
+ * hàm máy chủ dùng). Phiếu xuất dùng chung hộp này từ 12/12/2026 (`xuat`).
  */
 export function SuaTaiChoSheet({
   docId,
   code,
+  xuat = false,
   dong,
   onClose,
 }: {
   docId: string
   code: string
+  /** Phiếu xuất: tăng số = lấy thêm khỏi kho (kiểm tồn), bớt số = hàng về lại tồn. */
+  xuat?: boolean
   dong: DongSua[]
   onClose: () => void
 }) {
@@ -134,13 +137,15 @@ export function SuaTaiChoSheet({
           className="kh-o"
           value={lyDo}
           onChange={(e) => setLyDo(e.target.value)}
-          placeholder="ví dụ: NCC mang về NK-0236"
+          placeholder={xuat ? 'ví dụ: gõ nhầm 200, thực xuất 20' : 'ví dụ: NCC mang về NK-0236'} // prettier-ignore
           aria-label="Lý do sửa số lượng"
         />
       </label>
       <div className="kh-hau">
-        Bớt số chỉ được khi hàng còn trong kho (đã xuất dùng thì thu hồi hoặc sửa phiếu
-        xuất trước). Phiếu thuộc kỳ kho đã chốt thì không sửa tại chỗ được.
+        {xuat
+          ? 'Tăng số xuất chỉ được khi kho còn đủ hàng; bớt số là hàng về lại tồn.'
+          : 'Bớt số chỉ được khi hàng còn trong kho (đã xuất dùng thì thu hồi hoặc sửa phiếu xuất trước).'}{' '}
+        Phiếu thuộc kỳ kho đã chốt thì không sửa tại chỗ được.
       </div>
     </HopThoai>
   )

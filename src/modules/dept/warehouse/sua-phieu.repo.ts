@@ -1,7 +1,8 @@
 import { db } from '@/server/db'
 
 /**
- * Dữ liệu cho "Sửa số lượng" phiếu nhập tại chỗ (09/12/2026) + lịch sử sửa (0317).
+ * Dữ liệu cho "Sửa số lượng" tại chỗ — phiếu nhập (09/12/2026), phiếu xuất
+ * (12/12/2026) —, "Sửa thông tin" phiếu xuất (12/12/2026) + lịch sử sửa (0317).
  * File riêng: `stock.repo.ts` có ký tự NUL, grep không thấy — đừng dồn thêm vào đó.
  */
 
@@ -9,6 +10,8 @@ export type DongSoSua = {
   id: string
   material_id: string
   direction: 'in' | 'out'
+  /** 'daily' / 'lsx' = phiếu xuất người lập; 'adjust' / 'po' / … = máy sinh (12/12/2026). */
+  ref_type: string
   qty: number
   qty_rejected: number
   stock_status: string
@@ -25,6 +28,8 @@ export type DongSoSua = {
 
 export type LichSuSua = {
   id: string
+  /** Lượt sửa số lượng hay sửa thông tin đầu phiếu — đọc từ `changes.loai` (12/12/2026). */
+  loai: 'so-luong' | 'thong-tin'
   luc: string
   nguoi: string | null
   ly_do: string | null
@@ -38,7 +43,7 @@ export const suaPhieuRepo = {
     const { data, error } = await db()
       .from('warehouse_movements')
       .select(
-        'id, material_id, direction, qty, qty_rejected, stock_status, bin_id, qty_entered, factor_entered, qty2_actual, po_line_id, purchase_request_line_id, material:warehouse_materials(code, name, unit)',
+        'id, material_id, direction, ref_type, qty, qty_rejected, stock_status, bin_id, qty_entered, factor_entered, qty2_actual, po_line_id, purchase_request_line_id, material:warehouse_materials(code, name, unit)',
       )
       .eq('doc_id', docId)
       .order('created_at')
@@ -55,6 +60,7 @@ export const suaPhieuRepo = {
         id: r.id,
         material_id: r.material_id,
         direction: r.direction as 'in' | 'out',
+        ref_type: String(r.ref_type ?? ''),
         qty: Number(r.qty),
         qty_rejected: Number(r.qty_rejected ?? 0),
         stock_status: String(r.stock_status ?? 'ok'),
@@ -96,6 +102,40 @@ export const suaPhieuRepo = {
     if (error) throw new Error(error.message)
   },
 
+  /** Đầu phiếu xuất cho "Sửa thông tin": nơi nhận (0311) + bên nhận in trên phiếu + ghi chú. */
+  async dauXuat(docId: string): Promise<{
+    recipient_id: string | null
+    noi_ten: string | null
+    counterparty: string | null
+    note: string | null
+  } | null> {
+    const { data, error } = await db()
+      .from('warehouse_docs')
+      .select('recipient_id, counterparty, note, noi:warehouse_recipients(name)')
+      .eq('id', docId)
+      .maybeSingle()
+    if (error) throw new Error(error.message)
+    if (!data) return null
+    const noi = (Array.isArray(data.noi) ? data.noi[0] : data.noi) as {
+      name?: string
+    } | null
+    return {
+      recipient_id: data.recipient_id ?? null,
+      noi_ten: noi?.name ?? null,
+      counterparty: data.counterparty ?? null,
+      note: data.note ?? null,
+    }
+  },
+
+  /** Chỉ ba cột không đổi tồn, không đổi giá; trigger khoá kỳ 0300 chỉ canh ngày + trạng thái. */
+  async doiDau(
+    docId: string,
+    p: { recipient_id: string | null; counterparty: string | null; note: string | null },
+  ): Promise<void> {
+    const { error } = await db().from('warehouse_docs').update(p).eq('id', docId)
+    if (error) throw new Error(error.message)
+  },
+
   async ghiLichSu(row: {
     doc_id: string
     edited_by: string
@@ -112,7 +152,7 @@ export const suaPhieuRepo = {
   async lichSu(docId: string): Promise<LichSuSua[]> {
     const { data, error } = await db()
       .from('warehouse_doc_edit_log')
-      .select('id, edited_at, reason, summary, nguoi:users(name, email)')
+      .select('id, edited_at, reason, summary, changes, nguoi:users(name, email)')
       .eq('doc_id', docId)
       .order('edited_at', { ascending: false })
     if (error) throw new Error(error.message)
@@ -121,8 +161,10 @@ export const suaPhieuRepo = {
         name?: string | null
         email?: string | null
       } | null
+      const c = r.changes as { loai?: unknown } | null
       return {
         id: r.id,
+        loai: c && !Array.isArray(c) && c.loai === 'thong-tin' ? 'thong-tin' : 'so-luong',
         luc: r.edited_at,
         nguoi: u?.name ?? u?.email ?? null,
         ly_do: r.reason,

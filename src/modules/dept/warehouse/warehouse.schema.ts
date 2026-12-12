@@ -174,6 +174,14 @@ export const docSuaSoLuongSchema = z.object({
   reason: z.string().trim().max(500).nullish(),
 })
 
+/** Sửa thông tin phiếu xuất tại chỗ (12/12/2026): nơi nhận · người lấy · ghi chú. */
+export const docThongTinXuatSchema = z.object({
+  recipient_id: z.string().uuid().nullable(),
+  nguoi_lay: z.string().trim().max(120),
+  note: z.string().trim().max(500),
+  reason: z.string().trim().max(500).nullish(),
+})
+
 export const docReverseSchema = z.object({
   reason: z.string().trim().min(1, 'Đảo phiếu phải kèm lý do').max(500),
 })
