@@ -18,6 +18,9 @@ import {
 import { componentRoute, routeForGroup } from '@/lib/stage-route'
 import { datCuoiChoChiTietMoi } from '@/lib/chi-tiet-trong-cum'
 import { ghepBangChiTiet } from '@/lib/ghep-bang-chi-tiet'
+import { vuongCumMacNhien } from '@/lib/tao-cum'
+import { DEFAULT_ASSEMBLY_NAME } from '@/lib/default-assembly'
+import { khoaCum } from '@/lib/khoa-cum'
 import { isUnshaped, needsRoute, type ShapingRow } from '@/lib/shaping-status'
 import { countingOf, resolveStageConfigs, splitClusterRoute } from '@/lib/stage-config'
 import type { MaterialAllocation } from '@/lib/po-allocation'
@@ -354,6 +357,8 @@ export const componentsService = {
     routes_missing: { product_code: string; cluster: string }[]
     /** Hồ sơ SP đã nhận SỐ CỤM / SP từ bảng này (13/11/2026). */
     qty_synced: { product_code: string; updated: number }[]
+    /** Hồ sơ SP đã nhận CỤM tạo trên lệnh + chi tiết gán vào (12/12/2026, Q4). */
+    clusters_synced: { product_code: string; created: number; assigned: number }[]
   }> {
     await assertAction(user, 'production.shaping.manage')
     const { lsx, orderLines } = await lsxWithLines(lsxId)
@@ -403,6 +408,20 @@ export const componentsService = {
         }),
       opts.deleteNumbers === true,
     )
+    // Q6 (bản vẽ 12/12/2026): mã đã ghi sổ theo cụm mặc nhiên không chia cụm thật được.
+    const vuong = vuongCumMacNhien(
+      cu,
+      input.map((c) => ({ ...c, kind: c.kind ?? ('part' as const) })),
+      (id) => daDung.has(id),
+    )
+    if (vuong.length) {
+      const ma = vuong.map(
+        (id) => orderLines.find((l) => l.id === id)?.product_code ?? id,
+      )
+      throw BadRequest(
+        `${ma.join(', ')} đã ghi sổ theo "${DEFAULT_ASSEMBLY_NAME}" — tạo cụm thật sẽ tách số đã ghi. Xoá / đảo các dòng sổ đó trước, hoặc giữ không chia cụm`,
+      )
+    }
     if (ke.chan.length) {
       const dau = ke.chan.slice(0, 3).map((c) => `"${c.name}" ${c.ly_do}`)
       throw BadRequest(
@@ -480,8 +499,48 @@ export const componentsService = {
     // cùng SP; cụm chỉ có trên lệnh thì báo, không tự đẻ ở hồ sơ. Dòng cụm
     // `stages: null` (= theo hồ sơ) không ghi gì. Mặc định bật; bỏ tick khi
     // lệnh là ngoại lệ một lần.
-    const routesSynced: { product_code: string; updated: number }[] = []
+    // ── Ghi ngược CỤM (tạo trên lệnh) lên hồ sơ SP — Q4 bản vẽ 12/12/2026 ─────
+    // Chạy TRƯỚC lộ trình + số cụm: hai lượt đó chỉ vá cụm hồ sơ đã có.
+    const clustersSynced: { product_code: string; created: number; assigned: number }[] =
+      []
     const routesSkipped: { product_code: string; reason: string }[] = []
+    if (opts.syncProfileRoutes !== false) {
+      const seenProducts = new Set<string>()
+      for (const line of orderLines) {
+        if (!line.product_id || seenProducts.has(line.product_id)) continue
+        seenProducts.add(line.product_id)
+        const lineIds = new Set(
+          orderLines.filter((l) => l.product_id === line.product_id).map((l) => l.id),
+        )
+        const mine = input.filter((c) => lineIds.has(c.production_order_line_id))
+        const rows = new Map<
+          string,
+          { name: string; parts: { name: string; group_code: string | null }[] }
+        >()
+        for (const c of mine) {
+          if (c.kind !== 'assembly') continue
+          const name = (c.cluster ?? c.name).trim()
+          if (!rows.has(khoaCum(name))) rows.set(khoaCum(name), { name, parts: [] })
+        }
+        for (const c of mine) {
+          const x = c.kind === 'part' ? rows.get(khoaCum(c.cluster)) : undefined
+          if (x) x.parts.push({ name: c.name, group_code: c.group_code ?? null })
+        }
+        if (!rows.size) continue
+        const r = await productsService.syncClustersFromShaping(line.product_id, [
+          ...rows.values(),
+        ])
+        if ('skipped' in r) {
+          if (r.skipped !== 'no_parts')
+            routesSkipped.push({ product_code: line.product_code, reason: r.skipped })
+          continue
+        }
+        if (r.created > 0 || r.assigned > 0)
+          clustersSynced.push({ product_code: line.product_code, ...r })
+      }
+    }
+
+    const routesSynced: { product_code: string; updated: number }[] = []
     const routesMissing: { product_code: string; cluster: string }[] = []
     if (opts.syncProfileRoutes !== false) {
       const seenProducts = new Set<string>()
@@ -560,6 +619,7 @@ export const componentsService = {
       routes_skipped: routesSkipped,
       routes_missing: routesMissing,
       qty_synced: qtySynced,
+      clusters_synced: clustersSynced,
     }
   },
 

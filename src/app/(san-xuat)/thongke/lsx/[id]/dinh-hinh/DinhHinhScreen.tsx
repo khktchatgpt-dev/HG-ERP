@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import {
   ApNhom,
   ApNut,
@@ -10,7 +11,7 @@ import {
 import type { DinhHinhProps } from './dinh-hinh.shared'
 import { nhanKhoa } from './phieu-khoa'
 import { LuoiChiTiet } from './luoi-chi-tiet'
-import { useDinhHinh } from './useDinhHinh'
+import { useDinhHinh, type DinhHinhCtx } from './useDinhHinh'
 
 /**
  * BẢNG CHI TIẾT CỦA LỆNH — dựng lại không kit theo bản vẽ duyệt 03/11/2026
@@ -212,6 +213,8 @@ export function DinhHinhScreen(props: DinhHinhProps) {
           </div>
         )}
 
+        {editable && d.chon.size > 0 && <GanCum d={d} />}
+
         <LuoiChiTiet d={d} />
 
         {editable && (
@@ -249,10 +252,17 @@ export function DinhHinhScreen(props: DinhHinhProps) {
             ) : d.luuWhy && d.luuWhy !== 'Chưa đổi gì' ? (
               <span className="blk">
                 Chưa lưu được: {d.luuWhy}
-                {d.first && (
+                {d.first ? (
                   <button type="button" className="lnk" onClick={d.goFirst}>
                     Tới dòng
                   </button>
+                ) : (
+                  d.cumThieu.length > 0 &&
+                  d.maVuongMn.length === 0 && (
+                    <button type="button" className="lnk" onClick={d.goFirst}>
+                      Tạo dòng cụm
+                    </button>
+                  )
                 )}
               </span>
             ) : (
@@ -265,17 +275,17 @@ export function DinhHinhScreen(props: DinhHinhProps) {
               </span>
             )}
             <span className="sp">
-              {khaiRieng > 0 && (
+              {(khaiRieng > 0 || d.coCumMoi) && (
                 <label
                   className="sx-ck"
-                  title="Kế hoạch định hình trên lệnh là đường chính — hồ sơ SP nhận lộ trình cụm theo bản này (khớp tên cụm). Bỏ tick khi lệnh là ngoại lệ một lần."
+                  title="Kế hoạch định hình trên lệnh là đường chính — hồ sơ SP nhận cụm mới (gán chi tiết cùng tên đang rời), lộ trình cụm và số cụm / SP theo bản này (khớp tên cụm). Hồ sơ khoá thì bỏ qua. Bỏ tick khi lệnh là ngoại lệ một lần."
                 >
                   <input
                     type="checkbox"
                     checked={d.syncProfile}
                     onChange={(e) => d.setSyncProfile(e.target.checked)}
                   />
-                  Cập nhật lộ trình cụm vào hồ sơ SP
+                  Cập nhật cụm + lộ trình cụm vào hồ sơ SP
                 </label>
               )}
               {/* Ai thấy ô này: `canSeedProfile` (perms.ts). Q5 (15/11) từng ẩn với
@@ -322,5 +332,53 @@ export function DinhHinhScreen(props: DinhHinhProps) {
         />
       </div>
     </SxKhung>
+  )
+}
+
+/** Q2: thanh "Gán cụm…" khi đang tick chi tiết — gõ tên một lần cho cả nhóm. */
+function GanCum({ d }: { d: DinhHinhCtx }) {
+  const [ten, setTen] = useState('')
+  const goi = d.cumThieu.map((c) => c.cluster)
+  const daCo = d.rowsHien
+    .filter((r) => r.kind === 'assembly')
+    .map((r) => r.cluster || r.name)
+  const goiY = [...new Set([...daCo, ...goi])]
+  return (
+    <form
+      className="sx-note sx-gancum"
+      onSubmit={(e) => {
+        e.preventDefault()
+        d.ganCum(ten)
+        setTen('')
+      }}
+    >
+      <b>Đã chọn {d.chon.size} dòng</b>
+      <label>
+        Gán vào cụm{' '}
+        <input
+          value={ten}
+          onChange={(e) => setTen(e.target.value)}
+          list="dh-cum-goi-y"
+          placeholder="vd Cụm chân"
+          aria-label="Tên cụm"
+          autoFocus
+        />
+      </label>
+      <datalist id="dh-cum-goi-y">
+        {goiY.map((x) => (
+          <option key={x} value={x} />
+        ))}
+      </datalist>
+      <button type="submit" className="sx-btn sm p" disabled={!ten.trim()}>
+        Gán
+      </button>
+      <button type="button" className="sx-btn sm vien" onClick={() => d.ganCum('')}>
+        Đưa về rời
+      </button>
+      <button type="button" className="lnk mut" onClick={d.boChon}>
+        Bỏ chọn
+      </button>
+      <span className="mut">ngũ kim / bao bì / gỗ chưa khai lộ trình không vào cụm</span>
+    </form>
   )
 }

@@ -37,6 +37,7 @@ vi.mock('@/modules/dept/technical/technical.service', () => ({
     seedPartsFromShaping: vi.fn(),
     syncClusterRoutesFromShaping: vi.fn(),
     syncClusterQtyFromShaping: vi.fn(),
+    syncClustersFromShaping: vi.fn(async () => ({ created: 0, assigned: 0 })),
   },
 }))
 vi.mock('@/modules/core/rbac/rbac.service', () => ({
@@ -363,6 +364,31 @@ describe('componentsService.save — ghi ngược LỘ TRÌNH CỤM lên hồ s�
     )
     expect(r.routes_synced).toEqual([{ product_code: 'SP1', updated: 1 }])
     expect(r.routes_missing).toEqual([])
+  })
+
+  it('cụm tạo trên lệnh → hồ sơ nhận cụm + tên chi tiết, TRƯỚC lượt lộ trình (12/12/2026 Q4)', async () => {
+    vi.mocked(productsService.syncClusterRoutesFromShaping).mockResolvedValue({
+      updated: 1,
+      missing: [],
+    })
+    vi.mocked(productsService.syncClustersFromShaping).mockResolvedValueOnce({
+      created: 1,
+      assigned: 1,
+    })
+    const r = await componentsService.save(thongKe, 'lsx1', [
+      cumKhung,
+      chiTiet,
+      { ...chiTiet, cluster: '', name: 'Ốc' },
+    ] as never)
+    expect(productsService.syncClustersFromShaping).toHaveBeenLastCalledWith('p1', [
+      { name: 'Cụm khung', parts: [{ name: 'Chân', group_code: null }] },
+    ])
+    expect(r.clusters_synced).toEqual([{ product_code: 'SP1', created: 1, assigned: 1 }])
+    const thuTu = (fn: (...a: never[]) => unknown) =>
+      vi.mocked(fn).mock.invocationCallOrder.at(-1)!
+    expect(thuTu(productsService.syncClustersFromShaping)).toBeLessThan(
+      thuTu(productsService.syncClusterRoutesFromShaping),
+    )
   })
 
   it('tắt syncProfileRoutes (lệnh ngoại lệ một lần) → không đụng hồ sơ', async () => {
