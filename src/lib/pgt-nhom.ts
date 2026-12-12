@@ -7,6 +7,7 @@
 export type NhomRow = {
   component_id: string
   product_code: string
+  product_name?: string | null
   cluster: string | null
   name: string
   kind: 'part' | 'assembly'

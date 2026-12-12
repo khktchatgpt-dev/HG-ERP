@@ -215,7 +215,7 @@ export function useLapPhieu(p: LapPhieuPayload, chon: ChonLap = {}) {
       (r) =>
         (!chiConTon || r.on_hand > 0 || r.component_id in giao) &&
         (!q ||
-          `${r.product_code} ${r.cluster ?? ''} ${r.name} ${r.spec ?? ''}`
+          `${r.product_code} ${r.product_name ?? ''} ${r.cluster ?? ''} ${r.name} ${r.spec ?? ''}`
             .toLowerCase()
             .includes(q)),
     )

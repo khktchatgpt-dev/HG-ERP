@@ -340,6 +340,8 @@ export type TransferSourceRow = {
   name: string
   cluster: string | null
   product_code: string
+  /** Tên SP (tên Việt của dòng lệnh, thiếu thì tên nước ngoài) — mã thôi thì không ai nhận ra (12/12/2026). */
+  product_name: string | null
   unit: string | null
   kind: 'part' | 'assembly'
   /** Dòng SP (đợt xuất) của lệnh — một mã SP có thể nằm ở nhiều đợt (02 ROSCO: 6 đợt / mã). */
@@ -793,6 +795,7 @@ function tinhNguon(ctx: NguonCtx, stage: string): TransferSourceRow[] {
         name: c.name,
         cluster: c.cluster,
         product_code: line.product_code,
+        product_name: line.name_vi ?? line.name_foreign ?? null,
         line_id: line.id,
         dot: dotOf(line),
         dot_date: line.ship_date ?? null,
@@ -832,6 +835,7 @@ function tinhNguon(ctx: NguonCtx, stage: string): TransferSourceRow[] {
         name: DEFAULT_ASSEMBLY_NAME,
         cluster: null,
         product_code: line.product_code,
+        product_name: line.name_vi ?? line.name_foreign ?? null,
         line_id: line.id,
         dot: dotOf(line),
         dot_date: line.ship_date ?? null,
@@ -863,6 +867,7 @@ function tinhNguon(ctx: NguonCtx, stage: string): TransferSourceRow[] {
         name: FINISH_ROW_NAME,
         cluster: null,
         product_code: line.product_code,
+        product_name: line.name_vi ?? line.name_foreign ?? null,
         line_id: line.id,
         dot: dotOf(line),
         dot_date: line.ship_date ?? null,

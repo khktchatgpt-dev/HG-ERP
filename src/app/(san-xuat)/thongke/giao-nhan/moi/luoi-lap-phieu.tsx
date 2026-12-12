@@ -383,6 +383,9 @@ function NhomSp({ s, d, dinh }: { s: SpNhom<SourceRow>; d: LapPhieuCtx; dinh: Di
           >
             {mo ? '▾' : '▸'} {s.sp}
           </button>
+          {s.rows[0]?.product_name && (
+            <span className="pg-ten"> {s.rows[0].product_name}</span>
+          )}
           <span className="mut pg-dem"> · {fmt(s.cums.length)} cụm</span>
         </td>
         {d.coQuyCach && <td />}

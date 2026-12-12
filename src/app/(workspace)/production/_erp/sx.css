@@ -3354,6 +3354,11 @@
 .sx.sx .pg-lat:hover {
   color: var(--sx-act);
 }
+/* Tên SP cạnh mã ở dòng SP của Lập phiếu — mã thôi thì không ai nhận ra (12/12/2026). */
+.sx.sx .pg-ten {
+  font-weight: 400;
+  color: var(--sx-ink);
+}
 .sx.sx .sx-tb.pg-v2 > tbody > tr > td.ed.rai .sx-cell {
   box-shadow: inset 0 0 0 1px var(--sx-act);
   outline: 1px dashed var(--sx-act);
