@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from 'react'
+import { baoTruTheoDong, type DauVaoNhom } from '@/lib/dau-vao-ghep'
 import { useRouterBao } from '@/lib/tai-trang'
 import { api, apiErrorText } from '@/lib/api'
 import type { LenhOption, LenhTinhTrang } from '@/lib/ma-chua-ghi'
@@ -47,6 +48,11 @@ import {
 } from './ghi.shared'
 
 export type GhiProps = {
+  /**
+   * Đầu vào chờ làm của lệnh đang mở ở công đoạn đang ghi (bản vẽ FWUQk21p…
+   * khung 4) — dòng báo trước "ghi N cụm sẽ trừ…". Không có thì không báo.
+   */
+  dauVao?: DauVaoNhom[]
   sheet: Sheet
   userTeamId: string | null
   /**
@@ -293,6 +299,26 @@ export function useGhi(p: GhiProps) {
           d: drafts[l.component_id],
         })),
     [drafts, allRows],
+  )
+  /** Dòng báo trước khi ghi cụm / bộ: trừ chi tiết nào, chi tiết nào sẽ âm (Q2, không chặn). */
+  const baoTru = useMemo(
+    () =>
+      p.dauVao?.length
+        ? baoTruTheoDong(
+            p.dauVao,
+            sheet.stage,
+            allRows
+              .filter(({ l }) => isTyped(drafts[l.component_id]))
+              .map(({ g, l }) => ({
+                lsx_id: g.lsx_id,
+                product_code: g.product_code,
+                kind: l.kind,
+                cluster: l.cluster,
+                so: num(drafts[l.component_id].qty) + num(drafts[l.component_id].defect),
+              })),
+          )
+        : [],
+    [p.dauVao, sheet.stage, allRows, drafts],
   )
   const typedQty = typed.reduce((a, t) => a + num(t.d.qty), 0)
   const typedDefect = typed.reduce((a, t) => a + num(t.d.defect), 0)
@@ -665,6 +691,7 @@ export function useGhi(p: GhiProps) {
     router.push(ghiHref({ lsx: sheet.lsx?.id, stage: code }))
 
   return {
+    baoTru,
     sheet,
     lsxOptions: p.lsxOptions,
     cols,

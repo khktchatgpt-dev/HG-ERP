@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers'
+import { transferDocsService } from '@/modules/dept/production/transfer-docs.service'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { authService } from '@/modules/core/auth/auth.service'
@@ -144,7 +145,7 @@ export default async function GhiSanLuongPage({
   // Cùng lượt: phiếu 14 ngày của công đoạn đang mở (08/12/2026, Bước 5) — màn nói
   // TRƯỚC "lượt này cộng vào PBS-…" bằng đúng hàm máy chủ dùng (`lib/phieu-cong`).
   // Đọc hỏng thì màn chỉ thiếu câu báo trước; máy chủ vẫn tự tìm phiếu lúc ghi.
-  const [[coSo, nPbs, pgt], phieuTho] = await Promise.all([
+  const [[coSo, nPbs, pgt], phieuTho, dauVaoTho] = await Promise.all([
     sheet?.lsx
       ? Promise.all([
           entriesRepo.existsForLsx(sheet.lsx.id),
@@ -156,6 +157,11 @@ export default async function GhiSanLuongPage({
       ? entryDocsRepo
           .listPhieuSan({ from: from14, to: today, stage: sheet.stage })
           .catch(() => null)
+      : null,
+    // Dòng báo trước "ghi N cụm sẽ trừ…" (bản vẽ FWUQk21p… khung 4). Đọc hỏng thì
+    // màn chỉ thiếu câu báo — ghi sổ không phụ thuộc nó (Q2: không chặn).
+    sheet?.lsx
+      ? transferDocsService.dauVaoLenh(sheet.lsx.id).catch(() => null)
       : null,
   ])
   const dongTheoPhieu = new Map<string, number>()
@@ -199,6 +205,7 @@ export default async function GhiSanLuongPage({
       lenhKhongChay={lenhKhongChay}
       canKhai={canKhai}
       bangChiTiet={{ khoa: khoaBang, nPhieu }}
+      dauVao={dauVaoTho?.filter((n) => n.stage === sheet.stage)}
     />
   )
 }
