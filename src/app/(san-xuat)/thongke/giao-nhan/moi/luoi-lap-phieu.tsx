@@ -118,15 +118,16 @@ export function LuoiLapPhieu({ d }: { d: LapPhieuCtx }) {
       <div className="sx-grid">
         <table className="sx-tb sx-pg pg-v2" id={LUOI}>
           <colgroup>
-            <col style={{ width: 34 }} />
+            {/* Bề rộng ở sx.css (.pg-c-*) — co lại khi màn hẹp, cột tên không bị bóp. */}
+            <col className="pg-c-ck" />
             <col />
-            {d.coQuyCach && <col style={{ width: 150 }} />}
-            <col style={{ width: 78 }} />
-            <col style={{ width: 78 }} />
-            <col style={{ width: 78 }} />
-            <col style={{ width: 92 }} />
-            <col style={{ width: 104 }} />
-            <col style={{ width: 170 }} />
+            {d.coQuyCach && <col className="pg-c-qc" />}
+            <col className="pg-c-so" />
+            <col className="pg-c-so" />
+            <col className="pg-c-so" />
+            <col className="pg-c-ton" />
+            <col className="pg-c-gn" />
+            <col className="pg-c-gc" />
           </colgroup>
           <thead>
             <tr>
