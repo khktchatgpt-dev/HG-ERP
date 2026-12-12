@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import {
+  soCumDangGiao,
   tickNhom,
   type CtNhom,
   type CumNhom,
@@ -468,25 +469,78 @@ function NhomCum({ c, d, dinh }: { c: CumNhom<SourceRow>; d: LapPhieuCtx; dinh: 
           {so(c.unit, c.shipped)}
         </td>
         <Ton unit={c.unit} q={c.on_hand} max={dinh.cum} />
-        {coCon ? (
+        {coCon && c.theoCum ? (
+          <OSoCum c={c} d={d} />
+        ) : coCon ? (
           <td className="r num mut">
-            {ctChon.length === 0 ? (
-              ''
-            ) : mo ? (
-              `${fmt(ctChon.length)} chi tiết`
-            ) : (
-              <button type="button" className="lnk" onClick={() => d.latCum(c.key)}>
-                {fmt(ctChon.length)} chi tiết · sửa ›
-              </button>
-            )}
+            <CtDaChon c={c} n={ctChon.length} mo={mo} d={d} />
           </td>
         ) : (
           <OGiao k={c.key} rows={c.rows} ten={c.cum} on_hand={c.on_hand} d={d} />
         )}
-        {coCon ? <td /> : <OGhiChu rows={c.rows} ten={c.cum} d={d} />}
+        {coCon && c.theoCum ? (
+          <td className="mut">
+            <CtDaChon c={c} n={ctChon.length} mo={mo} d={d} />
+          </td>
+        ) : coCon ? (
+          <td />
+        ) : (
+          <OGhiChu rows={c.rows} ten={c.cum} d={d} />
+        )}
       </tr>
       {mo && c.cts.map((t) => <DongCt key={t.key} t={t} d={d} dinh={dinh} />)}
     </>
+  )
+}
+
+/** "n chi tiết · sửa ›" — mở cụm để xem / sửa từng chi tiết đã điền. */
+function CtDaChon({
+  c,
+  n,
+  mo,
+  d,
+}: {
+  c: CumNhom<SourceRow>
+  n: number
+  mo: boolean
+  d: LapPhieuCtx
+}) {
+  if (n === 0) return null
+  if (mo) return <>{fmt(n)} chi tiết</>
+  return (
+    <button type="button" className="lnk" onClick={() => d.latCum(c.key)}>
+      {fmt(n)} chi tiết · sửa ›
+    </button>
+  )
+}
+
+/**
+ * Ô SỐ CỤM (bộ) ở dòng cụm (12/12/2026): gõ 300 → mỗi chi tiết = 300 × định mức / cụm,
+ * rải xuống đợt. Sửa tay một chi tiết thì ô này trống lại (số không còn đúng "n cụm").
+ */
+function OSoCum({ c, d }: { c: CumNhom<SourceRow>; d: LapPhieuCtx }) {
+  const k = c.key + '#n'
+  const n = soCumDangGiao(c, d.giao)
+  const v = d.cumNhap?.key === k ? d.cumNhap.v : n != null ? String(n) : ''
+  const dv = c.theoCum === 'bo' ? 'bộ' : 'cụm'
+  return (
+    <td className="r ed pg-socum">
+      <input
+        id={oCum(k)}
+        className="sx-cell num"
+        type="text"
+        inputMode="numeric"
+        value={v}
+        onChange={(e) => d.goSoCum(c, e.target.value)}
+        onBlur={d.roiCum}
+        onKeyDown={d.xuong}
+        aria-label={`Số ${dv} ${c.cum} — tự tính số từng chi tiết theo định mức`}
+        title={`Gõ số ${dv}: mỗi chi tiết = số ${dv} × định mức / ${dv}`}
+      />
+      <span className="dv" aria-hidden>
+        {dv}
+      </span>
+    </td>
   )
 }
 

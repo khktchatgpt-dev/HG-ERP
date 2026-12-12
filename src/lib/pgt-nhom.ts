@@ -15,6 +15,8 @@ export type NhomRow = {
   dot: string | null
   dot_date: string | null
   spec?: string | null
+  /** Chi tiết / 1 cụm (hoặc / 1 bộ với chi tiết rời) — gõ số cụm ở dòng cụm (`raiTheoCum`). */
+  per_cum?: number | null
   need: number
   done: number
   shipped: number
@@ -45,8 +47,13 @@ export type CumNhom<R extends NhomRow> = {
   rows: R[]
   /** Chi tiết trong cụm (đã gộp đợt), thứ tự xuất hiện. */
   cts: CtNhom<R>[]
-  /** Mọi dòng là CÙNG một thứ (tên = cụm, một đơn vị) → gõ tổng ở dòng cụm được. */
+  /** Mọi dòng là CÙNG một thứ (chính cụm, một đơn vị) → gõ tổng ở dòng cụm được. */
   motThu: boolean
+  /**
+   * Gõ SỐ CỤM ở dòng cụm được (mọi chi tiết có `per_cum`): 'cum' = cụm thật, 'bo' = nhóm
+   * "Chi tiết rời" (đếm theo bộ SP); null = không (cụm là chính thứ giao, hoặc thiếu định mức).
+   */
+  theoCum: 'cum' | 'bo' | null
   /** Đơn vị chung; null = lẫn đơn vị (không cộng dọc). */
   unit: string | null
   need: number
@@ -107,6 +114,52 @@ function tong<R extends NhomRow>(rows: R[]) {
   }
 }
 
+function theoCumOf(rows: NhomRow[]): 'cum' | 'bo' | null {
+  if (!rows.length || !rows.every((r) => r.kind === 'part' && (r.per_cum ?? 0) > 0))
+    return null
+  return rows.every((r) => r.cluster)
+    ? 'cum'
+    : rows.every((r) => !r.cluster)
+      ? 'bo'
+      : null
+}
+
+/** Số chi tiết cần giao cho `n` cụm: n × per_cum, làm tròn LÊN khi đếm cái (không giao nửa chi tiết). */
+const tongTheoCum = (r: NhomRow, n: number) => {
+  const q = n * (r.per_cum ?? 0)
+  return dvOf(r) === 'cái' ? Math.ceil(q - 1e-9) : r3(q)
+}
+
+/**
+ * Gõ `n` cụm (bộ) ở dòng cụm → số giao của MỖI chi tiết = n × per_cum, rải xuống đợt
+ * sớm trước bằng `raiSo` như gõ tay ở dòng chi tiết. n ≤ 0 → {}.
+ */
+export function raiTheoCum<R extends NhomRow>(
+  c: CumNhom<R>,
+  n: number,
+): Record<string, number> {
+  const out: Record<string, number> = {}
+  if (!(n > 0) || !c.theoCum) return out
+  for (const t of c.cts) Object.assign(out, raiSo(t.rows, tongTheoCum(t.rows[0], n)))
+  return out
+}
+
+/** Số cụm đang giao suy ngược từ số đã gõ — chỉ khi MỌI chi tiết đúng bằng số `raiTheoCum` cho ra. */
+export function soCumDangGiao<R extends NhomRow>(
+  c: CumNhom<R>,
+  giao: Record<string, string | number>,
+): number | null {
+  if (!c.theoCum || !c.cts.length) return null
+  const tongCt = (t: CtNhom<R>) =>
+    r3(t.rows.reduce((a, r) => a + (Number(giao[r.component_id]) || 0), 0))
+  const t0 = c.cts[0]
+  const n = Math.floor(tongCt(t0) / (t0.rows[0].per_cum ?? 1) + 1e-6)
+  if (!(n > 0)) return null
+  return c.cts.every((t) => Math.abs(tongCt(t) - tongTheoCum(t.rows[0], n)) < 1e-6)
+    ? n
+    : null
+}
+
 /** Gom theo SP (thứ tự xuất hiện) → cụm (thứ tự xuất hiện) → đợt (sớm trước). */
 export function gomNhom<R extends NhomRow>(rows: R[]): SpNhom<R>[] {
   const sps = new Map<string, Map<string, R[]>>()
@@ -135,7 +188,13 @@ export function gomNhom<R extends NhomRow>(rows: R[]): SpNhom<R>[] {
         cum,
         rows: sorted,
         cts,
-        motThu: !!t.unit && sorted.every((r) => r.name === cum),
+        // Chi tiết TRÙNG TÊN cụm của nó (02 ROSCO "Giằng chân", 01 LAURA "PAT CHÂN" —
+        // 16 dòng đo 12/12/2026) không phải chính cụm: trước đây lọt vào đây nên cụm
+        // mất nút mở. Chính cụm = dòng 'assembly' (hoặc dòng không thuộc cụm nào).
+        motThu:
+          !!t.unit &&
+          sorted.every((r) => r.name === cum && (r.kind === 'assembly' || !r.cluster)),
+        theoCum: theoCumOf(sorted),
         ...t,
       }
     })

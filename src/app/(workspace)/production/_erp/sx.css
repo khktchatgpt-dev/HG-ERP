@@ -4675,3 +4675,21 @@
   left: 8px;
   display: inline-block;
 }
+
+/* Ô SỐ CỤM ở dòng cụm Lập phiếu (12/12/2026): chữ đơn vị "cụm" / "bộ" nằm trong ô, bên
+   phải — nói rõ ô này gõ số CỤM, không phải số chi tiết. */
+.sx.sx .sx-tb.pg-v2 td.pg-socum {
+  position: relative;
+}
+.sx.sx .sx-tb.pg-v2 td.pg-socum .sx-cell {
+  padding-right: 34px;
+}
+.sx.sx .sx-tb.pg-v2 td.pg-socum .dv {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--sx-ink3);
+  pointer-events: none;
+}

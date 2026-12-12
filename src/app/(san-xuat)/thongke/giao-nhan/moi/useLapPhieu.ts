@@ -5,7 +5,15 @@ import { api, apiErrorText } from '@/lib/api'
 import { ghiBanXemTruoc, PGT_NHAP } from '@/lib/po-print-nhap'
 import { useRouterBao } from '@/lib/tai-trang'
 import { num, type SourceRow } from '../giao-nhan.shared'
-import { chonNhom, ctKeyOf, dvOf, gomNhom, raiSo } from '@/lib/pgt-nhom'
+import {
+  chonNhom,
+  ctKeyOf,
+  dvOf,
+  gomNhom,
+  raiSo,
+  raiTheoCum,
+  type CumNhom,
+} from '@/lib/pgt-nhom'
 import type {
   ChoGiaoRow,
   LapPhieuPayload,
@@ -341,6 +349,28 @@ export function useLapPhieu(p: LapPhieuPayload, chon: ChonLap = {}) {
     })
   }
   const roiCum = () => setCumNhap(null)
+  /**
+   * Gõ SỐ CỤM (bộ) ở dòng cụm → mỗi chi tiết = số cụm × định mức, rải xuống đợt
+   * (`raiTheoCum`). 12/12/2026, chủ dự án: "giao đủ chi tiết để làm 300 cụm thì
+   * thống kê phải tự tính". Khoá gõ riêng (`#n`) để không lẫn với ô tổng của cụm.
+   */
+  const goSoCum = (c: CumNhom<SourceRow>, v: string) => {
+    setCumNhap({ key: c.key + '#n', v })
+    const ids = c.rows.map((r) => r.component_id)
+    const rai = raiTheoCum(c, num(v))
+    setGiao((g) => {
+      const x = { ...g }
+      for (const id of ids) delete x[id]
+      for (const [id, q] of Object.entries(rai)) x[id] = String(q)
+      return x
+    })
+    setRaiIds((s) => {
+      const x = new Set(s)
+      for (const id of ids) x.delete(id)
+      for (const id of Object.keys(rai)) x.add(id)
+      return x
+    })
+  }
 
   /** Mở nhóm chứa dòng rồi đưa con trỏ tới ô của nó (câu cảnh báo bấm được). */
   const moToi = (r: SourceRow) => {
@@ -544,6 +574,7 @@ export function useLapPhieu(p: LapPhieuPayload, chon: ChonLap = {}) {
     latNhom,
     goCum,
     cumNhap,
+    goSoCum,
     roiCum,
     raiIds,
     moToi,
