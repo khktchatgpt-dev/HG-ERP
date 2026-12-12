@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { emptyDraft, num, rowProblems, toDraft, type Draft } from './dinh-hinh.shared'
+import {
+  emptyDraft,
+  num,
+  rowProblems,
+  toDraft,
+  xepTheoCum,
+  type Draft,
+} from './dinh-hinh.shared'
 
 /** Bảng chi tiết — ô số đọc một luật, sai thì chặn tại chỗ (15/11/2026). */
 const dong = (x: Partial<Draft>): Draft => ({ ...emptyDraft('l1'), name: 'Chân', ...x })
@@ -70,3 +77,47 @@ function emptyDraftRow() {
     note: null,
   }
 }
+
+describe('xepTheoCum — dòng CỤM đứng đầu khối chi tiết của nó (12/12/2026)', () => {
+  const d = (
+    name: string,
+    cluster: string,
+    kind: Draft['kind'] = 'part',
+    line = 'l1',
+  ) => ({
+    ...emptyDraft(line),
+    name,
+    cluster,
+    kind,
+  })
+  it('như 02 ROSCO 2722875: dòng cụm nằm sau chi tiết → lên đầu khối, rời xuống cuối', () => {
+    const rows = [
+      d('Chân phi 40', 'Cụm chân'),
+      d('Tay + Tựa', 'Cụm mê ngồi'),
+      d('Ốc', ''),
+      d('Cụm chân', 'Cụm chân', 'assembly'),
+      d('Cụm mê ngồi', 'Cụm mê ngồi', 'assembly'),
+      d('Bịt chân', 'cụm chân '),
+    ]
+    expect(xepTheoCum(rows).map((r) => r.name)).toEqual([
+      'Cụm chân',
+      'Chân phi 40',
+      'Bịt chân',
+      'Cụm mê ngồi',
+      'Tay + Tựa',
+      'Ốc',
+    ])
+  })
+  it('không trộn hai dòng lệnh', () => {
+    const rows = [
+      d('A', 'X', 'part', 'l1'),
+      d('B', 'X', 'part', 'l2'),
+      d('X', 'X', 'assembly', 'l1'),
+    ]
+    expect(xepTheoCum(rows).map((r) => r.name + r.production_order_line_id)).toEqual([
+      'Xl1',
+      'Al1',
+      'Bl2',
+    ])
+  })
+})

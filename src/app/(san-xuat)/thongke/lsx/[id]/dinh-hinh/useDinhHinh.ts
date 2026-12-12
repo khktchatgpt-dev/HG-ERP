@@ -20,6 +20,7 @@ import {
   toDraft,
   visibleCols,
   writeMore,
+  xepTheoCum,
   type DinhHinhProps,
   type Draft,
   type InitialRow,
@@ -41,7 +42,7 @@ export function useDinhHinh(p: DinhHinhProps) {
     [p.gomTheoMa, p.orderLines, p.initialRows],
   )
   const [rows, setRows] = useState<Draft[]>(() =>
-    (gop ? gop.rows : p.initialRows).map(toDraft),
+    xepTheoCum((gop ? gop.rows : p.initialRows).map(toDraft)),
   )
   // `tab` chỉ còn màn gộp Lộ trình công đoạn dùng ngầm (ma trận); màn Bảng chi
   // tiết không có tab nữa (04/11/2026) — giữ để `goFirst` đưa về lưới.
@@ -82,7 +83,8 @@ export function useDinhHinh(p: DinhHinhProps) {
   const [nguon, setNguon] = useState(p.initialRows)
   if (nguon !== p.initialRows) {
     setNguon(p.initialRows)
-    if (gop && !dirty) setRows((cu) => giuKhoa(cu, gop.rows.map(toDraft), gop))
+    if (gop && !dirty)
+      setRows((cu) => xepTheoCum(giuKhoa(cu, gop.rows.map(toDraft), gop)))
   }
 
   const gom = useMemo(() => gop?.gom ?? new Map<string, string[]>(), [gop])
@@ -469,7 +471,7 @@ export function useDinhHinh(p: DinhHinhProps) {
       }
       // Gom theo mã: chỉ giữ dòng của đại diện — Lưu nhân ra các đợt.
       const nap = got.filter((r) => !diTheo.has(r.production_order_line_id))
-      setRows(nap.map(toDraft))
+      setRows(xepTheoCum(nap.map(toDraft)))
       setBoVua(null)
       setDirty(true)
       setThongBao(

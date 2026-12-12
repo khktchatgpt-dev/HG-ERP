@@ -262,3 +262,43 @@ export function writeMore(v: boolean) {
   }
   for (const cb of moreListeners) cb()
 }
+
+/**
+ * Xếp dòng theo CỤM để đọc được (12/12/2026, chủ dự án: "trong bảng chi tiết có cụm hiện
+ * nút cụm, có cụm không"): DB giữ thứ tự nạp nên dòng CỤM nằm lẫn giữa chi tiết — đo
+ * 02 ROSCO, mã 2722875 có hai dòng CỤM nằm sau 8 chi tiết; không lệnh nào THIẾU dòng cụm.
+ * Trong mỗi dòng lệnh: cụm theo thứ tự xuất hiện đầu tiên, dòng CỤM đứng đầu khối rồi tới
+ * chi tiết của nó (giữ thứ tự cũ); dòng không cụm xuống cuối. Chỉ gọi lúc NẠP (mở trang,
+ * tải lại, Nạp từ BOM) — gọi khi đang gõ thì sửa ô Cụm là dòng nhảy chỗ.
+ */
+export function xepTheoCum<
+  T extends Pick<Draft, 'production_order_line_id' | 'kind' | 'cluster'>,
+>(rows: T[]): T[] {
+  const kc = (r: T) => r.cluster.trim().toLowerCase()
+  const thuLine = new Map<string, number>()
+  const thuCum = new Map<string, number>()
+  rows.forEach((r) => {
+    if (!thuLine.has(r.production_order_line_id))
+      thuLine.set(r.production_order_line_id, thuLine.size)
+    const k = r.production_order_line_id + '|' + kc(r)
+    if (kc(r) && !thuCum.has(k)) thuCum.set(k, thuCum.size)
+  })
+  return rows
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => {
+      const la = thuLine.get(a.r.production_order_line_id)!
+      const lb = thuLine.get(b.r.production_order_line_id)!
+      if (la !== lb) return la - lb
+      const ca = kc(a.r)
+        ? thuCum.get(a.r.production_order_line_id + '|' + kc(a.r))!
+        : Infinity
+      const cb = kc(b.r)
+        ? thuCum.get(b.r.production_order_line_id + '|' + kc(b.r))!
+        : Infinity
+      if (ca !== cb) return ca - cb
+      const ka = a.r.kind === 'assembly' ? 0 : 1
+      const kb = b.r.kind === 'assembly' ? 0 : 1
+      return ka - kb || a.i - b.i
+    })
+    .map((x) => x.r)
+}
