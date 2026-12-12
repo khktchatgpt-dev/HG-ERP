@@ -12,6 +12,12 @@ import {
   type TonDong,
   type TonXem,
 } from '@/lib/ton-btp'
+import {
+  coDauVao,
+  dauVaoTheoSp,
+  type DauVaoCon,
+  type DauVaoNhom,
+} from '@/lib/dau-vao-ghep'
 import type { LuanChuyenPayload } from '@/modules/dept/production/transfer-docs.service'
 
 export type TonBtpProps = {
@@ -21,6 +27,8 @@ export type TonBtpProps = {
   lsx: LuanChuyenPayload['lsx']
   sp: SpTon[]
   phieuCho: Record<string, number>
+  /** Đầu vào chờ làm (bản vẽ FWUQk21p…, duyệt 11/12/2026). */
+  dauVao: DauVaoNhom[]
   today: string
 }
 
@@ -41,10 +49,15 @@ export function useTonBtp(p: TonBtpProps) {
   const cd = cdRaw && p.stages.some((s) => s.code === cdRaw) ? cdRaw : null
   const xem: TonXem = sp.get('xem') === 'ton' ? 'ton' : 'cho_giao'
   const tang: 1 | 2 | 3 = !lsxId ? 1 : !spCode ? 2 : 3
+  /** Chế độ thứ ba "Đầu vào chờ làm" — chỉ tầng 2–3 (Q3 bản vẽ FWUQk21p…). */
+  const coDv = sp.get('xem') === 'dau-vao'
+  const dauVao = coDv && tang > 1
 
   const [tim, setTim] = useState('')
   const [chon, setChon] = useState<Set<string>>(new Set())
   const [gap, setGap] = useState<Set<string>>(new Set())
+  /** Ô âm đang xem phép tính (hộp "vì sao"); null = ô thiếu đầu tiên. */
+  const [oViChon, setOVi] = useState<string | null>(null)
   // Đổi mã SP / lệnh thì dòng đã tick không còn nghĩa (điều chỉnh state theo URL).
   const [noiCu, setNoiCu] = useState(`${lsxId}|${spCode}`)
   if (noiCu !== `${lsxId}|${spCode}`) {
@@ -52,6 +65,7 @@ export function useTonBtp(p: TonBtpProps) {
     setChon(new Set())
     setGap(new Set())
     setTim('')
+    setOVi(null)
   }
 
   /** Link của một tầng (giữ `xem`, đổi phần còn lại). */
@@ -61,12 +75,14 @@ export function useTonBtp(p: TonBtpProps) {
     if (q.lsx && q.sp) x.set('sp', q.sp)
     if (q.cd) x.set('cd', q.cd)
     if (xem === 'ton') x.set('xem', 'ton')
+    else if (coDv) x.set('xem', 'dau-vao')
     return x.size ? `${GOC}?${x}` : GOC
   }
   const di = (href: string) => window.history.pushState(null, '', href)
-  const doiXem = (v: TonXem) => {
+  const doiXem = (v: TonXem | 'dau_vao') => {
     const x = new URLSearchParams(sp.toString())
     if (v === 'ton') x.set('xem', 'ton')
+    else if (v === 'dau_vao') x.set('xem', 'dau-vao')
     else x.delete('xem')
     window.history.replaceState(null, '', x.size ? `${GOC}?${x}` : GOC)
   }
@@ -116,7 +132,36 @@ export function useTonBtp(p: TonBtpProps) {
     [dongSp, stageCodes, xem],
   )
 
+  // ── Chế độ Đầu vào chờ làm ──
+  const dvSpAll = useMemo(
+    () => dauVaoTheoSp(p.dauVao, lsxId ?? '', stageCodes),
+    [p.dauVao, lsxId, stageCodes],
+  )
+  const dvNhom = useMemo(() => {
+    const thu = (x: string) => stageCodes.indexOf(x)
+    return p.dauVao
+      .filter(
+        (n) => n.lsx_id === lsxId && n.product_code === spCode && (!cd || n.stage === cd),
+      )
+      .sort((a, b) => thu(a.stage) - thu(b.stage))
+  }, [p.dauVao, lsxId, spCode, cd, stageCodes])
+  /** Hộp "vì sao": ô được bấm, hoặc ô thiếu đầu tiên của mã SP. */
+  const vi = ((): { n: DauVaoNhom; c: DauVaoCon } | null => {
+    let dau: { n: DauVaoNhom; c: DauVaoCon } | null = null
+    for (const n of dvNhom)
+      for (const c of n.cons) {
+        if (c.trang_thai === 'con') continue
+        if (oViChon === `${n.id}|${c.key}`) return { n, c }
+        if (!dau || (dau.c.trang_thai === 'chua_ve' && c.trang_thai === 'thieu'))
+          dau = { n, c }
+      }
+    return dau
+  })()
+  const oVi = vi ? `${vi.n.id}|${vi.c.key}` : null
+
   const q = tim.trim().toLowerCase()
+  const khopDv = (n: DauVaoNhom, c: DauVaoCon) =>
+    !q || `${n.ten} ${c.name} ${c.spec ?? ''}`.toLowerCase().includes(q)
   const locHang = (hs: HangTon[], phu: (h: HangTon) => string) =>
     q ? hs.filter((h) => `${h.nhan} ${phu(h)}`.toLowerCase().includes(q)) : hs
   const khopDong = (d: TonDong) =>
@@ -210,6 +255,23 @@ export function useTonBtp(p: TonBtpProps) {
     lapPhieu,
     gap,
     latGap,
+    dauVao,
+    dvSpAll,
+    /** Hàng không còn gì chờ làm (đã dùng hết số nhận) — gom một dòng gập. */
+    dvHet: dvSpAll.filter((s) => !coDauVao(s)),
+    dvSp: (q
+      ? dvSpAll.filter((s) =>
+          `${s.product_code} ${spLenh.get(s.product_code)?.name ?? ''}`
+            .toLowerCase()
+            .includes(q),
+        )
+      : dvSpAll
+    ).filter(coDauVao),
+    dvNhom,
+    khopDv,
+    vi,
+    oVi,
+    setOVi,
   } as const
 }
 

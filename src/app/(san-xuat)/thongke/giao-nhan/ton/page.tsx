@@ -19,6 +19,7 @@ export default async function TonBtpPage() {
       lsx={p.lsx}
       sp={p.sp}
       phieuCho={p.phieu_cho}
+      dauVao={p.dau_vao}
       today={p.today}
     />
   )

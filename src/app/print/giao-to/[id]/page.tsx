@@ -19,11 +19,12 @@ export default async function GiaoToPrintPage({
   const user = await authService.currentUser()
   if (!user) redirect('/login')
   const { id } = await params
-  const [p, company, tpl] = await Promise.all([
+  const [p, company] = await Promise.all([
     transferDocsService.detail(user, id),
     settingsService.getAll(),
-    docTemplatesService.get('PGT'),
   ])
   if (!p) notFound()
+  // Phiếu trả hàng lỗi (B4) in theo mẫu PTL (0318) — cùng khung tờ PGT.
+  const tpl = await docTemplatesService.get(p.kind === 'tra_loi' ? 'PTL' : 'PGT')
   return <GiaoToSheet p={p} company={company} tpl={tpl} />
 }

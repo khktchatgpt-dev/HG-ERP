@@ -4207,3 +4207,372 @@
 .sx.sx .sx-tb.sx-tb td.o-rong b {
   color: var(--sx-ink);
 }
+
+/* Tồn BTP — chế độ Đầu vào chờ làm (bản vẽ FWUQk21p…, 11/12/2026). */
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.cd > td {
+  background: var(--sx-card);
+  color: var(--sx-ink3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-top: 2px solid var(--sx-line);
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.d {
+  cursor: default;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.d:has(> td.chev) {
+  cursor: pointer;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr > td.ct {
+  padding-left: 26px;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.grp > td {
+  height: 38px;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.grp > td small {
+  display: block;
+  font-family: var(--sx-sans, inherit);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--sx-ink3);
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv .tag {
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: 6px;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv .tag.stop,
+.sx.sx .sx-tb.sx-tb.tb3.dv td.stop {
+  color: var(--sx-stop);
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv .tag.mut {
+  color: var(--sx-ink3);
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv td.o.cham {
+  box-shadow: inset 3px 0 0 var(--sx-warn);
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv td.am,
+.sx.sx .sx-tb.sx-tb.tb3.dv td.xam {
+  padding: 0;
+}
+.sx.sx .dv-am {
+  width: 100%;
+  height: 100%;
+  min-height: 27px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-family: var(--sx-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: right;
+  color: var(--sx-stop);
+  cursor: pointer;
+}
+.sx.sx td.xam .dv-am {
+  color: var(--sx-ink3);
+  font-weight: 400;
+}
+.sx.sx .dv-am:hover,
+.sx.sx .dv-am:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--sx-act);
+  outline: none;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.d.on td.am,
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.d.on td.xam {
+  box-shadow: inset 0 0 0 2px var(--sx-act);
+  background: color-mix(in srgb, var(--sx-act) 6%, var(--sx-card));
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.d.on > td {
+  background: color-mix(in srgb, var(--sx-act) 3%, var(--sx-card));
+}
+.sx.sx .dv-why {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 2px solid var(--sx-line);
+  background: var(--sx-card);
+}
+.sx.sx .dv-why > div {
+  padding: 8px 14px;
+}
+.sx.sx .dv-why > div + div {
+  border-left: 1px solid var(--sx-hair);
+}
+.sx.sx .dv-why h5 {
+  margin: 0 0 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sx-ink3);
+}
+.sx.sx .dv-why .eq {
+  font-family: var(--sx-mono);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.sx.sx .dv-why .eq .stop {
+  color: var(--sx-stop);
+  font-weight: 700;
+}
+.sx.sx .dv-why ol {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+.sx.sx .o-rong-p {
+  padding: 12px 14px;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr > td.wrap {
+  white-space: normal;
+  line-height: 1.45;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.grp > td {
+  white-space: nowrap;
+  overflow: visible;
+}
+
+/* Ghi sản lượng — dòng báo trước sẽ trừ chi tiết nào (bản vẽ FWUQk21p… khung 4). */
+.sx.sx .sx-trbox {
+  flex: none;
+  max-height: 96px;
+  overflow-y: auto;
+  padding: 5px 14px;
+  border-top: 1px solid var(--sx-hair);
+  background: #fbfcfe;
+  font-size: 12.5px;
+  color: var(--sx-ink2);
+}
+.sx.sx .sx-trbox p {
+  margin: 0;
+  line-height: 1.6;
+}
+.sx.sx .sx-trbox b {
+  font-family: var(--sx-mono);
+  font-weight: 600;
+  color: var(--sx-ink);
+}
+.sx.sx .sx-trbox .am {
+  color: var(--sx-stop);
+  font-weight: 600;
+}
+.sx.sx .sx-trbox .mut {
+  color: var(--sx-ink3);
+}
+
+/* ── Đủ / thiếu giao nhận (B1, bản vẽ CDbbzH7k…, 12/12/2026) ──
+   Ô = còn thiếu; vạch dưới = % đã giao; mép vàng = có hàng xong chưa giao. */
+.sx.sx .sx-tb.sx-dt > thead > tr > th small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #b8c2d4;
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt {
+  position: relative;
+  padding-bottom: 7px;
+  text-align: right;
+  font-family: var(--sx-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt > i {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  height: 3px;
+  background: var(--sx-hair);
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt > i > b {
+  display: block;
+  height: 100%;
+  background: var(--sx-fill);
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt.cho {
+  box-shadow: inset 3px 0 0 var(--sx-warn);
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt.du {
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--sx-done);
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt.chua {
+  color: var(--sx-empty);
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt sup {
+  font-family: inherit;
+  font-size: 10px;
+  color: var(--sx-ink3);
+  margin-left: 2px;
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt:hover {
+  outline: 1px solid var(--sx-act);
+  outline-offset: -1px;
+  color: var(--sx-act);
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt.chon {
+  outline: 2px solid var(--sx-act);
+  outline-offset: -2px;
+  background: var(--sx-act-wash);
+  color: var(--sx-act);
+  font-weight: 600;
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.na {
+  text-align: center;
+  color: var(--sx-empty);
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr.cum > td {
+  background: #f5f7fa;
+  font-weight: 600;
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.t1 {
+  padding-left: 24px;
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.t2 {
+  padding-left: 40px;
+  color: var(--sx-ink2);
+}
+.sx.sx .sx-tb.sx-dt > tfoot > tr > td {
+  position: sticky;
+  bottom: 0;
+  padding: 4px 8px;
+  background: var(--sx-raised);
+  border-top: 2px solid var(--sx-line);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sx.sx .sx-dt-leg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--sx-hair);
+  font-size: 11.5px;
+  color: var(--sx-ink3);
+}
+.sx.sx .sx-dt-leg em {
+  display: inline-block;
+  width: 3px;
+  height: 12px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  background: var(--sx-warn);
+}
+.sx.sx .sx-dt-leg u {
+  display: inline-block;
+  width: 22px;
+  height: 3px;
+  margin-right: 5px;
+  vertical-align: 2px;
+  background: var(--sx-fill);
+  text-decoration: none;
+}
+.sx.sx .sx-vs {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  border-top: 2px solid var(--sx-line);
+  background: var(--sx-card);
+}
+.sx.sx .sx-vs > div {
+  padding: 8px 14px;
+}
+.sx.sx .sx-vs > div + div {
+  border-left: 1px solid var(--sx-hair);
+}
+.sx.sx .sx-vs h5 {
+  margin: 0 0 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--sx-ink3);
+  text-transform: uppercase;
+}
+.sx.sx .sx-vs .eq {
+  font-family: var(--sx-mono);
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+.sx.sx .sx-vs .eq b {
+  color: var(--sx-ink);
+}
+.sx.sx .sx-vs .eq .w {
+  color: var(--sx-warn);
+}
+.sx.sx .sx-vs ol {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+
+/* ── Trang phiếu · NHẬN TÁCH Đạt / Lỗi / Thiếu / Thừa (B2, bản vẽ YGuhv8bp… khung
+   1–2, 12/12/2026). Tên ở cột 2 (bỏ cột quy cách) nên thụt chi tiết dời theo; dòng
+   lệch có vạch vàng mép trái; dải kết quả sau khi nhận. ── */
+.sx.sx .sx-tb.sx-pg.pg-nh tbody tr.pg-con td:nth-child(3) {
+  padding-left: 6px;
+}
+.sx.sx .sx-tb.sx-pg.pg-nh tbody tr.pg-con td:nth-child(2) {
+  padding-left: 22px;
+}
+.sx.sx .sx-tb.sx-pg.pg-nh tbody tr.pg-lech td:first-child {
+  box-shadow: inset 3px 0 0 var(--sx-warn);
+}
+.sx.sx .sx-tb.sx-pg.pg-nh select.sx-cell {
+  width: 100%;
+  border: 0;
+  font: inherit;
+}
+.sx.sx .pg-res {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  align-items: center;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--sx-line);
+  background: var(--sx-done-wash, #eaf5ee);
+  font-size: 12.5px;
+}
+.sx.sx .pg-res .sp {
+  margin-left: auto;
+}
+
+/* Xử lý chênh (B3): bốn cách là nhãn radio xếp dọc; cách không hợp thì mờ + nói vì sao. */
+.sx.sx .pg-cach {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--sx-line);
+}
+.sx.sx .pg-cach > label {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 0 6px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--sx-line);
+  cursor: pointer;
+}
+.sx.sx .pg-cach > label input {
+  grid-row: span 2;
+  margin: 2px 0 0;
+  accent-color: var(--sx-act);
+}
+.sx.sx .pg-cach > label small {
+  color: var(--sx-ink3);
+  font-size: 11.5px;
+}
+.sx.sx .pg-cach > label.on {
+  background: var(--sx-act-wash);
+}
+.sx.sx .pg-cach > label.off {
+  cursor: not-allowed;
+  color: var(--sx-ink3);
+}
+.sx.sx .sx-tb.sx-pg > tbody > tr.d.on > td {
+  background: var(--sx-act-wash);
+}

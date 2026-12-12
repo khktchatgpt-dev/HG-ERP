@@ -6,23 +6,27 @@ import {
   ApNhom,
   ApNut,
   DauTrang,
+  Rong,
   SxKhung,
   ThanhTT,
 } from '@/app/(workspace)/production/_erp/khung'
 import { useRouterBao } from '@/lib/tai-trang'
 import { trongTab, type DsTab } from '@/lib/pgt-list'
-import { bangCongDoan } from '@/lib/ton-btp'
 import type { LuanChuyenPayload } from '@/modules/dept/production/transfer-docs.service'
-import { cx, dmy, fmt } from '../giao-nhan.shared'
+import { cx, dmy, fmt, theoDv } from '../giao-nhan.shared'
+
+/** Số dòng bảng "Hàng xong chưa giao" — phần còn lại xem ở Giao hàng. */
+const TOI_DA = 8
 
 /**
- * TỔNG QUAN GIAO NHẬN — GĐ1·2 đặc tả ERP-MFG-WIP-TRF-01 (bản vẽ
- * M8h3HuCyrx1xrPeQJDJZSC v3 màn 3, duyệt 10/12/2026). Khuôn A: "giao nhận hôm
- * nay đang vướng ở đâu?". KHÔNG kit — khung `_erp` của Sản xuất.
+ * VIỆC GIAO NHẬN — trang đầu nhóm "2 · Giao nhận" (B1, bản vẽ
+ * https://claude.ai/artifact/CDbbzH7ks1jVBwL5srNABj khung 2, duyệt A3 12/12/2026:
+ * thay hẳn Tổng quan cũ, giữ URL). Khuôn A: "hôm nay Thống kê phải giao / nhận
+ * gì?". KHÔNG kit — khung `_erp` của Sản xuất.
  *
- * Số không tự đếm: ô phiếu = CHÍNH `trongTab` của danh sách phiếu (bấm ô mở tab
- * đó, ra đúng số dòng); bảng công đoạn = Σ dòng Tồn BTP (`bangCongDoan`), cột Chờ
- * giao = tổng tab Chờ giao. Không cộng dọc khác đơn vị.
+ * Số không tự đếm: ô Chờ giao = CHÍNH hàng tab Chờ giao (`cho_giao`), ba ô phiếu
+ * = `trongTab` của danh sách phiếu — bấm ô mở đúng tab, ra đúng số dòng. Bảng tồn
+ * theo công đoạn của Tổng quan cũ bỏ: Tồn BTP tầng 1 đã có.
  */
 export function TongQuanScreen({ p }: { p: LuanChuyenPayload }) {
   const router = useRouterBao()
@@ -30,68 +34,75 @@ export function TongQuanScreen({ p }: { p: LuanChuyenPayload }) {
   const q = lsxChon ? `&lsx=${lsxChon}` : ''
   const dem = (t: DsTab) =>
     p.rows.filter((r) => trongTab(r, t, null, 'ca', p.today)).length
-  const stageLabel = (c: string) => p.stages.find((s) => s.code === c)?.label ?? c
+  const stageLabel = (c: string | null) =>
+    c ? (p.stages.find((s) => s.code === c)?.label ?? c) : '—'
+  const thuTu = (c: string) => p.stages.findIndex((s) => s.code === c)
 
-  const bang = useMemo(() => {
-    const cho = new Map<string, number>()
-    for (const r of p.rows)
-      if (trongTab(r, 'cho_nhan', null, 'ca'))
-        cho.set(r.from_stage, (cho.get(r.from_stage) ?? 0) + 1)
-    return bangCongDoan(
-      p.ton,
-      p.stages.map((s) => s.code),
-      cho,
-    )
-  }, [p.rows, p.ton, p.stages])
+  /** Cụm và bộ trước (công đoạn sau trước), rồi số lớn trước. */
+  const viec = useMemo(
+    () =>
+      [...p.cho_giao].sort(
+        (a, b) =>
+          thuTu(b.stage) - thuTu(a.stage) ||
+          b.ton.reduce((s, [, n]) => s + n, 0) - a.ton.reduce((s, [, n]) => s + n, 0),
+      ),
+    // thuTu chỉ đọc p.stages
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [p.cho_giao, p.stages],
+  )
+  const soLenhCho = new Set(p.cho_giao.map((r) => r.lsx_id)).size
+  const lapPhieu = (r: (typeof p.cho_giao)[number]) => {
+    const ts = p.teams.filter((t) => t.stage_code === r.stage)
+    const qs = new URLSearchParams({ lsx: r.lsx_id, cd: r.stage })
+    if (ts.length === 1) qs.set('tu', ts[0].id)
+    return `/thongke/giao-nhan/moi?${qs}`
+  }
+  const choNhan = dem('cho_nhan')
+  const tre = dem('nhan_tre')
+  const lech = dem('co_chenh')
 
   const o = [
     {
-      d: 'Hàng chờ giao',
+      d: 'Chờ giao',
       v: p.cho_giao.length,
-      s: 'lệnh × công đoạn còn hàng xong chưa giao',
+      s: `chặng có hàng xong chưa giao · ${soLenhCho} lệnh`,
       href: `/thongke/giao-nhan?muc=giao&tab=cho_giao${q}`,
       tone: 'w',
     },
     {
-      d: 'Phiếu chờ nhận',
-      v: dem('cho_nhan'),
-      s: 'đã giao, tổ nhận chưa xác nhận',
+      d: 'Chờ nhận',
+      v: choNhan,
+      s: choNhan ? 'phiếu đã giao, tổ nhận chưa xác nhận' : 'không phiếu nào chờ tổ nhận',
       href: `/thongke/giao-nhan?muc=nhan&tab=cho_nhan${q}`,
       tone: 'w',
     },
     {
-      d: 'Chờ nhận quá 1 ngày',
-      v: dem('nhan_tre'),
+      d: 'Nhận trễ > 1 ngày',
+      v: tre,
       s: 'phiếu nằm chờ từ hôm kia trở về trước',
       href: `/thongke/giao-nhan?muc=nhan&tab=nhan_tre${q}`,
       tone: 's',
     },
     {
-      d: 'Phiếu có chênh lệch',
-      v: dem('co_chenh'),
+      d: 'Nhận lệch',
+      v: lech,
       s: 'nhận khác số giao · 30 ngày',
       href: `/thongke/giao-nhan?muc=chenh&tab=co_chenh${q}`,
       tone: 's',
     },
-    {
-      d: 'Phiếu đã nhận',
-      v: dem('da_nhan'),
-      s: '30 ngày',
-      href: `/thongke/giao-nhan?muc=nhan&tab=da_nhan${q}`,
-      tone: '',
-    },
   ]
 
   return (
-    <SxKhung bare label="Tổng quan giao nhận">
+    <SxKhung bare label="Việc giao nhận">
       <div className="sx-body">
         <DauTrang
-          crumb="Luân chuyển BTP"
-          title="Tổng quan giao nhận"
+          crumb="2 · Giao nhận"
+          title="Việc giao nhận"
           ctx={<>hôm nay {dmy(p.today)}</>}
           actions={
             <>
               <ApNhom>
+                <ApNut href="/thongke/giao-nhan/theo-lenh">Theo lệnh</ApNut>
                 <ApNut href="/thongke/giao-nhan/ton">Tồn BTP</ApNut>
               </ApNhom>
               <ApNhom>
@@ -150,109 +161,101 @@ export function TongQuanScreen({ p }: { p: LuanChuyenPayload }) {
           ))}
         </div>
 
+        <div className="sx-sec">
+          <b>Hàng xong chưa giao</b>
+          <span className="mut">
+            {' '}
+            · cụm và bộ trước, số lớn trước · {Math.min(TOI_DA, viec.length)} /{' '}
+            {viec.length} chặng
+          </span>
+          {viec.length > TOI_DA && (
+            <Link
+              className="lnk"
+              style={{ marginLeft: 'auto' }}
+              href={`/thongke/giao-nhan?muc=giao&tab=cho_giao${q}`}
+            >
+              Xem cả {viec.length} ở Giao hàng ›
+            </Link>
+          )}
+        </div>
+
         <div className="sx-grid">
-          <table className="sx-tb sx-ds" style={{ minWidth: 900 }}>
-            <colgroup>
-              <col style={{ width: 180 }} />
-              <col style={{ width: 70 }} />
-              <col />
-              <col />
-              <col />
-              <col />
-              <col style={{ width: 120 }} />
-              <col style={{ width: 100 }} />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>Công đoạn</th>
-                <th>ĐVT</th>
-                <th className="r" title="Σ đạt chính thức ở công đoạn, lệnh đang chạy">
-                  Hoàn thành SX
-                </th>
-                <th className="r" title="Làm xong chưa giao — cùng số tab Chờ giao">
-                  Chờ giao
-                </th>
-                <th className="r" title="Phiếu đã giao, tổ nhận chưa xác nhận">
-                  Đang giao đi
-                </th>
-                <th className="r" title="Chờ giao + đang giao đi">
-                  Tồn tại công đoạn
-                </th>
-                <th className="r" title="Số phiếu đi từ công đoạn này còn chờ nhận">
-                  Phiếu chờ nhận
-                </th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {bang.length === 0 && (
+          {viec.length === 0 ? (
+            <Rong
+              tieuDe="Không còn hàng xong chưa giao"
+              lyDo="Mọi hàng đã ghi sổ đều đã có phiếu giao sang công đoạn sau."
+              tiep={
+                <Link className="lnk" href="/thongke/giao-nhan/theo-lenh?tab=tat_ca">
+                  Xem lệnh nào còn thiếu ở Theo lệnh ›
+                </Link>
+              }
+            />
+          ) : (
+            <table className="sx-tb sx-ds" style={{ minWidth: 900 }}>
+              <colgroup>
+                <col style={{ width: 200 }} />
+                <col style={{ width: 190 }} />
+                <col style={{ width: 200 }} />
+                <col />
+                <col style={{ width: 110 }} />
+              </colgroup>
+              <thead>
                 <tr>
-                  <td
-                    colSpan={8}
-                    className="mut"
-                    style={{ height: 60, textAlign: 'center' }}
-                  >
-                    Chưa công đoạn nào có hàng làm xong ở lệnh đang chạy — ghi sản lượng
-                    xong thì số hiện ở đây
-                  </td>
+                  <th>Lệnh</th>
+                  <th>Chặng</th>
+                  <th className="r">Chờ giao</th>
+                  <th>Ghi sổ · giao gần nhất</th>
+                  <th></th>
                 </tr>
-              )}
-              {bang.map((r, i) => {
-                const dau = i === 0 || bang[i - 1].stage !== r.stage
-                return (
+              </thead>
+              <tbody>
+                {viec.slice(0, TOI_DA).map((r) => (
                   <tr
-                    key={`${r.stage}|${r.unit}`}
+                    key={`${r.lsx_id}|${r.stage}`}
                     className="d"
-                    style={{ cursor: 'pointer' }}
-                    onClick={() =>
-                      router.push(
-                        `/thongke/giao-nhan/ton?cd=${r.stage}${lsxChon ? `&lsx=${lsxChon}` : ''}`,
-                      )
-                    }
+                    tabIndex={0}
+                    onClick={() => router.push(lapPhieu(r))}
+                    onKeyDown={(e) => e.key === 'Enter' && router.push(lapPhieu(r))}
                   >
-                    <td>{dau ? stageLabel(r.stage) : ''}</td>
-                    <td>{r.unit || <span className="mut">—</span>}</td>
-                    <td className="r num">{fmt(r.done)}</td>
-                    <td className={cx('r num', r.cho_giao > 0 && 'warn')}>
-                      {fmt(r.cho_giao)}
-                    </td>
-                    <td className="r num">{fmt(r.dang_giao)}</td>
-                    <td className="r num">{fmt(r.ton)}</td>
-                    <td className="r num">
-                      {r.phieu_cho == null ? '' : fmt(r.phieu_cho)}
+                    <td className="ma" title={r.customer_name}>
+                      {r.lsx_code}
                     </td>
                     <td>
-                      {dau && (
-                        <Link
-                          className="lnk"
-                          href={`/thongke/giao-nhan/ton?cd=${r.stage}${lsxChon ? `&lsx=${lsxChon}` : ''}`}
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          Tồn ›
-                        </Link>
-                      )}
+                      {stageLabel(r.stage)} → {stageLabel(r.next_stage)}
+                    </td>
+                    <td className="r num">{theoDv(r.ton)}</td>
+                    <td className="mut">
+                      {r.ghi_cuoi ? `ghi sổ ${dmy(r.ghi_cuoi)}` : 'chưa ghi sổ'} ·{' '}
+                      {r.giao_cuoi ? `giao ${dmy(r.giao_cuoi)}` : 'chưa có phiếu giao'}
+                    </td>
+                    <td>
+                      <Link
+                        className="lnk"
+                        href={lapPhieu(r)}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        Lập phiếu ›
+                      </Link>
                     </td>
                   </tr>
-                )
-              })}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={8}>
-                  {new Set(bang.map((r) => r.stage)).size} công đoạn
-                  <span className="mut" style={{ fontWeight: 400 }}>
-                    {' '}
-                    · không cộng dọc: phôi đếm chi tiết, từ công đoạn ghép đếm cụm
-                  </span>
-                </td>
-              </tr>
-            </tfoot>
-          </table>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {p.chua_bang.length > 0 && (
+            <p className="mut" style={{ padding: '8px 14px', margin: 0 }}>
+              {p.chua_bang.length} lệnh chưa có bảng chi tiết (
+              {p.chua_bang.map((l) => l.code).join(', ')}) — chưa tính được giao nhận.{' '}
+              <Link className="lnk" href="/thongke/lo-trinh">
+                Mở Lộ trình công đoạn ›
+              </Link>
+            </p>
+          )}
         </div>
 
         <ThanhTT
-          left="Bấm ô đếm mở danh sách phiếu đúng tab · bấm dòng công đoạn mở Tồn BTP đã lọc"
-          right="Lệnh đang chạy · lỗi chờ xử lý có ở bước phiếu nhận (GĐ1·4)"
+          left="Số ở bốn ô = đúng số dòng trang đích khi bấm vào"
+          right="Bấm dòng mở Lập phiếu đúng lệnh · công đoạn"
         />
       </div>
     </SxKhung>

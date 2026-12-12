@@ -1,4 +1,5 @@
 import { canAction } from '@/modules/core/rbac/rbac.service'
+import { transferDiffsService } from '@/modules/dept/production/transfer-diffs.service'
 import { posRepo } from '@/modules/dept/supply/pos.repo'
 import { soPhieuRepo } from '@/modules/dept/warehouse/so-phieu.repo'
 import { deNghiRepo } from '@/modules/dept/warehouse/de-nghi.repo'
@@ -105,6 +106,10 @@ async function productionBadges(user: User): Promise<Record<string, number>> {
       if (n > 0) out['/thongke/giao-nhan?muc=nhan'] = n
     }
   }
+  // "Xử lý chênh" = dòng chênh đang mở — đúng mảng tab "Đang mở" của hộp thư đếm
+  // (B3, 12/12/2026). Lỗi đọc (0318 chưa áp) thì không có số, không vỡ menu.
+  const mo = await transferDiffsService.demMo().catch(() => 0)
+  if (mo > 0) out['/thongke/giao-nhan/chenh'] = mo
   return out
 }
 

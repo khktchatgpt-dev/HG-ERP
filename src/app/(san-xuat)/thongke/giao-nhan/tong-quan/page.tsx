@@ -1,10 +1,10 @@
 import { taiLuanChuyen } from '../luan-chuyen.load'
 import { TongQuanScreen } from './TongQuanScreen'
 
-export const metadata = { title: 'Luân chuyển BTP · Tổng quan' }
+export const metadata = { title: 'Việc giao nhận' }
 export const dynamic = 'force-dynamic'
 
-/** TỔNG QUAN GIAO NHẬN (GĐ1·2, bản vẽ M8h3HuCy… v3 màn 3, đặc tả IV.1). */
+/** VIỆC GIAO NHẬN (B1, bản vẽ CDbbzH7k… khung 2 — thay Tổng quan GĐ1·2, giữ URL). */
 export default async function TongQuanPage({
   searchParams,
 }: {

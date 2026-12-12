@@ -20,6 +20,7 @@ const dong = (o: Partial<TonDong>): TonDong => ({
   kha_dung: 10,
   cho_giao: 10,
   dang_giao: 0,
+  dang_sua: 0,
   ton: 10,
   ...o,
 })

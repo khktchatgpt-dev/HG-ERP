@@ -5,7 +5,6 @@ import { api, apiErrorText } from '@/lib/api'
 import { useRouterBao } from '@/lib/tai-trang'
 import { DS_TABS, trongTab, type Chieu } from '@/lib/pgt-list'
 import { mucCuaTab } from '@/lib/pgt-muc'
-import { dsTheoLenh, trongChipTL, CHIP_TL, type ChipTL } from '@/lib/pgt-theo-lenh'
 import type { ChoGiao, Payload, Row, Tab } from './giao-nhan.shared'
 
 /**
@@ -24,12 +23,8 @@ export function useGiaoNhan(
   // Q1 (bản vẽ KjjNMh9p…, 03/12/2026): Thống kê + quản lý mở vào Chờ giao (việc
   // phải làm), tổ trưởng — bên nhận — mở vào Chờ nhận.
   const [tab, setTabState] = useState<Tab>(
-    tabDau ??
-      (p.vai === 'to_truong'
-        ? 'cho_nhan'
-        : p.vai === 'quan_ly'
-          ? 'theo_lenh'
-          : 'cho_giao'),
+    // Quản lý từng mở vào tab Theo lệnh — nay là trang riêng (Q6, 12/12/2026).
+    tabDau ?? (p.vai === 'to_truong' ? 'cho_nhan' : 'cho_giao'),
   )
   // URL chưa mang `muc` (vào từ link cũ / tab theo vai): ghi một lần để mục menu
   // sáng đúng tab đang mở — không thì "Phiếu giao" sáng khi tổ trưởng mở Chờ nhận.
@@ -111,7 +106,6 @@ export function useGiaoNhan(
     (): readonly Tab[] => [
       'cho_giao',
       ...(teamId ? DS_TABS : DS_TABS.filter((t) => t !== 'da_giao')),
-      'theo_lenh',
     ],
     [teamId],
   )
@@ -124,49 +118,10 @@ export function useGiaoNhan(
   const tabDung = tabs.includes(tab) ? tab : 'tat_ca'
   const rows = useMemo(
     () =>
-      tabDung === 'cho_giao' || tabDung === 'theo_lenh'
+      tabDung === 'cho_giao'
         ? []
         : khop.filter((r) => trongTab(r, tabDung, teamId || null, chieu, p.today)),
     [khop, tabDung, teamId, chieu, p.today],
-  )
-
-  /**
-   * Tab Theo lệnh (bản vẽ 97Zyer67…, duyệt Q1–Q5 04/12/2026): một hàng một lệnh
-   * đang chạy, nói bằng chữ vướng gì. Gom từ CHÍNH hàng Chờ giao + phiếu ở trên;
-   * không lọc tổ (quản lý nhìn cả xưởng), lọc bằng chip + ô tìm mã / khách.
-   */
-  const tlAll = useMemo(
-    () =>
-      dsTheoLenh(
-        // Đang lọc một lệnh thì máy chủ chỉ trả phiếu của lệnh đó — bày đúng lệnh đó,
-        // đừng để lệnh khác hiện sai là "0 phiếu".
-        p.ky.lsx ? p.lsx.filter((l) => l.id === p.ky.lsx) : p.lsx,
-        p.cho_giao,
-        p.rows,
-        p.stages.map((s) => s.code),
-        p.today,
-      ),
-    [p.lsx, p.ky.lsx, p.cho_giao, p.rows, p.stages, p.today],
-  )
-  const [chipTL, setChipTL] = useState<ChipTL>('vuong')
-  const tlTim = useMemo(() => {
-    const q = tim.trim().toLowerCase()
-    return q
-      ? tlAll.filter((r) =>
-          `${r.lsx.code} ${r.lsx.customer_name}`.toLowerCase().includes(q),
-        )
-      : tlAll
-  }, [tlAll, tim])
-  const chipN = useMemo(
-    () =>
-      Object.fromEntries(
-        CHIP_TL.map((c) => [c, tlTim.filter((r) => trongChipTL(r, c)).length]),
-      ) as Record<ChipTL, number>,
-    [tlTim],
-  )
-  const tlRows = useMemo(
-    () => tlTim.filter((r) => trongChipTL(r, chipTL)),
-    [tlTim, chipTL],
   )
 
   /** Đổi kỳ / lệnh → URL mới, máy chủ tải lại (lớp chờ chặn bấm đôi). */
@@ -251,11 +206,6 @@ export function useGiaoNhan(
     counts,
     rows,
     choGiao,
-    tlAll,
-    tlRows,
-    chipTL,
-    setChipTL,
-    chipN,
     coChon,
     chonDuoc,
     daChon,

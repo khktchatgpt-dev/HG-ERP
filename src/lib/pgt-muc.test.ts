@@ -7,7 +7,7 @@ describe('pgt-muc', () => {
     for (const m of PGT_MUC) expect(mucCuaTab(TAB_CUA_MUC[m])).toBe(m)
   })
   it('mọi tab đều thuộc một mục', () => {
-    const tabs: PgtTab[] = [...DS_TABS, 'cho_giao', 'theo_lenh']
+    const tabs: PgtTab[] = [...DS_TABS, 'cho_giao']
     for (const t of tabs) expect(PGT_MUC).toContain(mucCuaTab(t))
   })
   it('laMuc bỏ giá trị lạ', () => {

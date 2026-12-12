@@ -25,6 +25,10 @@ export type Transfer = {
   /** Số tổ nhận xác nhận (0289); null khi chưa nhận hoặc dòng rời. */
   received_qty: number | null
   diff_reason: string | null
+  /** Lỗi lúc nhận (0318, B2) — hàng đã sang tổ nhận nhưng không dùng được. */
+  defect_qty?: number
+  /** Mã lý do lỗi — `LY_DO_LOI` ở lib/pgt-nhan. */
+  defect_reason?: string | null
 }
 
 export type TransferJoined = Transfer & {
@@ -36,7 +40,7 @@ export type TransferJoined = Transfer & {
 }
 
 const COLS =
-  'id, production_order_id, component_id, stage, team_department_id, direction, entry_date, qty, reason, note, created_by, created_at, doc_id, received_qty, diff_reason'
+  'id, production_order_id, component_id, stage, team_department_id, direction, entry_date, qty, reason, note, created_by, created_at, doc_id, received_qty, diff_reason, defect_qty, defect_reason'
 const SELECT_JOINED = `${COLS}, team:departments(name), component:production_components(name, cluster), actor:users(name), lsx:production_orders(code)`
 
 type One<T> = T | T[] | null
@@ -60,6 +64,7 @@ function unwrap(rows: Raw[] | null): TransferJoined[] {
       lsx: undefined,
       qty: Number(r.qty),
       received_qty: r.received_qty == null ? null : Number(r.received_qty),
+      defect_qty: Number(r.defect_qty ?? 0),
       team_name: first(r.team)?.name ?? null,
       component_name: comp?.name ?? null,
       component_cluster: comp?.cluster ?? null,
@@ -132,6 +137,7 @@ export const transfersRepo = {
       ...r,
       qty: Number(r.qty),
       received_qty: r.received_qty == null ? null : Number(r.received_qty),
+      defect_qty: Number(r.defect_qty ?? 0),
     }))
   },
 
@@ -147,6 +153,7 @@ export const transfersRepo = {
       ...r,
       qty: Number(r.qty),
       received_qty: r.received_qty == null ? null : Number(r.received_qty),
+      defect_qty: Number(r.defect_qty ?? 0),
     }))
   },
 

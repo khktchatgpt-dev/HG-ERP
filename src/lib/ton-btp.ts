@@ -10,6 +10,7 @@ import { ctKeyOf, cumOf, dvOf, type NhomRow } from './pgt-nhom'
  *   - Khả dụng = làm xong − đã giao đi (`on_hand`, cùng số tab Chờ giao).
  *   - Đang giao đi = phiếu giao chưa nhận: hàng vẫn thuộc công đoạn giao.
  *   - Tồn tại công đoạn = khả dụng + đang giao đi.
+ *   - Lỗi đang sửa (B4) = hàng trả về tổ chưa giao lại — trong tồn, ngoài khả dụng.
  * Lỗi chờ xử lý / Chờ QC / Vị trí chưa có (GĐ1·4 và GĐ3) — màn không bày cột rỗng.
  */
 export type TonNguon = NhomRow & {
@@ -18,6 +19,8 @@ export type TonNguon = NhomRow & {
   customer_name: string
   stage: string
   dang_giao: number
+  /** Lỗi đang sửa (B4) — hàng trả về tổ, chưa sửa xong. */
+  dang_sua?: number
 }
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000
@@ -43,6 +46,8 @@ export type TonDong = {
   /** Σ khả dụng > 0 TỪNG đợt — đúng số tab Chờ giao (`tomChoGiao` lọc theo dòng). */
   cho_giao: number
   dang_giao: number
+  /** Lỗi đang sửa (B4, 12/12/2026) — trong tồn, không trong khả dụng. */
+  dang_sua: number
   ton: number
 }
 
@@ -75,6 +80,7 @@ export function gopTon(rows: TonNguon[]): TonDong[] {
         kha_dung: 0,
         cho_giao: 0,
         dang_giao: 0,
+        dang_sua: 0,
         ton: 0,
       }
       m.set(key, d)
@@ -83,14 +89,16 @@ export function gopTon(rows: TonNguon[]): TonDong[] {
     d.kha_dung = r3(d.kha_dung + r.on_hand)
     if (r.on_hand > 0.0005) d.cho_giao = r3(d.cho_giao + r.on_hand)
     d.dang_giao = r3(d.dang_giao + r.dang_giao)
-    d.ton = r3(d.kha_dung + d.dang_giao)
+    d.dang_sua = r3(d.dang_sua + (r.dang_sua ?? 0))
+    d.ton = r3(d.kha_dung + d.dang_giao + d.dang_sua)
   }
   return [...m.values()]
 }
 
 /** Dòng còn hàng ở công đoạn (khả dụng hoặc đang giao đi) — bộ lọc mặc định màn Tồn BTP. */
-export const conTon = (d: Pick<TonDong, 'kha_dung' | 'dang_giao'>) =>
-  d.kha_dung > 0.0005 || d.dang_giao > 0.0005
+export const conTon = (
+  d: Pick<TonDong, 'kha_dung' | 'dang_giao'> & { dang_sua?: number },
+) => d.kha_dung > 0.0005 || d.dang_giao > 0.0005 || (d.dang_sua ?? 0) > 0.0005
 
 /** Cộng theo đơn vị — không cộng dọc khác đơn vị. */
 export function congTheoDv(

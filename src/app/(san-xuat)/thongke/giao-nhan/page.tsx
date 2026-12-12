@@ -52,7 +52,11 @@ export default async function GiaoNhanPage({
   // `?muc=` (mục menu Luân chuyển BTP) mở tab đầu của mục; `?tab=` (ô đếm Tổng
   // quan) mở đúng tab. Không có cả hai → tab theo vai (Q1 03/12). Bấm menu khi đang
   // ở trang: prop đổi → hook đổi tab (không remount, giữ tổ / ô tìm).
-  const TABS: readonly string[] = [...DS_TABS, 'cho_giao', 'theo_lenh']
+  // Tab Theo lệnh cũ (link đã lưu) → trang Theo lệnh riêng (Q6, 12/12/2026).
+  if (sp.tab === 'theo_lenh') redirect('/thongke/giao-nhan/theo-lenh')
+  // Mục "Xử lý chênh" cũ (tab phiếu có chênh) → hộp thư dòng chênh (B3, 12/12/2026).
+  if (sp.muc === 'chenh') redirect('/thongke/giao-nhan/chenh')
+  const TABS: readonly string[] = [...DS_TABS, 'cho_giao']
   const tabDau: PgtTab | null =
     sp.tab && TABS.includes(sp.tab)
       ? (sp.tab as PgtTab)

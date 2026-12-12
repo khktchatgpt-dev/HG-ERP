@@ -29,23 +29,51 @@ export type TransferDoc = {
   /** Người giao / nhận hàng THẬT, gõ tự do (0310, áp 02/12/2026) — khác tài khoản bấm. */
   giver_name: string | null
   receiver_name: string | null
+  /** 'tra_loi' = phiếu TRẢ HÀNG LỖI PTL (0318, B4); 'giao' = phiếu giao thường. */
+  kind: 'giao' | 'tra_loi'
+  /** Dòng chênh mà phiếu này xử lý (phiếu trả lỗi / phiếu giao bù). */
+  diff_id: string | null
+  /** Phiếu giao LẠI hàng đã sửa: trỏ phiếu trả lỗi PTL. */
+  repair_doc_id: string | null
+}
+
+/** Dòng chênh giao nhận (0318, B3). */
+export type TransferDiff = {
+  id: string
+  transfer_id: string
+  doc_id: string
+  production_order_id: string
+  kind: 'loi' | 'thieu' | 'thua'
+  qty: number
+  status: 'mo' | 'xong'
+  cach: 'giao_bu' | 'tra_sua' | 'phe' | 'chap_nhan' | 'dao' | null
+  reason: string | null
+  ref_doc_id: string | null
+  resolved_by: string | null
+  resolved_at: string | null
+  created_at: string
 }
 
 const COLS =
-  'id, doc_no, production_order_id, from_stage, from_team_id, to_stage, to_team_id, entry_date, status, note, cancel_reason, reverses_doc_id, created_by, created_at, received_by, received_at, giver_name, receiver_name'
+  'id, doc_no, production_order_id, from_stage, from_team_id, to_stage, to_team_id, entry_date, status, note, cancel_reason, reverses_doc_id, created_by, created_at, received_by, received_at, giver_name, receiver_name, kind, diff_id, repair_doc_id'
 
 const LINE_COLS =
-  'id, production_order_id, component_id, stage, team_department_id, direction, entry_date, qty, reason, note, created_by, created_at, doc_id, received_qty, diff_reason'
+  'id, production_order_id, component_id, stage, team_department_id, direction, entry_date, qty, reason, note, created_by, created_at, doc_id, received_qty, diff_reason, defect_qty, defect_reason'
 
 const numLine = (r: Transfer): Transfer => ({
   ...r,
   qty: Number(r.qty),
   received_qty: r.received_qty == null ? null : Number(r.received_qty),
+  defect_qty: Number(r.defect_qty ?? 0),
 })
 
+const DIFF_COLS =
+  'id, transfer_id, doc_id, production_order_id, kind, qty, status, cach, reason, ref_doc_id, resolved_by, resolved_at, created_at'
+const numDiff = (r: TransferDiff): TransferDiff => ({ ...r, qty: Number(r.qty) })
+
 export const transferDocsRepo = {
-  async nextDocNo(): Promise<string> {
-    const { data, error } = await db().rpc('next_doc_code', { p_kind: 'PGT' })
+  async nextDocNo(kind: 'PGT' | 'PTL' = 'PGT'): Promise<string> {
+    const { data, error } = await db().rpc('next_doc_code', { p_kind: kind })
     if (error) throw new Error(error.message)
     return data as string
   },
@@ -175,11 +203,21 @@ export const transferDocsRepo = {
       | 'received_at'
       | 'giver_name'
       | 'receiver_name'
+      | 'kind'
+      | 'diff_id'
+      | 'repair_doc_id'
     > &
       Partial<
         Pick<
           TransferDoc,
-          'status' | 'received_by' | 'received_at' | 'giver_name' | 'receiver_name'
+          | 'status'
+          | 'received_by'
+          | 'received_at'
+          | 'giver_name'
+          | 'receiver_name'
+          | 'kind'
+          | 'diff_id'
+          | 'repair_doc_id'
         >
       >,
   ): Promise<TransferDoc> {
@@ -289,5 +327,109 @@ export const transferDocsRepo = {
         if (error) throw new Error(error.message)
       }
     }
+  },
+
+  /** Phiếu chờ nhận của một tổ — "phiếu kế tiếp" sau khi nhận (Q10). */
+  async listChoNhanCuaTo(teamId: string): Promise<TransferDoc[]> {
+    const { data } = await db()
+      .from('production_transfer_docs')
+      .select(COLS)
+      .eq('to_team_id', teamId)
+      .eq('status', 'da_giao')
+      .limit(200)
+    return (data ?? []) as TransferDoc[]
+  },
+
+  /** Ghi Lỗi lúc nhận (B2) — chỉ những dòng có Lỗi. */
+  async setDefectMany(
+    rows: { id: string; defect_qty: number; defect_reason: string | null }[],
+  ): Promise<void> {
+    for (const x of rows) {
+      const { error } = await db()
+        .from('production_transfers')
+        .update({ defect_qty: x.defect_qty, defect_reason: x.defect_reason })
+        .eq('id', x.id)
+      if (error) throw new Error(error.message)
+    }
+  },
+
+  // ── Dòng chênh (0318, B3) ──
+
+  async insertDiffs(
+    rows: Pick<
+      TransferDiff,
+      'transfer_id' | 'doc_id' | 'production_order_id' | 'kind' | 'qty'
+    >[],
+  ): Promise<void> {
+    if (!rows.length) return
+    const { error } = await db().from('production_transfer_diffs').insert(rows)
+    if (error) throw new Error(error.message)
+  },
+
+  async listDiffs(f: {
+    status?: 'mo' | 'xong'
+    docId?: string
+    lsxId?: string
+    ids?: string[]
+  }): Promise<TransferDiff[]> {
+    let q = db().from('production_transfer_diffs').select(DIFF_COLS)
+    if (f.status) q = q.eq('status', f.status)
+    if (f.docId) q = q.eq('doc_id', f.docId)
+    if (f.lsxId) q = q.eq('production_order_id', f.lsxId)
+    if (f.ids) {
+      if (!f.ids.length) return []
+      q = q.in('id', f.ids)
+    }
+    const { data, error } = await q.order('created_at', { ascending: true }).limit(5000)
+    if (error) throw new Error(error.message)
+    return ((data ?? []) as TransferDiff[]).map(numDiff)
+  },
+
+  async findDiff(id: string): Promise<TransferDiff | null> {
+    const { data } = await db()
+      .from('production_transfer_diffs')
+      .select(DIFF_COLS)
+      .eq('id', id)
+      .maybeSingle()
+    return data ? numDiff(data as TransferDiff) : null
+  },
+
+  /**
+   * Đóng / mở lại dòng chênh. Cập nhật CÓ ĐIỀU KIỆN theo trạng thái cũ — bấm
+   * trùng thì trả 0 dòng, service báo "đã có người xử lý".
+   */
+  async patchDiff(
+    id: string,
+    from: 'mo' | 'xong',
+    patch: Partial<
+      Pick<
+        TransferDiff,
+        'status' | 'cach' | 'reason' | 'ref_doc_id' | 'resolved_by' | 'resolved_at'
+      >
+    >,
+  ): Promise<boolean> {
+    const { data, error } = await db()
+      .from('production_transfer_diffs')
+      .update(patch)
+      .eq('id', id)
+      .eq('status', from)
+      .select('id')
+    if (error) throw new Error(error.message)
+    return (data ?? []).length > 0
+  },
+
+  async closeDiffsOfDoc(docId: string, by: string, reason: string): Promise<void> {
+    const { error } = await db()
+      .from('production_transfer_diffs')
+      .update({
+        status: 'xong',
+        cach: 'dao',
+        reason,
+        resolved_by: by,
+        resolved_at: new Date().toISOString(),
+      })
+      .eq('doc_id', docId)
+      .eq('status', 'mo')
+    if (error) throw new Error(error.message)
   },
 }

@@ -11,7 +11,7 @@ import { tachLenh } from '@/lib/ton-btp'
 import type { LapPhieuPayload } from '@/modules/dept/production/transfer-docs.service'
 import { cx, dmy, fmt } from '../giao-nhan.shared'
 import { LuoiLapPhieu } from './luoi-lap-phieu'
-import { useLapPhieu } from './useLapPhieu'
+import { useLapPhieu, type ChonLap } from './useLapPhieu'
 
 /**
  * LẬP PHIẾU GIAO TỔ — trang riêng (B1, bản vẽ
@@ -25,9 +25,12 @@ import { useLapPhieu } from './useLapPhieu'
 export function LapPhieuScreen({
   data,
   chon,
+  noiHong = false,
 }: {
   data: LapPhieuPayload
-  chon?: { tu?: string; cd?: string; ct?: string[] }
+  chon?: ChonLap
+  /** Mở từ "Giao bù" / "Giao lại" nhưng dòng chênh / phiếu trả đã xử lý xong. */
+  noiHong?: boolean
 }) {
   const d = useLapPhieu(data, chon)
   const { p } = d
@@ -84,6 +87,28 @@ export function LapPhieuScreen({
             </ApNhomNhan>
           </div>
         </div>
+
+        {chon?.noi && (
+          <div className="sx-note">
+            <b>
+              {chon.noi.loai === 'giao_bu'
+                ? 'Phiếu giao bù'
+                : 'Phiếu giao lại hàng đã sửa'}
+            </b>
+            {' — '}
+            {chon.noi.nhan}. Tổ, công đoạn và số đã điền sẵn; nhận xong thì{' '}
+            {chon.noi.loai === 'giao_bu'
+              ? 'dòng chênh tự đóng'
+              : '"Lỗi đang sửa" giảm theo'}
+            .
+          </div>
+        )}
+        {noiHong && (
+          <div className="sx-note stop">
+            Dòng chênh / phiếu trả này đã xử lý xong hoặc không còn — phiếu dưới đây là
+            phiếu giao thường.
+          </div>
+        )}
 
         {/* Q1: MỘT dải trường đầu phiếu — Lệnh · Từ → Đến · Ngày · Người giao · Người
             nhận · Nhận luôn (Dynamics transfer order header). Công đoạn đi theo tổ,

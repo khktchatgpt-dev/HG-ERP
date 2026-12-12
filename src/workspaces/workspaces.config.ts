@@ -924,30 +924,48 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           },
         ],
       },
-      // LUÂN CHUYỂN BTP (GĐ1·2 đặc tả ERP-MFG-WIP-TRF-01, bản vẽ M8h3HuCy… v3, duyệt
-      // Q7 10/12/2026): sáu mục thay một mục "Giao nhận". Bốn mục giữa cùng trang danh
-      // sách phiếu, khác `?muc=` (lib/pgt-muc) — tab trên trang ghi lại `muc` nên mục
-      // sáng luôn khớp tab. Vào trang không mang `muc` thì "Phiếu giao" sáng.
+      // GIAO NHẬN theo VIỆC (B1, bản vẽ CDbbzH7ks1jVBwL5srNABj, duyệt Q9 + A5
+      // 12/12/2026): nhóm "2 · Giao nhận" là việc phải làm, nhóm "3 · Theo dõi BTP"
+      // chỉ xem. Giao hàng · Nhận hàng · Xử lý chênh · Sổ phiếu cùng trang danh sách
+      // phiếu, khác `?muc=` (lib/pgt-muc) — tab trên trang ghi lại `muc` nên mục
+      // sáng luôn khớp tab. Vào trang không mang `muc` thì "Giao hàng" sáng.
       {
-        heading: 'Luân chuyển BTP',
+        heading: '2 · Giao nhận',
         items: [
           {
             href: '/thongke/giao-nhan/tong-quan',
-            label: 'Tổng quan',
+            label: 'Việc giao nhận',
             icon: 'tower-control',
             capability: 'production.record',
           },
           {
             href: '/thongke/giao-nhan?muc=giao',
-            label: 'Phiếu giao',
+            label: 'Giao hàng',
             icon: 'arrow-up-from-line',
             capability: 'production.record',
             defaultTab: true,
           },
           {
             href: '/thongke/giao-nhan?muc=nhan',
-            label: 'Phiếu nhận',
+            label: 'Nhận hàng',
             icon: 'arrow-down-to-line',
+            capability: 'production.record',
+          },
+          {
+            href: '/thongke/giao-nhan/chenh',
+            label: 'Xử lý chênh',
+            icon: 'triangle-alert',
+            capability: 'production.record',
+          },
+        ],
+      },
+      {
+        heading: '3 · Theo dõi BTP',
+        items: [
+          {
+            href: '/thongke/giao-nhan/theo-lenh',
+            label: 'Theo lệnh',
+            icon: 'clipboard-check',
             capability: 'production.record',
           },
           {
@@ -958,20 +976,14 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           },
           {
             href: '/thongke/giao-nhan?muc=lich-su',
-            label: 'Lịch sử',
+            label: 'Sổ phiếu',
             icon: 'history',
-            capability: 'production.record',
-          },
-          {
-            href: '/thongke/giao-nhan?muc=chenh',
-            label: 'Chênh lệch',
-            icon: 'triangle-alert',
             capability: 'production.record',
           },
         ],
       },
       {
-        heading: '2 · Xem số',
+        heading: '4 · Xem số',
         items: [
           // 14/11/2026 (bản vẽ CpB5jKcS…): tờ mỗi công đoạn, cả tháng — như sổ Excel thống kê.
           {

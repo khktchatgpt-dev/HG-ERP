@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { authService } from '@/modules/core/auth/auth.service'
 import { transferDocsService } from '@/modules/dept/production/transfer-docs.service'
 import { isProductionStaff } from '@/modules/dept/production/perms'
+import { transferDiffsService } from '@/modules/dept/production/transfer-diffs.service'
 import { LapPhieuScreen } from './LapPhieuScreen'
 
 export const metadata = { title: 'Giao nhận · Lập phiếu giao' }
@@ -20,21 +21,36 @@ export default async function LapPhieuPage({
     tu?: string
     cd?: string
     ct?: string | string[]
+    /** Giao bù cho dòng chênh Thiếu (B3). */
+    chenh?: string
+    /** Giao lại hàng đã sửa của phiếu trả lỗi PTL (B4). */
+    sua?: string
   }>
 }) {
   const user = await authService.requirePageUser()
   const sp = await searchParams
   const canRecord = user.role === 'admin' || (await isProductionStaff(user))
   if (!canRecord) redirect('/thongke/lenh')
-  const data = await transferDocsService.lapPhieuMeta(user, { lsxId: sp.lsx })
+  const noi =
+    sp.chenh || sp.sua
+      ? await transferDiffsService.phieuNoi({ chenh: sp.chenh, sua: sp.sua })
+      : null
+  const data = await transferDocsService.lapPhieuMeta(user, {
+    lsxId: noi?.lsx_id ?? sp.lsx,
+  })
   return (
     <LapPhieuScreen
       data={data}
-      chon={{
-        tu: sp.tu,
-        cd: sp.cd,
-        ct: sp.ct === undefined ? undefined : [sp.ct].flat(),
-      }}
+      chon={
+        noi
+          ? { tu: noi.tu_to ?? undefined, cd: noi.tu_cd, noi }
+          : {
+              tu: sp.tu,
+              cd: sp.cd,
+              ct: sp.ct === undefined ? undefined : [sp.ct].flat(),
+            }
+      }
+      noiHong={!!(sp.chenh || sp.sua) && !noi}
     />
   )
 }

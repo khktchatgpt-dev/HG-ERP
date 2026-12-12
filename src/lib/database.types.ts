@@ -5159,6 +5159,9 @@ export type Database = {
       }
       production_transfer_docs: {
         Row: {
+          diff_id: string | null
+          kind: string
+          repair_doc_id: string | null
           cancel_reason: string | null
           created_at: string
           created_by: string | null
@@ -5179,6 +5182,9 @@ export type Database = {
           to_team_id: string | null
         }
         Insert: {
+          diff_id?: string | null
+          kind?: string
+          repair_doc_id?: string | null
           cancel_reason?: string | null
           created_at?: string
           created_by?: string | null
@@ -5199,6 +5205,9 @@ export type Database = {
           to_team_id?: string | null
         }
         Update: {
+          diff_id?: string | null
+          kind?: string
+          repair_doc_id?: string | null
           cancel_reason?: string | null
           created_at?: string
           created_by?: string | null
@@ -5228,8 +5237,58 @@ export type Database = {
           },
         ]
       }
+      production_transfer_diffs: {
+        Row: {
+          cach: string | null
+          created_at: string
+          doc_id: string
+          id: string
+          kind: string
+          production_order_id: string
+          qty: number
+          reason: string | null
+          ref_doc_id: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+          transfer_id: string
+        }
+        Insert: {
+          cach?: string | null
+          created_at?: string
+          doc_id: string
+          id?: string
+          kind: string
+          production_order_id: string
+          qty: number
+          reason?: string | null
+          ref_doc_id?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          transfer_id: string
+        }
+        Update: {
+          cach?: string | null
+          created_at?: string
+          doc_id?: string
+          id?: string
+          kind?: string
+          production_order_id?: string
+          qty?: number
+          reason?: string | null
+          ref_doc_id?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          transfer_id?: string
+        }
+        Relationships: []
+      }
       production_transfers: {
         Row: {
+          defect_qty: number
+          defect_reason: string | null
           component_id: string
           diff_reason: string | null
           doc_id: string | null
@@ -5247,6 +5306,8 @@ export type Database = {
           team_department_id: string
         }
         Insert: {
+          defect_qty?: number
+          defect_reason?: string | null
           component_id: string
           diff_reason?: string | null
           doc_id?: string | null
@@ -5264,6 +5325,8 @@ export type Database = {
           team_department_id: string
         }
         Update: {
+          defect_qty?: number
+          defect_reason?: string | null
           component_id?: string
           diff_reason?: string | null
           doc_id?: string | null

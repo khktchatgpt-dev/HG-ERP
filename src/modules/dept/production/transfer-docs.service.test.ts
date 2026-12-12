@@ -14,6 +14,14 @@ vi.mock('./transfer-docs.repo', () => ({
     setReceivedMany: vi.fn(),
     setQtyMany: vi.fn(),
     deleteLines: vi.fn(),
+    // B2–B3 (0318): mặc định rỗng — ca nào cần thì tự đặt.
+    setDefectMany: vi.fn(async () => {}),
+    insertDiffs: vi.fn(async () => {}),
+    listDiffs: vi.fn(async () => []),
+    findDiff: vi.fn(async () => null),
+    patchDiff: vi.fn(async () => true),
+    closeDiffsOfDoc: vi.fn(async () => {}),
+    listChoNhanCuaTo: vi.fn(async () => []),
   },
 }))
 vi.mock('./transfers.repo', () => ({

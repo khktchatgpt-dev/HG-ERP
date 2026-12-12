@@ -12,6 +12,7 @@ import { congTheoDv, nhanHan, soXem, tachLenh } from '@/lib/ton-btp'
 import { cx, fmt, theoDv } from '../giao-nhan.shared'
 import { BangMaTran, type CotDau } from './bang-ma-tran'
 import { BangSp } from './bang-sp'
+import { BangDauVaoCt, BangDauVaoSp, HopVi } from './bang-dau-vao'
 import { useTonBtp, type TonBtpCtx, type TonBtpProps } from './useTonBtp'
 
 /**
@@ -99,27 +100,39 @@ export function TonBtpScreen(props: TonBtpProps) {
           </div>
         </div>
         {d.tang === 2 && <TruongLenh d={d} />}
-        {d.tang === 3 && <TruongSp d={d} />}
+        {d.tang === 3 && (d.dauVao ? <TruongDv d={d} /> : <TruongSp d={d} />)}
         <ThanhTang d={d} />
         {d.tang === 1 && <Tang1 d={d} />}
-        {d.tang === 2 && <Tang2 d={d} />}
+        {d.tang === 2 &&
+          (d.dauVao ? (
+            <div className="sx-grid">
+              <BangDauVaoSp d={d} />
+            </div>
+          ) : (
+            <Tang2 d={d} />
+          ))}
         {d.tang === 3 && (
           <div className="sx-grid">
-            <BangSp d={d} />
+            {d.dauVao ? <BangDauVaoCt d={d} /> : <BangSp d={d} />}
           </div>
         )}
+        {d.tang === 3 && d.dauVao && <HopVi d={d} />}
         <ThanhTT
           left={
-            d.tang === 3
-              ? 'Tổng con theo công đoạn, không có tổng chung (cái ≠ cụm) · vạch Chờ giao so trong nhóm'
-              : d.tang === 2
-                ? 'Chân cột = đúng ô của lệnh này ở tầng 1 · không cộng ngang (cái ≠ cụm)'
-                : 'Chân cột cộng dọc được · không cộng ngang (cái ≠ cụm) · lệnh xếp theo hạn xuất'
+            d.dauVao
+              ? 'Ghi sổ vẫn được khi âm — hàng đi trước sổ là chuyện có thật · cùng hàm với Ghi sản lượng'
+              : d.tang === 3
+                ? 'Tổng con theo công đoạn, không có tổng chung (cái ≠ cụm) · vạch Chờ giao so trong nhóm'
+                : d.tang === 2
+                  ? 'Chân cột = đúng ô của lệnh này ở tầng 1 · không cộng ngang (cái ≠ cụm)'
+                  : 'Chân cột cộng dọc được · không cộng ngang (cái ≠ cụm) · lệnh xếp theo hạn xuất'
           }
           right={
-            d.xem === 'ton'
-              ? 'Tồn = chờ giao + đang giao đi'
-              : 'Chờ giao = làm xong − đã giao · khớp Tổng quan'
+            d.dauVao
+              ? 'Đã dùng = cụm / bộ đã ghi (đạt + phế) × ĐM'
+              : d.xem === 'ton'
+                ? 'Tồn = chờ giao + đang giao đi'
+                : 'Chờ giao = làm xong − đã giao · khớp Tổng quan'
           }
         />
       </div>
@@ -156,9 +169,10 @@ function TruongLenh({ d }: { d: TonBtpCtx }) {
     donTheoDv.set(s.unit, (donTheoDv.get(s.unit) ?? 0) + s.qty)
   const slDon = theoDv([...donTheoDv])
   const dangGiao = theoDv(congTheoDv(d.dongLenh, (r) => r.dang_giao).filter(([, q]) => q))
+  const dangSua = theoDv(congTheoDv(d.dongLenh, (r) => r.dang_sua).filter(([, q]) => q))
   const pc = l ? (d.phieuCho[l.id] ?? 0) : 0
   return (
-    <div className="tb3-nt" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }}>
+    <div className="tb3-nt" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
       <Truong lb="Khách">{l?.customer_name || '—'}</Truong>
       <Truong lb="Hạn xuất lệnh">
         <Han ship={l?.ship_date} today={d.today} />
@@ -173,6 +187,15 @@ function TruongLenh({ d }: { d: TonBtpCtx }) {
       </Truong>
       <Truong lb="Đang giao đi">
         <span className="ma">{dangGiao || '0'}</span>
+      </Truong>
+      <Truong lb="Lỗi đang sửa">
+        {dangSua ? (
+          <Link className="lnk ma" href="/thongke/giao-nhan/chenh?tab=dang_sua">
+            {dangSua}
+          </Link>
+        ) : (
+          <span className="ma">0</span>
+        )}
       </Truong>
       <Truong lb="Phiếu chờ nhận">
         {pc > 0 && l ? (
@@ -222,6 +245,45 @@ function TruongSp({ d }: { d: TonBtpCtx }) {
         ) : (
           <span className="mut">chưa tick dòng nào</span>
         )}
+      </Truong>
+    </div>
+  )
+}
+
+/** Dải trường tầng 3 ở chế độ Đầu vào chờ làm. */
+function TruongDv({ d }: { d: TonBtpCtx }) {
+  const sp = d.spLenh.get(d.spCode ?? '')
+  const cds = [...new Set(d.dvNhom.map((n) => n.stage))]
+  const thieu = d.dvNhom.reduce((a, n) => a + n.so_thieu, 0)
+  const chua = d.dvNhom.reduce((a, n) => a + n.so_chua_ve, 0)
+  const soCon = d.dvNhom.reduce((a, n) => a + n.cons.length, 0)
+  return (
+    <div className="tb3-nt" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }}>
+      <Truong lb="Công đoạn ghép">{cds.map(d.nhanCd).join(' · ') || '—'}</Truong>
+      <Truong lb="SL đơn">
+        {sp ? (
+          <>
+            <span className="ma">{fmt(sp.qty)}</span>
+            <small>{sp.unit}</small>
+          </>
+        ) : (
+          '—'
+        )}
+      </Truong>
+      <Truong lb="Cụm / bộ">
+        <span className="ma">{d.dvNhom.length}</span>
+        <small>{soCon} con</small>
+      </Truong>
+      <Truong lb="Thiếu theo ĐM">
+        <span className={cx('ma', thieu > 0 && 'stop')}>{thieu}</span>
+        <small>con</small>
+      </Truong>
+      <Truong lb="Chưa thấy về">
+        <span className="ma">{chua}</span>
+        <small>con · xám</small>
+      </Truong>
+      <Truong lb="Nhận tính từ">
+        phiếu<small>+ số dư đầu</small>
       </Truong>
     </div>
   )
@@ -304,8 +366,8 @@ function ThanhTang({ d }: { d: TonBtpCtx }) {
         <span className="tb3-seg" role="group" aria-label="Số trong ô">
           <button
             type="button"
-            className={d.xem === 'cho_giao' ? 'on' : undefined}
-            aria-pressed={d.xem === 'cho_giao'}
+            className={d.xem === 'cho_giao' && !d.dauVao ? 'on' : undefined}
+            aria-pressed={d.xem === 'cho_giao' && !d.dauVao}
             onClick={() => d.doiXem('cho_giao')}
           >
             Chờ giao
@@ -318,6 +380,17 @@ function ThanhTang({ d }: { d: TonBtpCtx }) {
           >
             Tồn
           </button>
+          {d.tang > 1 && (
+            <button
+              type="button"
+              className={d.dauVao ? 'on' : undefined}
+              aria-pressed={d.dauVao}
+              onClick={() => d.doiXem('dau_vao')}
+              title="Con đã về tổ ghép mà chưa ráp — trừ theo định mức"
+            >
+              Đầu vào chờ làm
+            </button>
+          )}
         </span>
       </div>
     </div>

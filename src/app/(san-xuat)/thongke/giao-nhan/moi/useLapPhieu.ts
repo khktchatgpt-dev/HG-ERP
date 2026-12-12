@@ -10,6 +10,7 @@ import type {
   ChoGiaoRow,
   LapPhieuPayload,
 } from '@/modules/dept/production/transfer-docs.service'
+import type { PhieuNoi } from '@/modules/dept/production/transfer-diffs.service'
 
 /**
  * State + xử lý trang LẬP PHIẾU GIAO (B1 bản vẽ C3CFrTWYecbksn1AP3WNSV, duyệt
@@ -37,10 +38,10 @@ export const LUOI = 'pg-luoi'
  * `chon`: mở từ tab Chờ giao — tổ giao + công đoạn chọn sẵn (`?tu=&cd=`); từ
  * tầng 3 Tồn BTP thêm `ct` = khoá chi tiết / cụm đã tick (`ctKeyOf`) → tick sẵn.
  */
-export function useLapPhieu(
-  p: LapPhieuPayload,
-  chon: { tu?: string; cd?: string; ct?: string[] } = {},
-) {
+/** Mở Lập phiếu có điền sẵn: từ Chờ giao / Tồn BTP, hoặc phiếu NỐI (giao bù · giao lại). */
+export type ChonLap = { tu?: string; cd?: string; ct?: string[]; noi?: PhieuNoi }
+
+export function useLapPhieu(p: LapPhieuPayload, chon: ChonLap = {}) {
   const router = useRouterBao()
   const team = (id: string) => p.teams.find((t) => t.id === id) ?? null
   const stageLabel = (c: string | null | undefined) =>
@@ -51,15 +52,17 @@ export function useLapPhieu(
     chon.tu && team(chon.tu) ? chon.tu : cdChon ? '' : (p.me?.team_id ?? '')
   const [tuTo, setTuTo] = useState(tuMacDinh)
   const [tuCd, setTuCd] = useState(cdChon ?? team(tuMacDinh)?.stage_code ?? '')
-  const [denTo, setDenTo] = useState('')
-  const [denCd, setDenCd] = useState('')
+  const [denTo, setDenTo] = useState(chon.noi?.den_to ?? '')
+  const [denCd, setDenCd] = useState(chon.noi?.den_cd ?? '')
   const [lsxId, setLsxId] = useState(p.lsx_chon ?? '')
   const [ngay, setNgay] = useState(p.today)
   const [nguoiGiao, setNguoiGiao] = useState(team(tuMacDinh)?.head ?? '')
-  const [nguoiNhan, setNguoiNhan] = useState('')
+  const [nguoiNhan, setNguoiNhan] = useState(
+    chon.noi?.den_to ? (team(chon.noi.den_to)?.head ?? '') : '',
+  )
   /** Nhận một nhịp — mặc định BẬT (chốt 10/12/2026: Thống kê ghi hộ cả hai phía). */
   const [nhanLuon, setNhanLuon] = useState(true)
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(chon.noi?.nhan ?? '')
 
   const [nguon, setNguon] = useState<SourceRow[] | null>(null)
   const [nguonLoi, setNguonLoi] = useState<string | null>(null)
@@ -111,6 +114,15 @@ export function useLapPhieu(
   // Tồn BTP tầng 3 (Q4): dòng đã tick ở đó → chọn sẵn mọi đợt còn hàng, MỘT lần khi
   // nguồn tải xong (điều chỉnh state theo dữ liệu, không effect).
   const [ctDaDien, setCtDaDien] = useState(false)
+  if (!ctDaDien && nguon && chon.noi) {
+    // Phiếu nối: một chi tiết, đúng số còn phải giao bù / giao lại.
+    setCtDaDien(true)
+    const r = nguon.find((x) => x.component_id === chon.noi!.component_id)
+    if (r) {
+      setGiao({ [r.component_id]: String(chon.noi.qty) })
+      setCumMo(new Set(gomNhom([r]).flatMap((s) => s.cums.map((c) => c.key))))
+    }
+  }
   if (!ctDaDien && nguon && chon.ct?.length) {
     setCtDaDien(true)
     const ks = new Set(chon.ct)
@@ -427,6 +439,8 @@ export function useLapPhieu(
     giver_name: nguoiGiao.trim() || null,
     receiver_name: nguoiNhan.trim() || null,
     nhan_ngay: nhanLuon,
+    diff_id: chon.noi?.diff_id ?? null,
+    repair_doc_id: chon.noi?.repair_doc_id ?? null,
     lines: dongGiao.map((x) => ({
       component_id: x.component_id,
       qty: num(giao[x.component_id]),
