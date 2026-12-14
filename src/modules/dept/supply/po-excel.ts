@@ -1,8 +1,10 @@
-import { chiaLenhDong, tienTheoLenh } from '@/lib/po-lsx-split'
+import { nhomTheoSp } from '@/lib/po-nhom-sp'
+import { chiaLenhDong, lenhChoPhieu, tienTheoLenh } from '@/lib/po-lsx-split'
 import ExcelJS from 'exceljs'
 import {
   currencyDecimals,
   feeLast,
+  fmtMoney,
   packCount,
   poLineAmount,
   poMoney,
@@ -284,8 +286,27 @@ export async function buildPoExcel(input: {
   orientation?: 'portrait' | 'landscape'
 }): Promise<Buffer> {
   const { company, po, supplier } = input
-  // Dòng phí / dịch vụ (0234) xuống cuối bảng — cùng thứ tự phiếu in.
-  const lines = feeLast(input.lines)
+  // Dòng phí / dịch vụ (0234) xuống cuối bảng — cùng thứ tự phiếu in. Đơn ghi
+  // "Thuộc SP" cho ≥ 2 SP thì gom nhóm như phiếu in (lib/po-nhom-sp).
+  const phi = input.lines.filter((l) => l.line_kind === 'phi')
+  const nhom = nhomTheoSp(input.lines.filter((l) => l.line_kind !== 'phi'))
+  const lines = nhom ? [...nhom.flatMap((g) => g.dong), ...phi] : feeLast(input.lines)
+  /** Dòng đầu mỗi nhóm → tiêu đề nhóm in ngay trên nó. */
+  const tieuDeNhom = new Map(
+    (nhom ?? []).map((g, gi) => {
+      const cong = g.dong.reduce(
+        (s, l) =>
+          s + (l.unit_price != null ? roundMoney(poLineAmount(l), po.currency) : 0),
+        0,
+      )
+      const sl =
+        g.slDonHang != null ? ` · SL đơn hàng ${g.slDonHang.toLocaleString('vi-VN')}` : ''
+      return [
+        g.dong[0],
+        `${gi + 1}. ${g.ten ?? 'Khác'}${sl} — ${g.dong.length} dòng · cộng ${fmtMoney(cong, po.currency)}`,
+      ] as const
+    }),
+  )
   const tpl = input.tpl ?? DEFAULT_DOC_TEMPLATES.PO
   const shipments = input.shipments ?? []
   const template = po.template ?? 'simple'
@@ -298,8 +319,9 @@ export async function buildPoExcel(input: {
     priceUnitOf: poPriceUnitPerLine(poTemplateMeta(template).priceUnit, lines),
     lines,
   })
-  // Cột "Chia lệnh" của đơn gộp — cùng chỗ, cùng chữ với phiếu in (chiaLenhDong).
-  const lsxSet = po.lsx_set ?? []
+  // Cột "Chia lệnh" của đơn gộp — cùng chỗ, cùng chữ với phiếu in (chiaLenhDong);
+  // chưa chia dòng nào thì không cột, không khối — cùng `lenhChoPhieu` với phiếu in.
+  const lsxSet = lenhChoPhieu(po.lsx_set ?? [], lines)
   if (lsxSet.length > 1) {
     const at = cols.findIndex((c) => c.label === 'Ghi chú')
     cols.splice(at < 0 ? cols.length : at, 0, {
@@ -308,6 +330,12 @@ export async function buildPoExcel(input: {
       align: 'left',
       value: (l) => chiaLenhDong(l, lsxSet).join('; '),
     })
+  }
+  // Gom theo SP mà không dòng nào ghi chú: tên SP đã lên tiêu đề nhóm, cột
+  // Ghi chú trắng trơn — bỏ (bản vẽ KSMTZ7fhSnzuTyVyt818Uh).
+  if (nhom && lines.every((l) => !l.note?.trim())) {
+    const at = cols.findIndex((c) => c.label === 'Ghi chú')
+    if (at >= 0) cols.splice(at, 1)
   }
   const n = cols.length
   const amountIdx = cols.findIndex((c) => c.isAmount) // 0-based
@@ -491,6 +519,17 @@ export async function buildPoExcel(input: {
   ws.getRow(headRow).height = 26
 
   lines.forEach((l, i) => {
+    const td = tieuDeNhom.get(l)
+    if (td) {
+      r++
+      ws.mergeCells(r, 1, r, n)
+      set(r, 1, td, {
+        font: { bold: true, size: 9 },
+        alignment: { horizontal: 'left', vertical: 'middle' },
+        fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } },
+        border: BORDER,
+      })
+    }
     r++
     cols.forEach((c, ci) => {
       set(r, ci + 1, c.value(l, i), {

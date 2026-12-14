@@ -1,5 +1,6 @@
 import { CanhBaoChuaChia, PhanTheoLenhIn } from './phan-theo-lenh-in'
-import { chiaLenhDong } from '@/lib/po-lsx-split'
+import { nhomTheoSp } from '@/lib/po-nhom-sp'
+import { chiaLenhDong, lenhChoPhieu } from '@/lib/po-lsx-split'
 import {
   feeLast,
   fmtMoney,
@@ -65,6 +66,8 @@ export type PoPrintLine = {
   unit2?: string | null
   spec: string | null
   note: string | null
+  /** THUỘC SP — đơn ≥ 2 tên SP thì bảng kê gom nhóm theo tên này. */
+  for_product?: string | null
   material_grade: string | null
   dm_per_sp: number | null
   qty_demand: number | null
@@ -328,7 +331,11 @@ export function PoPrintSheet({
   }[]
 }) {
   // Dòng phí / dịch vụ (0234) xuống cuối bảng — hàng hoá trước, khoản phí sau.
-  const lines = feeLast(linesIn)
+  // Đơn ghi "Thuộc SP" cho ≥ 2 SP thì dòng hàng GOM THEO SP (lib/po-nhom-sp,
+  // bản vẽ KSMTZ7fhSnzuTyVyt818Uh): mỗi nhóm một dòng tiêu đề, STT vẫn liền.
+  const phi = linesIn.filter((l) => l.line_kind === 'phi')
+  const nhom = nhomTheoSp(linesIn.filter((l) => l.line_kind !== 'phi'))
+  const lines = nhom ? [...nhom.flatMap((g) => g.dong), ...phi] : feeLast(linesIn)
   const template = po.template ?? 'simple'
   const title = poPrintTitle(template, tpl)
   const meta = poTemplateMeta(template)
@@ -345,9 +352,11 @@ export function PoPrintSheet({
   /*
     CỘT "CHIA LỆNH" — chỉ đơn gộp từ 2 lệnh (10/10/2026, user chọn): mỗi lệnh một
     dòng nhỏ trong ô, đứng ngay trước Ghi chú. NCC chia kiện / dán nhãn theo lệnh
-    được; đơn một lệnh giữ nguyên mẫu.
+    được; đơn một lệnh giữ nguyên mẫu. Đơn gộp CHƯA chia dòng nào cũng không có
+    cột (14/12/2026, `lenhChoPhieu`) — in "lệnh chính: n" ở mọi dòng là sai.
   */
-  const lsxSet = po.lsx_set ?? []
+  const lsxDon = po.lsx_set ?? []
+  const lsxSet = lenhChoPhieu(lsxDon, lines)
   if (lsxSet.length > 1) {
     const at = cols.findIndex((c) => c.label === 'Ghi chú')
     const col: Col = {
@@ -355,6 +364,12 @@ export function PoPrintSheet({
       cell: (l) => chiaLenhDong(l, lsxSet).map((t) => <div key={t} className="whitespace-nowrap">{t}</div>), // prettier-ignore
     }
     cols.splice(at < 0 ? cols.length : at, 0, col)
+  }
+  // Gom theo SP mà không dòng nào ghi chú: tên SP đã lên tiêu đề nhóm, cột
+  // Ghi chú trắng trơn — bỏ (bản vẽ KSMTZ7fhSnzuTyVyt818Uh).
+  if (nhom && lines.every((l) => !l.note?.trim())) {
+    const at = cols.findIndex((c) => c.label === 'Ghi chú')
+    if (at >= 0) cols.splice(at, 1)
   }
   const amountIdx = cols.findIndex((c) => c.isAmount)
 
@@ -417,6 +432,28 @@ export function PoPrintSheet({
     ['Thời gian giao hàng', po.terms_lead_time],
   ]
   const hasTerms = terms.some(([, v]) => v)
+  // Một dòng bảng kê — dùng chung cho bảng phẳng và bảng gom theo SP.
+  const dongIn = (l: PoPrintLine, i: number) => (
+    <tr key={l.id}>
+      {cols.map((c) => (
+        <td
+          key={c.label}
+          className={`border border-black px-1 ${
+            c.align === 'left'
+              ? 'text-left'
+              : c.align === 'right'
+                ? // Số / tiền KHÔNG bẻ dòng ("63.360/thùng" gãy đôi làm dòng
+                  // cao gấp đôi, phiếu phải thu nhỏ thêm) — chữ đi cột Tên / Ghi chú.
+                  'text-right whitespace-nowrap'
+                : ''
+          }`}
+        >
+          {c.cell(l, i)}
+        </td>
+      ))}
+    </tr>
+  )
+
   return (
     <PrintPage
       exportHref={exportHref}
@@ -425,7 +462,7 @@ export function PoPrintSheet({
         exportHref ? poPdfName(po.code, supplier?.name ?? po.supplier_name) : undefined
       }
     >
-      <CanhBaoChuaChia lines={lines} lsxSet={lsxSet} />
+      <CanhBaoChuaChia lines={lines} lsxSet={lsxDon} />
       <PrintLetterhead
         company={company}
         date={d}
@@ -491,27 +528,43 @@ export function PoPrintSheet({
             ))}
           </tr>
         </thead>
-        <tbody>
-          {lines.map((l, i) => (
-            <tr key={l.id}>
-              {cols.map((c) => (
+        {nhom?.map((g, gi) => {
+          const dau = nhom.slice(0, gi).reduce((s, x) => s + x.dong.length, 0)
+          const cong = g.dong.reduce(
+            (s, l) =>
+              s + (l.unit_price != null ? roundMoney(poLineAmount(l), po.currency) : 0),
+            0,
+          )
+          return (
+            // Nhóm không bị cắt ngang trang; tiêu đề nhóm không đứng một mình cuối trang.
+            <tbody key={g.ten ?? '~'} className="break-inside-avoid">
+              <tr className="break-after-avoid bg-gray-100">
                 <td
-                  key={c.label}
-                  className={`border border-black px-1 ${
-                    c.align === 'left'
-                      ? 'text-left'
-                      : c.align === 'right'
-                        ? // Số / tiền KHÔNG bẻ dòng ("63.360/thùng" gãy đôi làm dòng
-                          // cao gấp đôi, phiếu phải thu nhỏ thêm) — chữ đi cột Tên / Ghi chú.
-                          'text-right whitespace-nowrap'
-                        : ''
-                  }`}
+                  colSpan={cols.length}
+                  className="border border-black px-1.5 text-left"
                 >
-                  {c.cell(l, i)}
+                  <span className="float-right">
+                    {g.dong.length} dòng · cộng <b>{fmtMoney(cong, po.currency)}</b>
+                  </span>
+                  <b>
+                    {gi + 1}. {g.ten ?? 'Khác'}
+                  </b>
+                  {g.slDonHang != null && (
+                    <>
+                      {' '}
+                      · SL đơn hàng <b>{fmt(g.slDonHang)}</b>
+                    </>
+                  )}
                 </td>
-              ))}
-            </tr>
-          ))}
+              </tr>
+              {g.dong.map((l, li) => dongIn(l, dau + li))}
+            </tbody>
+          )
+        })}
+        <tbody>
+          {(nhom ? phi : lines).map((l, i) =>
+            dongIn(l, nhom ? lines.length - phi.length + i : i),
+          )}
 
           {/*
             "TỔNG SỐ KG" đứng NGAY DƯỚI bảng hàng, trước khối tiền — đúng vị trí

@@ -103,6 +103,12 @@ export type PoWithRefs = Po & {
 
 /** Ô nhập riêng của từng mẫu đơn (0106) — mẫu nào dùng ô nấy, còn lại null. */
 export type PoLineTemplateFields = {
+  /**
+   * THUỘC SP (14/12/2026): tên SP của dòng — phiếu in + Excel gom dòng thành
+   * nhóm theo SP khi đơn có ≥ 2 tên (`lib/po-nhom-sp`). Cột có từ 0109, trước
+   * ngày này chưa dòng nào dùng.
+   */
+  for_product: string | null
   material_grade: string | null
   dm_per_sp: number | null
   qty_demand: number | null
@@ -203,6 +209,7 @@ export type PoLineInput = Partial<PoLineTemplateFields> & {
 }
 
 export const TEMPLATE_LINE_COLS = [
+  'for_product',
   'material_grade',
   'dm_per_sp',
   'qty_demand',
@@ -1210,7 +1217,7 @@ export const posRepo = {
         // Chuỗi PHẢI là literal — supabase-js suy type cột từ chính chuỗi này,
         // ghép bằng template literal thì nó trả ParserError. Giữ đồng bộ với
         // TEMPLATE_LINE_COLS ở trên (dùng cho INSERT).
-        'id, po_id, material_id, qty_ordered, unit_price, price_basis, spec, qty2, unit2, note, product_code, sort_order, line_name, line_unit, line_kind, material_grade, dm_per_sp, qty_demand, qty_on_hand, die_code, weight_per_m, bar_length_m, dimension_text, finish, weight_per_unit, m3_per_unit, warranty_text, print_spec, open_style, pcs_per_ctn, inner_l_mm, inner_w_mm, inner_h_mm, area_m2, price_per_m2, print_fee, carton_basis, pack_size, pack_unit, unit2_per_unit, material:warehouse_materials(code, name, unit)',
+        'id, po_id, material_id, qty_ordered, unit_price, price_basis, spec, qty2, unit2, note, product_code, sort_order, line_name, line_unit, line_kind, for_product, material_grade, dm_per_sp, qty_demand, qty_on_hand, die_code, weight_per_m, bar_length_m, dimension_text, finish, weight_per_unit, m3_per_unit, warranty_text, print_spec, open_style, pcs_per_ctn, inner_l_mm, inner_w_mm, inner_h_mm, area_m2, price_per_m2, print_fee, carton_basis, pack_size, pack_unit, unit2_per_unit, material:warehouse_materials(code, name, unit)',
       )
       .eq('po_id', poId)
       .order('sort_order')

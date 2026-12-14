@@ -55,6 +55,7 @@ import { lineDetailSummary } from './soan-don'
 import { TrungDong } from './trung-dong'
 import { ThanhLuoi } from './thanh-luoi'
 import { GhiChuTd, GhiChuTh, gridMinWidth } from './ghi-chu-dong'
+import { THUOC_SP_COL_WIDTH, ThuocSpTd, ThuocSpTh } from './thuoc-sp-dong'
 import { OChuNo } from './o-chu-no'
 import type { DonCtx } from './useDonChungTu'
 
@@ -150,10 +151,16 @@ export function DongHang({ d }: { d: DonCtx }) {
         <div onKeyDown={editing ? gridKeys : undefined}>
           {/* Ô GỌN (Đm/sp) không cộng bề rộng tối thiểu: nó lấy chỗ của cột tên vật tư
                 (co giãn) để cột tiền vẫn trong màn ở 1280 — đo 26/09/2026. */}
-          <Grid minWidth={gridMinWidth(gridFields.filter((f) => !f.compact).length)}>
+          <Grid
+            minWidth={
+              gridMinWidth(gridFields.filter((f) => !f.compact).length) +
+              THUOC_SP_COL_WIDTH
+            }
+          >
             <GridHead>
               <Th width={30} />
               <Th width={36}>#</Th>
+              <ThuocSpTh />
               {/* Đơn gộp lệnh có thêm cột Lệnh: giữ chỗ cho tên vật tư (đo 10/10: tự co về 191px). */}
               <Th width={d.nhieuLenh ? 240 : undefined}>Mã · tên vật tư</Th>
               {gridFields.map((f) => (
@@ -209,6 +216,7 @@ export function DongHang({ d }: { d: DonCtx }) {
                     <Td num tone={why ? 'warn' : undefined}>
                       {i + 1}
                     </Td>
+                    <ThuocSpTd d={d} l={l} i={i} />
                     <Td>
                       {l.is_free && editing ? (
                         <OChuNo
@@ -513,7 +521,7 @@ export function DongHang({ d }: { d: DonCtx }) {
               })}
             </GridBody>
             <GridFoot>
-              <Td colSpan={3 + gridFields.length + 1}>
+              <Td colSpan={4 + gridFields.length + 1}>
                 Cộng {lines.length} dòng
                 {issues.length > 0 ? ` · ${issues.length} thiếu số` : ''}
               </Td>
