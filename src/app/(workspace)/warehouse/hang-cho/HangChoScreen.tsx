@@ -228,7 +228,9 @@ export function HangChoScreen({
                         {(l.viec_kho === 'mo_khoa' || !l.issue) && (
                           <button
                             type="button"
-                            className={`kh-btn${l.viec_kho ? 'p' : ''}`}
+                            className={['kh-btn', l.viec_kho && 'p']
+                              .filter(Boolean)
+                              .join(' ')}
                             onClick={() => setHop({ lo: l, viec: 'mo_khoa' })}
                           >
                             Mở khoá

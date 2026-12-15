@@ -10,6 +10,7 @@
  */
 
 import { nhanLyDo } from './kho-ma-ly-do'
+import { khopGiu, type CheDoGiu } from './kho-phu-trach'
 
 export type SoPhieuLoai = 'receipt' | 'issue'
 
@@ -348,4 +349,84 @@ export function khopTim(d: SoPhieuDong, q: string): boolean {
     .filter(Boolean)
     .join(' ')
   return bo(hay).includes(k)
+}
+
+/** Bộ lọc của Sổ phiếu — đúng những gì màn ghi lên URL (+ "Của tôi"). */
+export type LocSoPhieu = {
+  q: string
+  ro: string
+  lyDo: string
+  nguoi: string
+  /** Chỉ phiếu xuất; phiếu nhập bỏ qua. */
+  noi: string
+  /** 'tat_ca' · 'toi' · id một người (`lib/kho-phu-trach`). */
+  giu: CheDoGiu
+  me: string
+}
+
+/** Rổ phiếu thuộc về — 'all' nhận mọi phiếu. */
+export function vaoRo(loai: SoPhieuLoai, d: SoPhieuDong, ro: string): boolean {
+  if (ro === 'all') return true
+  if (loai === 'receipt')
+    return ro === 'thieu' ? d.thieu_ncc : ro === 'dao' && !!d.dao_boi
+  return nhomXuat(d) === ro
+}
+
+/**
+ * LỌC SỔ PHIẾU — MỘT hàm cho màn Sổ phiếu nhập / xuất VÀ file Excel (15/12/2026):
+ * trước đó Excel chỉ nhận loại + kỳ, nên file ra cả kỳ trong khi màn đang lọc.
+ *
+ * Thứ tự như màn: người giữ → tìm + lý do + người lập + nơi nhận (`truocRo`, số
+ * trên rổ đếm từ đây) → rổ (`ds`). Dòng vật tư: dòng của phiếu trong `ds`; ô tìm
+ * khớp mã / tên thì chỉ giữ dòng khớp, phiếu khớp vì trường khác giữ mọi dòng.
+ */
+export function locSoPhieu(
+  loai: SoPhieuLoai,
+  rows: readonly SoPhieuDong[],
+  dong: readonly SoPhieuDongVt[],
+  l: LocSoPhieu,
+): { truocRo: SoPhieuDong[]; ds: SoPhieuDong[]; dsDong: SoPhieuDongVt[] } {
+  const noi = loai === 'issue' ? l.noi : ''
+  const truocRo = rows.filter(
+    (d) =>
+      khopGiu(d.giu ?? [], l.giu, l.me) &&
+      khopTim(d, l.q) &&
+      (!l.lyDo || lyDoPhieu(d).nhan === l.lyDo) &&
+      (!l.nguoi || d.created_by === l.nguoi) &&
+      (!noi || d.noi_nhan === noi),
+  )
+  const ds = truocRo.filter((d) => vaoRo(loai, d, l.ro))
+  const idPhieu = new Set(ds.map((d) => d.id))
+  const cuaPhieu = dong.filter((d) => idPhieu.has(d.doc_id))
+  const coKhop = new Set(cuaPhieu.filter((d) => khopTimDong(d, l.q)).map((d) => d.doc_id))
+  const dsDong = cuaPhieu.filter((d) => !coKhop.has(d.doc_id) || khopTimDong(d, l.q))
+  return { truocRo, ds, dsDong }
+}
+
+/** Câu "đang lọc gì" cho đầu file Excel; rỗng = không lọc. */
+export function moTaLoc(
+  loai: SoPhieuLoai,
+  l: LocSoPhieu,
+  tenNguoi: (id: string) => string,
+): string {
+  return [
+    l.giu !== 'tat_ca' && `người giữ: ${l.giu === 'toi' ? 'của tôi' : tenNguoi(l.giu)}`,
+    l.q.trim() && `tìm “${l.q.trim()}”`,
+    l.ro !== 'all' && `rổ: ${NHAN_RO[l.ro as RoNhap | RoXuat] ?? l.ro}`,
+    l.lyDo && `lý do: ${l.lyDo}`,
+    l.nguoi && `người lập: ${tenNguoi(l.nguoi)}`,
+    loai === 'issue' && l.noi && `nơi nhận: ${l.noi}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** Nhãn rổ — màn và đầu file Excel dùng chung. */
+export const NHAN_RO: Record<RoNhap | RoXuat, string> = {
+  all: 'Tất cả',
+  thieu: 'Thiếu số NCC',
+  dao: 'Đã đảo',
+  lenh: 'Cấp cho lệnh',
+  tra: 'Trả NCC',
+  khac: 'Xuất khác',
 }
