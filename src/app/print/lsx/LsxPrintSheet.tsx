@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import type { LsxSheetColumn, LsxTemplate } from '@/lib/lsx-template'
 import type { LsxGroup, LsxLine } from '@/modules/dept/production/lsx-lines.repo'
 import { fmtN, groupCell, isReady, lineCell, valueState } from '@/lib/lsx-sheet-cells'
+import { gomTheoSp, tenNgan, type SpHead, type SpInfo } from '@/lib/lsx-gom-sp'
 import {
   PrintLetterhead,
   PrintPage,
@@ -74,6 +75,28 @@ const emphasisCls = (c: LsxSheetColumn, head: boolean) => {
   return ''
 }
 
+/** Hàng SP gốc khi gom theo SP — nền xám nhạt, chữ đậm. */
+const SP_ROW = 'bg-gray-100 font-semibold print:bg-gray-100'
+
+type HangIn =
+  { kind: 'sp'; sp: SpHead } | { kind: 'line'; l: LsxLine; li: number; inSp: boolean }
+
+/**
+ * Dòng của một nhóm → hàng in: SP có ≥ 2 dòng đứng dưới một hàng SP (lsx-gom-sp,
+ * 15/12/2026). STT chỉ đếm dòng lệnh, không đếm hàng SP.
+ */
+function hangIn(lines: LsxLine[]): HangIn[] {
+  const out: HangIn[] = []
+  let li = 0
+  for (const b of gomTheoSp(
+    lines.map((l) => ({ ...l, product_code: l.product_code ?? '' })),
+  )) {
+    if (b.sp) out.push({ kind: 'sp', sp: b.sp })
+    for (const l of b.lines) out.push({ kind: 'line', l, li: li++, inSp: !!b.sp })
+  }
+  return out
+}
+
 const readyCls = (l: LsxLine): string =>
   isReady(l) ? 'bg-green-100 print:bg-green-100' : ''
 
@@ -91,6 +114,7 @@ export function LsxPrintSheet({
   template,
   groups,
   imageUrls,
+  sps = {},
   watermark,
   tpl = DEFAULT_DOC_TEMPLATES.LSX,
 }: {
@@ -99,6 +123,8 @@ export function LsxPrintSheet({
   template: LsxTemplate
   groups: LsxSheetGroup[]
   imageUrls: Map<string, string>
+  /** Hồ sơ SP gốc theo mã HG cho hàng SP (ảnh + tên) — thiếu thì hàng SP chỉ có mã. */
+  sps?: Record<string, SpInfo>
   /** vd "BẢN XEM TRƯỚC — LỆNH CHƯA PHÁT". null = bản chính thức. */
   watermark?: string | null
   /** Mẫu in của LSX (0164) — tiêu đề, quốc hiệu, các cột ký. */
@@ -205,7 +231,8 @@ export function LsxPrintSheet({
           {groups.map((g, gi) => {
             const gCbm = g.lines.reduce((s, l) => s + (l.cbm ?? 0) * l.qty, 0)
             // Cột nhóm gộp ô suốt các dòng + dòng "Total Cube" khép nhóm.
-            const span = g.lines.length + (template.group_total ? 1 : 0)
+            const rows = hangIn(g.lines)
+            const span = rows.length + (template.group_total ? 1 : 0)
             return (
               <Fragment key={g.id}>
                 {template.group_mode === 'title_row' && g.title && (
@@ -217,7 +244,87 @@ export function LsxPrintSheet({
                   </tr>
                 )}
 
-                {g.lines.map((l, li) => {
+                {rows.map((r, ri) => {
+                  // Cột NHÓM (gồm cả STT khi đếm theo nhóm): chỉ vẽ ở hàng đầu,
+                  // gộp ô xuống hết nhóm — y như merged cell của Excel.
+                  const groupTd = (c: LsxSheetColumn, ci: number) => {
+                    if (template.group_mode === 'columns') {
+                      if (ri > 0) return null
+                      return (
+                        <td
+                          key={ci}
+                          className={`${td} ${emphasisCls(c, false)} whitespace-pre-wrap`}
+                          rowSpan={span}
+                        >
+                          {c.source.kind === 'stt' ? gi + 1 : groupCell(c, g)}
+                        </td>
+                      )
+                    }
+                    return (
+                      <td key={ci} className={`${td} ${emphasisCls(c, false)}`}>
+                        {ri === 0 && c.source.kind === 'group' ? groupCell(c, g) : ''}
+                      </td>
+                    )
+                  }
+                  // STT đếm theo nhóm chỉ gộp ô ở kiểu 'columns' (ROSCO); kiểu khác
+                  // STT vẫn là số dòng.
+                  const isGroupCol = (c: LsxSheetColumn) =>
+                    c.source.kind === 'group' ||
+                    (template.group_mode === 'columns' &&
+                      c.source.kind === 'stt' &&
+                      template.stt_mode === 'group')
+
+                  if (r.kind === 'sp') {
+                    // Hàng SP gốc (gom theo SP, Q5): ảnh in MỘT lần ở đây.
+                    const info = sps[r.sp.code]
+                    const url = info?.image_file_id
+                      ? imageUrls.get(info.image_file_id)
+                      : undefined
+                    return (
+                      <tr key={`sp-${r.sp.code}`} className={SP_ROW}>
+                        {cols.map((c, ci) => {
+                          if (isGroupCol(c)) return groupTd(c, ci)
+                          if (c.source.kind === 'image')
+                            return (
+                              <td key={ci} className={td}>
+                                {url ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={url}
+                                    alt={info?.name ?? r.sp.code}
+                                    className="mx-auto h-24 w-28 max-w-none object-contain"
+                                  />
+                                ) : null}
+                              </td>
+                            )
+                          const f = c.source.kind === 'line' ? c.source.field : null
+                          const text =
+                            f === 'product_code'
+                              ? r.sp.code
+                              : f === 'customer_item_code'
+                                ? (r.sp.root ?? '')
+                                : f === 'name_vi'
+                                  ? (info?.name ?? '')
+                                  : f === 'unit'
+                                    ? (r.sp.unit ?? '')
+                                    : f === 'qty' && r.sp.qty !== null
+                                      ? fmtN(r.sp.qty)
+                                      : ''
+                          return (
+                            <td
+                              key={ci}
+                              className={`${td} whitespace-pre-wrap ${f === 'product_code' ? 'font-mono' : ''}`}
+                            >
+                              {text}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    )
+                  }
+
+                  const { li, inSp } = r
+                  const l = inSp ? { ...r.l, name_vi: tenNgan(r.l.name_vi) } : r.l
                   const changed = isRevision && l.changed_in_rev === header.revision
                   return (
                     <tr
@@ -225,30 +332,7 @@ export function LsxPrintSheet({
                       className={changed ? 'bg-sky-100 print:bg-sky-100' : undefined}
                     >
                       {cols.map((c, ci) => {
-                        // Cột NHÓM (gồm cả STT khi đếm theo nhóm): chỉ vẽ ở dòng
-                        // đầu, gộp ô xuống hết nhóm — y như merged cell của Excel.
-                        const isGroupCol =
-                          c.source.kind === 'group' ||
-                          (c.source.kind === 'stt' && template.stt_mode === 'group')
-                        if (isGroupCol && template.group_mode === 'columns') {
-                          if (li > 0) return null
-                          return (
-                            <td
-                              key={ci}
-                              className={`${td} ${emphasisCls(c, false)} whitespace-pre-wrap`}
-                              rowSpan={span}
-                            >
-                              {c.source.kind === 'stt' ? gi + 1 : groupCell(c, g)}
-                            </td>
-                          )
-                        }
-                        if (c.source.kind === 'group') {
-                          return (
-                            <td key={ci} className={`${td} ${emphasisCls(c, false)}`}>
-                              {li === 0 ? groupCell(c, g) : ''}
-                            </td>
-                          )
-                        }
+                        if (isGroupCol(c)) return groupTd(c, ci)
                         if (c.source.kind === 'stt') {
                           return (
                             <td key={ci} className={td}>
@@ -260,9 +344,11 @@ export function LsxPrintSheet({
                           )
                         }
                         if (c.source.kind === 'image') {
-                          const url = l.image_file_id
-                            ? imageUrls.get(l.image_file_id)
-                            : undefined
+                          // Trong khối SP ảnh đã in ở hàng SP — không lặp (Q5).
+                          const url =
+                            !inSp && l.image_file_id
+                              ? imageUrls.get(l.image_file_id)
+                              : undefined
                           return (
                             <td key={ci} className={td}>
                               {url ? (

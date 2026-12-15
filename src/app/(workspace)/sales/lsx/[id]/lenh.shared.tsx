@@ -57,6 +57,9 @@ export type DongView = {
   bom_missing: boolean
 }
 
+/** Hồ sơ SP gốc cho hàng đầu khối gom theo SP (lsx-gom-sp). */
+export type SpView = { name: string | null; image_src: string | null }
+
 export type NhomView = {
   id: string
   title: string

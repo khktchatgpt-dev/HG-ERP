@@ -12,6 +12,7 @@ import type {
   MergeCandidate,
   NhomView,
   PoView,
+  SpView,
   SyncPreview,
 } from './lenh.shared'
 
@@ -28,6 +29,8 @@ export type LenhProps = {
   changes: ChangeView[]
   pos: PoView[]
   mergeCandidates: MergeCandidate[]
+  /** Hồ sơ SP gốc theo mã HG, cho hàng đầu khối gom (chỉ SP có ≥ 2 dòng trong PO). */
+  sps: Record<string, SpView>
   canApprove: boolean
   canOwn: boolean
   canIssue: boolean
@@ -51,6 +54,15 @@ export function useLenh(p: LenhProps) {
   const [panel, setPanel] = useState<Panel>(null)
   const [err, setErr] = useState<string | null>(null)
   const l = p.lsx
+  // Khối SP đang GẬP (Q4: mặc định mở hết). Khoá = id nhóm + mã SP.
+  const [gap, setGap] = useState<Set<string>>(() => new Set())
+  const toggleGap = (k: string) =>
+    setGap((s) => {
+      const n = new Set(s)
+      if (n.has(k)) n.delete(k)
+      else n.add(k)
+      return n
+    })
 
   const tong = useMemo(() => {
     const lines = p.groups.flatMap((g) => g.lines)
@@ -223,6 +235,9 @@ export function useLenh(p: LenhProps) {
 
   return {
     ...p,
+    gap,
+    toggleGap,
+    setGap,
     busy,
     err,
     panel,

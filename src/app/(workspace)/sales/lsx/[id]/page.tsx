@@ -12,6 +12,9 @@ import { HttpError } from '@/server/http'
 import { shipText } from '@/lib/lsx-sheet-cells'
 import { lotShipText } from '@/lib/lsx-lots'
 import { khoaSp, kiemKeHoach } from '@/lib/ke-hoach-xuat'
+import { productsRepo } from '@/modules/dept/technical/technical.repo'
+import { fileImageSrc } from '@/server/file-image'
+import { maCanTra, spInfoTheoMa } from '@/lib/lsx-gom-sp'
 import { LenhScreen } from './LenhScreen'
 
 export const metadata = { title: 'Bán hàng · Lệnh sản xuất' }
@@ -50,13 +53,17 @@ export default async function LsxDetailPage({
   )
   const canOwn = canIssue && canMutateOwned(user, lsx.created_by)
   const orderIds = orders.map((o) => o.id)
-  const [orderLines, shippedByOrder, mergeCandidates] = await Promise.all([
+  const spCodes = maCanTra(sheet.groups)
+  const [orderLines, shippedByOrder, mergeCandidates, spRows] = await Promise.all([
     ordersRepo.listLinesByOrders(orderIds),
     ordersRepo.shippedByOrderIds(orderIds),
     canOwn && !['completed', 'cancelled'].includes(lsx.status)
       ? ordersRepo.listMergeCandidates(lsx.customer_id)
       : Promise.resolve([]),
+    // Hồ sơ SP gốc cho hàng đầu khối "gom theo SP" (lsx-gom-sp) — chỉ SP ≥ 2 dòng.
+    productsRepo.listPickByCodes(spCodes),
   ])
+  const spInfo = spInfoTheoMa(spCodes, spRows)
   // BOM của SP theo dòng đơn — cùng nguồn `bom_status` mà lsx.service đếm "thiếu
   // BOM" khi gửi duyệt. Trước 13/10/2026 ô "chưa có định mức" đếm dòng KHÔNG GẮN SP
   // (!product_id), tức một thứ khác hẳn, nên lệnh 2 SP chưa chốt BOM vẫn báo 0.
@@ -183,6 +190,15 @@ export default async function LsxDetailPage({
         code: o.code,
         line_count: mergeLineCounts.get(o.id) ?? 0,
       }))}
+      sps={Object.fromEntries(
+        Object.entries(spInfo).map(([code, x]) => [
+          code,
+          {
+            name: x.name,
+            image_src: x.image_file_id ? fileImageSrc(x.image_file_id) : null,
+          },
+        ]),
+      )}
       canApprove={canApprove}
       canOwn={canOwn}
       canIssue={canIssue}
