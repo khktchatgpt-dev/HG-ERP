@@ -791,6 +791,11 @@ export function useDinhHinh(p: DinhHinhProps) {
         { row, col },
         { rows: order.length, cols: cols.length },
       )
+      // Dán trúng cột Cụm → cùng bước đặt mốc dừng như gõ tay (patch) — 15/12/2026,
+      // lệnh 01 GIGA dán tên cụm thì chi tiết vẫn hiện lẻ ở Hàn cạnh dòng CỤM.
+      const ci = cols.findIndex((c) => c.key === 'cluster')
+      const danCum = ci >= col && grid.some((g) => g.length > ci - col)
+      const dong = new Set(order.slice(row, row + grid.length))
       setRows((rs) => {
         const byKey = new Map(rs.map((r) => [r.key, { ...r }]))
         for (let r = 0; r < grid.length; r++) {
@@ -817,7 +822,8 @@ export function useDinhHinh(p: DinhHinhProps) {
             }
           }
         }
-        return rs.map((r) => byKey.get(r.key)!)
+        const nay = rs.map((r) => byKey.get(r.key)!)
+        return danCum ? chotCuoiTrongCum(nay, (r) => dong.has(r.key), cumBatDau) : nay
       })
       setDirty(true)
       setThongBao(

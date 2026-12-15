@@ -396,7 +396,7 @@ export const componentsService = {
     // nguyên — lib/chi-tiet-trong-cum.
     const ke = ghepBangChiTiet(
       cu,
-      datCuoiChoChiTietMoi(input),
+      datCuoiChoChiTietMoi(input, cu, daDung),
       daDung,
       nhan,
       (r) =>

@@ -94,6 +94,38 @@ describe('datCuoiChoChiTietMoi', () => {
     expect(datCuoiChoChiTietMoi(haiCum)).toEqual(haiCum)
   })
 
+  it('dòng đang có VỪA vào cụm (lệnh 01 GIGA, dán tên cụm) → dừng ở phôi', () => {
+    const bang = [cum(), ct({ id: 'p1' }), ct({ id: 'p2' })]
+    const cu = [
+      { id: 'p1', cluster: null },
+      { id: 'p2', cluster: 'Cụm mê' }, // đã trong cụm từ trước → người thắng máy
+    ]
+    expect(datCuoiChoChiTietMoi(bang, cu).map((r) => r.final_stage)).toEqual([
+      undefined,
+      'phoi',
+      null,
+    ])
+    // Không truyền `cu` → hành vi cũ: dòng có id không đụng.
+    expect(cuoi(bang)).toEqual([undefined, null, null])
+  })
+
+  it('dòng vừa vào cụm mà đã có số sau phôi thì để nguyên', () => {
+    const bang = [cum(), ct({ id: 'p1' }), ct({ id: 'p2' })]
+    const cu = [
+      { id: 'p1', cluster: '' },
+      { id: 'p2', cluster: '' },
+    ]
+    const daDung = new Map([
+      ['p1', new Set(['phoi', 'han'])],
+      ['p2', new Set(['phoi'])],
+    ])
+    expect(datCuoiChoChiTietMoi(bang, cu, daDung).map((r) => r.final_stage)).toEqual([
+      undefined,
+      null,
+      'phoi',
+    ])
+  })
+
   it('không sửa mảng gốc', () => {
     const goc = [cum(), ct()]
     const ban = JSON.stringify(goc)
