@@ -4,6 +4,7 @@ import { BadRequest, Conflict, NotFound } from '@/server/http'
 import { todayVn } from '@/lib/date-vn'
 import { boSo0, khopDuoiTen } from '@/lib/cham-cong/ghep-ten'
 import { gopLap, type LuotQuet } from '@/lib/cham-cong/luot'
+import { timMaMay, type MaTimThay } from '@/lib/cham-cong/tim-ma-may'
 import { chamCongRepo, type DeviceRow, type DeviceUserRow } from './cham-cong.repo'
 import { khoangKyService } from './khoang-ky.service'
 import { infoDevice, readDevice } from './zk'
@@ -361,6 +362,9 @@ function toLanLay(
 /** Số ngày nhìn lại để biết mã nào "đang quẹt" (người đang đi làm). */
 export const NV_NHIN_LAI_NGAY = 45
 
+/** Một mã tìm thấy ở hồ sơ nhân viên — kèm lượt 45 ngày và ngày quẹt cuối. */
+export type MaTimThayNv = MaTimThay & { luot: number; lanCuoi: string | null }
+
 /** Một mã trên máy (dòng `hr_device_users`) như bước ② bày. */
 export type NvMa = {
   /** id dòng `hr_device_users` */
@@ -690,15 +694,85 @@ export const chamCongService = {
     return { so }
   },
 
-  /** Ghép một mã trên máy vào nhân viên, hoặc gỡ (`employee_id` null). */
+  /**
+   * Ghép một mã trên máy vào nhân viên, hoặc gỡ (`employee_id` null). `quet_may` (từ hồ sơ
+   * nhân viên, 15/12/2026): người đang "không chấm công" thì chuyển luôn sang quẹt máy — ghép
+   * mà vẫn để không chấm công thì lượt quẹt không vào bảng công, người dùng tưởng đã xong.
+   */
   async ghepMa(
     user: User,
-    v: { device_user_id: string; employee_id: string | null },
+    v: { device_user_id: string; employee_id: string | null; quet_may?: boolean },
   ): Promise<void> {
     await assertAction(user, 'hr.attendance.employee_edit')
     await chamCongRepo.updateDeviceUser(v.device_user_id, {
       employee_id: v.employee_id,
       needs_review: false,
+    })
+    if (!v.employee_id || !v.quet_may) return
+    const e = (await chamCongRepo.employees()).find((x) => x.id === v.employee_id)
+    if (!e?.attendance_exempt) return
+    await chamCongRepo.updateEmployee(e.id, { attendance_exempt: false })
+    await bienDongRepo.ghi({
+      employeeId: e.id,
+      loai: 'edit',
+      ngay: todayVn(),
+      ghiChu: 'Công việc: Chấm công (ghép mã trên máy → quẹt máy)',
+      truoc: { doi: ['Chấm công'] },
+      userId: user.id,
+    })
+  },
+
+  /**
+   * Hồ sơ nhân viên › Mã trên máy: tìm mã theo SỐ trên mọi máy (không giới hạn 45 ngày, kể cả
+   * mã đang của người khác) + gợi ý mã chưa ghép có tên máy khớp họ tên. Kèm số lượt 45 ngày
+   * và lần quẹt cuối để người dùng biết mã còn dùng không.
+   */
+  async timMa(user: User, nvId: string, so: string | null): Promise<MaTimThayNv[]> {
+    await assertAction(user, 'hr.attendance.employee_edit')
+    const [devices, dus, emps] = await Promise.all([
+      chamCongRepo.devices(),
+      chamCongRepo.deviceUsers(),
+      chamCongRepo.employees(),
+    ])
+    const nv = emps.find((e) => e.id === nvId)
+    if (!nv) throw NotFound('Không tìm thấy nhân viên')
+    const devById = new Map(devices.map((d) => [d.id, d]))
+    const empById = new Map(emps.map((e) => [e.id, e]))
+    const thay = timMaMay(
+      dus.map((u) => {
+        const c = u.employee_id ? empById.get(u.employee_id) : null
+        return {
+          id: u.id,
+          may: devById.get(u.device_id) ? nhanMay(devById.get(u.device_id)!) : '',
+          ma: u.device_user_id,
+          ten: u.name_on_device,
+          chu: c ? { id: c.id, code: c.code, hoTen: c.full_name } : null,
+        }
+      }),
+      { so, nvId, hoTen: nv.full_name },
+    )
+    if (!thay.length) return []
+    const homNay = todayVn()
+    const tu = new Date(`${homNay}T00:00:00Z`)
+    tu.setUTCDate(tu.getUTCDate() - NV_NHIN_LAI_NGAY + 1)
+    const capOf = new Map(dus.map((u) => [u.id, `${u.device_id}|${u.device_user_id}`]))
+    const logs = await chamCongRepo.logsOfCodes(
+      [...new Set(thay.map((t) => t.ma))],
+      `${tu.toISOString().slice(0, 10)}T00:00:00+07:00`,
+      `${sauNgay(homNay)}T00:00:00+07:00`,
+    )
+    const dem = new Map<string, { n: number; cuoi: string }>()
+    for (const l of logs) {
+      const k = `${l.device_id}|${l.device_user_id}`
+      const ngay = toVn(l.punched_at).slice(0, 10)
+      const x = dem.get(k) ?? { n: 0, cuoi: '' }
+      x.n++
+      if (ngay > x.cuoi) x.cuoi = ngay
+      dem.set(k, x)
+    }
+    return thay.map((t) => {
+      const x = dem.get(capOf.get(t.id) ?? '')
+      return { ...t, luot: x?.n ?? 0, lanCuoi: x?.cuoi || null }
     })
   },
 

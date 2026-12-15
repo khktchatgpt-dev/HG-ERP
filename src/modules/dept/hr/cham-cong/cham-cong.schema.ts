@@ -145,6 +145,14 @@ export const nhanVienHangLoatSchema = z
 export const ghepMaSchema = z.object({
   device_user_id: uuid,
   employee_id: uuid.nullable(),
+  /** Người đang "không chấm công" thì chuyển luôn sang quẹt máy (hồ sơ NV, 15/12/2026). */
+  quet_may: z.boolean().optional(),
+})
+
+/** Hồ sơ NV › Mã trên máy: tìm theo số (tuỳ chọn) + gợi ý theo tên của nhân viên `nv`. */
+export const timMaQuerySchema = z.object({
+  nv: uuid,
+  so: z.string().max(20).optional(),
 })
 
 /** Ngăn "Chấm công một người": mã NV + khoảng ngày (tối đa 1 năm, câu 16). */

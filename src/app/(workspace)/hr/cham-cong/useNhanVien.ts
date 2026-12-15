@@ -86,7 +86,10 @@ export function useNhanVien(nv: NhanVienData) {
           (!boPhan || (n.boPhan ?? '') === (boPhan === TRONG ? '' : boPhan)) &&
           (!ca || n.shiftId === ca) &&
           (!q ||
-            khongDau(`${n.code} ${n.hoTen} ${n.ma.map((m) => m.ten).join(' ')}`).includes(
+            // Số trên máy cũng tìm được (15/12/2026: gõ 7049 không ra ai).
+            khongDau(
+              `${n.code} ${n.hoTen} ${n.ma.map((m) => `${m.ma} ${m.ten ?? ''}`).join(' ')}`,
+            ).includes(
               q,
             )),
       )
