@@ -869,3 +869,53 @@
   color: var(--ns-stop);
   font-weight: 600;
 }
+
+/* ── Tab "Mã máy chưa ghép" (bang-ma-may.tsx, B1 15/12/2026) ── */
+.ns.ns .ns-tab.mm {
+  border-left: 1px solid var(--ns-line);
+  margin-left: 12px;
+}
+.ns.ns .ns-tab.mm.w .n {
+  color: var(--ns-warn);
+  font-weight: 700;
+}
+.ns.ns .ns-tab:disabled {
+  color: var(--ns-empty);
+  cursor: not-allowed;
+}
+.ns.ns .ns-mm > tbody > tr > td {
+  padding-block: 3px;
+}
+.ns.ns .ns-mm .gh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ns.ns .ns-mm .gh .ns-btn {
+  height: 24px;
+  flex: none;
+  border: 1px solid var(--ns-line);
+}
+.ns.ns .ns-mm .gh .ns-btn.p {
+  border-color: var(--ns-act);
+}
+.ns.ns .ns-mm .gh > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ns.ns .ns-mm .gh input {
+  width: 220px;
+  min-width: 120px;
+  height: 24px;
+  border: 1px solid var(--ns-line);
+  border-radius: 0;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 12.5px;
+  background: var(--ns-card);
+}
+.ns.ns .ns-mm .gh input:focus-visible {
+  outline: 2px solid var(--ns-act);
+  outline-offset: -1px;
+}

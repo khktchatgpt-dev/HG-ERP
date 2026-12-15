@@ -360,6 +360,29 @@ export const chamCongRepo = {
     return (data ?? []) as string[]
   },
 
+  /**
+   * Lượt của MỘT máy trừ các mã đã ghép người (tab Mã máy chưa ghép, 15/12/2026): 45 ngày là
+   * ~12.700 lượt nhưng chỉ ~1.550 thuộc mã chưa ghép — đọc hết thì 13 trang nối nhau, 5–7 giây.
+   */
+  async logsBetweenExcept(
+    fromIso: string,
+    toIso: string,
+    deviceId: string,
+    boMa: string[],
+  ): Promise<LogRow[]> {
+    return docHet((a, b) => {
+      let q = db()
+        .from('hr_attendance_logs')
+        .select('device_id, device_user_id, punched_at')
+        .eq('device_id', deviceId)
+        .gte('punched_at', fromIso)
+        .lt('punched_at', toIso)
+      if (boMa.length)
+        q = q.not('device_user_id', 'in', `(${boMa.map((m) => `"${m}"`).join(',')})`)
+      return q.order('id').range(a, b)
+    })
+  },
+
   async logsBetween(fromIso: string, toIso: string): Promise<LogRow[]> {
     return docHet((a, b) =>
       db()

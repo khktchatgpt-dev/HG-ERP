@@ -14,6 +14,7 @@ import { BadRequest, NotFound } from '@/server/http'
 import { todayVn } from '@/lib/date-vn'
 import { congNgay } from '@/lib/cham-cong/ky-gio-cong'
 import { boSo0 } from '@/lib/cham-cong/ghep-ten'
+import { maChuaGhep, type DongMaChuaGhep } from '@/lib/cham-cong/ma-chua-ghep'
 import { khoangKyService } from './khoang-ky.service'
 import { soSanhMa, tinhVang, VANG_TU, type VangNv } from '@/lib/nhan-su/ho-so'
 import type { RiengDs } from '@/lib/nhan-su/danh-sach'
@@ -331,6 +332,45 @@ export const hoSoNvService = {
    * trên Bảng công (vụ 27/10/2026). Đọc lượt 30 ngày rồi lọc mã chưa ghép; bỏ mã trùng số với một
    * nhân viên đã có (tuyển sẽ báo "Mã đã là của …"). Mới quẹt gần nhất lên trước.
    */
+  /**
+   * Tab "Mã máy chưa ghép" của danh sách (B1 bản vẽ 15/12/2026, thay Chấm công › Mã trên máy):
+   * mã quẹt trong 45 ngày mà chưa thuộc hồ sơ nào, kèm hồ sơ trùng số + gợi ý theo tên. Tải
+   * riêng sau khi danh sách hiện — đọc lượt 45 ngày cả công ty, không để trang chờ nó.
+   */
+  async maChuaGhep(user: User, homNay: string): Promise<DongMaChuaGhep[]> {
+    await assertAction(user, 'hr.attendance.view')
+    const [devices, dus, emps] = await Promise.all([
+      chamCongRepo.devices(),
+      chamCongRepo.deviceUsers(),
+      chamCongRepo.employees(),
+    ])
+    // Chỉ đọc lượt của mã CHƯA ghép, từng máy song song (bỏ mã đã ghép ngay ở truy vấn).
+    const tu = `${congNgay(homNay, -NV_NHIN_LAI_NGAY + 1)}T00:00:00+07:00`
+    const den = `${congNgay(homNay, 1)}T00:00:00+07:00`
+    const logs = (
+      await Promise.all(
+        devices.map((d) =>
+          chamCongRepo.logsBetweenExcept(
+            tu,
+            den,
+            d.id,
+            dus
+              .filter((u) => u.device_id === d.id && u.employee_id)
+              .map((u) => u.device_user_id),
+          ),
+        ),
+      )
+    ).flat()
+    const may = new Map(devices.map((d) => [d.id, '.' + d.ip.split('.').pop()]))
+    return maChuaGhep(
+      dus,
+      emps,
+      logs.map((l) => ({ ...l, ngay: toVn(l.punched_at).slice(0, 10) })),
+      (id) => may.get(id) ?? '',
+      congNgay(homNay, -NV_NHIN_LAI_NGAY + 3),
+    )
+  },
+
   async maMoi(user: User, homNay: string): Promise<MaMoi[]> {
     await assertAction(user, 'hr.attendance.view')
     const [devices, dus, emps, logs] = await Promise.all([

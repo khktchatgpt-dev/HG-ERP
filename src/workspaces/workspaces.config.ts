@@ -1085,9 +1085,10 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           },
           { href: '/hr/cham-cong/luot', label: 'Lượt quẹt', icon: 'table' },
           {
-            // Dọn mã máy: tên lấy từ máy, ca mặc định, mã chưa ghép (dời khỏi Hồ sơ nhân viên).
-            href: '/hr/cham-cong/ma-may',
-            label: 'Mã trên máy & ca',
+            // Mã quẹt chưa thuộc hồ sơ nào — tab ở Hồ sơ nhân viên từ 15/12/2026 (thay trang
+            // "Mã trên máy & ca"; ca sửa ở hồ sơ).
+            href: '/hr/nhan-vien?xem=ma-may',
+            label: 'Mã máy chưa ghép',
             icon: 'key-round',
           },
           {

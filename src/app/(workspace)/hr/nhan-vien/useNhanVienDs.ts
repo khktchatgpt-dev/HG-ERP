@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api, apiErrorText } from '@/lib/api'
 import { useLocalPref } from '@/lib/use-local-pref'
@@ -18,9 +18,19 @@ import {
   type ViecDs,
 } from '@/lib/nhan-su/danh-sach'
 import type { LuoiNhanVien } from '@/modules/dept/hr/cham-cong/ho-so-nv.service'
+import type { DongMaChuaGhep } from '@/lib/cham-cong/ma-chua-ghep'
 import { useSuaBang } from './useSuaBang'
 
-export type TrangDs = { nv: LuoiNhanVien; sua: boolean; homNay: string }
+export type TrangDs = {
+  nv: LuoiNhanVien
+  sua: boolean
+  homNay: string
+  /** Mở thẳng tab "Mã máy chưa ghép" (?xem=ma-may — đích chuyển hướng của trang Mã trên máy cũ). */
+  xemMa?: boolean
+}
+
+/** Tab "Mã máy chưa ghép": tải riêng sau khi danh sách hiện (đọc lượt 45 ngày cả công ty). */
+export type MaTai = { trangThai: 'dang' | 'xong' | 'loi'; ds: DongMaChuaGhep[] }
 
 /** Tập đang lọc (sessionStorage) — trang hồ sơ đọc để ‹ › đi đúng thứ tự người xem đang thấy. */
 export const KHOA_TAP = 'hr-nv-tap'
@@ -97,6 +107,52 @@ export function useNhanVienDs(h: TrangDs) {
   const [bao, setBao] = useState<Bao>(null)
   const [moTuyen, setMoTuyen] = useState(false)
   const [moNap, setMoNap] = useState(false)
+  /** Mở hộp Tuyển vào điền sẵn từ một mã chưa ghép ("Lập hồ sơ mới từ mã này"). */
+  const [tuyenTuMa, setTuyenTuMa] = useState<DongMaChuaGhep | null>(null)
+  const [xemMa, setXemMaState] = useState(!!h.xemMa)
+  const [ma, setMa] = useState<MaTai>({ trangThai: 'dang', ds: [] })
+  const [lanTai, setLanTai] = useState(0)
+
+  useEffect(() => {
+    let bo = false
+    api<DongMaChuaGhep[]>('/api/dept/hr/cham-cong/nhan-vien/ma-chua-ghep').then(
+      (ds) => !bo && setMa({ trangThai: 'xong', ds }),
+      () => !bo && setMa((x) => ({ ...x, trangThai: 'loi' })),
+    )
+    return () => {
+      bo = true
+    }
+  }, [lanTai])
+
+  /** Đổi tab mã máy ↔ danh sách: ghi URL để gửi link / F5 vẫn đúng tab. State PHẢI null (Next). */
+  function setXemMa(on: boolean) {
+    setXemMaState(on)
+    const u = new URL(window.location.href)
+    if (on) u.searchParams.set('xem', 'ma-may')
+    else u.searchParams.delete('xem')
+    window.history.replaceState(null, '', u)
+  }
+
+  /** Ghép một mã vào nhân viên; người "không chấm công" chuyển luôn sang quẹt máy. */
+  async function ghepMa(m: DongMaChuaGhep, nvId: string, ten: string) {
+    if (busy) return false
+    setBusy(true)
+    try {
+      await api('/api/dept/hr/cham-cong/ma-may/ghep', {
+        method: 'POST',
+        body: { device_user_id: m.id, employee_id: nvId, quet_may: true },
+      })
+      setBao({ ok: true, text: `Đã ghép mã ${m.may} ${m.ma} vào ${ten}` })
+      setMa((x) => ({ ...x, ds: x.ds.filter((y) => y.id !== m.id) }))
+      router.refresh()
+      return true
+    } catch (e) {
+      setBao({ ok: false, text: `Chưa ghép được ${m.ma}: ${apiErrorText(e)}` })
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const all = h.nv.ds
   const demTab = useMemo(
@@ -187,7 +243,27 @@ export function useNhanVienDs(h: TrangDs) {
     moTuyen,
     moNap,
     setMoNap,
-    setMoTuyen,
+    setMoTuyen: (on: boolean) => {
+      setMoTuyen(on)
+      if (!on) {
+        // Tuyển từ mã xong thì mã đó đã có chủ — tải lại tab.
+        if (tuyenTuMa) setLanTai((n) => n + 1)
+        setTuyenTuMa(null)
+      }
+    },
+    tuyenTuMa,
+    tuyenTu: (m: DongMaChuaGhep) => {
+      setTuyenTuMa(m)
+      setMoTuyen(true)
+    },
+    xemMa,
+    setXemMa,
+    ma,
+    taiLaiMa: () => {
+      setMa((x) => ({ ...x, trangThai: 'dang' }))
+      setLanTai((n) => n + 1)
+    },
+    ghepMa,
   } as const
 }
 

@@ -83,7 +83,7 @@ export function TongQuanScreen({ k }: { k: KyCong }) {
     viec.push({
       ten: `Ghép ${so(nv.maChuaGhep.length)} mã có quẹt chưa thuộc về ai`,
       vi: 'Lượt của các mã này chưa vào bảng có mặt của ai.',
-      href: '/hr/nhan-vien',
+      href: '/hr/nhan-vien?xem=ma-may',
       nut: 'Hồ sơ nhân viên',
     })
   if (mayDay && mayDay.p! >= SAP_DAY)
