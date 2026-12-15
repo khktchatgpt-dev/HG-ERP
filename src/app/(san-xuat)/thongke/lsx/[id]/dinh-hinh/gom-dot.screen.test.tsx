@@ -116,6 +116,9 @@ const tenTrenLuoi = () =>
 describe('Bảng chi tiết — mỗi mã một bảng dù các đợt đang lệch', () => {
   it('9 dòng của 5 dòng giao hàng bày thành HAI nhóm theo mã, số lượng là TỔNG cả lệnh, không nhắc "đợt"', () => {
     const { container } = render(<DinhHinhScreen {...props()} />)
+    // Màn mở một mã một lúc (15/12/2026 Q1) — chọn "tất cả" để thấy cả hai nhóm.
+    expect(container.querySelectorAll('tr.grp')).toHaveLength(1)
+    fireEvent.change(screen.getByLabelText('Chọn mã hàng'), { target: { value: '' } })
     expect(container.querySelectorAll('tr.grp')).toHaveLength(2)
     expect(tenTrenLuoi()).toEqual([
       'Ống chân',

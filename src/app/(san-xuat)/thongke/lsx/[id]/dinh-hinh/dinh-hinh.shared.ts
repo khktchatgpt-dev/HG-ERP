@@ -1,3 +1,4 @@
+import { dungCay } from '@/lib/cay-cum'
 import { docSo, hienSo, laSoSai } from '@/lib/so-o-luoi'
 import type { StageConfig } from '@/lib/stage-config'
 
@@ -127,18 +128,75 @@ export type EditCol = {
   spec?: boolean
   required?: boolean
 }
+// Bản vẽ 15/12/2026 (WScZrpDSyD99QucxpyXKWb, Q2–Q3): Tên đứng đầu, Cụm là ô CHỌN ở
+// cuối (vẫn nhận dán tên cụm); "CT/SP" hai nghĩa đổi thành "SL / SP" — cột SL / cụm
+// suy ra (chỉ đọc) không nằm trong danh sách này vì không gõ được.
 export const EDIT_COLS: EditCol[] = [
-  { key: 'cluster', label: 'Cụm', kind: 'text', width: 120 },
-  { key: 'name', label: 'Tên chi tiết', kind: 'text', width: 220, required: true },
-  { key: 'group_code', label: 'Nhóm vật tư', kind: 'select', width: 124 },
+  { key: 'name', label: 'Tên chi tiết', kind: 'text', width: 210, required: true },
+  { key: 'group_code', label: 'Nhóm vật tư', kind: 'select', width: 110 },
   { key: 'unit', label: 'ĐVT', kind: 'text', width: 52 },
-  { key: 'qty_per_unit', label: 'CT/SP', kind: 'num', width: 74, required: true },
+  { key: 'qty_per_unit', label: 'SL / SP', kind: 'num', width: 70, required: true },
   { key: 'dm_kg', label: 'ĐM kg', kind: 'num', width: 84 },
   { key: 'spec_thickness_mm', label: 'Dày', kind: 'num', width: 56, spec: true },
   { key: 'spec_width_mm', label: 'Rộng', kind: 'num', width: 56, spec: true },
   { key: 'spec_length_mm', label: 'Dài cắt', kind: 'num', width: 70, spec: true },
   { key: 'wall_thickness_mm', label: 'δ', kind: 'num', width: 48, spec: true },
   { key: 'note', label: 'Ghi chú', kind: 'text', width: 0 },
+  { key: 'cluster', label: 'Cụm', kind: 'text', width: 130 },
+]
+
+/** Cột SL / cụm (chỉ đọc) đứng ngay sau cột này. */
+export const SL_CUM_SAU: EditCol['key'] = 'qty_per_unit'
+export const SL_CUM_W = 76
+
+/** Cây của một mã trên lưới: cụm → chi tiết, rồi rời, thành phẩm, ngoài khung. */
+export type CayDong = {
+  cum: { asm: Draft; con: { dr: Draft; slCum: number | null }[] }[]
+  /** Khung rời + chi tiết gõ tên cụm chưa có dòng CỤM (`moCoi`). */
+  roi: Draft[]
+  moCoi: ReadonlySet<string>
+  /** Dòng thành phẩm + dòng CỤM trùng tên — bày phẳng sau khung rời. */
+  khac: Draft[]
+  ngoai: Draft[]
+}
+
+/** Xếp các dòng của MỘT mã thành cây (lib/cay-cum.dungCay), giữ thứ tự gốc trong nhóm. */
+export function cayDong(rs: readonly Draft[]): CayDong {
+  const c = dungCay(
+    rs.map((dr) => ({
+      key: dr.key,
+      kind: dr.kind,
+      cluster: dr.cluster.trim() || null,
+      name: dr.name,
+      group_code: dr.group_code || null,
+      qty_per_unit: num(dr.qty_per_unit),
+      first_stage: dr.first_stage,
+      final_stage: dr.final_stage,
+      stages: dr.stages,
+      dr,
+    })),
+  )
+  const moCoi = new Set(c.moCoi.map((x) => x.key))
+  const roi = new Set([...c.roi, ...c.moCoi].map((x) => x.key))
+  const khac = new Set([...c.thanhPham, ...c.cumTrung].map((x) => x.key))
+  return {
+    cum: c.cum.map((n) => ({
+      asm: n.cum.dr,
+      con: n.chiTiet.map((x) => ({ dr: x.dong.dr, slCum: x.slCum })),
+    })),
+    roi: rs.filter((r) => roi.has(r.key)),
+    moCoi,
+    khac: rs.filter((r) => khac.has(r.key)),
+    ngoai: c.ngoai.map((x) => x.dr),
+  }
+}
+
+/** Thứ tự dòng đúng như lưới bày — trục dọc của bàn phím và vùng dán. */
+export const thuTuCay = (c: CayDong): Draft[] => [
+  ...c.cum.flatMap((n) => [n.asm, ...n.con.map((x) => x.dr)]),
+  ...c.roi,
+  ...c.khac,
+  ...c.ngoai,
 ]
 export const visibleCols = (more: boolean) => EDIT_COLS.filter((c) => more || !c.spec)
 
@@ -230,8 +288,8 @@ export function rowProblems(d: Draft): { key: EditCol['key']; msg: string }[] {
     out.push({
       key: 'qty_per_unit',
       msg: laSoSai(d.qty_per_unit)
-        ? `CT/SP "${d.qty_per_unit.trim()}" không phải số`
-        : 'CT/SP phải > 0',
+        ? `SL / SP "${d.qty_per_unit.trim()}" không phải số`
+        : 'SL / SP phải > 0',
     })
   return out
 }

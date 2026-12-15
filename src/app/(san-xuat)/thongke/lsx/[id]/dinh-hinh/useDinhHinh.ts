@@ -19,18 +19,21 @@ import {
 } from '@/lib/tao-cum'
 import {
   EDIT_COLS,
+  cayDong,
   cellId,
   chuKyNhap,
   emptyDraft,
   num,
   readMore,
   rowProblems,
+  thuTuCay,
   subscribeMore,
   toDraft,
   visibleCols,
   writeMore,
   xepTheoCum,
   type DinhHinhProps,
+  type CayDong,
   type Draft,
   type InitialRow,
 } from './dinh-hinh.shared'
@@ -74,6 +77,9 @@ export function useDinhHinh(p: DinhHinhProps) {
     () =>
       p.orderLines.find((l) => l.id === p.initialSp)?.id ??
       p.orderLines.find((l) => l.product_code === p.initialSp)?.id ??
+      // Một mã một lúc (bản vẽ 15/12/2026 Q1): không chỉ định thì mở mã ĐẦU. Dòng đầu
+      // của một mã chính là dòng đại diện khi gom theo mã. "tất cả" vẫn chọn được.
+      p.orderLines[0]?.id ??
       '',
   )
   const [seedProfile, setSeedProfile] = useState(false)
@@ -198,18 +204,64 @@ export function useDinhHinh(p: DinhHinhProps) {
 
   useEffect(() => {
     if (!editable) return
-    document.querySelector<HTMLInputElement>('[data-cell="0:1"]:not([disabled])')?.focus()
+    document.querySelector<HTMLInputElement>('[data-cell="0:0"]:not([disabled])')?.focus()
   }, [editable])
 
   const patch = (k: string, x: Partial<Draft>) => {
-    setRows((rs) => {
-      const nay = rs.map((r) => (r.key === k ? { ...r, ...x } : r))
-      // Gõ / xoá tên cụm của chi tiết → mốc dừng trước công đoạn cụm theo (lib/tao-cum).
-      return 'cluster' in x ? chotCuoiTrongCum(nay, (r) => r.key === k, cumBatDau) : nay
-    })
+    if ('cluster' in x) {
+      // Đổi cụm của chi tiết → tự có dòng CỤM nếu cụm chưa có + mốc dừng (vaoCum).
+      vaoCum(
+        rows.map((r) => (r.key === k ? { ...r, ...x } : r)),
+        (r) => r.key === k,
+      )
+      return
+    }
+    setRows((rs) => rs.map((r) => (r.key === k ? { ...r, ...x } : r)))
     if ('qty_per_unit' in x) setCumMoi((s) => (s.has(k) ? xoaKhoa(s, k) : s))
     setDirty(true)
     setLoi(null)
+  }
+  /**
+   * Đổi tên một CỤM (dòng CỤM + mọi chi tiết đang mang tên cũ của nó, cùng dòng lệnh).
+   * Tên trùng một cụm khác của mã thì thôi — hai cụm nhập làm một là việc của "vào cụm".
+   */
+  const doiTenCum = (asmKey: string, ten: string) => {
+    const t = ten.trim().replace(/\s+/g, ' ')
+    const asm = rows.find((r) => r.key === asmKey)
+    if (!asm || !t) return
+    const cu = khoaCum(asm.cluster || asm.name)
+    if (khoaCum(t) === cu) {
+      if (t !== asm.name) patchRaw(asmKey, { name: t, cluster: t })
+      return
+    }
+    const trung = rows.some(
+      (r) =>
+        r.kind === 'assembly' &&
+        r.key !== asmKey &&
+        r.production_order_line_id === asm.production_order_line_id &&
+        khoaCum(r.cluster || r.name) === khoaCum(t),
+    )
+    if (trung) {
+      setLoi(`Mã này đã có cụm "${t}" — chọn cụm đó ở ô Cụm của từng chi tiết`)
+      return
+    }
+    setRows((rs) =>
+      rs.map((r) =>
+        r.production_order_line_id !== asm.production_order_line_id
+          ? r
+          : r.key === asmKey
+            ? { ...r, name: t, cluster: t }
+            : r.kind === 'part' && khoaCum(r.cluster) === cu
+              ? { ...r, cluster: t }
+              : r,
+      ),
+    )
+    setDirty(true)
+    setLoi(null)
+  }
+  const patchRaw = (k: string, x: Partial<Draft>) => {
+    setRows((rs) => rs.map((r) => (r.key === k ? { ...r, ...x } : r)))
+    setDirty(true)
   }
 
   // ── TẠO CỤM TRÊN BẢNG (bản vẽ 12/12/2026 21UqkvksR61CnjjF4GTU7W, Q1–Q7) ──────
@@ -229,26 +281,69 @@ export function useDinhHinh(p: DinhHinhProps) {
       return n
     })
   const boChon = () => setChon(new Set())
-  /** Gán tên cụm cho mọi chi tiết đang tick (trống = về rời). Hàng mua bỏ qua (Q5). */
-  const ganCum = (ten: string) => {
+  /**
+   * Gán tên cụm cho mọi chi tiết đang tick (trống = về rời). Hàng mua bỏ qua (Q5).
+   * `soCum` = số cụm / SP người gõ ở thanh "Cụm mới" — có thì dòng CỤM sinh ra mang số
+   * đó và không viền "kiểm lại"; trống thì điền sẵn 1 như ô chọn.
+   */
+  const ganCum = (ten: string, soCum?: string) => {
     const t = ten.trim().replace(/\s+/g, ' ')
     let n = 0
-    setRows((rs) => {
-      const nay = rs.map((r) => {
-        if (!chon.has(r.key) || r.kind !== 'part' || laHangMua(r)) return r
-        n++
-        return { ...r, cluster: t }
-      })
-      return chotCuoiTrongCum(nay, (r) => chon.has(r.key), cumBatDau)
+    const nay = rows.map((r) => {
+      if (!chon.has(r.key) || r.kind !== 'part' || laHangMua(r)) return r
+      n++
+      return { ...r, cluster: t }
     })
+    const moi = vaoCum(nay, (r) => chon.has(r.key), soCum)
     setChon(new Set())
-    setDirty(true)
-    setThongBao(
-      t
-        ? `Đã gán ${chon.size} dòng vào "${t}" — tạo dòng CỤM ở dải xanh rồi Lưu`
-        : `Đã đưa ${chon.size} dòng về rời`,
-    )
+    if (!moi) setThongBao(t ? `Đã đưa ${n} dòng vào "${t}"` : `Đã đưa ${n} dòng về rời`)
     return n
+  }
+  /** Dựng dòng CỤM cho một cụm chưa có — số cụm / SP điền sẵn 1 (viền "kiểm lại"). */
+  const taoDongCum = (c: CumThieu, soCum = '1'): Draft => {
+    const coHan = !!c.group_code && routeForGroup(c.group_code).includes(cumBatDau)
+    return {
+      ...emptyDraft(c.production_order_line_id),
+      kind: 'assembly',
+      cluster: c.cluster,
+      name: c.cluster,
+      group_code: c.group_code ?? 'FRAME',
+      unit: 'cụm',
+      qty_per_unit: soCum,
+      first_stage: coHan ? cumBatDau : null,
+    }
+  }
+  /**
+   * MỘT đường cho mọi lối đưa chi tiết vào / ra cụm (ô chọn, Gán cụm, dán — bản vẽ
+   * 15/12/2026 Q2): cụm chưa có dòng CỤM thì tạo luôn, rồi đặt / gỡ mốc dừng trước công
+   * đoạn cụm cho các dòng vừa đổi + mọi chi tiết của cụm vừa tạo. Trả số dòng CỤM tạo.
+   * Mã đã ghi sổ theo cụm mặc nhiên vẫn được tạo — thanh chốt chặn Lưu và nói vì sao.
+   */
+  const vaoCum = (nay: Draft[], doi: (r: Draft) => boolean, soCum?: string) => {
+    const go = soCum != null && (num(soCum) ?? 0) > 0
+    const r = chenDongCum(nay, (c) => taoDongCum(c, go ? soCum : '1'))
+    const cumKhoa = new Set(
+      r.moi.map((m) => m.production_order_line_id + '|' + khoaCum(m.cluster)),
+    )
+    setRows(
+      chotCuoiTrongCum(
+        r.rows,
+        (x) =>
+          doi(x) || cumKhoa.has(x.production_order_line_id + '|' + khoaCum(x.cluster)),
+        cumBatDau,
+      ),
+    )
+    if (r.moi.length) {
+      const ten = r.moi.map((m) => `"${m.cluster}"`).join(', ')
+      if (go) setThongBao(`Đã tạo cụm ${ten} — ${soCum} cụm / SP`)
+      else {
+        setCumMoi((s) => new Set([...s, ...r.moi.map((m) => m.key)]))
+        setThongBao(`Đã tạo cụm ${ten} — số cụm / SP điền sẵn 1, kiểm ô viền vàng`)
+      }
+    }
+    setDirty(true)
+    setLoi(null)
+    return r.moi.length
   }
   /** Cụm có chi tiết gõ tên mà chưa có dòng CỤM — chỉ dòng lệnh đang bày. */
   const cumThieu = useMemo(() => cumThieuDong(rowsHien), [rowsHien])
@@ -261,20 +356,7 @@ export function useDinhHinh(p: DinhHinhProps) {
   /** Q1: bấm mới tạo — dòng CỤM đứng đầu khối, số cụm / SP điền sẵn 1 (Q3). */
   const taoCum = (lineId?: string) => {
     const chi = new Set(lineId ? [lineId] : linesHien.map((l) => l.id))
-    const tao = (c: CumThieu): Draft => {
-      const coHan = !!c.group_code && routeForGroup(c.group_code).includes(cumBatDau)
-      return {
-        ...emptyDraft(c.production_order_line_id),
-        kind: 'assembly',
-        cluster: c.cluster,
-        name: c.cluster,
-        group_code: c.group_code ?? 'FRAME',
-        unit: 'cụm',
-        qty_per_unit: '1',
-        first_stage: coHan ? cumBatDau : null,
-      }
-    }
-    const r = chenDongCum(rows, tao, chi)
+    const r = chenDongCum(rows, taoDongCum, chi)
     if (!r.moi.length) return
     const cumKhoa = new Set(
       r.moi.map((m) => m.production_order_line_id + '|' + khoaCum(m.cluster)),
@@ -503,9 +585,15 @@ export function useDinhHinh(p: DinhHinhProps) {
       m.set(r.production_order_line_id, [...(m.get(r.production_order_line_id) ?? []), r])
     return m
   }, [rows])
+  /** Cây cụm của từng mã đang bày — lưới vẽ theo đây, bàn phím / dán đi theo `order`. */
+  const cayTheoLine = useMemo(() => {
+    const m = new Map<string, CayDong>()
+    for (const l of lines) m.set(l.id, cayDong(byLine.get(l.id) ?? []))
+    return m
+  }, [lines, byLine])
   const order = useMemo(
-    () => lines.flatMap((l) => (byLine.get(l.id) ?? []).map((r) => r.key)),
-    [lines, byLine],
+    () => lines.flatMap((l) => thuTuCay(cayTheoLine.get(l.id)!).map((r) => r.key)),
+    [lines, cayTheoLine],
   )
   const rowIdx = useMemo(() => new Map(order.map((k, i) => [k, i])), [order])
 
@@ -796,8 +884,11 @@ export function useDinhHinh(p: DinhHinhProps) {
       const ci = cols.findIndex((c) => c.key === 'cluster')
       const danCum = ci >= col && grid.some((g) => g.length > ci - col)
       const dong = new Set(order.slice(row, row + grid.length))
-      setRows((rs) => {
-        const byKey = new Map(rs.map((r) => [r.key, { ...r }]))
+      // Dựng từ bảng hiện tại (sự kiện dán chạy đồng bộ) — dán trúng cột Cụm còn phải
+      // tạo dòng CỤM thiếu (vaoCum), việc đó cần biết trước bảng mới.
+      let taoMoi = 0
+      {
+        const byKey = new Map(rows.map((r) => [r.key, { ...r }]))
         for (let r = 0; r < grid.length; r++) {
           const key = order[row + r]
           if (!key) continue
@@ -805,6 +896,8 @@ export function useDinhHinh(p: DinhHinhProps) {
           for (let c = 0; c < grid[r].length; c++) {
             const colDef = cols[col + c]
             if (!colDef) continue
+            // Dòng CỤM đổi tên ở ô Tên (doiTenCum), không qua ô Cụm.
+            if (colDef.key === 'cluster' && cur.kind === 'assembly') continue
             const raw = grid[r][c]
             if (colDef.kind === 'num') {
               // Cùng luật với gõ tay (lib/so-o-luoi); ô không đọc được GIỮ chữ để tô
@@ -822,13 +915,15 @@ export function useDinhHinh(p: DinhHinhProps) {
             }
           }
         }
-        const nay = rs.map((r) => byKey.get(r.key)!)
-        return danCum ? chotCuoiTrongCum(nay, (r) => dong.has(r.key), cumBatDau) : nay
-      })
+        const nay = rows.map((r) => byKey.get(r.key)!)
+        if (danCum) taoMoi = vaoCum(nay, (r) => dong.has(r.key))
+        else setRows(nay)
+      }
       setDirty(true)
-      setThongBao(
-        `Đã dán ${fills} ô${dropped > 0 ? ` — ${dropped} ô rơi ngoài lưới nên bị bỏ` : ''}`,
-      )
+      if (!taoMoi)
+        setThongBao(
+          `Đã dán ${fills} ô${dropped > 0 ? ` — ${dropped} ô rơi ngoài lưới nên bị bỏ` : ''}`,
+        )
     }
 
   return {
@@ -845,6 +940,7 @@ export function useDinhHinh(p: DinhHinhProps) {
     setSpLoc,
     lines,
     byLine,
+    cayTheoLine,
     rowIdx,
     cols,
     more,
@@ -864,6 +960,7 @@ export function useDinhHinh(p: DinhHinhProps) {
     thongBao,
     setThongBao,
     patch,
+    doiTenCum,
     addRow,
     removeRow,
     xoaCho,

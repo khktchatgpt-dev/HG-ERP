@@ -2461,6 +2461,52 @@
   text-align: center;
   padding: 0;
 }
+/* Bảng chi tiết DẠNG CÂY (bản vẽ 15/12/2026 WScZrpDSyD99QucxpyXKWb): chi tiết trong cụm
+   thụt vào dưới dòng CỤM, vạch dọc nối cây vẽ bằng nền của ô Tên (không ::before —
+   giả phần tử đẩy ô gõ xuống, hàng thành 2 tầng). Khung rời của mã đã có cụm tô vàng
+   = cảnh báo, không chặn (Q5). */
+.sx.sx .sx-tb.sx-cay > tbody > tr.d.con > td.n {
+  padding-left: 26px;
+  background-image: linear-gradient(var(--sx-fill), var(--sx-fill));
+  background-size: 1px 100%;
+  background-position: 13px 0;
+  background-repeat: no-repeat;
+}
+.sx.sx .sx-tb.sx-cay > tbody > tr.d.cum > td {
+  font-weight: 600;
+}
+.sx.sx .sx-cumten {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sx.sx .sx-cumten .tg {
+  width: 18px;
+  height: 22px;
+  border: 0;
+  background: none;
+  color: var(--sx-ink2);
+  cursor: pointer;
+  flex: none;
+}
+.sx.sx .sx-cumten .pill {
+  flex: none;
+}
+/* "Đi qua" một dòng: chữ dài ("Phôi → vào CỤM MẶT BÀN") cắt bằng … , đủ chữ ở tooltip —
+   để xuống dòng thì hàng cao gấp đôi (đo 15/12 ở 1280). */
+.sx.sx .sx-tb.sx-cay > tbody > tr > td.qua {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sx.sx .sx-tb.sx-cay > tbody > tr.d.vang > td,
+.sx.sx .sx-tb.sx-cay > tbody > tr.grp2.vang > td {
+  background: var(--sx-warn-wash);
+}
+.sx.sx .sx-tb.sx-cay > tbody > tr.grp2.vang > td {
+  color: var(--sx-warn);
+  font-weight: 600;
+}
 .sx.sx .sx-tb.sx-dh > tbody > tr.taocum > td {
   background: var(--sx-act-wash);
   border-top: 1px solid #c7d4f3;
@@ -2484,6 +2530,98 @@
   border: 1px solid var(--sx-line);
   padding: 0 6px;
   font: inherit;
+}
+/* Bảng chi tiết bước 3 (15/12/2026): thanh mã ‹ ›, dải "Sổ sẽ bày", thanh chọn nhiều dòng */
+.sx.sx .sx-gancum {
+  align-items: center;
+  background: var(--sx-act-wash);
+}
+.sx.sx .sx-gancum input.so {
+  width: 52px;
+  text-align: right;
+  font-family: var(--sx-mono);
+}
+.sx.sx .sx-gancum select {
+  height: 24px;
+  border: 1px solid var(--sx-line);
+  background: var(--sx-card);
+  font: inherit;
+}
+.sx.sx .sx-gancum .blk {
+  color: var(--sx-stop);
+}
+.sx.sx .sx-btn.sm {
+  height: 24px;
+  padding: 0 8px;
+}
+.sx.sx .sx-btn.vien {
+  border: 1px solid var(--sx-line);
+  background: var(--sx-card);
+}
+.sx.sx .sx-thanhma .c select {
+  max-width: 230px;
+}
+.sx.sx .sx-thanhma .nav {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--sx-line);
+  background: var(--sx-card);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--sx-act);
+  cursor: pointer;
+}
+.sx.sx .sx-thanhma .nav:disabled {
+  color: var(--sx-ink3);
+  cursor: default;
+}
+.sx.sx .sx-thanhma .c .mut {
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+.sx.sx .sx-thanhma b.w {
+  color: var(--sx-warn);
+}
+.sx.sx .sx-thanhma .sp {
+  flex: 1;
+}
+.sx.sx .sx-dai-ma > div {
+  padding: 4px 14px;
+}
+.sx.sx .sx-dai-ma .v {
+  font-size: 14px;
+}
+.sx.sx .sx-sosebay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--sx-line);
+  background: var(--sx-raised);
+  font-size: 12.5px;
+  color: var(--sx-ink2);
+}
+.sx.sx .sx-sosebay.w {
+  background: var(--sx-warn-wash);
+}
+.sx.sx .sx-sosebay .cd {
+  font-weight: 600;
+  color: var(--sx-ink);
+}
+.sx.sx .sx-sosebay .sl {
+  font-family: var(--sx-mono);
+}
+.sx.sx .sx-sosebay .mui {
+  color: var(--sx-ink3);
+}
+.sx.sx .sx-sosebay .canh {
+  margin-left: auto;
+  color: var(--sx-warn);
+  font-weight: 600;
 }
 .sx.sx .sx-tb.sx-dh th.c,
 .sx.sx .sx-tb.sx-dh td.xo {

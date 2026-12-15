@@ -1,45 +1,62 @@
 'use client'
 
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { khoaCum } from '@/lib/khoa-cum'
 import { componentRoute, isPurchasedGroup } from '@/lib/stage-route'
 import { shortStageLabel } from '@/lib/stage-config'
 import { chuanHoaO } from '@/lib/so-o-luoi'
-import { cellId, cx, fmt, num, type Draft, type EditCol } from './dinh-hinh.shared'
+import {
+  SL_CUM_SAU,
+  SL_CUM_W,
+  cellId,
+  cx,
+  fmt,
+  num,
+  type Draft,
+  type EditCol,
+} from './dinh-hinh.shared'
 import type { DinhHinhCtx } from './useDinhHinh'
 
 /**
- * TAB CHI TIẾT — lưới nhập liệu (khuôn F) như Ghi sản lượng: hàng 26px, đầu /
- * chân dính, ô nhập nằm trong ô lưới, chặn tại chỗ. Cột "Lộ trình" chỉ đọc —
- * kết quả của tab bên (chụp từ SP hoặc suy theo nhóm) để soát ngay trên lưới.
+ * TAB CHI TIẾT — lưới dạng CÂY (bản vẽ 15/12/2026
+ * https://claude.ai/artifact/WScZrpDSyD99QucxpyXKWb, Q2–Q3): dòng CỤM là đầu khối, chi
+ * tiết của nó thụt vào bên dưới; khung rời, thành phẩm, ngoài khung xếp sau. Cột Cụm là
+ * ô CHỌN (cụm có sẵn của mã · rời · + Cụm mới…) — chọn cụm chưa có thì máy tạo luôn dòng
+ * CỤM (useDinhHinh.vaoCum). "SL / SP" gõ được; "SL / cụm" máy suy (SL/SP ÷ số cụm/SP).
+ * Hàng 26px, đầu / chân dính, bàn phím + dán đi theo đúng thứ tự cây (`order`).
  */
 export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
-  const { p, cols, lines, byLine, editable } = d
-  // NGOÀI KHUNG gập sẵn theo từng SP (13/11/2026, "Chỉ khung vào sổ"): gỗ, tấm,
-  // nệm, bao bì, ngũ kim là hàng mua — không qua công đoạn nào. Dòng KHAI lộ
-  // trình riêng thì vẫn bày (nó vào sổ).
+  const { p, cols, lines, byLine, cayTheoLine, editable } = d
   const [moNgoai, setMoNgoai] = useState<ReadonlySet<string>>(new Set())
-  const laNgoai = (r: Draft) =>
-    r.kind === 'part' &&
-    isPurchasedGroup(r.group_code || null) &&
-    !(r.stages && r.stages.length > 0)
+  /** Cụm đang GẬP (khoá dòng CỤM). Mặc định mở hết. */
+  const [gap, setGap] = useState<ReadonlySet<string>>(new Set())
+  const lat = (set: typeof setGap, k: string) =>
+    set((s) => {
+      const n = new Set(s)
+      if (n.has(k)) n.delete(k)
+      else n.add(k)
+      return n
+    })
   const nhomLabel = new Map(p.groups.map((g) => [g.code, g.label]))
-  const fixedTail = 196 // cột Lộ trình
-  // Cột Xoá vừa chữ dài nhất của nút ("Xoá cả số?"): 52px từng cắt mất "Xoá + số" ở mép
-  // phải (đo 10/12/2026: nút 64px trong ô 52px). Phần nới lấy từ cột Ghi chú (co giãn),
-  // bề rộng tối thiểu của lưới giữ nguyên — sidebar mở lưới chỉ còn ~1.100px.
+  /** Cột gõ đứng TRƯỚC "Đi qua" — mọi cột trừ Cụm (Cụm đứng cuối, như bản vẽ). */
+  const cot = cols.filter((c) => c.key !== 'cluster')
+  const iCum = cols.findIndex((c) => c.key === 'cluster')
+  const quaW = 150
+  const cumW = cols[iCum]?.width ?? 150
+  // Cột Xoá vừa chữ dài nhất của nút ("Xoá cả số?") — đo 10/12/2026.
   const xoaW = 84
-  // Cột tick (Q2 bản vẽ 12/12/2026): chọn nhiều chi tiết rồi "Gán cụm…" một lượt.
   const tickW = 30
   const minW =
-    cols.reduce((a, c) => a + (c.width || 128), 0) +
-    fixedTail +
+    cot.reduce((a, c) => a + (c.width || 60), 0) +
+    SL_CUM_W +
+    quaW +
+    cumW +
     (editable ? xoaW + tickW : 0)
-  const nCols = cols.length + 1 + (editable ? 2 : 0)
   const dau = editable ? 1 : 0
-  /** Chi tiết tick được trong một SP: khung đang bày, không phải dòng CỤM. */
+  const nCols = dau + cot.length + 3 + (editable ? 1 : 0)
+  const iDm = cot.findIndex((c) => c.key === 'dm_kg')
   const tickDuoc = (rs: Draft[]) =>
     rs.filter((r) => r.kind === 'part' && !laNgoai(r)).map((r) => r.key)
-  const tongCt = d.rowsHien.reduce((a, r) => a + (num(r.qty_per_unit) ?? 0), 0)
   const tongKg = d.rowsHien.reduce(
     (a, r) => a + (num(r.dm_kg) ?? 0) * (num(r.qty_per_unit) ?? 0),
     0,
@@ -48,8 +65,7 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
     shortStageLabel(p.stageCfg.find((s) => s.code === c)?.label ?? c)
   const routeText = (r: Draft) => {
     // Ngoài khung KHAI riêng (gỗ đi Gỗ, nệm đi May — 15/11/2026) thì có lộ trình thật.
-    if (isPurchasedGroup(r.group_code || null) && !(r.stages && r.stages.length > 0))
-      return null
+    if (laNgoai(r)) return null
     const st = componentRoute(undefined, {
       group_code: r.group_code || null,
       stages: r.stages,
@@ -61,13 +77,20 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
 
   return (
     <div className="sx-grid">
-      <table className={cx('sx-tb', editable && 'sx-dh')} style={{ minWidth: minW }}>
+      <table
+        className={cx('sx-tb', 'sx-cay', editable && 'sx-dh')}
+        style={{ minWidth: minW }}
+      >
         <colgroup>
           {editable && <col style={{ width: tickW }} />}
-          {cols.map((c) => (
-            <col key={c.key} style={c.width ? { width: c.width } : undefined} />
+          {cot.map((c) => (
+            <Fragment key={c.key}>
+              <col style={c.width ? { width: c.width } : undefined} />
+              {c.key === SL_CUM_SAU && <col style={{ width: SL_CUM_W }} />}
+            </Fragment>
           ))}
-          <col style={{ width: fixedTail }} />
+          <col style={{ width: quaW }} />
+          <col style={{ width: cumW }} />
           {editable && <col style={{ width: xoaW }} />}
         </colgroup>
         <thead>
@@ -93,15 +116,21 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
                 />
               </th>
             )}
-            {cols.map((c) => (
-              <th key={c.key} className={c.kind === 'num' ? 'r' : undefined}>
-                {c.label}
-                {c.required ? ' *' : ''}
-              </th>
+            {cot.map((c) => (
+              <Fragment key={c.key}>
+                <th className={c.kind === 'num' ? 'r' : undefined}>
+                  {c.label}
+                  {c.required ? ' *' : ''}
+                </th>
+                {c.key === SL_CUM_SAU && (
+                  <th className="r" title="Máy tính: SL / SP ÷ số cụm / SP — chỉ đọc">
+                    SL / cụm
+                  </th>
+                )}
+              </Fragment>
             ))}
-            <th>
-              Lộ trình<span className="u">tab bên · chỉ đọc</span>
-            </th>
+            <th title="Công đoạn sổ Ghi sản lượng sẽ bày dòng này">Đi qua</th>
+            <th>Cụm</th>
             {editable && <th className="c">Xoá</th>}
           </tr>
         </thead>
@@ -119,22 +148,14 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
           )}
           {lines.map((l) => {
             const rs = byLine.get(l.id) ?? []
-            const nCum = rs.filter((r) => r.kind === 'assembly').length
-            const trongCum = rs.filter(
-              (r) => r.kind === 'part' && r.cluster.trim(),
-            ).length
-            const ngoai = rs.filter(laNgoai)
-            const mua = ngoai.length
-            const roi =
-              rs.length -
-              nCum -
-              rs.filter((r) => r.kind === 'part' && r.cluster.trim() && !laNgoai(r))
-                .length -
-              mua
+            const cay = cayTheoLine.get(l.id)!
+            const trongCum = cay.cum.reduce((a, n) => a + n.con.length, 0)
+            const coCum = cay.cum.length > 0
+            const tenCum = cay.cum.map((n) => n.asm.cluster || n.asm.name)
             const mo = moNgoai.has(l.id)
             const g = d.dotCua(l.id)
             const tomTat = [
-              ...ngoai
+              ...cay.ngoai
                 .reduce((m, r) => {
                   const k = nhomLabel.get(r.group_code) ?? (r.group_code || 'khác')
                   return m.set(k, (m.get(k) ?? 0) + 1)
@@ -143,10 +164,16 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
             ]
               .map(([k, n]) => `${k} ${n}`)
               .join(' · ')
+            const dong = (
+              r: Draft,
+              x: Omit<DongProps, 'd' | 'r' | 'route' | 'tenCum'> = {},
+            ) => (
+              <Dong key={r.key} d={d} r={r} route={routeText(r)} tenCum={tenCum} {...x} />
+            )
             return (
               <Fragment key={l.id}>
                 <tr className="grp">
-                  <td colSpan={Math.min(5, cols.length) + dau} title={l.product_name}>
+                  <td colSpan={Math.min(4, cot.length) + dau} title={l.product_name}>
                     {editable && (
                       <button
                         type="button"
@@ -163,13 +190,11 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
                       {' '}
                       · {l.product_name}
                     </span>{' '}
-                    {/* Thống kê làm theo TỔNG của mã trên cả lệnh (chủ dự án 10/12/2026: "thống
-                        kê không thể chia đợt") — đầu nhóm chỉ nói tổng số lượng; lệnh chia mấy
-                        dòng giao hàng là việc của máy, không bày ở đây. */}
-                    · × {fmt(g.sl)} {l.unit}
+                    {/* Thống kê làm theo TỔNG của mã trên cả lệnh (10/12/2026). */}· ×{' '}
+                    {fmt(g.sl)} {l.unit}
                   </td>
                   <td
-                    colSpan={nCols - Math.min(5, cols.length) - dau}
+                    colSpan={nCols - Math.min(4, cot.length) - dau}
                     className={cx(rs.length === 0 && 'warn')}
                   >
                     {rs.length === 0 ? (
@@ -180,38 +205,56 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
                       </span>
                     ) : (
                       <span className="mut" style={{ fontWeight: 400 }}>
-                        {rs.length} dòng · {nCum} cụm ·{' '}
-                        {trongCum - ngoai.filter((r) => r.cluster.trim()).length} trong
-                        cụm · {roi} rời · {mua} ngoài khung
+                        {cay.cum.length} cụm · {trongCum} trong cụm · {cay.roi.length}{' '}
+                        khung rời · {cay.ngoai.length} ngoài khung
                       </span>
                     )}
                   </td>
                 </tr>
-                {editable && (d.thieuTheoLine.get(l.id)?.length ?? 0) > 0 && (
-                  <DaiTaoCum d={d} lineId={l.id} ma={l.product_code} nCols={nCols} />
+                {cay.cum.map((n) => {
+                  const dongLai = gap.has(n.asm.key)
+                  return (
+                    <Fragment key={n.asm.key}>
+                      {dong(n.asm, {
+                        nhanh: 'cum',
+                        nCon: n.con.length,
+                        mo: !dongLai,
+                        onLat: () => lat(setGap, n.asm.key),
+                      })}
+                      {!dongLai &&
+                        n.con.map((x) => dong(x.dr, { nhanh: 'con', slCum: x.slCum }))}
+                    </Fragment>
+                  )
+                })}
+                {coCum && cay.roi.length > 0 && (
+                  <tr className="grp2 vang">
+                    <td colSpan={nCols}>
+                      ▾ Khung rời · {cay.roi.length}
+                      <span className="mut" style={{ fontWeight: 400 }}>
+                        {' '}
+                        — chi tiết khung không vào cụm nào thì đi riêng tới Sơn, hiện lẻ ở
+                        Hàn cạnh dòng cụm. Cố ý đi riêng thì để nguyên.
+                      </span>
+                    </td>
+                  </tr>
                 )}
-                {rs
-                  .filter((r) => !laNgoai(r))
-                  .map((r) => (
-                    <Dong key={r.key} d={d} r={r} route={routeText(r)} />
-                  ))}
-                {ngoai.length > 0 && (
+                {cay.roi.map((r) =>
+                  dong(r, {
+                    nhanh: coCum ? 'roi' : undefined,
+                    moCoi: cay.moCoi.has(r.key),
+                  }),
+                )}
+                {cay.khac.map((r) => dong(r))}
+                {cay.ngoai.length > 0 && (
                   <tr className="grp2">
                     <td colSpan={nCols}>
                       <button
                         type="button"
                         className="lnk"
                         aria-expanded={mo}
-                        onClick={() =>
-                          setMoNgoai((s) => {
-                            const n = new Set(s)
-                            if (n.has(l.id)) n.delete(l.id)
-                            else n.add(l.id)
-                            return n
-                          })
-                        }
+                        onClick={() => lat(setMoNgoai, l.id)}
                       >
-                        {mo ? '▾' : '▸'} Ngoài khung · {ngoai.length} dòng
+                        {mo ? '▾' : '▸'} Ngoài khung · {cay.ngoai.length} dòng
                       </button>
                       <span className="mut" style={{ fontWeight: 400 }}>
                         {' '}
@@ -220,38 +263,27 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
                     </td>
                   </tr>
                 )}
-                {mo &&
-                  ngoai.map((r) => <Dong key={r.key} d={d} r={r} route={routeText(r)} />)}
+                {mo && cay.ngoai.map((r) => dong(r))}
               </Fragment>
             )
           })}
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={Math.min(4, cols.length) + dau}>
+            <td colSpan={dau + iDm + 1}>
               {d.rowsHien.length} dòng · {d.linesHien.length} {d.gomDuoc ? 'nhóm' : 'SP'}{' '}
               · {d.linesHien.filter((l) => (byLine.get(l.id) ?? []).length === 0).length}{' '}
               chưa định hình
             </td>
-            {cols.slice(4).map((c) => (
-              <td
-                key={c.key}
-                className={c.kind === 'num' ? 'r num' : undefined}
-                title={c.key === 'dm_kg' ? 'Σ kg trên một bộ' : undefined}
-              >
-                {c.key === 'qty_per_unit'
-                  ? `Σ ${fmt(tongCt)}`
-                  : c.key === 'dm_kg'
-                    ? fmt(Math.round(tongKg * 100) / 100)
-                    : ''}
-              </td>
-            ))}
+            <td className="r num" title="Σ kg trên một bộ">
+              {fmt(Math.round(tongKg * 100) / 100)}
+            </td>
             <td
-              colSpan={editable ? 2 : 1}
+              colSpan={nCols - dau - iDm - 2}
               className="mut"
               style={{ fontWeight: 400, whiteSpace: 'normal' }}
             >
-              Σ kg = ĐM kg × CT/SP, chỉ dòng có ĐM
+              Σ kg / bộ = ĐM kg × SL / SP, chỉ dòng có ĐM
             </td>
           </tr>
         </tfoot>
@@ -260,71 +292,147 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
   )
 }
 
-/** Dải xanh dưới đầu SP: cụm đã gõ tên mà chưa có dòng CỤM (Q1 — bấm mới tạo). */
-function DaiTaoCum({
-  d,
-  lineId,
-  ma,
-  nCols,
-}: {
+/** Hàng mua không qua công đoạn (ngũ kim, tấm, bao bì…) — trừ dòng KHAI lộ trình riêng. */
+const laNgoai = (r: Draft) =>
+  r.kind === 'part' &&
+  isPurchasedGroup(r.group_code || null) &&
+  !(r.stages && r.stages.length > 0)
+
+type DongProps = {
   d: DinhHinhCtx
-  lineId: string
-  ma: string
-  nCols: number
-}) {
-  const ds = d.thieuTheoLine.get(lineId) ?? []
-  const vuong = d.maVuongMn.includes(ma)
-  return (
-    <tr className="taocum">
-      <td colSpan={nCols}>
-        <span className="sx-ghim">
-          <b>{ds.length} cụm chưa có dòng CỤM:</b>{' '}
-          {ds.map((c) => `${c.cluster} (${c.n} chi tiết)`).join(' · ')}
-          {vuong ? (
-            <span className="vg">
-              {' '}
-              — {ma} đã ghi sổ theo cụm mặc nhiên, không chia cụm được: xoá / đảo các dòng
-              sổ đó trước, hoặc xoá tên cụm ở các chi tiết
-            </span>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="sx-btn sm p"
-                onClick={() => d.taoCum(lineId)}
-              >
-                + Tạo {ds.length} dòng cụm
-              </button>
-              <span className="mut">số cụm / SP điền sẵn 1 — sửa ở ô CT/SP</span>
-            </>
-          )}
-        </span>
-      </td>
-    </tr>
-  )
+  r: Draft
+  route: string | null
+  /** Tên các cụm của mã — lựa chọn của ô Cụm. */
+  tenCum: string[]
+  /** Vị trí trên cây: đầu khối cụm · chi tiết trong cụm · khung rời của mã có cụm. */
+  nhanh?: 'cum' | 'con' | 'roi'
+  slCum?: number | null
+  nCon?: number
+  mo?: boolean
+  onLat?: () => void
+  /** Chi tiết mang tên cụm mà mã chưa có dòng CỤM đó. */
+  moCoi?: boolean
 }
 
-function Dong({ d, r, route }: { d: DinhHinhCtx; r: Draft; route: string | null }) {
+function Dong({ d, r, route, tenCum, nhanh, slCum, nCon, mo, onLat, moCoi }: DongProps) {
   const { cols, editable, p } = d
   const rIdx = d.rowIdx.get(r.key) ?? 0
+  const laCum = r.kind === 'assembly'
   // Dòng CỤM không mang kg (kg nằm ở chi tiết) — không tô "nghi ngờ".
   const frameNoKg = r.kind === 'part' && r.group_code === 'FRAME' && !r.dm_kg.trim()
   const hoi = d.xoaCho === r.key
   const coSo = d.coSo(r)
-  // Hai dòng trùng cụm + tên mà nhập được (lib/gom-dot-ma): nói trước Lưu sẽ nhập làm một.
   const nhapVao = d.biNhap.get(r.key)
   const dauTen = nhapVao
     ? {
         text: 'nhập',
         tone: 'b',
-        title: `Trùng cụm + tên với dòng "${nhapVao.name}" (dòng không bị đổi tên) — Lưu nhập dòng này vào dòng kia: CT/SP, kg, nhóm… theo dòng kia; số đã ghi giữ nguyên.`,
+        title: `Trùng cụm + tên với dòng "${nhapVao.name}" (dòng không bị đổi tên) — Lưu nhập dòng này vào dòng kia: SL / SP, kg, nhóm… theo dòng kia; số đã ghi giữ nguyên.`,
       }
     : undefined
+  const ngoai = laNgoai(r)
+  const iCum = cols.findIndex((c) => c.key === 'cluster')
+  const oGo = (c: EditCol, cIdx: number) => {
+    const id = cellId(r.key, c.key)
+    const err = d.errCells.has(id)
+    const warn = c.key === 'dm_kg' && frameNoKg
+    // Số cụm / SP máy điền sẵn 1 — viền "kiểm lại" tới khi người gõ.
+    const kiem = c.key === 'qty_per_unit' && d.cumMoi.has(r.key)
+    const value = String(r[c.key] ?? '')
+    const laTen = c.key === 'name'
+    return (
+      <td
+        key={c.key}
+        className={cx(
+          'ed',
+          c.kind === 'num' && 'r',
+          laTen && 'n',
+          err ? 'err' : warn ? 'warn' : kiem && 'kiem',
+        )}
+        title={
+          err
+            ? (d.errMsg.get(id) ?? 'Ô bắt buộc')
+            : kiem
+              ? 'Máy điền sẵn 1 cụm / SP — kiểm lại (vd tay trái + phải là 2)'
+              : warn
+                ? 'Nhóm khung sắt/nhôm thường có ĐM kg — trống thì sổ không tính được khối lượng'
+                : c.key === 'qty_per_unit' && laCum
+                  ? 'Số cụm này trên một bộ'
+                  : undefined
+        }
+      >
+        {laTen && laCum ? (
+          <span className="sx-cumten">
+            <button
+              type="button"
+              className="tg"
+              aria-expanded={mo}
+              aria-label={`${mo ? 'Gập' : 'Mở'} cụm ${r.name}`}
+              onClick={onLat}
+            >
+              {mo ? '▾' : '▸'}
+            </button>
+            <span className="pill b">CỤM</span>
+            <O
+              id={id}
+              col={c}
+              value={value}
+              groups={p.groups}
+              disabled={!editable}
+              onCommit={(v) => d.doiTenCum(r.key, v)}
+              cell={`${rIdx}:${cIdx}`}
+              onKeyDown={d.onCellKey(rIdx, cIdx)}
+              onPaste={d.onCellPaste(rIdx, cIdx)}
+              ariaLabel={`Tên cụm dòng ${rIdx + 1}`}
+              placeholder={err ? 'tên?' : undefined}
+            />
+          </span>
+        ) : (
+          <O
+            id={id}
+            col={c}
+            value={value}
+            suffix={laTen ? dauTen : undefined}
+            groups={p.groups}
+            disabled={!editable}
+            onCommit={(v) => d.patch(r.key, { [c.key]: v } as Partial<Draft>)}
+            cell={`${rIdx}:${cIdx}`}
+            onKeyDown={d.onCellKey(rIdx, cIdx)}
+            onPaste={d.onCellPaste(rIdx, cIdx)}
+            ariaLabel={`${c.label} dòng ${rIdx + 1}`}
+            placeholder={
+              err
+                ? laTen
+                  ? 'tên?'
+                  : '> 0'
+                : c.key === 'qty_per_unit' && r.cum_chua_khai
+                  ? 'chưa có'
+                  : undefined
+            }
+          />
+        )}
+      </td>
+    )
+  }
+  const cumNay = nhanh === 'con' ? r.cluster.trim() : ''
   return (
-    <tr className={cx('d', hoi && 'xoa', r.kind === 'assembly' && 'cum')}>
+    <tr
+      className={cx(
+        'd',
+        hoi && 'xoa',
+        laCum && 'cum',
+        nhanh === 'con' && 'con',
+        nhanh === 'roi' && 'vang',
+      )}
+      title={
+        nhanh === 'roi'
+          ? 'Khung rời trong mã đã có cụm — sẽ hiện lẻ ở Hàn cạnh dòng cụm. Chọn cụm ở cột Cụm nếu nó thuộc một cụm.'
+          : undefined
+      }
+    >
       {editable && (
         <td className="ck">
-          {r.kind === 'part' && (
+          {r.kind === 'part' && !ngoai && (
             <input
               type="checkbox"
               checked={d.chon.has(r.key)}
@@ -334,69 +442,56 @@ function Dong({ d, r, route }: { d: DinhHinhCtx; r: Draft; route: string | null 
           )}
         </td>
       )}
-      {cols.map((c, cIdx) => {
-        const id = cellId(r.key, c.key)
-        const err = d.errCells.has(id)
-        const warn = c.key === 'dm_kg' && frameNoKg
-        // Q3: số cụm / SP máy điền sẵn 1 — viền "kiểm lại" tới khi người gõ.
-        const kiem = c.key === 'qty_per_unit' && d.cumMoi.has(r.key)
-        const value = String(r[c.key] ?? '')
-        return (
-          <td
-            key={c.key}
-            className={cx(
-              'ed',
-              c.kind === 'num' && 'r',
-              err ? 'err' : warn ? 'warn' : kiem && 'kiem',
+      {cols.map((c, cIdx) =>
+        c.key === 'cluster' ? null : (
+          <Fragment key={c.key}>
+            {oGo(c, cIdx)}
+            {c.key === SL_CUM_SAU && (
+              <td
+                className="r num mut"
+                title={nhanh === 'con' ? 'SL / SP ÷ số cụm / SP' : undefined}
+              >
+                {nhanh === 'con' ? (slCum == null ? '?' : fmt(slCum)) : ''}
+              </td>
             )}
-            title={
-              err
-                ? (d.errMsg.get(id) ?? 'Ô bắt buộc')
-                : kiem
-                  ? 'Máy điền sẵn 1 cụm / SP — kiểm lại (vd tay trái + phải là 2)'
-                  : warn
-                    ? 'Nhóm khung sắt/nhôm thường có ĐM kg — trống thì sổ không tính được khối lượng'
-                    : undefined
-            }
-          >
-            {c.key === 'cluster' && r.kind === 'assembly' && !editable ? (
-              <span className="sx-cell">
-                <span className="pill b">CỤM</span> {r.cluster}
-              </span>
-            ) : (
-              <O
-                id={id}
-                col={c}
-                value={value}
-                prefix={c.key === 'cluster' && r.kind === 'assembly' ? 'CỤM' : undefined}
-                suffix={c.key === 'name' ? dauTen : undefined}
-                groups={p.groups}
-                disabled={!editable}
-                onCommit={(v) => d.patch(r.key, { [c.key]: v } as Partial<Draft>)}
-                cell={`${rIdx}:${cIdx}`}
-                onKeyDown={d.onCellKey(rIdx, cIdx)}
-                onPaste={d.onCellPaste(rIdx, cIdx)}
-                ariaLabel={`${c.label} dòng ${rIdx + 1}`}
-                placeholder={
-                  err
-                    ? c.key === 'name'
-                      ? 'tên?'
-                      : '> 0'
-                    : c.key === 'qty_per_unit' && r.cum_chua_khai
-                      ? 'chưa có'
-                      : undefined
-                }
-              />
-            )}
-          </td>
-        )
-      })}
+          </Fragment>
+        ),
+      )}
       <td
-        className={cx(route == null ? 'out' : 'mut')}
-        style={{ whiteSpace: 'normal', lineHeight: 1.25 }}
-        title={route ?? 'hàng mua, không qua công đoạn'}
+        className={cx(route == null ? 'out' : 'mut', 'qua')}
+        title={
+          route == null
+            ? 'hàng mua, không qua công đoạn'
+            : cumNay
+              ? `${route} → vào ${cumNay}`
+              : route
+        }
       >
         {route ?? 'hàng mua'}
+        {cumNay && route && <> → vào {cumNay}</>}
+      </td>
+      <td className={cx('ed', moCoi && 'warn')}>
+        {laCum ? (
+          <span className="mut" style={{ paddingLeft: 6 }}>
+            {nCon} chi tiết
+          </span>
+        ) : ngoai ? (
+          <span className="mut" title="Hàng mua không vào cụm" style={{ paddingLeft: 6 }}>
+            —
+          </span>
+        ) : (
+          <OCum
+            id={cellId(r.key, 'cluster')}
+            value={r.cluster}
+            tenCum={tenCum}
+            moCoi={!!moCoi}
+            disabled={!editable}
+            onChon={(v) => d.patch(r.key, { cluster: v })}
+            cell={`${rIdx}:${iCum}`}
+            onKeyDown={d.onCellKey(rIdx, iCum)}
+            ariaLabel={`Cụm của dòng ${r.name || rIdx + 1}`}
+          />
+        )}
       </td>
       {editable && (
         <td className="xo">
@@ -416,7 +511,9 @@ function Dong({ d, r, route }: { d: DinhHinhCtx; r: Draft; route: string | null 
                   : 'Dòng đã có số (sổ sản lượng, gia công hoặc phiếu giao) — xoá sẽ xoá luôn số đó, sẽ hỏi lại'
                 : hoi
                   ? 'Bấm lần nữa để bỏ dòng khỏi bản nháp (vẫn Hoàn tác được tới khi Lưu)'
-                  : 'Xoá dòng — sẽ hỏi lại'
+                  : laCum
+                    ? 'Xoá dòng CỤM — chi tiết giữ tên cụm, sẽ hỏi lại'
+                    : 'Xoá dòng — sẽ hỏi lại'
             }
           >
             {hoi ? (coSo ? 'Xoá cả số?' : 'Xoá?') : coSo ? 'Xoá + số' : 'Xoá'}
@@ -424,6 +521,89 @@ function Dong({ d, r, route }: { d: DinhHinhCtx; r: Draft; route: string | null 
         </td>
       )}
     </tr>
+  )
+}
+
+const MOI = '__cum_moi__'
+
+/**
+ * Ô CỤM — CHỌN, không gõ tự do (Q2): "— rời —", các cụm đang có của mã, "+ Cụm mới…"
+ * (chọn thì ô đổi thành ô gõ tên; Enter / rời ô là tạo). Dán tên cụm vẫn đi đường dán
+ * của lưới (useDinhHinh.onCellPaste).
+ */
+function OCum(p: {
+  id: string
+  value: string
+  tenCum: string[]
+  moCoi: boolean
+  disabled: boolean
+  onChon: (v: string) => void
+  cell: string
+  onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => void
+  ariaLabel: string
+}) {
+  const [go, setGo] = useState(false)
+  const [ten, setTen] = useState('')
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (go) ref.current?.focus()
+  }, [go])
+  const k = khoaCum(p.value)
+  const dangChon = k ? (p.tenCum.find((t) => khoaCum(t) === k) ?? p.value.trim()) : ''
+  const chot = () => {
+    setGo(false)
+    const t = ten.trim()
+    setTen('')
+    if (t) p.onChon(t)
+  }
+  if (go)
+    return (
+      <input
+        ref={ref}
+        id={p.id}
+        className="sx-cell"
+        value={ten}
+        placeholder="tên cụm mới — Enter"
+        onChange={(e) => setTen(e.target.value)}
+        onBlur={chot}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            chot()
+          } else if (e.key === 'Escape') {
+            setTen('')
+            setGo(false)
+          }
+        }}
+        aria-label={`${p.ariaLabel} — tên cụm mới`}
+      />
+    )
+  return (
+    <select
+      id={p.id}
+      className="sx-cell"
+      value={dangChon}
+      disabled={p.disabled}
+      data-cell={p.cell}
+      onKeyDown={p.onKeyDown}
+      aria-label={p.ariaLabel}
+      title={p.moCoi ? 'Mã chưa có dòng CỤM này — Lưu sẽ nhắc tạo' : undefined}
+      onChange={(e) => {
+        if (e.target.value === MOI) setGo(true)
+        else p.onChon(e.target.value)
+      }}
+    >
+      <option value="">— rời —</option>
+      {p.tenCum.map((t) => (
+        <option key={t} value={t}>
+          {t}
+        </option>
+      ))}
+      {p.moCoi && dangChon && !p.tenCum.includes(dangChon) && (
+        <option value={dangChon}>{dangChon} (chưa có dòng CỤM)</option>
+      )}
+      {!p.disabled && <option value={MOI}>+ Cụm mới…</option>}
+    </select>
   )
 }
 

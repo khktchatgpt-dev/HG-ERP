@@ -34,7 +34,7 @@ describe('Bảng chi tiết — ô số', () => {
       { key: 'dm_kg', msg: 'ĐM kg "abc" không phải số' },
     ])
     expect(rowProblems(dong({ qty_per_unit: 'hai' }))).toEqual([
-      { key: 'qty_per_unit', msg: 'CT/SP "hai" không phải số' },
+      { key: 'qty_per_unit', msg: 'SL / SP "hai" không phải số' },
     ])
   })
 
@@ -48,7 +48,7 @@ describe('Bảng chi tiết — ô số', () => {
   it('ô số trống vẫn hợp lệ (trừ CT/SP)', () => {
     expect(rowProblems(dong({ dm_kg: '', spec_length_mm: '' }))).toEqual([])
     expect(rowProblems(dong({ qty_per_unit: '' }))).toEqual([
-      { key: 'qty_per_unit', msg: 'CT/SP phải > 0' },
+      { key: 'qty_per_unit', msg: 'SL / SP phải > 0' },
     ])
   })
 })

@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import {
   ApNhom,
   ApNut,
@@ -11,7 +10,8 @@ import {
 import type { DinhHinhProps } from './dinh-hinh.shared'
 import { nhanKhoa } from './phieu-khoa'
 import { LuoiChiTiet } from './luoi-chi-tiet'
-import { useDinhHinh, type DinhHinhCtx } from './useDinhHinh'
+import { DaiMa, GanCum, ThanhMa } from './thanh-ma'
+import { useDinhHinh } from './useDinhHinh'
 
 /**
  * BẢNG CHI TIẾT CỦA LỆNH — dựng lại không kit theo bản vẽ duyệt 03/11/2026
@@ -82,19 +82,8 @@ export function DinhHinhScreen(props: DinhHinhProps) {
                     Chép từ lệnh trước
                   </ApNut>
                 )}
-                {editable && (
-                  <ApNut
-                    onClick={() => d.lineThem && d.addRow(d.lineThem)}
-                    why={d.lineThem ? null : 'chọn SP ở ô lọc'}
-                  >
-                    + Thêm dòng
-                  </ApNut>
-                )}
               </ApNhom>
               <ApNhom>
-                <ApNut onClick={d.toggleMore}>
-                  {d.more ? 'Ẩn cột quy cách' : 'Cột quy cách'}
-                </ApNut>
                 <ApNut href={`/thongke/lo-trinh?lsx=${p.lsx.id}`}>
                   Khai lộ trình công đoạn
                 </ApNut>
@@ -109,35 +98,8 @@ export function DinhHinhScreen(props: DinhHinhProps) {
           }
         />
 
-        <div className="sx-hc">
-          <label className="c">
-            SP
-            <select
-              value={d.spLoc}
-              onChange={(e) => d.setSpLoc(e.target.value)}
-              aria-label="Lọc SP"
-            >
-              <option value="">tất cả</option>
-              {d.linesHien.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.product_code}
-                </option>
-              ))}
-            </select>
-          </label>
-          <span className="sx-leg" style={{ padding: 0, border: 0 }}>
-            <span>
-              <i className="r" /> thiếu bắt buộc / sai số (chặn)
-            </span>
-            <span>
-              <i className="w" /> ĐM kg trống ở nhóm khung (nghi ngờ)
-            </span>
-          </span>
-          <span className="sp mut">
-            Ô vàng gõ được · số lẻ gõ phẩy (1,25), chấm là nghìn (1.390 = 1390) · Ctrl+V
-            dán vùng từ Excel · Enter xuống dòng · Xoá hỏi lại một lần
-          </span>
-        </div>
+        <ThanhMa d={d} />
+        <DaiMa d={d} />
 
         {d.boVua && (
           <div className="sx-note">
@@ -332,53 +294,5 @@ export function DinhHinhScreen(props: DinhHinhProps) {
         />
       </div>
     </SxKhung>
-  )
-}
-
-/** Q2: thanh "Gán cụm…" khi đang tick chi tiết — gõ tên một lần cho cả nhóm. */
-function GanCum({ d }: { d: DinhHinhCtx }) {
-  const [ten, setTen] = useState('')
-  const goi = d.cumThieu.map((c) => c.cluster)
-  const daCo = d.rowsHien
-    .filter((r) => r.kind === 'assembly')
-    .map((r) => r.cluster || r.name)
-  const goiY = [...new Set([...daCo, ...goi])]
-  return (
-    <form
-      className="sx-note sx-gancum"
-      onSubmit={(e) => {
-        e.preventDefault()
-        d.ganCum(ten)
-        setTen('')
-      }}
-    >
-      <b>Đã chọn {d.chon.size} dòng</b>
-      <label>
-        Gán vào cụm{' '}
-        <input
-          value={ten}
-          onChange={(e) => setTen(e.target.value)}
-          list="dh-cum-goi-y"
-          placeholder="vd Cụm chân"
-          aria-label="Tên cụm"
-          autoFocus
-        />
-      </label>
-      <datalist id="dh-cum-goi-y">
-        {goiY.map((x) => (
-          <option key={x} value={x} />
-        ))}
-      </datalist>
-      <button type="submit" className="sx-btn sm p" disabled={!ten.trim()}>
-        Gán
-      </button>
-      <button type="button" className="sx-btn sm vien" onClick={() => d.ganCum('')}>
-        Đưa về rời
-      </button>
-      <button type="button" className="lnk mut" onClick={d.boChon}>
-        Bỏ chọn
-      </button>
-      <span className="mut">ngũ kim / bao bì / gỗ chưa khai lộ trình không vào cụm</span>
-    </form>
   )
 }
