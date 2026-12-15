@@ -2444,6 +2444,47 @@
   background: var(--sx-stop-wash);
   border-color: var(--sx-stop);
 }
+/* Tạo cụm trên bảng (bản vẽ 12/12/2026 21UqkvksR61CnjjF4GTU7W). Ô số cụm / SP máy điền
+   sẵn: viền vàng NÉT ĐỨT = "kiểm lại", không chặn. Dòng CỤM: vạch xanh trái + nền nhạt để
+   khối cụm đọc được. Dải xanh dưới đầu SP: cụm đã gõ tên mà chưa có dòng CỤM. */
+.sx.sx .sx-tb.sx-dh > tbody > tr > td.ed.kiem .sx-cell {
+  border: 1px dashed var(--sx-warn);
+  background: var(--sx-warn-wash);
+}
+.sx.sx .sx-tb.sx-dh > tbody > tr.d.cum > td {
+  background: #eef2fb;
+}
+.sx.sx .sx-tb.sx-dh > tbody > tr.d.cum > td:first-child {
+  box-shadow: inset 3px 0 0 var(--sx-act);
+}
+.sx.sx .sx-tb.sx-dh td.ck {
+  text-align: center;
+  padding: 0;
+}
+.sx.sx .sx-tb.sx-dh > tbody > tr.taocum > td {
+  background: var(--sx-act-wash);
+  border-top: 1px solid #c7d4f3;
+  border-bottom: 1px solid #c7d4f3;
+  padding: 4px 8px;
+  white-space: normal;
+}
+.sx.sx .sx-tb.sx-dh > tbody > tr.taocum .sx-btn {
+  margin: 0 8px;
+}
+.sx.sx .sx-tb.sx-dh > tbody > tr.taocum .vg {
+  color: var(--sx-stop);
+}
+.sx.sx .sx-gancum {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sx.sx .sx-gancum input {
+  height: 24px;
+  width: 180px;
+  border: 1px solid var(--sx-line);
+  padding: 0 6px;
+  font: inherit;
+}
 .sx.sx .sx-tb.sx-dh th.c,
 .sx.sx .sx-tb.sx-dh td.xo {
   text-align: center;
@@ -4674,4 +4715,22 @@
   position: sticky;
   left: 8px;
   display: inline-block;
+}
+
+/* Ô SỐ CỤM ở dòng cụm Lập phiếu (12/12/2026): chữ đơn vị "cụm" / "bộ" nằm trong ô, bên
+   phải — nói rõ ô này gõ số CỤM, không phải số chi tiết. */
+.sx.sx .sx-tb.pg-v2 td.pg-socum {
+  position: relative;
+}
+.sx.sx .sx-tb.pg-v2 td.pg-socum .sx-cell {
+  padding-right: 34px;
+}
+.sx.sx .sx-tb.pg-v2 td.pg-socum .dv {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--sx-ink3);
+  pointer-events: none;
 }

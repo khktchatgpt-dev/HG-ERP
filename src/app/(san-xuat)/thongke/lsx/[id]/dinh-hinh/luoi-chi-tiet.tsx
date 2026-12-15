@@ -28,9 +28,17 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
   // phải (đo 10/12/2026: nút 64px trong ô 52px). Phần nới lấy từ cột Ghi chú (co giãn),
   // bề rộng tối thiểu của lưới giữ nguyên — sidebar mở lưới chỉ còn ~1.100px.
   const xoaW = 84
+  // Cột tick (Q2 bản vẽ 12/12/2026): chọn nhiều chi tiết rồi "Gán cụm…" một lượt.
+  const tickW = 30
   const minW =
-    cols.reduce((a, c) => a + (c.width || 128), 0) + fixedTail + (editable ? xoaW : 0)
-  const nCols = cols.length + 1 + (editable ? 1 : 0)
+    cols.reduce((a, c) => a + (c.width || 128), 0) +
+    fixedTail +
+    (editable ? xoaW + tickW : 0)
+  const nCols = cols.length + 1 + (editable ? 2 : 0)
+  const dau = editable ? 1 : 0
+  /** Chi tiết tick được trong một SP: khung đang bày, không phải dòng CỤM. */
+  const tickDuoc = (rs: Draft[]) =>
+    rs.filter((r) => r.kind === 'part' && !laNgoai(r)).map((r) => r.key)
   const tongCt = d.rowsHien.reduce((a, r) => a + (num(r.qty_per_unit) ?? 0), 0)
   const tongKg = d.rowsHien.reduce(
     (a, r) => a + (num(r.dm_kg) ?? 0) * (num(r.qty_per_unit) ?? 0),
@@ -55,6 +63,7 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
     <div className="sx-grid">
       <table className={cx('sx-tb', editable && 'sx-dh')} style={{ minWidth: minW }}>
         <colgroup>
+          {editable && <col style={{ width: tickW }} />}
           {cols.map((c) => (
             <col key={c.key} style={c.width ? { width: c.width } : undefined} />
           ))}
@@ -63,6 +72,27 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
         </colgroup>
         <thead>
           <tr>
+            {editable && (
+              <th className="c">
+                <input
+                  type="checkbox"
+                  aria-label="Chọn mọi chi tiết đang bày"
+                  checked={
+                    lines.length > 0 &&
+                    lines.every((l) =>
+                      tickDuoc(byLine.get(l.id) ?? []).every((k) => d.chon.has(k)),
+                    ) &&
+                    d.chon.size > 0
+                  }
+                  onChange={(e) =>
+                    d.doiChon(
+                      lines.flatMap((l) => tickDuoc(byLine.get(l.id) ?? [])),
+                      e.target.checked,
+                    )
+                  }
+                />
+              </th>
+            )}
             {cols.map((c) => (
               <th key={c.key} className={c.kind === 'num' ? 'r' : undefined}>
                 {c.label}
@@ -116,7 +146,7 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
             return (
               <Fragment key={l.id}>
                 <tr className="grp">
-                  <td colSpan={Math.min(5, cols.length)} title={l.product_name}>
+                  <td colSpan={Math.min(5, cols.length) + dau} title={l.product_name}>
                     {editable && (
                       <button
                         type="button"
@@ -139,7 +169,7 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
                     · × {fmt(g.sl)} {l.unit}
                   </td>
                   <td
-                    colSpan={nCols - Math.min(5, cols.length)}
+                    colSpan={nCols - Math.min(5, cols.length) - dau}
                     className={cx(rs.length === 0 && 'warn')}
                   >
                     {rs.length === 0 ? (
@@ -157,6 +187,9 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
                     )}
                   </td>
                 </tr>
+                {editable && (d.thieuTheoLine.get(l.id)?.length ?? 0) > 0 && (
+                  <DaiTaoCum d={d} lineId={l.id} ma={l.product_code} nCols={nCols} />
+                )}
                 {rs
                   .filter((r) => !laNgoai(r))
                   .map((r) => (
@@ -195,7 +228,7 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={Math.min(4, cols.length)}>
+            <td colSpan={Math.min(4, cols.length) + dau}>
               {d.rowsHien.length} dòng · {d.linesHien.length} {d.gomDuoc ? 'nhóm' : 'SP'}{' '}
               · {d.linesHien.filter((l) => (byLine.get(l.id) ?? []).length === 0).length}{' '}
               chưa định hình
@@ -227,10 +260,55 @@ export function LuoiChiTiet({ d }: { d: DinhHinhCtx }) {
   )
 }
 
+/** Dải xanh dưới đầu SP: cụm đã gõ tên mà chưa có dòng CỤM (Q1 — bấm mới tạo). */
+function DaiTaoCum({
+  d,
+  lineId,
+  ma,
+  nCols,
+}: {
+  d: DinhHinhCtx
+  lineId: string
+  ma: string
+  nCols: number
+}) {
+  const ds = d.thieuTheoLine.get(lineId) ?? []
+  const vuong = d.maVuongMn.includes(ma)
+  return (
+    <tr className="taocum">
+      <td colSpan={nCols}>
+        <span className="sx-ghim">
+          <b>{ds.length} cụm chưa có dòng CỤM:</b>{' '}
+          {ds.map((c) => `${c.cluster} (${c.n} chi tiết)`).join(' · ')}
+          {vuong ? (
+            <span className="vg">
+              {' '}
+              — {ma} đã ghi sổ theo cụm mặc nhiên, không chia cụm được: xoá / đảo các dòng
+              sổ đó trước, hoặc xoá tên cụm ở các chi tiết
+            </span>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="sx-btn sm p"
+                onClick={() => d.taoCum(lineId)}
+              >
+                + Tạo {ds.length} dòng cụm
+              </button>
+              <span className="mut">số cụm / SP điền sẵn 1 — sửa ở ô CT/SP</span>
+            </>
+          )}
+        </span>
+      </td>
+    </tr>
+  )
+}
+
 function Dong({ d, r, route }: { d: DinhHinhCtx; r: Draft; route: string | null }) {
   const { cols, editable, p } = d
   const rIdx = d.rowIdx.get(r.key) ?? 0
-  const frameNoKg = r.group_code === 'FRAME' && !r.dm_kg.trim()
+  // Dòng CỤM không mang kg (kg nằm ở chi tiết) — không tô "nghi ngờ".
+  const frameNoKg = r.kind === 'part' && r.group_code === 'FRAME' && !r.dm_kg.trim()
   const hoi = d.xoaCho === r.key
   const coSo = d.coSo(r)
   // Hai dòng trùng cụm + tên mà nhập được (lib/gom-dot-ma): nói trước Lưu sẽ nhập làm một.
@@ -243,22 +321,42 @@ function Dong({ d, r, route }: { d: DinhHinhCtx; r: Draft; route: string | null 
       }
     : undefined
   return (
-    <tr className={cx('d', hoi && 'xoa')}>
+    <tr className={cx('d', hoi && 'xoa', r.kind === 'assembly' && 'cum')}>
+      {editable && (
+        <td className="ck">
+          {r.kind === 'part' && (
+            <input
+              type="checkbox"
+              checked={d.chon.has(r.key)}
+              onChange={(e) => d.doiChon([r.key], e.target.checked)}
+              aria-label={`Chọn dòng ${r.name || rIdx + 1}`}
+            />
+          )}
+        </td>
+      )}
       {cols.map((c, cIdx) => {
         const id = cellId(r.key, c.key)
         const err = d.errCells.has(id)
         const warn = c.key === 'dm_kg' && frameNoKg
+        // Q3: số cụm / SP máy điền sẵn 1 — viền "kiểm lại" tới khi người gõ.
+        const kiem = c.key === 'qty_per_unit' && d.cumMoi.has(r.key)
         const value = String(r[c.key] ?? '')
         return (
           <td
             key={c.key}
-            className={cx('ed', c.kind === 'num' && 'r', err ? 'err' : warn && 'warn')}
+            className={cx(
+              'ed',
+              c.kind === 'num' && 'r',
+              err ? 'err' : warn ? 'warn' : kiem && 'kiem',
+            )}
             title={
               err
                 ? (d.errMsg.get(id) ?? 'Ô bắt buộc')
-                : warn
-                  ? 'Nhóm khung sắt/nhôm thường có ĐM kg — trống thì sổ không tính được khối lượng'
-                  : undefined
+                : kiem
+                  ? 'Máy điền sẵn 1 cụm / SP — kiểm lại (vd tay trái + phải là 2)'
+                  : warn
+                    ? 'Nhóm khung sắt/nhôm thường có ĐM kg — trống thì sổ không tính được khối lượng'
+                    : undefined
             }
           >
             {c.key === 'cluster' && r.kind === 'assembly' && !editable ? (

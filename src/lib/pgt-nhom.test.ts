@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { chonNhom, gomNhom, raiSo, tickNhom, type NhomRow } from './pgt-nhom'
+import {
+  chonNhom,
+  gomNhom,
+  raiSo,
+  raiTheoCum,
+  soCumDangGiao,
+  tickNhom,
+  type NhomRow,
+} from './pgt-nhom'
 
 const R = (o: Partial<NhomRow>): NhomRow => ({
   component_id: 'x',
@@ -124,5 +132,57 @@ describe('chonNhom / tickNhom', () => {
     const x = chonNhom(rows, {})
     expect(x).toEqual({ a: '', b: '' })
     expect(tickNhom(rows, x)).toBe('het')
+  })
+})
+
+describe('gõ số cụm ở dòng cụm (12/12/2026)', () => {
+  const ct = (o: Partial<NhomRow>) =>
+    R({ kind: 'part', unit: 'cái', cluster: 'Cụm chân', on_hand: 9999, need: 9999, ...o })
+  const rows = [
+    ct({ component_id: 'a', name: 'Chân phi 40', per_cum: 4 }),
+    ct({
+      component_id: 'b1',
+      name: 'Giằng',
+      per_cum: 1.5,
+      dot_date: '2026-12-01',
+      on_hand: 100,
+    }),
+    ct({ component_id: 'b2', name: 'Giằng', per_cum: 1.5, dot_date: '2026-12-20' }),
+  ]
+  const c = gomNhom(rows)[0].cums[0]
+
+  it('300 cụm → mỗi chi tiết = 300 × định mức, rải đợt sớm trước', () => {
+    expect(c.theoCum).toBe('cum')
+    expect(c.motThu).toBe(false)
+    expect(raiTheoCum(c, 300)).toEqual({ a: 1200, b1: 100, b2: 350 })
+  })
+  it('lẻ thì làm tròn LÊN (không giao nửa chi tiết)', () => {
+    expect(raiTheoCum(c, 3)).toEqual({ a: 12, b1: 5 })
+  })
+  it('suy ngược số cụm từ số đã gõ; sửa tay một chi tiết là thôi khớp', () => {
+    const g = Object.fromEntries(
+      Object.entries(raiTheoCum(c, 300)).map(([k, v]) => [k, String(v)]),
+    )
+    expect(soCumDangGiao(c, g)).toBe(300)
+    expect(soCumDangGiao(c, { ...g, a: '1100' })).toBeNull()
+    expect(soCumDangGiao(c, {})).toBeNull()
+  })
+  it('thiếu định mức một chi tiết → không gõ số cụm được', () => {
+    const c2 = gomNhom([
+      ...rows,
+      ct({ component_id: 'z', name: 'Bịt', per_cum: null }),
+    ])[0].cums[0]
+    expect(c2.theoCum).toBeNull()
+  })
+  it('chi tiết rời (không cụm) đếm theo bộ SP', () => {
+    const c3 = gomNhom([R({ kind: 'part', unit: 'cái', name: 'Tay', per_cum: 2 })])[0]
+      .cums[0]
+    expect(c3.cum).toBe('Chi tiết rời')
+    expect(c3.theoCum).toBe('bo')
+  })
+  it('chi tiết TRÙNG TÊN cụm vẫn là cụm có chi tiết (có nút mở)', () => {
+    const c4 = gomNhom([ct({ name: 'Cụm chân', per_cum: 2 })])[0].cums[0]
+    expect(c4.motThu).toBe(false)
+    expect(c4.theoCum).toBe('cum')
   })
 })

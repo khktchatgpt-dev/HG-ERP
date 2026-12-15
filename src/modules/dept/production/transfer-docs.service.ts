@@ -354,6 +354,13 @@ export type TransferSourceRow = {
   need: number
   /** Quy cách (vật liệu · tiết diện · dài) — null khi bảng chi tiết không ghi. */
   spec: string | null
+  /**
+   * Số chi tiết cho MỘT cụm (chi tiết trong cụm = `qty_per_assembly`) hoặc cho MỘT bộ SP
+   * (chi tiết rời = cần / SL dòng). Lập phiếu gõ "300 cụm" → mỗi chi tiết = 300 × số này
+   * (12/12/2026, chủ dự án: "giao đủ chi tiết để làm 300 cụm phải tự tính"). null = cụm /
+   * bộ (chính nó là thứ giao) hoặc chưa có định mức.
+   */
+  per_cum?: number | null
   /** Σ đạt chính thức ở công đoạn giao. */
   done: number
   /** Σ phiếu giao đi từ công đoạn này (trừ đã đảo). */
@@ -735,6 +742,20 @@ async function hangPhieu(
 }
 
 /** Dòng nguồn của lệnh tại `stage` — thuần trên ngữ cảnh đã tải. */
+/** Chi tiết / 1 cụm (trong cụm) hoặc / 1 bộ SP (chi tiết rời) — xem `TransferSourceRow.per_cum`. */
+function perCumOf(c: ComponentRow, lineQty: number): number | null {
+  if (c.kind !== 'part') return null
+  if (c.cluster)
+    return c.qty_per_assembly && c.qty_per_assembly > 0 ? c.qty_per_assembly : null
+  const q = Number(lineQty) || 0
+  if (q <= 0) return null
+  const n = calcComponent(
+    { qty_per_unit: c.qty_per_unit, dm_kg: c.dm_kg, pcs_per_bar: c.pcs_per_bar },
+    q,
+  ).total_needed
+  return n > 0 ? Math.round((n / q) * 1e6) / 1e6 : null
+}
+
 function tinhNguon(ctx: NguonCtx, stage: string): TransferSourceRow[] {
   const { components, lines, planned, counting, totals } = ctx
   const doneAt = (id: string) => ctx.done.get(`${stage}|${id}`) ?? 0
@@ -798,6 +819,7 @@ function tinhNguon(ctx: NguonCtx, stage: string): TransferSourceRow[] {
           line.qty,
         ).total_needed,
         spec: quyCachChiTiet(c),
+        per_cum: perCumOf(c, line.qty),
         done: n.done,
         shipped: t?.shipped ?? 0,
         nhan_dat: t?.delivered ?? 0,
