@@ -13,6 +13,8 @@ import { duCuaPhieu, hienDu } from '@/lib/kho-nhan-du'
 import { nhanTruocPhieu } from '@/modules/dept/warehouse/nhan-du.repo'
 import { PhieuChiTietScreen } from './PhieuChiTietScreen'
 import { suaPhieuService } from '@/modules/dept/warehouse/sua-phieu.service'
+import { vuongSuaXuat } from '@/lib/kho-sua-phieu'
+import { noiNhanService } from '@/modules/dept/warehouse/noi-nhan.service'
 import type { DongDc } from './dieu-chinh-bang'
 
 export const metadata = { title: 'Kho · Chi tiết phiếu' }
@@ -54,25 +56,35 @@ export default async function PhieuChiTietPage({
   // Giá (B2, 07/12/2026): cùng hàm với phiếu in — số trên màn = số trên giấy.
   // Còn phải nhận lúc lập phiếu + "Dư x" (lib/kho-nhan-du, 07/12/2026) — song song với giá.
   const poLineIds = [...new Set(lines.map((l) => l.po_line_id).filter((x): x is string => !!x))] // prettier-ignore
-  // Sửa số lượng TẠI CHỖ (09/12/2026): mọi phiếu nhập còn hiệu lực.
+  // Sửa số lượng TẠI CHỖ: mọi phiếu nhập còn hiệu lực (09/12/2026) + phiếu xuất
+  // còn hiệu lực do người lập ở màn Xuất hàng (12/12/2026, `vuongSuaXuat` — cùng
+  // hàm máy chủ chặn).
+  const nhapXuat = doc.kind === 'receipt' || doc.kind === 'issue'
   const taiChoDuoc =
-    doc.kind === 'receipt' &&
+    nhapXuat &&
     doc.status === 'posted' &&
     !doc.reversal_of_code &&
-    !reversed_by
-  const [giaRaw, truoc, lichSuSua] = await Promise.all([
-    (doc.kind === 'receipt' || doc.kind === 'issue') && doc.status === 'posted'
-      ? giaPhieuService.cuaPhieu(user, doc)
-      : null,
+    !reversed_by &&
+    (doc.kind === 'receipt' || vuongSuaXuat(lines) === null)
+  const chieu = doc.kind === 'issue' ? 'out' : 'in'
+  // Sửa thông tin phiếu xuất (12/12/2026): đầu phiếu + danh mục nơi nhận, chỉ khi sửa được.
+  const thongTinDuoc = taiChoDuoc && doc.kind === 'issue'
+  const [giaRaw, truoc, lichSuSua, dauXuat, noiNhan] = await Promise.all([
+    nhapXuat && doc.status === 'posted' ? giaPhieuService.cuaPhieu(user, doc) : null,
     nhap && poLineIds.length ? nhanTruocPhieu(doc.id, doc.created_at, poLineIds) : null,
-    doc.kind === 'receipt' ? suaPhieuService.lichSu(doc.id) : [],
+    nhapXuat ? suaPhieuService.lichSu(doc.id) : [],
+    thongTinDuoc ? suaPhieuService.dauXuat(doc.id) : null,
+    thongTinDuoc && canEdit
+      ? noiNhanService.list(user).catch(() => ({ rows: [], gan: [] }))
+      : { rows: [], gan: [] },
   ])
+  const thongTinXuat = dauXuat ? { dau: dauXuat, noiNhan: noiNhan.rows, gan: noiNhan.gan } : null // prettier-ignore
   const taiCho =
     taiChoDuoc || lichSuSua.length > 0
       ? {
           dong: taiChoDuoc
             ? lines
-                .filter((l) => l.direction === 'in')
+                .filter((l) => l.direction === chieu)
                 .map((l) => ({
                   id: l.id,
                   code: l.material_code ?? '',
@@ -186,6 +198,7 @@ export default async function PhieuChiTietPage({
       nhap={nhap}
       ngoai={ngoai}
       taiCho={taiCho}
+      thongTinXuat={thongTinXuat}
       gia={gia}
       du={du}
     />

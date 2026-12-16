@@ -12,7 +12,8 @@ import { docsRepo, stocktakeRepo } from '@/modules/dept/warehouse/stock.repo'
 import { materialsRepo } from '@/modules/dept/warehouse/warehouse.repo'
 import { loadNhapCho } from '@/modules/dept/warehouse/nhap-cho.repo'
 import { nhanTruocPhieu } from '@/modules/dept/warehouse/nhan-du.repo'
-import { cauDongDu, duCuaPhieu } from '@/lib/kho-nhan-du'
+import { duCuaPhieu } from '@/lib/kho-nhan-du'
+import { chenhLechPhieu } from '@/lib/kho-doi-chieu'
 import { resolveSignatures } from '@/lib/doc-templates'
 import { ngayGioVn, todayVn } from '@/lib/date-vn'
 import {
@@ -177,8 +178,20 @@ export default async function WarehouseDocPrintPage({
           poLineIds.length ? nhanTruocPhieu(id, doc.created_at, poLineIds) : null,
         ])
       : [null, null]
-  // Còn phải nhận lúc lập phiếu + câu "Dư x" (lib/kho-nhan-du, 07/12/2026).
+  // Còn phải nhận lúc lập phiếu (lib/kho-nhan-du, 07/12/2026).
   const du = truoc ? duCuaPhieu(lines, truoc) : null
+  // Khối "Chênh lệch so với đơn" (B2 11/12/2026) — thay câu "Dư x" dưới tên hàng.
+  const chenhLech = du
+    ? chenhLechPhieu(
+        lines.map((l) => ({ ...l, material_code: l.material_code ?? '', material_unit: l.material_unit ?? '' })), // prettier-ignore
+        (lid) => {
+          const d = du.get(lid)
+          return d && { con: d.con, khong_tien: d.duKhongTien, la_du_khong_tien: d.laDuKhongTien } // prettier-ignore
+        },
+        (lid) => gia?.dong.get(lid)?.don_gia ?? null,
+        doc.note,
+      )
+    : []
   // Phiếu xuất không gõ lý do (chỉ có mã) từng in "……" — dựng câu từ mã + lệnh trên dòng.
   const lyDoXuat =
     doc.kind === 'receipt' || doc.reason?.trim()
@@ -225,7 +238,7 @@ export default async function WarehouseDocPrintPage({
           material_unit: l.material_unit ?? '',
           qty_doc: du?.get(l.id)?.con ?? l.qty_ordered,
           bo_qty_doc: du?.get(l.id) != null && du.get(l.id)!.con == null,
-          du_cau: cauDongDu(du?.get(l.id), l.material_unit),
+          du_cau: du?.get(l.id)?.laDuKhongTien ? 'Phần dư · NCC không tính tiền' : null,
           qty: l.qty,
           theo_dv: l.theo_dv,
           qty_rejected: l.qty_rejected,
@@ -235,6 +248,7 @@ export default async function WarehouseDocPrintPage({
         company={company}
         tpl={tpl}
         gia={gia && hienGiaPhieu(gia)}
+        chenhLech={chenhLech}
       />
     </>
   )

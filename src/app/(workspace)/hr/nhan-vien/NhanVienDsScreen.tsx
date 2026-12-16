@@ -14,6 +14,7 @@ import { useNhanVienDs, type BoCot, type DsCtx, type TrangDs } from './useNhanVi
 import { LuoiDs, lop } from './luoi-ds'
 import { HopTuyen } from './hop-tuyen'
 import { HopNap } from './hop-nap'
+import { BangMaMay } from './bang-ma-may'
 import { ThanhChot } from './thanh-chot'
 import { useCaoKhung } from './khung'
 
@@ -76,14 +77,33 @@ export function NhanVienDsScreen({ h }: { h: TrangDs }) {
             type="button"
             role="tab"
             className="ns-tab"
-            aria-selected={d.loc.tab === t.id}
-            onClick={() => d.setTab(t.id as TabDs)}
+            aria-selected={!d.xemMa && d.loc.tab === t.id}
+            onClick={() => {
+              d.setTab(t.id as TabDs)
+              d.setXemMa(false)
+            }}
           >
             {t.ten} <span className="n">{d.demTab[t.id]}</span>
           </button>
         ))}
+        <button
+          type="button"
+          role="tab"
+          className={lop('ns-tab', 'mm', d.ma.ds.length > 0 && 'w')}
+          aria-selected={d.xemMa}
+          disabled={sua}
+          title={sua ? 'Đang sửa trên bảng — lưu hoặc bỏ thay đổi trước' : undefined}
+          onClick={() => d.setXemMa(true)}
+        >
+          Mã máy chưa ghép{' '}
+          <span className="n">{d.ma.trangThai === 'dang' ? '…' : d.ma.ds.length}</span>
+        </button>
       </div>
 
+      {d.xemMa ? (
+        <BangMaMay d={d} />
+      ) : (
+        <>
       {d.loc.tab !== 'da_nghi' && (
         <div className="ns-tiles" role="group" aria-label="Việc tồn">
           {VIEC_DS.map((v) => {
@@ -117,21 +137,35 @@ export function NhanVienDsScreen({ h }: { h: TrangDs }) {
       {d.chon.size > 0 && !sua && <ThanhChon d={d} />}
 
       <div className="ns-grid">{d.ds.length ? <LuoiDs d={d} /> : <Rong d={d} />}</div>
+        </>
+      )}
 
       {sua ? (
         <ThanhChot d={d} />
       ) : (
         <div className="ns-sb" role="status">
-          <span>
-            Đang hiện <b>{d.ds.length}</b> / {d.demTab[d.loc.tab]}
-          </span>
-          <span>
-            Đã chọn <b>{d.chon.size}</b>
-          </span>
+          {d.xemMa ? (
+            <span>
+              <b>{d.ma.ds.length}</b> mã đang quẹt mà chưa có hồ sơ — lượt chưa vào bảng công
+            </span>
+          ) : (
+            <span>
+              Đang hiện <b>{d.ds.length}</b> / {d.demTab[d.loc.tab]}
+            </span>
+          )}
+          {!d.xemMa && (
+            <span>
+              Đã chọn <b>{d.chon.size}</b>
+            </span>
+          )}
           {d.bao ? (
             <span className={d.bao.ok ? 'ok' : 'loi'}>{d.bao.text}</span>
           ) : (
-            <span>Bấm một dòng để mở hồ sơ · bấm số &quot;trống&quot; ở chân để lọc</span>
+            <span>
+              {d.xemMa
+                ? 'Ghép vào người có sẵn, hoặc lập hồ sơ mới từ chính mã đó'
+                : 'Bấm một dòng để mở hồ sơ · bấm số "trống" ở chân để lọc'}
+            </span>
           )}
         </div>
       )}

@@ -90,6 +90,7 @@ import { LSX_XUAT_DUOC } from '@/lib/kho-phieu-xuat'
 import { chanDonViDongDon, heSoCua, khopSoGo } from '@/lib/don-vi-khac'
 import { materialUnitsRepo } from './material-units.repo'
 import { ghiChuDuKhongTien, tachPhanDu } from '@/lib/kho-nhan-du'
+import { ghiChuLyDoDu } from '@/lib/kho-doi-chieu'
 
 type ReceiveInput = {
   material_id: string
@@ -822,6 +823,8 @@ export const stockService = {
       over_reason?: string | null
       /** Phần dư NCC không tính tiền → tách dòng giá 0 (lib/kho-nhan-du). */
       over_free?: boolean
+      /** Nhận dư theo từng dòng (lib/kho-doi-chieu) — có mục là ngầm allow_over. */
+      over_lines?: { po_line_id: string; free: boolean; reason: string }[]
       /**
        * NHẬP HÀNG KHO TỰ MUA theo đề nghị (0238 · Đ3). CHỈ gọi nội bộ từ
        * `deNghiService.nhapKho` — zod của route nhập không có trường này, nên
@@ -1036,6 +1039,12 @@ export const stockService = {
     let toleranceNotes = new Map<string, string>()
     /** Phần dư NCC KHÔNG tính tiền (07/12/2026): dòng đơn → lượng dư, tách dòng giá 0. */
     let duKhongTien = new Map<string, number>()
+    /**
+     * Nhận dư theo dòng (11/12/2026): dòng đơn → lý do, dán vào DÒNG SỔ ("[Lý do dư] …").
+     * Không chép vào ghi chú phiếu (Q5) — phiếu in bày ở khối "Chênh lệch so với đơn".
+     */
+    const duTheoDong = new Map((input.over_lines ?? []).map((o) => [o.po_line_id, o]))
+    const choVuot = (input.allow_over ?? false) || duTheoDong.size > 0
     if (input.po_id) {
       po = await supplyRepo.poStatus(input.po_id)
       if (!po) throw NotFound('Đơn đặt (PO) không tồn tại')
@@ -1047,10 +1056,23 @@ export const stockService = {
       const doiChieu = await assertReceiptLinesMatchPo(
         input.po_id,
         input.lines.filter((l) => !l.ngoai_don),
-        input.allow_over ?? false,
+        choVuot,
       )
       toleranceNotes = doiChieu.notes
-      if (input.allow_over && input.over_free)
+      if (duTheoDong.size > 0) {
+        // Mỗi dòng dư ngoài dung sai phải có lựa chọn của Kho — thiếu thì chặn, không đoán.
+        const thieu = doiChieu.over.find((o) => !duTheoDong.has(o.po_line_id))
+        if (thieu)
+          throw Conflict(
+            `"${thieu.material_name}" nhận dư nhưng chưa chọn tính tiền / lý do — mở lại hộp Đối chiếu`,
+            'OVER_RECEIPT',
+          )
+        duKhongTien = new Map(
+          doiChieu.over
+            .filter((o) => duTheoDong.get(o.po_line_id)!.free)
+            .map((o) => [o.po_line_id, o.qty_received - Math.max(0, o.qty_missing)]),
+        )
+      } else if (input.allow_over && input.over_free)
         duKhongTien = new Map(
           doiChieu.over.map((o) => [
             o.po_line_id,
@@ -1125,9 +1147,11 @@ export const stockService = {
     // Lùi ngày (05/10/2026) đứng SAU ghi chú người lập: dấu "Sửa lại PNK-…"
     // phải ở đầu để `suaLaiTu` đọc được.
     const noteGoc = [input.note?.trim(), ghiChuLui].filter(Boolean).join(' · ') || null
-    const docNote = input.allow_over
-      ? `${noteGoc ? `${noteGoc} · ` : ''}[Nhận vượt] ${input.over_reason ?? ''}${input.over_free ? ' · phần dư NCC không tính tiền' : ''}`.trim()
-      : noteGoc
+    // Lối cũ (màn Cung ứng): một lý do cả phiếu vẫn vào ghi chú phiếu.
+    const docNote =
+      input.allow_over && duTheoDong.size === 0
+        ? `${noteGoc ? `${noteGoc} · ` : ''}[Nhận vượt] ${input.over_reason ?? ''}${input.over_free ? ' · phần dư NCC không tính tiền' : ''}`.trim()
+        : noteGoc
     const doc = await docsRepo.insert({
       code,
       kind: 'receipt',
@@ -1169,7 +1193,10 @@ export const stockService = {
         // Vết dung sai (0156) dán vào note dòng — mỗi movement của dòng PO vượt
         // trong ngưỡng đều mang vết, hậu kiểm không phải cộng tay.
         const tol = l.po_line_id ? toleranceNotes.get(l.po_line_id) : undefined
-        const ghiChu = tol ? `${l.note ? `${l.note} · ` : ''}${tol}` : (l.note ?? null)
+        const ghiChuTol = tol ? `${l.note ? `${l.note} · ` : ''}${tol}` : (l.note ?? null)
+        // Lý do dư theo dòng (11/12/2026) — phiếu in đọc lại bằng docLyDoDu.
+        const du = l.po_line_id ? duTheoDong.get(l.po_line_id) : undefined
+        const ghiChu = du ? ghiChuLyDoDu(ghiChuTol, du.reason) : ghiChuTol
         return {
           material_id: l.material_id,
           direction: 'in' as const,
@@ -2285,7 +2312,10 @@ async function assertReceiptLinesMatchPo(
     po_line_id?: string | null
   }[],
   allowOver: boolean,
-): Promise<{ notes: Map<string, string>; over: OverReceipt[] }> {
+): Promise<{
+  notes: Map<string, string>
+  over: OverReceipt[]
+}> {
   const poLines = await supplyRepo.lineStatus(poId)
   /*
    * Chỉ đối chiếu với DÒNG VẬT TƯ KHO. Dòng tự do (material_id null — 0134)

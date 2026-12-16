@@ -393,6 +393,6 @@ describe('Kho › Hàng về · phụ trách nhóm vật tư', () => {
     expect(screen.getByText('1 / 5 đơn')).toBeTruthy()
     fireEvent.change(o, { target: { value: 'SON0112' } })
     const l = screen.getByRole('link', { name: /Tìm “SON0112” trong mọi đơn mua/ })
-    expect(l.getAttribute('href')).toBe('/warehouse/don-mua?q=SON0112')
+    expect(l.getAttribute('href')).toBe('/warehouse/don-mua?q=SON0112&tu=ngoai')
   })
 })

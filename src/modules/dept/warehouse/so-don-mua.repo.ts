@@ -1,6 +1,7 @@
 import { db } from '@/server/db'
 import { hetTrang, lo, type Row } from '@/modules/dept/supply/npl-theo-lenh.repo'
 import { apKhuCho } from '@/modules/dept/supply/khu-cho.repo'
+import type { LienHe } from '@/lib/kho-so-don-mua'
 
 /**
  * KHO · SỔ ĐƠN MUA — data access. Phần dòng / tên NCC / phiếu nhập dùng lại repo
@@ -102,6 +103,25 @@ export const soDonMuaRepo = {
     for (const r of rows) {
       const id = String(r.po_id)
       out.set(id, (out.get(id) ?? 0) + 1)
+    }
+    return out
+  },
+
+  /** Tên · chức danh · số điện thoại của người phụ trách đơn (bước 3, 11/12/2026). */
+  async lienHe(ids: string[]): Promise<Map<string, LienHe>> {
+    const out = new Map<string, LienHe>()
+    for (const part of lo(ids)) {
+      const { data, error } = await db()
+        .from('users')
+        .select('id, name, email, title, phone')
+        .in('id', part)
+      if (error) throw new Error(error.message)
+      for (const r of (data ?? []) as Row[])
+        out.set(String(r.id), {
+          ten: String(r.name || r.email || ''),
+          chuc: r.title ? String(r.title).trim() || null : null,
+          sdt: r.phone ? String(r.phone).trim() || null : null,
+        })
     }
     return out
   },

@@ -98,6 +98,14 @@ export async function proxy(request: NextRequest) {
     url.search = rest === 'new' ? '?muc=giao' : rest ? `?viec=${rest}` : ''
     return NextResponse.redirect(url)
   }
+  // Chấm công › "Mã trên máy & ca" gỡ 15/12/2026 → tab "Mã máy chưa ghép" ở Hồ sơ nhân
+  // viên (bản vẽ CZucH2kCPn9xD2kBTTKW7D, Q1). Sửa ca giờ làm ở hồ sơ / Sửa trên bảng.
+  if (pathname === '/hr/cham-cong/ma-may') {
+    const url = request.nextUrl.clone()
+    url.pathname = '/hr/nhan-vien'
+    url.search = '?xem=ma-may'
+    return NextResponse.redirect(url)
+  }
   // Thư viện SP cũ → /thu-vien (20/11/2026): đổi cả tab, tham số lọc; ?cu=1 giữ cũ.
   const tvMoi = chuyenThuVienCu(pathname, request.nextUrl.search)
   if (tvMoi) return NextResponse.redirect(new URL(tvMoi, request.url))

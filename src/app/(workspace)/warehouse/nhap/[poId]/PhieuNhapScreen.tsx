@@ -26,6 +26,15 @@ import {
   tinhTong,
   type DongNhan,
 } from '@/lib/kho-phieu-nhap'
+import {
+  CHON_DU_TRONG,
+  dongChenhLech,
+  duGui,
+  lyDoChu,
+  type ChenhLech,
+  type ChonDu,
+} from '@/lib/kho-doi-chieu'
+import { HopDoiChieu } from './doi-chieu-du'
 import Link from 'next/link'
 import { ListChecks, TriangleAlert } from 'lucide-react'
 import { ApNhom, ApNut, DauTrang, KhoKhung, MenuNut } from '../../_erp/khung'
@@ -72,6 +81,7 @@ export function PhieuNhapScreen({
   dots,
   rows: initialRows,
   donVi = {},
+  giaDong = {},
   boQuaTuDo,
   today,
   nguoiNhan,
@@ -96,6 +106,8 @@ export function PhieuNhapScreen({
   rows: DongNhan[]
   /** Dòng đơn → câu chặn / nhắc hệ số lô (`donViTheoDong`, 09/12/2026). */
   donVi?: Record<string, DonViDongNhan>
+  /** Đơn giá vốn theo ĐVT đặt của dòng đơn — tiền phần dư ở hộp Đối chiếu. */
+  giaDong?: Record<string, number>
   boQuaTuDo: number
   today: string
   nguoiNhan: string
@@ -120,14 +132,12 @@ export function PhieuNhapScreen({
   const [nhacSoNcc, setNhacSoNcc] = useState(false)
   /** Lý do nhập lùi quá 7 ngày (05/10/2026) — chỉ hiện ô khi lùi xa. */
   const [lyDoLui, setLyDoLui] = useState('')
-  const [overReason, setOverReason] = useState('')
-  const [overDraft, setOverDraft] = useState('')
-  /** Phần dư NCC có tính tiền không (07/12/2026, lib/kho-nhan-du) — bắt chọn, không mặc định. */
-  const [overFree, setOverFree] = useState<boolean | null>(null)
-  const [overFreeDraft, setOverFreeDraft] = useState<boolean | null>(null)
-  const [sheetOpen, setSheetOpen] = useState(false)
-  /** Đã bấm "Xác nhận nhận vượt" khi hộp còn thiếu — bày câu thiếu gì ở chân hộp. */
-  const [bamThieu, setBamThieu] = useState(false)
+  /** Hộp "Đối chiếu với đơn" (11/12/2026) — mở khi bấm Ghi sổ mà có dòng dư ngoài dung sai. */
+  const [doiChieu, setDoiChieu] = useState(false)
+  /** Lựa chọn tính tiền + lý do của từng dòng dư — giữ khi đóng hộp quay lại sửa số. */
+  const [chonDu, setChonDu] = useState<Record<string, ChonDu>>({})
+  const datChon = (id: string, p: Partial<ChonDu>) =>
+    setChonDu((m) => ({ ...m, [id]: { ...(m[id] ?? CHON_DU_TRONG), ...p } }))
   /** Xem bản in TRƯỚC khi ghi sổ — vẽ bằng ĐÚNG component của trang in. */
   const [xemIn, setXemIn] = useState(false)
   /** Hộp Báo sự cố ngay trên phiếu — đường của hàng sai quy cách khi "Sai quy cách" tạm ẩn. */
@@ -150,8 +160,8 @@ export function PhieuNhapScreen({
     (a, r) => a + (r.can_kg && r.qty > 0 ? (r.kg_can ?? 0) : 0),
     0,
   )
-  const coLyDoVuot = overReason.trim() !== ''
-  const kiemDong = useMemo(() => kiemTruocGhiSo(rows, coLyDoVuot), [rows, coLyDoVuot])
+  // Dư ngoài dung sai KHÔNG chặn ở lưới nữa: tính tiền + lý do chọn ở hộp Đối chiếu.
+  const kiemDong = useMemo(() => kiemTruocGhiSo(rows, true), [rows])
   /* Phiếu chỉ có phần vào khu chờ / mã ngoài đơn (không dòng đạt nào) vẫn ghi được. */
   const coPhanKhac = ngoai.length > 0 || lech.some((x) => vaoKhuCho(x.loai))
   const kiem = !kiemDong.ok && kiemDong.reason === 'khong_dong' && coPhanKhac ? ({ ok: true } as const) : kiemDong // prettier-ignore
@@ -166,19 +176,16 @@ export function PhieuNhapScreen({
     [rows],
   )
 
-  /** Hộp nhận vượt còn thiếu gì — nút xác nhận nói đúng câu này, không mờ im lặng. */
-  const thieuHop = [
-    overDraft.trim() === '' ? 'ghi lý do nhận vượt' : null,
-    overFreeDraft == null ? 'chọn phần dư có tính tiền hay không' : null,
-  ].filter(Boolean)
-  const cauThieuHop = thieuHop.length > 0 ? `Còn phải ${thieuHop.join(' và ')}` : null
-
-  const moHopLyDo = () => {
-    setOverDraft(overReason)
-    setOverFreeDraft(overFree)
-    setBamThieu(false)
-    setSheetOpen(true)
-  }
+  /** Dòng nhận ít hơn phần còn chờ — chỉ để biết, đơn tiếp tục chờ NCC (Q6). */
+  const dongThieu = rows.filter((r) => r.editable && r.qty > 0 && r.qty < r.qty_open - 1e-9)
+  const dongDu = dongVuot.map((x) => ({ r: x.r, du: x.v.vuot }))
+  const duKey = dongDu.map((d) => ({ po_line_id: d.r.po_line_id, code: d.r.code, name: d.r.name }))
+  const cauDoiChieu =
+    dongDu.length > 0
+      ? `${dongDu.length} dòng dư${dongThieu.length ? ` · ${dongThieu.length} dòng thiếu` : ''} — đối chiếu khi Ghi sổ`
+      : dongThieu.length > 0
+        ? `${dongThieu.length} dòng thiếu — đơn tiếp tục chờ NCC giao ${fmt(dongThieu.reduce((a, r) => a + r.qty_open - r.qty, 0))}`
+        : null
 
   // Nhảy tới ô phải sửa bằng id: kit `NumInput`/`TextInput` là hàm thường,
   // không forwardRef, mà `id` thì đi qua `...rest` xuống <input>.
@@ -194,7 +201,6 @@ export function PhieuNhapScreen({
       return (document.querySelector(sel) as HTMLInputElement | null)?.focus()
     }
     if (kiem.ok) return
-    if (kiem.reason === 'vuot_dung_sai') return moHopLyDo()
     if (kiem.line == null || kiem.line < 0) return
     const o = kiem.reason === 'thieu_ghi_chu' ? 'ghi-chu' : 'lan-nay'
     const el = document.getElementById(`${o}-${kiem.line}`) as HTMLInputElement | null
@@ -235,6 +241,12 @@ export function PhieuNhapScreen({
     // Lỗi máy chủ lần trước không che câu chặn / hộp hỏi của lần này (thử 28/10).
     setLoiGhi(null)
     if (!ghiDuoc) return nhayToi()
+    if (dongDu.length > 0 && !doiChieu) return setDoiChieu(true)
+    sauDoiChieu()
+  }
+  /** Sau hộp Đối chiếu (hoặc không cần hộp): nhắc số phiếu NCC một lần rồi ghi. */
+  const sauDoiChieu = () => {
+    setDoiChieu(false)
     if (canNhacSoNcc(supplierDocNo)) return setNhacSoNcc(true)
     void ghiSo(supplierDocNo)
   }
@@ -268,9 +280,7 @@ export function PhieuNhapScreen({
             backdate_reason: luiXa ? lyDoLui.trim() || null : null,
             fix_of_doc_id: suaLai?.id ?? null,
             note: ghiChuPhieu(suaLai, ghiChu),
-            allow_over: dongVuot.length > 0 && coLyDoVuot,
-            over_reason: dongVuot.length > 0 && coLyDoVuot ? overReason.trim() : null,
-            over_free: dongVuot.length > 0 && coLyDoVuot ? overFree === true : undefined,
+            over_lines: dongDu.length > 0 ? duGui(duKey, chonDu) : undefined,
             lines: [
               ...tachDongGui(
                 rows.map((r) => ({
@@ -462,30 +472,6 @@ export function PhieuNhapScreen({
           </span>
         </div>
       )}
-      {dongVuot.length > 0 && coLyDoVuot && (
-        <div className="kh-note">
-          <span className="tag">Nhận vượt</span>
-          <span>
-            {dongVuot.map((x) => x.r.code).join(', ')} nhận vượt dung sai — lý do:{' '}
-            <b>{overReason.trim()}</b> · phần dư{' '}
-            <b>
-              {overFree
-                ? 'NCC không tính tiền (dòng riêng, giá 0)'
-                : 'tính tiền theo giá đơn'}
-            </b>
-            . Ghi vào ghi chú phiếu, Cung ứng thấy khi đối chiếu.{' '}
-            <button
-              type="button"
-              className="kh-lnk"
-              style={{ fontFamily: 'inherit' }}
-              onClick={moHopLyDo}
-            >
-              Sửa lý do
-            </button>
-          </span>
-        </div>
-      )}
-
       <ThanCoNgan
         ngan={
           <NganMa
@@ -508,8 +494,6 @@ export function PhieuNhapScreen({
           coKg={coKg}
           busy={busy}
           patch={patch}
-          moHopLyDo={moHopLyDo}
-          coLyDoVuot={coLyDoVuot}
           tong={tong}
           conCho={conCho}
           kgCan={kgCan}
@@ -567,6 +551,10 @@ export function PhieuNhapScreen({
           <button type="button" className="why" onClick={nhayToi}>
             Chưa lưu được: {blocked}
           </button>
+        ) : cauDoiChieu ? (
+          <span className="why kh-mut" style={{ color: 'var(--kh-ink2)' }}>
+            {cauDoiChieu}
+          </span>
         ) : chuaGhiSoNcc ? (
           <button
             type="button"
@@ -593,122 +581,19 @@ export function PhieuNhapScreen({
         </span>
       </div>
 
-      {sheetOpen && (
-        <HopThoai
-          title="Nhận vượt dung sai"
-          subtitle={`${dongVuot.length} dòng nhận nhiều hơn phần còn mở, quá ngưỡng của mã. Lý do đi vào ghi chú phiếu.`}
-          onClose={() => setSheetOpen(false)}
-          footer={
-            <>
-              {bamThieu && cauThieuHop && (
-                <span className="chua kh-stop" role="alert">
-                  {cauThieuHop}
-                </span>
-              )}
-              <button
-                type="button"
-                className="kh-btn"
-                onClick={() => setSheetOpen(false)}
-              >
-                Quay lại sửa số
-              </button>
-              <button
-                type="button"
-                className="kh-btn p"
-                aria-disabled={cauThieuHop ? true : undefined}
-                title={cauThieuHop ?? undefined}
-                onClick={() => {
-                  if (cauThieuHop) {
-                    setBamThieu(true)
-                    return
-                  }
-                  setOverReason(overDraft)
-                  setOverFree(overFreeDraft)
-                  setSheetOpen(false)
-                }}
-              >
-                Xác nhận nhận vượt
-              </button>
-            </>
-          }
-        >
-          <div className="kh-ds">
-            {dongVuot.map(({ r, v }) => (
-              <div key={r.po_line_id}>
-                <span className="kh-ma">{r.code}</span>
-                <span
-                  style={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {r.name}
-                </span>
-                <b className="kh-num kh-warn">
-                  +{fmt(v.vuot)} {r.unit} · {v.pct.toFixed(0)}%
-                </b>
-                <span className="note">
-                  đặt {fmt(r.qty_ordered)} · còn mở {fmt(r.qty_open)} · lần này{' '}
-                  {fmt(r.qty)} · dung sai {r.over_tolerance_pct}%
-                </span>
-              </div>
-            ))}
-          </div>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span className="kh-mut" style={{ fontSize: 11, fontWeight: 700 }}>
-              LÝ DO NHẬN VƯỢT · BẮT BUỘC
-            </span>
-            <textarea
-              className="kh-o"
-              value={overDraft}
-              onChange={(e) => setOverDraft(e.target.value)}
-              rows={3}
-              placeholder="ví dụ: NCC gộp phần thiếu của đợt trước, Cung ứng đã đồng ý"
-              aria-label="Lý do nhận vượt"
-            />
-          </label>
-          <fieldset
-            aria-label="Phần dư có tính tiền không"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 4,
-              margin: '10px 0 0',
-              padding: 0,
-              border: 0,
-            }}
-          >
-            <legend
-              className="kh-mut"
-              style={{ fontSize: 11, fontWeight: 700, marginBottom: 4 }}
-            >
-              PHẦN DƯ NCC CÓ TÍNH TIỀN KHÔNG · BẮT BUỘC
-            </legend>
-            <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <input
-                type="radio"
-                name="du-tinh-tien"
-                checked={overFreeDraft === false}
-                onChange={() => setOverFreeDraft(false)}
-              />
-              Có tính tiền — phần dư lấy giá đơn mua (cân theo cuộn, chạy dư có tính)
-            </label>
-            <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <input
-                type="radio"
-                name="du-tinh-tien"
-                checked={overFreeDraft === true}
-                onChange={() => setOverFreeDraft(true)}
-              />
-              Không tính tiền — phần dư thành dòng riêng giá 0, vẫn vào tồn
-            </label>
-          </fieldset>
-          <div className="kh-hau">
-            Đơn mua sẽ hiện phần nhận vượt cho Cung ứng đối chiếu hoá đơn. Không muốn nhận
-            vượt thì sửa số Lần này về bằng phần còn mở.
-          </div>
-        </HopThoai>
+      {doiChieu && (
+        <HopDoiChieu
+          poCode={po.code}
+          du={dongDu}
+          thieu={dongThieu}
+          chon={chonDu}
+          setChon={datChon}
+          gia={giaDong}
+          lanNay={tong.lan_nay}
+          busy={busy}
+          onGhiSo={sauDoiChieu}
+          onClose={() => setDoiChieu(false)}
+        />
       )}
       {nhacSoNcc && (
         <NhacSoNccSheet
@@ -745,14 +630,12 @@ export function PhieuNhapScreen({
               supplier_doc_no: supplierDocNo.trim() || null,
               counterparty: counterparty.trim() || null,
               creator_name: nguoiNhan,
-              // Cùng cách server ghép: ghi chú phiếu, rồi lý do nhận vượt.
+              // Cùng cách server ghép: ghi chú phiếu, rồi lùi ngày. Lý do dư in ở khối
+              // "Chênh lệch so với đơn" bên dưới, không chép vào ghi chú (Q5).
               note:
                 [
                   ghiChuPhieu(suaLai, ghiChu),
                   luiXa && lyDoLui.trim() ? ghiChuLuiNgay(ngay.lui, lyDoLui) : null,
-                  dongVuot.length > 0 && coLyDoVuot
-                    ? `[Nhận vượt] ${overReason.trim()}${overFree ? ' · phần dư NCC không tính tiền' : ''}`
-                    : null,
                 ]
                   .filter(Boolean)
                   .join(' · ') || null,
@@ -770,7 +653,7 @@ export function PhieuNhapScreen({
                 material_code: r.code,
                 material_name: r.name,
                 material_unit: r.unit,
-                qty_doc: r.qty_ordered,
+                qty_doc: r.qty_open, // còn phải nhận — như bản in thật
                 qty: r.qty,
                 note:
                   r.status === 'blocked'
@@ -779,6 +662,21 @@ export function PhieuNhapScreen({
               }))}
             company={company}
             tpl={tpl}
+            chenhLech={rows
+              .filter((r) => r.editable && r.qty > 0)
+              .map((r) => {
+                const c = chonDu[r.po_line_id] ?? CHON_DU_TRONG
+                return dongChenhLech({
+                  ma: r.code,
+                  dvt: r.unit,
+                  con: r.qty_open,
+                  nhan: r.qty,
+                  khong_tien: c.free === true,
+                  don_gia: giaDong[r.po_line_id] ?? null,
+                  ly_do: lyDoChu(c) || null,
+                })
+              })
+              .filter((x): x is ChenhLech => x != null)}
           />
         </HopThoai>
       )}

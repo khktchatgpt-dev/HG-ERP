@@ -27,6 +27,7 @@ const PO100: HangCuaDonData = {
     extra_lsx: ['10/26-27 - MX'],
     expected_at: '2026-10-12',
     assignee_name: 'Đặng Thị Thanh Nga',
+    phu_trach: { ten: 'Đặng Thị Thanh Nga', chuc: 'mua hàng', sdt: null },
     ordered_at: '2026-10-02',
     contract_no: '01.2026',
     supplier_doc_no: null,

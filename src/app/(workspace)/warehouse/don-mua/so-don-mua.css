@@ -3,14 +3,24 @@
  * (lớp gốc lặp đôi `.kh.kh` để thắng cascade của khung).
  */
 
-/* Cột "Khớp": dòng vật tư khớp ô tìm, mã tô nền vàng nhạt. */
-.kh.kh .sdm-khop {
-  color: var(--kh-ink3);
+/*
+ * Dòng vật tư khớp ô tìm, bày ngay dưới đơn (11/12/2026, thay cột "Khớp" chỉ bày
+ * dòng đầu + "+n"). Thấp hơn dòng đơn, nền trắng, mã tô vàng nhạt.
+ */
+.kh.kh .kh-tb.kh-tb > tbody > tr.sdm-dong > td {
+  background: #fff;
+  border-top: 0;
+  color: var(--kh-ink2);
+  cursor: pointer;
+  font-size: 12px;
+  height: 24px;
   overflow: hidden;
+  padding-bottom: 2px;
+  padding-top: 2px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.kh.kh .sdm-khop mark {
+.kh.kh .kh-tb tr.sdm-dong mark {
   background: #fff3b0;
   color: var(--kh-ink);
   font-family: var(--kh-mono);
@@ -34,4 +44,13 @@
 .kh.kh .sdm-fb select {
   width: 128px;
   flex: none;
+}
+
+/* Đơn vừa mở (quay lại từ trang một đơn): vạch xanh bên trái + nền nhạt. */
+/* Lặp `.kh-tb` + `tbody` để thắng nền sọc chẵn lẻ (`.kh-tb.kh-tb > tbody > tr.d:nth-child(even)`). */
+.kh.kh .kh-tb.kh-tb > tbody > tr.d.sdm-vua > td {
+  background: var(--kh-act-wash);
+}
+.kh.kh .kh-tb tr.d.sdm-vua > td:first-child {
+  box-shadow: inset 3px 0 0 var(--kh-act);
 }

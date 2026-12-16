@@ -2,8 +2,9 @@
 
 import '../don-hang/don-hang.css'
 import './so-don-mua.css'
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { FileSpreadsheet } from 'lucide-react'
 import { useRouterBao } from '@/lib/tai-trang'
 import { isoToVn } from '@/lib/date-vn'
@@ -26,11 +27,18 @@ import {
   type SdmKy,
   type SdmLoc,
   type SdmRo,
+  KHOA_DON_MO,
+  KHOA_URL_SO,
+  soDonMuaUrl,
+  lienHeChu,
+  tenGon,
 } from '@/lib/kho-so-don-mua'
 import { ApNhom, ApNut, DauTrang, KhoKhung, Rong, TabNgang, ThanhTT } from '../_erp/khung'
 import { donHref } from '../don-hang/don-hang.shared'
 import { lenhGon } from '../ton/ton-lenh.shared'
 
+/** Một đơn bày tối đa ngần này dòng vật tư khớp; còn nữa thì một dòng "+n". */
+const DONG_KHOP_TOI_DA = 5
 const so = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 3 })
 const ngan = (iso: string | null) => (iso ? isoToVn(iso).slice(0, 5) : '—')
 const TINH_LOP: Record<SdmDon['tinh'], string> = {
@@ -75,19 +83,22 @@ function docNho(s: string): Nho {
 export function SoDonMuaScreen({
   dons,
   today,
-  qDau,
 }: {
   dons: SdmDon[]
   /** Ngày VN (YYYY-MM-DD) từ server — client không đọc đồng hồ. */
   today: string
-  /** Từ khoá mang sang từ Nhận hàng. */
-  qDau: string
 }) {
+  // Từ khoá đọc từ URL ở PHÍA TRÌNH DUYỆT, không nhận qua prop từ server: bấm Back
+  // thì Next dựng lại màn từ payload lưu lúc mở đầu (prop cũ = ô tìm trống), còn
+  // `useSearchParams` theo đúng địa chỉ hiện tại — gồm cả `replaceState` bên dưới.
+  const sp = useSearchParams()
+  const qDau = sp.get('q')?.trim().slice(0, 80) ?? ''
+  const tuNgoai = sp.get('tu') === 'ngoai'
   const router = useRouterBao()
   const [nhoRaw, ghiNho] = useLocalPref(KHOA, JSON.stringify(NHO_DAU))
   // Mở từ "Tìm trong mọi đơn →": bỏ qua bộ lọc đã nhớ cho lượt này, để từ khoá
   // không bị một bộ lọc cũ giấu mất kết quả.
-  const [boQuaNho, setBoQuaNho] = useState(!!qDau)
+  const [boQuaNho, setBoQuaNho] = useState(!!qDau && tuNgoai)
   const nho = boQuaNho ? NHO_DAU : docNho(nhoRaw)
   const [q, setQ] = useState(qDau)
   const loc: SdmLoc = { ...nho, q }
@@ -97,11 +108,37 @@ export function SoDonMuaScreen({
     ghiNho(JSON.stringify({ ...nho, ...p }))
   }
 
+  // Ô tìm lên URL (thay, không thêm lịch sử — Back vẫn về màn trước đó) + nhớ địa
+  // chỉ cho link "Kho › Đơn mua" ở trang một đơn. State PHẢI null: Next coi state
+  // mang cờ nội bộ là lệnh của chính nó (xem CLAUDE.md, phân công việc).
+  const url = soDonMuaUrl(q, boQuaNho)
+  useEffect(() => {
+    if (location.pathname + location.search !== url) history.replaceState(null, '', url)
+    try {
+      sessionStorage.setItem(KHOA_URL_SO, url)
+    } catch {
+      // trình duyệt chặn lưu — link quay lại về sổ trống, không phải lỗi
+    }
+  }, [url])
+
+  // Đơn vừa mở: tô dòng + cuộn tới + đặt con trỏ khi quay lại sổ.
+  const [donMo, ghiDonMo] = useLocalPref(KHOA_DON_MO, '', 'session')
+  const bang = useRef<HTMLTableSectionElement>(null)
+  useEffect(() => {
+    if (!donMo) return
+    const tr = bang.current?.querySelector<HTMLElement>(`tr[data-id="${donMo}"]`)
+    tr?.scrollIntoView({ block: 'center' })
+    tr?.focus({ preventScroll: true })
+    // Chỉ lúc vào màn: gõ tìm tiếp thì không giật con trỏ về dòng cũ.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const khung = useRef<HTMLDivElement>(null)
   const beRong = useBeRong(khung)
   const hep = beRong > 0 && beRong < 1000
-  // Dưới 1.180px (sidebar mở ở 1280) bỏ cột Người mua: các cột cố định đã chiếm
-  // ~985px, NCC là cột co giãn duy nhất — không bỏ thì nó bị bóp về 0.
+  // Dưới 1.180px (sidebar mở ở 1280) bỏ cột "Nhận cuối" và cột Phụ trách chỉ còn
+  // tên: NCC là cột co giãn duy nhất, không nhường thì nó bị bóp về 0. Cột Phụ
+  // trách thì GIỮ (bước 3, 11/12/2026) — trước đây nó bị bỏ ở đúng khổ Kho dùng.
   const vua = beRong > 0 && beRong < 1180
 
   const chon = useMemo(() => {
@@ -117,7 +154,6 @@ export function SoDonMuaScreen({
   const truocRo = locDon(dons, loc, today)
   const dem = demRo(truocRo)
   const ds = dsTrongRo(dons, loc, ro, today)
-  const coKhop = q.trim() !== '' && ds.some((d) => dongKhop(d, q).length > 0)
   const coLoc = dangLoc(loc)
   const boLoc = () => {
     setQ('')
@@ -129,22 +165,30 @@ export function SoDonMuaScreen({
     for (const [k, v] of Object.entries(loc)) if (v) s.set(k, v)
     return `/api/dept/warehouse/don-mua/excel?${s}`
   }
-  const mo = (id: string) => router.push(donHref(id))
+  const mo = (id: string) => {
+    ghiDonMo(id)
+    router.push(donHref(id))
+  }
   const phim = (e: KeyboardEvent<HTMLTableRowElement>, id: string) => {
     if (e.key === 'Enter') {
       e.preventDefault()
       mo(id)
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
-      const tr = e.currentTarget
-      const toi = (e.key === 'ArrowDown' ? tr.nextElementSibling : tr.previousElementSibling) as HTMLElement | null // prettier-ignore
-      toi?.focus()
+      // Bỏ qua các dòng vật tư khớp nằm xen giữa hai đơn.
+      let toi = e.currentTarget as Element | null
+      do
+        toi =
+          e.key === 'ArrowDown' ? toi!.nextElementSibling : toi!.previousElementSibling
+      while (toi && !toi.classList.contains('d'))
+      ;(toi as HTMLElement | null)?.focus()
     }
   }
 
-  // Cột Khớp chiếm chỗ của Người mua — không thì cột NCC (co giãn) bị bóp về 0.
-  const hienNguoi = !vua && !coKhop
-  const cot = 8 + (hep ? 0 : 1) + (hienNguoi ? 1 : 0)
+  const hienCuoi = !hep && !vua
+  // Dưới 1.000px cột Phụ trách cũng nhường NCC — người phụ trách vào chú thích ô NCC.
+  const hienPhuTrach = !hep
+  const cot = 8 + (hienCuoi ? 1 : 0) + (hienPhuTrach ? 1 : 0)
   return (
     <KhoKhung label="Đơn mua">
       <DauTrang
@@ -226,9 +270,9 @@ export function SoDonMuaScreen({
           value={nho.nguoi}
           className={nho.nguoi ? 'on' : undefined}
           onChange={(e) => dat({ nguoi: e.target.value })}
-          aria-label="Người mua"
+          aria-label="Người phụ trách đơn"
         >
-          <option value="">Mọi người mua</option>
+          <option value="">Mọi phụ trách</option>
           {chon.nguoi.map((n) => (
             <option key={n} value={n}>
               {n}
@@ -264,7 +308,7 @@ export function SoDonMuaScreen({
           }
           lyDo={
             coLoc
-              ? 'Ô tìm hoặc bộ lọc Lệnh / NCC / Nhóm / Người mua / Ngày nhận đang thu hẹp danh sách.'
+              ? 'Ô tìm hoặc bộ lọc Lệnh / NCC / Nhóm / Phụ trách / Ngày nhận đang thu hẹp danh sách.'
               : 'Không đơn mua đã duyệt nào ở tình trạng này.'
           }
           tiep={
@@ -289,9 +333,8 @@ export function SoDonMuaScreen({
               <col style={{ width: 76 }} />
               <col style={{ width: 96 }} />
               <col style={{ width: 64 }} />
-              {!hep && <col style={{ width: 86 }} />}
-              {hienNguoi && <col style={{ width: 150 }} />}
-              {coKhop && <col style={{ width: 230 }} />}
+              {hienCuoi && <col style={{ width: 86 }} />}
+              {hienPhuTrach && <col style={{ width: vua ? 104 : 196 }} />}
             </colgroup>
             <thead>
               <tr>
@@ -312,106 +355,170 @@ export function SoDonMuaScreen({
                 >
                   Phiếu
                 </th>
-                {!hep && <th className="r">Nhận cuối</th>}
-                {hienNguoi && <th>Người mua</th>}
-                {coKhop && <th>Khớp “{q.trim()}”</th>}
+                {hienCuoi && <th className="r">Nhận cuối</th>}
+                {hienPhuTrach && (
+                  <th title="Người Cung ứng phụ trách đơn — rê chuột xem chức danh, số điện thoại">
+                    Phụ trách
+                  </th>
+                )}
               </tr>
             </thead>
-            <tbody>
+            <tbody ref={bang}>
               {ds.map((d) => {
                 const kc = khuChoChu(d, so)
-                const khop = coKhop ? dongKhop(d, q) : []
+                const khop = dongKhop(d, q)
                 return (
-                  <tr
-                    key={d.id}
-                    className="d"
-                    tabIndex={0}
-                    onClick={() => mo(d.id)}
-                    onKeyDown={(e) => phim(e, d.id)}
-                  >
-                    <td>
-                      <Link
-                        href={donHref(d.id)}
-                        className="kh-ma kd-lnk"
-                        tabIndex={-1}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {d.code}
-                      </Link>
-                    </td>
-                    <td
-                      className="sdm-cat kh-num"
-                      title={d.lenh.join(' · ') || 'Ngoài lệnh'}
+                  <Fragment key={d.id}>
+                    <tr
+                      data-id={d.id}
+                      className={d.id === donMo ? 'd sdm-vua' : 'd'}
+                      title={d.id === donMo ? 'Đơn vừa mở' : undefined}
+                      tabIndex={0}
+                      onClick={() => mo(d.id)}
+                      onKeyDown={(e) => phim(e, d.id)}
                     >
-                      {d.lenh.length === 0 ? (
-                        <span className="kh-mut">Ngoài lệnh</span>
-                      ) : (
-                        <>
-                          {lenhGon(d.lenh[0])}
-                          {d.lenh.length > 1 && (
-                            <span className="kh-mut"> +{d.lenh.length - 1}</span>
-                          )}
-                        </>
-                      )}
-                    </td>
-                    <td className="sdm-cat" title={d.ncc}>
-                      {d.ncc || <span className="kh-empty">—</span>}
-                    </td>
-                    <td className="r kh-num">
-                      {d.tre ? (
-                        <span className="kh-stop" title={`Hẹn ${isoToVn(d.hen!)}`}>
-                          {ngan(d.hen)}
-                          {!hep && ` · trễ ${d.tre} ngày`}
-                        </span>
-                      ) : (
-                        ngan(d.hen)
-                      )}
-                    </td>
-                    <td className={TINH_LOP[d.tinh]}>{TINH_NHAN[d.tinh]}</td>
-                    <td className="r kh-num">
-                      {d.dong_du}/{d.dong_tong}
-                    </td>
-                    <td className="r kh-num">
-                      {kc || d.su_co > 0 ? (
-                        <span className="kh-warn">
-                          {[kc, d.su_co > 0 && `${d.su_co} sự cố`]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
-                      ) : (
-                        <span className="kh-empty">—</span>
-                      )}
-                    </td>
-                    <td className="r kh-num">
-                      {d.phieu || <span className="kh-empty">0</span>}
-                    </td>
-                    {!hep && <td className="r kh-num kh-mut">{ngan(d.phieu_cuoi)}</td>}
-                    {hienNguoi && (
-                      <td className="sdm-cat" title={d.nguoi}>
-                        {d.nguoi}
+                      <td>
+                        <Link
+                          href={donHref(d.id)}
+                          className="kh-ma kd-lnk"
+                          tabIndex={-1}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            ghiDonMo(d.id)
+                          }}
+                        >
+                          {d.code}
+                        </Link>
                       </td>
-                    )}
-                    {coKhop && (
                       <td
-                        className="sdm-khop"
-                        title={khop.map((x) => `${x.ma} ${x.ten}`).join('\n')}
+                        className="sdm-cat kh-num"
+                        title={d.lenh.join(' · ') || 'Ngoài lệnh'}
                       >
-                        {khop.length > 0 && (
+                        {d.lenh.length === 0 ? (
+                          <span className="kh-mut">Ngoài lệnh</span>
+                        ) : (
                           <>
-                            <mark>{khop[0].ma}</mark> {khop[0].ten} ·{' '}
-                            {khop[0].con > 0 ? `còn ${so(khop[0].con)}` : 'đủ'}
-                            {khop.length > 1 && ` +${khop.length - 1}`}
+                            {lenhGon(d.lenh[0])}
+                            {d.lenh.length > 1 && (
+                              <span className="kh-mut"> +{d.lenh.length - 1}</span>
+                            )}
                           </>
                         )}
                       </td>
+                      <td
+                        className="sdm-cat"
+                        title={
+                          hienPhuTrach
+                            ? d.ncc
+                            : `${d.ncc}\nPhụ trách: ${lienHeChu({ ten: d.nguoi, chuc: d.nguoi_chuc, sdt: d.nguoi_sdt })}`
+                        }
+                      >
+                        {d.ncc || <span className="kh-empty">—</span>}
+                      </td>
+                      <td className="r kh-num">
+                        {d.tre ? (
+                          <span className="kh-stop" title={`Hẹn ${isoToVn(d.hen!)}`}>
+                            {ngan(d.hen)}
+                            {!hep && ` · trễ ${d.tre} ngày`}
+                          </span>
+                        ) : (
+                          ngan(d.hen)
+                        )}
+                      </td>
+                      <td className={TINH_LOP[d.tinh]}>{TINH_NHAN[d.tinh]}</td>
+                      <td className="r kh-num">
+                        {d.dong_du}/{d.dong_tong}
+                      </td>
+                      <td className="r kh-num">
+                        {kc || d.su_co > 0 ? (
+                          <span className="kh-warn">
+                            {[kc, d.su_co > 0 && `${d.su_co} sự cố`]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        ) : (
+                          <span className="kh-empty">—</span>
+                        )}
+                      </td>
+                      <td
+                        className="r kh-num"
+                        title={
+                          d.phieu_cuoi
+                            ? `Phiếu nhập gần nhất ${isoToVn(d.phieu_cuoi)}`
+                            : undefined
+                        }
+                      >
+                        {d.phieu || <span className="kh-empty">0</span>}
+                      </td>
+                      {hienCuoi && (
+                        <td className="r kh-num kh-mut">{ngan(d.phieu_cuoi)}</td>
+                      )}
+                      {hienPhuTrach && (
+                        <td
+                          className="sdm-cat"
+                          title={lienHeChu({
+                            ten: d.nguoi,
+                            chuc: d.nguoi_chuc,
+                            sdt: d.nguoi_sdt,
+                          })}
+                        >
+                          {d.nguoi ? (
+                            tenGon(d.nguoi)
+                          ) : (
+                            <span className="kh-empty">—</span>
+                          )}
+                          {!vua && d.nguoi_sdt && (
+                            <span className="kh-mut kh-num"> · {d.nguoi_sdt}</span>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                    {khop.slice(0, DONG_KHOP_TOI_DA).map((x, i) => (
+                      <tr
+                        key={i}
+                        className="sdm-dong"
+                        onClick={() => mo(d.id)}
+                        title={`Dòng khớp “${q.trim()}” của ${d.code} — bấm để mở đơn`}
+                      >
+                        <td aria-hidden className="kh-mut r">
+                          ↳
+                        </td>
+                        <td colSpan={cot - 1}>
+                          <mark>{x.ma}</mark> {x.ten}
+                          <span className="kh-mut">
+                            {' '}
+                            · đặt {so(x.dat)} · đã về {so(x.ve)} {x.dvt}
+                          </span>
+                          {' · '}
+                          {x.con > 0 ? (
+                            <span className="kh-warn">
+                              còn chờ {so(x.con)} {x.dvt}
+                            </span>
+                          ) : (
+                            <span className="kh-ok">đủ</span>
+                          )}
+                          {x.khu_cho > 0 && (
+                            <span className="kh-stop"> · khu chờ {so(x.khu_cho)}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                    {khop.length > DONG_KHOP_TOI_DA && (
+                      <tr className="sdm-dong" onClick={() => mo(d.id)}>
+                        <td aria-hidden />
+                        <td colSpan={cot - 1} className="kh-mut">
+                          +{khop.length - DONG_KHOP_TOI_DA} dòng khớp nữa · mở đơn để xem
+                          đủ
+                        </td>
+                      </tr>
                     )}
-                  </tr>
+                  </Fragment>
                 )
               })}
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={cot + (coKhop ? 1 : 0)}>
+                <td colSpan={cot}>
                   {ds.length} / {dem.all} đơn · không gồm đơn nháp, đơn chờ duyệt · đơn
                   huỷ chỉ hiện khi còn hàng trong kho · “Đã về” không tính hàng ở khu chờ
                 </td>

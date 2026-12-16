@@ -55,8 +55,30 @@ export function ThongTinDon({
           </div>
         )}
         <div>
-          <span className="k">Người đặt (Cung ứng)</span>
-          <span className="v">{po.assignee_name ?? '—'}</span>
+          <span className="k">Phụ trách (Cung ứng)</span>
+          <span className="v">
+            {po.phu_trach ? (
+              <>
+                {po.phu_trach.ten}
+                {po.phu_trach.chuc && (
+                  <span className="kh-mut"> · {po.phu_trach.chuc}</span>
+                )}
+                {' · '}
+                {po.phu_trach.sdt ? (
+                  <a
+                    className="kh-lnk kh-num"
+                    href={`tel:${po.phu_trach.sdt.replace(/[^\d+]/g, '')}`}
+                  >
+                    {po.phu_trach.sdt}
+                  </a>
+                ) : (
+                  <span className="kh-mut">chưa có số điện thoại</span>
+                )}
+              </>
+            ) : (
+              (po.assignee_name ?? '—')
+            )}
+          </span>
         </div>
         {giaoKhac && (
           <div style={{ flex: '1 1 220px', minWidth: 0 }}>

@@ -10,6 +10,7 @@ import { resolveSignatures, type DocTemplate } from '@/lib/doc-templates'
 import { nhapChoRefs, type NhapCho } from '@/lib/phieu-nhap-cho'
 import { soTienBangChu } from '@/lib/so-tien-chu'
 import type { GiaPhieuHien } from '@/lib/kho-gia-phieu'
+import type { ChenhLech } from '@/lib/kho-doi-chieu'
 
 /**
  * PHIẾU NHẬP (01-VT) / PHIẾU XUẤT (02-VT) — phần thân, THUẦN HIỂN THỊ.
@@ -35,7 +36,7 @@ export type WarehousePrintLine = {
   qty_doc: number | null
   /** Dòng sau của cùng dòng đơn: ô "Theo chứng từ" để trống (số đã ở dòng đầu, không cộng hai lần). */
   bo_qty_doc?: boolean
-  /** Câu dưới tên vật tư: "Dư 7,5 kg · tính tiền theo giá đơn" / "Phần dư · NCC không tính tiền". */
+  /** Câu dưới tên vật tư — nay chỉ còn ở chính dòng dư giá 0: "Phần dư · NCC không tính tiền". */
   du_cau?: string | null
   qty: number
   /** Số theo đơn vị đã gõ khi khác ĐVT kho: "300 Con" (0316) — cột "Theo ĐV xuất". */
@@ -75,12 +76,15 @@ export function WarehouseDocPrintSheet({
   company,
   tpl,
   gia = null,
+  chenhLech = [],
 }: {
   head: WarehousePrintHeader
   lines: WarehousePrintLine[]
   company: PrintCompany
   tpl: DocTemplate
   gia?: WarehousePrintGia | null
+  /** Khối "Chênh lệch so với đơn" (11/12/2026, Q5) — rỗng thì không in. */
+  chenhLech?: ChenhLech[]
 }) {
   const isReceipt = head.kind === 'receipt'
   // Tiêu đề + mẫu số TT200 lấy từ mẫu chứng từ (0164); mặc định trong code là
@@ -310,6 +314,8 @@ export function WarehouseDocPrintSheet({
         </div>
       )}
 
+      {chenhLech.length > 0 && <KhoiChenhLech rows={chenhLech} coGia={gia != null} />}
+
       {head.note && <div className="mt-2 text-[12px]">— Ghi chú: {head.note}</div>}
 
       <PrintSignatures
@@ -334,4 +340,56 @@ function chungTuGoc(head: WarehousePrintHeader): string {
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+/**
+ * CHÊNH LỆCH SO VỚI ĐƠN (B2 11/12/2026, bản vẽ Vooh3uMGPUkzUAfX7mGJTV, Q5): mỗi
+ * dòng đơn dư hoặc thiếu một hàng — người ký phiếu thấy ngay NCC giao dư bao
+ * nhiêu, phần dư có tính tiền không, vì sao; còn thiếu bao nhiêu đang chờ giao.
+ * Tiền phần dư chỉ in ở bản có giá.
+ */
+function KhoiChenhLech({ rows, coGia }: { rows: ChenhLech[]; coGia: boolean }) {
+  const c = 'border border-black px-1'
+  const so = (n: number) => (n > 0 ? n.toLocaleString('vi-VN', { maximumFractionDigits: 3 }) : '')
+  return (
+    <div className="mt-3 break-inside-avoid text-[12px]">
+      <div className="mb-1 font-semibold">Chênh lệch so với đơn</div>
+      <table className="w-full border-collapse text-center text-[11.5px]">
+        <thead>
+          <tr>
+            <th className={c}>Mã hàng</th>
+            <th className={c}>ĐVT</th>
+            <th className={c}>Còn phải nhận</th>
+            <th className={c}>Thực nhập</th>
+            <th className={c}>Dư</th>
+            <th className={c}>Thiếu (còn chờ)</th>
+            <th className={c}>Phần dư</th>
+            <th className={c}>Lý do</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={`${r.ma}-${i}`}>
+              <td className={`${c} text-left font-mono whitespace-nowrap`}>{r.ma}</td>
+              <td className={c}>{r.dvt}</td>
+              <td className={`${c} text-right whitespace-nowrap`}>{so(r.con)}</td>
+              <td className={`${c} text-right whitespace-nowrap`}>{so(r.nhan)}</td>
+              <td className={`${c} text-right font-semibold whitespace-nowrap`}>{so(r.du)}</td>
+              <td className={`${c} text-right`}>{so(r.thieu)}</td>
+              <td className={`${c} text-left`}>
+                {r.tinh_tien == null
+                  ? ''
+                  : r.tinh_tien
+                    ? `Tính tiền${coGia && r.tien != null ? ` · ${Math.round(r.tien).toLocaleString('vi-VN')}` : ''}`
+                    : 'Không tính tiền'}
+              </td>
+              <td className={`${c} text-left`}>
+                {r.thieu > 0 ? 'Cung ứng quyết giao bù / chốt thiếu' : (r.ly_do ?? '')}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
 }

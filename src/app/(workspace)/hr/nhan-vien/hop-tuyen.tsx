@@ -32,10 +32,20 @@ export function HopTuyen({ d }: { d: DsCtx }) {
   const router = useRouter()
   const nv = d.h.nv
   const rieng = nv.rieng
-  const [f, setF] = useState<FormTuyen>(() =>
-    formTrong({ ngayVao: ngayVn(d.h.homNay), caId: nv.cas[0]?.id ?? '' }),
-  )
-  const [tenMay, setTenMay] = useState<string | null>(null)
+  // "Lập hồ sơ mới từ mã này" (tab Mã máy chưa ghép): điền sẵn mã, dòng máy, ngày quẹt đầu.
+  const tu = d.tuyenTuMa
+  const [f, setF] = useState<FormTuyen>(() => {
+    const f0 = formTrong({ ngayVao: ngayVn(d.h.homNay), caId: nv.cas[0]?.id ?? '' })
+    if (!tu) return f0
+    // Quẹt từ đầu cửa sổ đếm = đã làm từ trước: để trống ngày vào, không điền ngày sai.
+    return {
+      ...f0,
+      ma: tu.ma,
+      deviceUserId: tu.id,
+      ngayVao: tu.coTruoc ? '' : ngayVn(tu.dau),
+    }
+  })
+  const [tenMay, setTenMay] = useState<string | null>(tu?.ten ?? null)
   const [busy, setBusy] = useState(false)
   const [thu, setThu] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)

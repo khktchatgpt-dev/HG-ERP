@@ -34,7 +34,7 @@ export async function buildSoDonMuaExcel(
   titleRow(ws, `SỔ ĐƠN MUA · ${ds.length} đơn`)
   noteRow(ws, ghi)
   ws.addRow([])
-  const head = headerRow(ws, ['Đơn', 'Lệnh', 'NCC', 'Hẹn giao', 'Trễ (ngày)', 'Tình trạng', 'Dòng đủ', 'Số dòng', 'Dòng ở khu chờ', 'Sự cố mở', 'Phiếu nhập', 'Nhận cuối', 'Người mua', 'Số phiếu NCC']) // prettier-ignore
+  const head = headerRow(ws, ['Đơn', 'Lệnh', 'NCC', 'Hẹn giao', 'Trễ (ngày)', 'Tình trạng', 'Dòng đủ', 'Số dòng', 'Dòng ở khu chờ', 'Sự cố mở', 'Phiếu nhập', 'Nhận cuối', 'Phụ trách', 'SĐT phụ trách', 'Số phiếu NCC']) // prettier-ignore
   for (const d of ds) {
     ws.addRow([
       d.code,
@@ -50,10 +50,11 @@ export async function buildSoDonMuaExcel(
       d.phieu,
       dmy(d.phieu_cuoi),
       d.nguoi,
+      d.nguoi_sdt ?? '',
       d.so_ncc.join(', '),
     ])
   }
-  applyWidths(ws, [15, 26, 30, 11, 9, 13, 8, 8, 10, 8, 9, 11, 22, 22])
+  applyWidths(ws, [15, 26, 30, 11, 9, 13, 8, 8, 10, 8, 9, 11, 22, 14, 22])
   finishTable(ws, { head, autoFilter: true, freezeCols: 1 })
 
   const wd = wb.addWorksheet('Dòng hàng')

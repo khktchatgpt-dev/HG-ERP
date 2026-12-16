@@ -3,7 +3,7 @@ import type { User } from '@/modules/core/users/users.repo'
 import { canAction } from '@/modules/core/rbac/rbac.service'
 import { posService } from '@/modules/dept/supply/pos.service'
 import { poShipmentsRepo } from '@/modules/dept/supply/po-shipments.repo'
-import { RECEIVABLE } from '@/modules/dept/supply/supply.repo'
+import { poLineUnitCosts, RECEIVABLE } from '@/modules/dept/supply/supply.repo'
 import { docsRepo } from '@/modules/dept/warehouse/stock.repo'
 import { PO_STATUS_LABEL, type PoStatus } from '@/lib/po-status'
 import { settingsService } from '@/modules/core/settings/settings.service'
@@ -120,10 +120,12 @@ export async function taiPhieuNhap(
     : luoi.rows
 
   /* Đơn đặt khác ĐVT kho → chặn; hệ số lô lệch danh mục → nhắc (09/12/2026). */
-  const donVi = donViTheoDong(
-    await materialUnitsRepo.dongDonVi(status_lines.map((s) => s.id)),
-    donViTatCa,
-  )
+  const [dongDv, gia] = await Promise.all([
+    materialUnitsRepo.dongDonVi(status_lines.map((s) => s.id)),
+    // Tiền phần dư ở hộp Đối chiếu (11/12/2026) — cùng hàm máy chủ định giá dòng nhập.
+    poLineUnitCosts(status_lines.map((s) => s.id)),
+  ])
+  const donVi = donViTheoDong(dongDv, donViTatCa)
 
   return {
     kind: 'ok',
@@ -160,6 +162,7 @@ export async function taiPhieuNhap(
       })),
       rows,
       donVi,
+      giaDong: Object.fromEntries(gia),
       boQuaTuDo: bo_qua_tu_do,
       today: todayVn(),
       nguoiNhan: user.name ?? user.email,
