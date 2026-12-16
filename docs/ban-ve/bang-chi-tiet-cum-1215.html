@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bảng chi tiết của lệnh — bản vẽ 15/12</title>
+<meta name="claude:search" content="Bản vẽ thiết kế lại màn Bảng chi tiết của lệnh sản xuất trong một ERP: chi tiết xếp dưới cụm thành cây, chọn cụm bằng ô chọn, dòng xem trước sổ công đoạn. Gồm số đo hiện trạng, bảng đối chiếu ERP lớn, khung màn 1280px và các câu cần chốt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--card:#fff;--raised:#f4f6f9;--ink:#12161f;--ink2:#3a4252;--ink3:#5d6675;--empty:#a3abb8;--line:#c9d0db;--hair:#e3e7ee;--zebra:#fafbfc;--act:#1f4bb8;--wash:#e3eafa;--head:#25324a;--warn:#8a5200;--warnw:#fbf0dc;--stop:#b0241a;--stopw:#fbe9e7;--done:#1f6b3d;--donew:#e4f3ea;--mono:'JetBrains Mono',ui-monospace,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#e9ecf1;color:var(--ink);font:14px/1.55 Inter,system-ui,sans-serif}
+.doc{max-width:1120px;margin:0 auto;padding:28px 16px 60px}
+h1{font-size:26px;line-height:1.15;margin:0 0 6px}
+h2{font-size:17px;margin:34px 0 10px}
+p{margin:6px 0;max-width:860px}
+.mut{color:var(--ink3)}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);background:#fff;margin:14px 0}
+.kpi div{padding:10px 12px;border-left:1px solid var(--hair)}.kpi div:first-child{border-left:0}
+.kpi b{display:block;font:600 22px var(--mono)}.kpi span{font-size:12.5px;color:var(--ink2)}
+table.ref{border-collapse:collapse;width:100%;background:#fff;font-size:13px}
+table.ref th,table.ref td{border:1px solid var(--hair);padding:6px 8px;text-align:left;vertical-align:top}
+table.ref th{background:var(--raised);font-weight:600}
+.scroll{overflow-x:auto}
+/* ── khung màn ── */
+.frame{width:1060px;background:var(--card);border:1px solid var(--line);font-size:13px;line-height:1.4;margin:10px 0 4px}
+.two .scroll{overflow:visible}.two>div:first-child .frame{margin-bottom:64px}
+.cap{font-size:12.5px;color:var(--ink3);margin:0 0 18px}
+.top{display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.top .crumb{font-size:12px;color:var(--ink3)}.top h3{font-size:16px;margin:0}
+.top .ctx{color:var(--ink2)}.top .sp{margin-left:auto;display:flex;gap:6px}
+.btn{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:4px 10px;border-radius:0;cursor:pointer;white-space:nowrap}
+.btn.p{background:var(--act);border-color:var(--act);color:#fff;font-weight:600}
+.btn.sm{font-size:12px;padding:2px 8px}
+.btn.lk{border:0;background:none;color:var(--act);padding:2px 4px}
+.btn.off{background:#dfe3ea;color:var(--ink2);border-color:#dfe3ea}
+.bar{display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--raised)}
+.sel{display:inline-flex;align-items:center;border:1px solid var(--line);background:#fff}
+.sel i{font-style:normal;padding:2px 8px;color:var(--ink3);border-right:1px solid var(--hair)}.sel i:last-child{border:0;border-left:1px solid var(--hair)}
+.sel span{padding:2px 10px;min-width:330px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.fact{display:flex;gap:0;border-bottom:1px solid var(--line)}
+.fact div{padding:6px 12px;border-left:1px solid var(--hair)}.fact div:first-child{border-left:0}
+.fact small{display:block;font-size:11px;color:var(--ink3)}
+.fact b{font-family:var(--mono);font-weight:600}
+.so{padding:6px 12px;border-bottom:1px solid var(--line);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.so .st{border:1px solid var(--hair);padding:1px 8px;white-space:nowrap}
+.so .st b{font-weight:600}.so .st.w{border-color:#e6c48e;background:var(--warnw);color:var(--warn)}
+.so .arr{color:var(--empty)}
+table.g{border-collapse:collapse;width:100%;table-layout:fixed}
+table.g th{background:var(--head);color:#fff;font-weight:600;font-size:12px;text-align:left;padding:5px 6px;position:sticky;top:0}
+table.g td{border-bottom:1px solid var(--hair);padding:0 6px;height:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.g td.mn{overflow:visible}
+table.g .r{text-align:right}
+table.g tr.c td{background:#eef2fa;font-weight:600;border-top:1px solid var(--line)}
+table.g tr.ch td.n{padding-left:26px;background:linear-gradient(var(--line),var(--line)) 12px 0/1px 100% no-repeat,linear-gradient(var(--line),var(--line)) 12px 50%/9px 1px no-repeat}
+table.g tr.add td{height:22px;font-size:12px}
+table.g tr.add td.n{padding-left:28px}
+table.g tr.sec td{background:var(--raised);font-weight:600;color:var(--ink2);font-size:12px}
+table.g tr.w td{background:var(--warnw)}
+table.g tr.e td.bad{box-shadow:inset 0 0 0 2px var(--stop);background:var(--stopw)}
+table.g tr.on td{background:var(--wash)}table.g tr.on td:first-child{box-shadow:inset 3px 0 0 var(--act)}
+table.g tfoot td{background:var(--raised);font-weight:600;border-top:1px solid var(--line);height:26px;padding:0 6px}
+.in{display:block;border:1px solid transparent;background:#fffbe6;padding:0 4px;height:20px;line-height:20px;overflow:hidden;text-overflow:ellipsis}
+.in.n{text-align:right;font-family:var(--mono)}
+.ro{font-family:var(--mono);color:var(--ink3)}
+.dd{display:flex;justify-content:space-between;border:1px solid var(--line);background:#fff;padding:0 4px;height:20px;line-height:18px;font-weight:400}
+.dd::after{content:'▾';color:var(--ink3)}
+.tag{font-size:11px;border:1px solid var(--line);padding:0 5px;color:var(--ink2);font-weight:400;margin-left:6px}
+.tag.w{color:var(--warn);border-color:#e6c48e}.tag.d{color:var(--done);border-color:#a9d3b8}
+.path{color:var(--ink2);font-weight:400}.path b{color:var(--act);font-weight:600}
+.cb{display:flex;align-items:center;gap:12px;padding:6px 12px;border-top:1px solid var(--line);background:var(--raised)}
+.cb .sp{margin-left:auto;display:flex;align-items:center;gap:10px}
+.blk{color:var(--stop)}
+.selbar{display:flex;align-items:center;gap:8px;padding:5px 12px;border-bottom:1px solid var(--line);background:var(--wash)}
+.selbar input{font:inherit;font-size:13px;border:1px solid var(--line);padding:1px 6px;width:150px}
+.selbar input.n{width:44px;text-align:right;font-family:var(--mono)}
+.status{padding:3px 12px;font-size:12px;color:var(--ink3);border-top:1px solid var(--hair);display:flex;justify-content:space-between}
+.menu{position:absolute;right:6px;top:24px;background:#fff;border:1px solid var(--line);box-shadow:0 2px 6px rgba(0,0,0,.12);z-index:3;width:190px;font-weight:400}
+.menu div{padding:3px 8px}.menu div.on{background:var(--wash)}.menu hr{border:0;border-top:1px solid var(--hair);margin:2px 0}
+.q{border-left:3px solid var(--act);background:#fff;padding:10px 14px;margin:10px 0}
+.q b{display:block}.q .de{color:var(--done);font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+</style>
+</head>
+<body>
+<div class="doc">
+
+<h1>Bảng chi tiết của lệnh: khai cụm theo dạng cây, thấy trước sổ Hàn bày gì</h1>
+<p class="mut">Bản vẽ 15/12/2026 · màn <span class="mono">/thongke/lsx/[id]/dinh-hinh</span> · người dùng chính: thống kê tổ · lối ERP không kit (khu Sản xuất, <span class="mono">sx.css</span>)</p>
+
+<h2>Vì sao làm lại — số đo 15/12</h2>
+<div class="kpi">
+ <div><b>19 · 163</b><span>lệnh đang chạy · mã hàng trên đó</span></div>
+ <div><b>87</b><span>mã chưa có bảng chi tiết (53%)</span></div>
+ <div><b>960</b><span>chi tiết khung đang "rời" — đi riêng qua Hàn, Nguội, Sơn</span></div>
+ <div><b>8</b><span>mã (cả lệnh 01 GIGA) có dòng CỤM mà không chi tiết nào trong cụm</span></div>
+</div>
+<p><b>Lệnh 01 GIGA hôm nay</b>: đã tạo cụm, sang Ghi sản lượng · Hàn vẫn bày chi tiết. Nguyên nhân là chi tiết vào cụm (bằng cách dán tên) nhưng không dừng ở Phôi. Lỗi đó đã vá trong mã. Còn lại là màn hiện tại khó dùng ở 4 chỗ:</p>
+<table class="ref">
+<tr><th style="width:36%">Màn hiện tại</th><th>Hậu quả đo được / thấy được</th></tr>
+<tr><td>Cụm = chữ gõ tự do ở từng chi tiết, rồi bấm dải xanh "Tạo n dòng cụm", rồi sửa số cụm/SP — <b>3 bước rời</b></td><td>Gõ sai một chữ ("Cụm chân" / "Cum chan") là ra cụm thứ hai; quên bước 2 thì không lưu được; GIGA mất tên cụm của ~815 chi tiết mà màn không báo gì</td></tr>
+<tr><td>Cột <b>CT/SP</b> có 2 nghĩa: chi tiết/SP ở dòng chi tiết, cụm/SP ở dòng CỤM</td><td>Không ai biết "Chân 4" là 4 chân/bộ hay 4 chân/cụm; số chi tiết/cụm phải tự chia nhẩm</td></tr>
+<tr><td>Không chỗ nào nói <b>sổ công đoạn sẽ bày gì</b>; cột Lộ trình ghi "tab bên · chỉ đọc" (tab đó đã gỡ từ 04/11)</td><td>Thống kê chỉ biết sai khi sang Ghi sản lượng thấy chi tiết ở Hàn</td></tr>
+<tr><td>Đầu trang 7 nút + chú thích dài + 4 loại dải thông báo; 26 mã bày liền một lưới</td><td>Lưới bắt đầu ở ~260px từ đỉnh; mã đang sửa lẫn giữa 1.000+ dòng</td></tr>
+</table>
+
+<h2>ERP lớn làm thế nào</h2>
+<table class="ref">
+<tr><th style="width:22%">Hệ</th><th style="width:38%">Màn tương đương</th><th>Chép gì</th></tr>
+<tr><td>SAP S/4 · Fiori</td><td>Maintain Bill of Material (CS02) — BOM nhiều tầng, cụm con là một <i>item</i> có BOM riêng, bày dạng cây (Structure explosion)</td><td>Cây cụm → chi tiết thụt lề; số lượng của chi tiết ghi <b>trên một cụm cha</b>, số trên một SP là cột suy ra</td></tr>
+<tr><td>Dynamics 365 SCM</td><td>BOM designer — kéo dòng vào cụm, mỗi nút cây có "Qty per"</td><td>Đưa dòng vào cụm bằng <b>chọn cụm có sẵn</b> (không gõ tên); một ô một giá trị</td></tr>
+<tr><td>Odoo MRP</td><td>Bill of Materials + "BoM Structure &amp; Cost" — xem trước cấu trúc theo công đoạn</td><td>Dải <b>xem trước</b>: công đoạn nào đếm gì, bao nhiêu</td></tr>
+</table>
+
+<h2>1 · Màn chính — một mã một lúc, chi tiết dưới cụm</h2>
+<div class="scroll"><div class="frame">
+ <div class="top">
+  <div><div class="crumb">Lệnh sản xuất › 01/26-27 - GIGA</div><h3>Bảng chi tiết</h3></div>
+  <span class="ctx">GIGA · 8 mã · đã có sổ Phôi — thêm / sửa vẫn được</span>
+  <span class="sp"><button class="btn">Nạp từ BOM ▾</button><button class="btn">Lộ trình công đoạn</button><button class="btn">⋯</button><button class="btn p">Lưu</button></span>
+ </div>
+ <div class="bar">
+  <span>Mã hàng</span>
+  <span class="sel"><i>‹</i><span><b class="mono">TB0298HG-AL</b> · Bàn khung nhôm (25x50) · 3/8</span><i>›</i></span>
+  <span class="mut">8 mã: 6 xong · <b style="color:var(--warn)">1 có khung rời</b> · 1 chưa có bảng</span>
+  <span style="margin-left:auto"><button class="btn sm">+ Cụm mới</button> <button class="btn sm">+ Chi tiết</button> <button class="btn sm">Cột quy cách</button></span>
+ </div>
+ <div class="fact">
+  <div><small>Phải làm</small><b>162</b> bộ</div>
+  <div><small>Cụm</small><b>2</b></div>
+  <div><small>Chi tiết trong cụm</small><b>6</b></div>
+  <div><small>Khung rời</small><b>0</b></div>
+  <div><small>Ngoài khung</small><b>8</b></div>
+  <div><small>Σ kg / bộ</small><b>1,46</b></div>
+ </div>
+ <div class="so"><span class="mut">Sổ sẽ bày:</span>
+  <span class="st">Phôi <b class="mono">6</b> chi tiết</span><span class="arr">→</span>
+  <span class="st">Hàn · Nguội · Sơn <b class="mono">2</b> cụm (Cụm chân ×2, Cụm mặt bàn ×1)</span><span class="arr">→</span>
+  <span class="st">Lắp ráp · Đóng gói <b class="mono">1</b> bộ</span>
+ </div>
+ <table class="g">
+  <colgroup><col style="width:28px"><col style="width:250px"><col style="width:96px"><col style="width:46px"><col style="width:64px"><col style="width:70px"><col style="width:64px"><col><col style="width:150px"><col style="width:40px"></colgroup>
+  <thead><tr><th></th><th>Tên</th><th>Nhóm</th><th>ĐVT</th><th class="r">SL / SP</th><th class="r">SL / cụm</th><th class="r">ĐM kg</th><th>Đi qua</th><th>Cụm</th><th></th></tr></thead>
+  <tbody>
+   <tr class="c"><td>▾</td><td>CỤM CHÂN <span class="tag">3 chi tiết</span></td><td>Khung</td><td>cụm</td><td><span class="in n">2</span></td><td class="ro r">—</td><td class="ro r">0,88</td><td class="path"><b>Hàn → Nguội → Sơn</b></td><td><span class="btn lk">Đổi tên</span></td><td class="mut">✕</td></tr>
+   <tr class="ch"><td><input type="checkbox"></td><td class="n"><span class="in">Chân</span></td><td><span class="in">Khung</span></td><td><span class="in">cái</span></td><td><span class="in n">4</span></td><td class="ro r">2</td><td><span class="in n">0,1</span></td><td class="path">Phôi → <b>vào Cụm chân</b> <span class="tag d">có số Phôi 324</span></td><td><span class="dd">Cụm chân</span></td><td class="mut">✕</td></tr>
+   <tr class="ch"><td><input type="checkbox"></td><td class="n"><span class="in">Giằng chân bàn</span></td><td><span class="in">Khung</span></td><td><span class="in">cây</span></td><td><span class="in n">2</span></td><td class="ro r">1</td><td><span class="in n">0,19</span></td><td class="path">Phôi → <b>vào Cụm chân</b></td><td><span class="dd">Cụm chân</span></td><td class="mut">✕</td></tr>
+   <tr class="ch"><td><input type="checkbox"></td><td class="n"><span class="in">Bịt đầu giằng</span></td><td><span class="in">Khung</span></td><td><span class="in">cái</span></td><td><span class="in n">4</span></td><td class="ro r">2</td><td><span class="in n">0,003</span></td><td class="path">Phôi → <b>vào Cụm chân</b></td><td><span class="dd">Cụm chân</span></td><td class="mut">✕</td></tr>
+   <tr class="c"><td>▾</td><td>CỤM MẶT BÀN <span class="tag">3 chi tiết</span></td><td>Khung</td><td>cụm</td><td><span class="in n">1</span></td><td class="ro r">—</td><td class="ro r">0,58</td><td class="path"><b>Hàn → Nguội → Sơn</b></td><td><span class="btn lk">Đổi tên</span></td><td class="mut">✕</td></tr>
+   <tr class="ch"><td><input type="checkbox"></td><td class="n"><span class="in">Viền bàn</span></td><td><span class="in">Khung</span></td><td><span class="in">cây</span></td><td><span class="in n">2</span></td><td class="ro r">2</td><td><span class="in n">0,19</span></td><td class="path">Phôi → <b>vào Cụm mặt bàn</b></td><td><span class="dd">Cụm mặt bàn</span></td><td class="mut">✕</td></tr>
+   <tr class="ch"><td><input type="checkbox"></td><td class="n"><span class="in">Giằng bàn</span></td><td><span class="in">Khung</span></td><td><span class="in">cây</span></td><td><span class="in n">1</span></td><td class="ro r">1</td><td><span class="in n">0,05</span></td><td class="path">Phôi → <b>vào Cụm mặt bàn</b></td><td><span class="dd">Cụm mặt bàn</span></td><td class="mut">✕</td></tr>
+   <tr class="ch"><td><input type="checkbox"></td><td class="n"><span class="in">Pat đỡ kính</span></td><td><span class="in">Khung</span></td><td><span class="in">cái</span></td><td><span class="in n">6</span></td><td class="ro r">6</td><td><span class="in n">0,02</span></td><td class="path">Phôi → <b>vào Cụm mặt bàn</b></td><td><span class="dd">Cụm mặt bàn</span></td><td class="mut">✕</td></tr>
+   <tr class="sec"><td>▾</td><td colspan="9">Khung rời · 0 — chi tiết khung không vào cụm nào thì đi riêng tới Sơn</td></tr>
+   <tr class="sec"><td>▸</td><td colspan="9">Ngoài khung · 8 dòng (Tấm 1 · Ngũ kim 7) — hàng mua, không ghi sổ</td></tr>
+  </tbody>
+  <tfoot><tr><td></td><td>2 cụm · 6 chi tiết · 8 ngoài khung</td><td colspan="4"></td><td class="r mono">1,46</td><td colspan="3" class="mut" style="font-weight:400">Σ kg / bộ = ĐM kg × SL/SP, chỉ dòng có ĐM</td></tr></tfoot>
+ </table>
+ <div class="cb"><span>Sắp lưu: <b>8</b> dòng mã này · <b>0</b> đổi</span><span class="mut">Chưa đổi gì</span>
+  <span class="sp"><label><input type="checkbox" checked> Ghi cụm vào hồ sơ SP</label><button class="btn off">Lưu</button></span></div>
+ <div class="status"><span>Đã có sổ Phôi (75 dòng) — xoá dòng có số sẽ hỏi lại</span><span>Lưu theo dòng · lộ trình cụm khai ở Lộ trình công đoạn</span></div>
+</div></div>
+<p class="cap">① Một mã một lúc, ‹ › đổi mã như Ghi sản lượng; ô chọn mã có "Tất cả" cho người muốn soát cả lệnh. ② Dải <b>Sổ sẽ bày</b> nói trước Ghi sản lượng đếm gì ở từng chặng. ③ SL / cụm chỉ đọc, tự tính từ SL/SP chia số cụm. ④ Cột Cụm là ô chọn, không gõ tự do. ⑤ "Nạp từ BOM ▾" gộp cả "Chép từ lệnh trước"; "Hồ sơ lệnh" và "Cột quy cách" vào ⋯ / thanh mã.</p>
+
+<h2>2 · Đưa chi tiết vào cụm — hai cách, không còn bước "tạo dòng cụm"</h2>
+<div class="two">
+<div>
+<div class="scroll"><div class="frame" style="width:520px">
+ <table class="g">
+  <colgroup><col style="width:180px"><col style="width:46px"><col><col style="width:170px"></colgroup>
+  <thead><tr><th>Tên</th><th class="r">SL/SP</th><th>Đi qua</th><th>Cụm</th></tr></thead>
+  <tbody>
+   <tr class="w"><td>Chống tựa</td><td class="r mono">1</td><td class="path">Phôi→Hàn→Nguội→Sơn</td><td class="mn" style="position:relative"><span class="dd">— rời —</span>
+    <div class="menu"><div>— rời —</div><hr><div class="on">Cụm tựa</div><div>Cụm mê ngồi</div><div>Cụm tay trái+phải</div><hr><div style="color:var(--act)">+ Cụm mới…</div></div></td></tr>
+   <tr><td>&nbsp;</td><td></td><td></td><td></td></tr><tr><td>&nbsp;</td><td></td><td></td><td></td></tr><tr><td>&nbsp;</td><td></td><td></td><td></td></tr>
+  </tbody>
+ </table>
+</div></div>
+<p class="cap"><b>Từng dòng</b>: ô Cụm chỉ cho chọn cụm đã có của mã này, "— rời —" hoặc "+ Cụm mới…". Chọn xong, dòng nhảy vào dưới cụm đó và dừng ở Phôi ngay. Dòng khung rời trong mã đã có cụm được tô vàng.</p>
+</div>
+<div>
+<div class="scroll"><div class="frame" style="width:520px">
+ <div class="selbar"><b>Đã chọn 3</b> Cụm mới <input value="Cụm tay trái+phải"> × <input class="n" value="2"> /SP <button class="btn sm p">Tạo</button> <span class="mut">hoặc</span> <span class="dd" style="width:92px">vào cụm…</span></div>
+ <table class="g">
+  <colgroup><col style="width:28px"><col style="width:180px"><col style="width:46px"><col></colgroup>
+  <tbody>
+   <tr class="on"><td><input type="checkbox" checked></td><td>Tay vịn</td><td class="r mono">2</td><td class="path">Phôi→Hàn→Nguội→Sơn</td></tr>
+   <tr class="on"><td><input type="checkbox" checked></td><td>Chân trước</td><td class="r mono">2</td><td class="path">Phôi→Hàn→Nguội→Sơn</td></tr>
+   <tr class="on"><td><input type="checkbox" checked></td><td>Chân sau</td><td class="r mono">2</td><td class="path">Phôi→Hàn→Nguội→Sơn</td></tr>
+   <tr><td><input type="checkbox"></td><td>Viền mê ngoài</td><td class="r mono">2</td><td class="path">Phôi→Hàn→Nguội→Sơn</td></tr>
+  </tbody>
+ </table>
+</div></div>
+<p class="cap"><b>Nhiều dòng</b>: tick, gõ tên + số cụm/SP <b>một lần</b> rồi bấm Tạo. Dòng CỤM sinh ra đứng đầu nhóm, 3 chi tiết vào dưới và dừng ở Phôi. Đã có cụm thì chọn "vào cụm…".</p>
+</div>
+</div>
+
+<h2>3 · Các trạng thái màn sẽ gặp</h2>
+<div class="scroll"><div class="frame">
+ <div class="so" style="background:var(--warnw)"><span class="mut">Sổ sẽ bày:</span>
+  <span class="st">Phôi <b class="mono">27</b> chi tiết</span><span class="arr">→</span>
+  <span class="st w">Hàn <b class="mono">3</b> cụm + <b class="mono">4</b> chi tiết lẻ</span>
+  <span class="blk" style="margin-left:6px">4 chi tiết khung chưa vào cụm sẽ hiện lẻ ở Hàn cạnh dòng cụm</span><button class="btn lk">Xem 4 dòng ›</button>
+ </div>
+ <table class="g">
+  <colgroup><col style="width:28px"><col style="width:250px"><col style="width:96px"><col style="width:46px"><col style="width:64px"><col style="width:70px"><col style="width:64px"><col><col style="width:150px"><col style="width:40px"></colgroup>
+  <tbody>
+   <tr class="sec"><td>▾</td><td colspan="9">Khung rời · 4 — chi tiết khung không vào cụm nào thì đi riêng tới Sơn</td></tr>
+   <tr class="w"><td><input type="checkbox"></td><td>Bịt đầu chân sau</td><td>Khung</td><td>cái</td><td class="r mono">2</td><td class="ro r">—</td><td class="r mono">0,01</td><td class="path">Phôi→Hàn→Nguội→Sơn</td><td><span class="dd">— rời —</span></td><td class="mut">✕</td></tr>
+   <tr class="e"><td><input type="checkbox"></td><td>Giằng bàn</td><td>Khung</td><td>cây</td><td class="bad r mono" title="SL / SP phải > 0">&nbsp;</td><td class="ro r">—</td><td class="r mono">0,05</td><td class="path">Phôi→Hàn→Nguội→Sơn</td><td><span class="dd">— rời —</span></td><td class="mut">✕</td></tr>
+   <tr><td><input type="checkbox"></td><td style="color:var(--stop)">Chân <span class="tag w">bỏ khi Lưu · có số Phôi 648</span></td><td>Khung</td><td>cái</td><td class="r mono">4</td><td class="ro r">2</td><td class="r mono">0,1</td><td class="path">—</td><td><span class="btn lk">Hoàn tác</span></td><td></td></tr>
+  </tbody>
+ </table>
+ <div class="cb"><span>Sắp lưu: <b>1</b> cụm mới · <b>6</b> dòng vào cụm · <b>1</b> dòng xoá kèm <b>648</b> số Phôi</span>
+  <span class="blk">Chưa lưu được: Giằng bàn thiếu SL / SP <button class="btn lk">Tới ô ›</button></span>
+  <span class="sp"><button class="btn off">Lưu</button></span></div>
+</div></div>
+<p class="cap">Dòng lỗi: ô đỏ, thanh chốt nói đúng ô và nhảy tới. Xoá dòng có số: dòng gạch đỏ tại chỗ, nói sẽ mất bao nhiêu số, có Hoàn tác. Khung rời trong mã đã có cụm: dải Sổ sẽ bày chuyển vàng và nói số dòng lẻ ở Hàn. Đây là cảnh báo, không chặn lưu.</p>
+
+<div class="scroll"><div class="frame">
+ <div class="bar"><span>Mã hàng</span><span class="sel"><i>‹</i><span><b class="mono">TB0299HG-AL</b> · Bàn khung nhôm 1m4 · 4/8</span><i>›</i></span></div>
+ <table class="g"><tbody>
+  <tr><td style="height:40px;padding-left:14px">Mã này chưa có bảng chi tiết. Kỹ thuật đã có định mức (26 dòng): <button class="btn sm p">Nạp từ BOM kỹ thuật</button> <span class="mut">· hoặc</span> <button class="btn sm">+ Chi tiết</button> <span class="mut">/ dán từ Excel (Ctrl+V vào ô đầu)</span></td></tr>
+ </tbody></table>
+</div></div>
+<p class="cap">Mã rỗng: một dòng nói lý do + việc tiếp. Mã chưa có định mức thì dòng này nói "khai ở đây, tick Khởi tạo hồ sơ SP lúc Lưu".</p>
+
+<h2>Cần chị chốt</h2>
+<div class="q"><b>Q1 · Bày một mã một lúc (‹ › như Ghi sản lượng) hay cả lệnh một lưới như hiện nay?</b><span class="de">Đề xuất: một mã một lúc.</span> Ô chọn mã vẫn có "Tất cả" để soát cả lệnh; thanh mã đếm số mã còn khung rời hoặc chưa có bảng.</div>
+<div class="q"><b>Q2 · Cột Cụm thành ô chọn (cụm có sẵn / rời / + Cụm mới), bỏ gõ tự do?</b><span class="de">Đề xuất: có.</span> Dán từ Excel vẫn nhận tên cụm. Cụm chưa có thì tự tạo luôn dòng CỤM (số cụm/SP = 1, ô viền vàng để kiểm), không còn dải xanh "Tạo n dòng cụm".</div>
+<div class="q"><b>Q3 · Tách hai số: SL / SP (gõ) và SL / cụm (máy tính, chỉ đọc)?</b><span class="de">Đề xuất: có.</span> Dòng CỤM: SL/SP = số cụm trên một bộ. Chi tiết: SL/SP = số chi tiết trên một bộ; SL/cụm = SL/SP ÷ số cụm.</div>
+<div class="q"><b>Q4 · Dải "Sổ sẽ bày" dưới thanh mã?</b><span class="de">Đề xuất: có</span>, đếm bằng đúng hàm Ghi sản lượng dùng (<span class="mono">resolveCountingPlan</span> / bậc đếm), để số ở đây và số ở sổ là một.</div>
+<div class="q"><b>Q5 · Chi tiết khung rời trong mã đã có cụm: chỉ cảnh báo vàng, hay chặn Lưu?</b><span class="de">Đề xuất: chỉ cảnh báo.</span> Có chi tiết cố ý đi riêng (vd nan rời hàn sau), chặn là sai.</div>
+<div class="q"><b>Q6 · Lệnh 01 GIGA: khôi phục ~815 chi tiết về đúng cụm cũ (theo vị trí ngay dưới dòng CỤM + số/cụm còn giữ) trước khi dựng màn mới?</b><span class="de">Đề xuất: có, làm ngay</span>. Màn mới chưa xong thì sổ Hàn của GIGA vẫn bày chi tiết lẻ.</div>
+<p class="mut" style="margin-top:20px">Số trên bản vẽ lấy từ lệnh 01/26-27 GIGA ngày 15/12; vài số kg và mã CH0289 minh hoạ hình dạng dữ liệu.</p>
+</div>
+</body>
+</html>

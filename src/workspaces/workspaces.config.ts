@@ -922,16 +922,68 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
             icon: 'file-text',
             capability: 'production.record',
           },
+        ],
+      },
+      // GIAO NHẬN theo VIỆC (B1, bản vẽ CDbbzH7ks1jVBwL5srNABj, duyệt Q9 + A5
+      // 12/12/2026): nhóm "2 · Giao nhận" là việc phải làm, nhóm "3 · Theo dõi BTP"
+      // chỉ xem. Giao hàng · Nhận hàng · Xử lý chênh · Sổ phiếu cùng trang danh sách
+      // phiếu, khác `?muc=` (lib/pgt-muc) — tab trên trang ghi lại `muc` nên mục
+      // sáng luôn khớp tab. Vào trang không mang `muc` thì "Giao hàng" sáng.
+      {
+        heading: '2 · Giao nhận',
+        items: [
           {
-            href: '/thongke/giao-nhan',
-            label: 'Giao nhận',
-            icon: 'arrow-right-left',
+            href: '/thongke/giao-nhan/tong-quan',
+            label: 'Việc giao nhận',
+            icon: 'tower-control',
+            capability: 'production.record',
+          },
+          {
+            href: '/thongke/giao-nhan?muc=giao',
+            label: 'Giao hàng',
+            icon: 'arrow-up-from-line',
+            capability: 'production.record',
+            defaultTab: true,
+          },
+          {
+            href: '/thongke/giao-nhan?muc=nhan',
+            label: 'Nhận hàng',
+            icon: 'arrow-down-to-line',
+            capability: 'production.record',
+          },
+          {
+            href: '/thongke/giao-nhan/chenh',
+            label: 'Xử lý chênh',
+            icon: 'triangle-alert',
             capability: 'production.record',
           },
         ],
       },
       {
-        heading: '2 · Xem số',
+        heading: '3 · Theo dõi BTP',
+        items: [
+          {
+            href: '/thongke/giao-nhan/theo-lenh',
+            label: 'Theo lệnh',
+            icon: 'clipboard-check',
+            capability: 'production.record',
+          },
+          {
+            href: '/thongke/giao-nhan/ton',
+            label: 'Tồn BTP',
+            icon: 'boxes',
+            capability: 'production.record',
+          },
+          {
+            href: '/thongke/giao-nhan?muc=lich-su',
+            label: 'Sổ phiếu',
+            icon: 'history',
+            capability: 'production.record',
+          },
+        ],
+      },
+      {
+        heading: '4 · Xem số',
         items: [
           // 14/11/2026 (bản vẽ CpB5jKcS…): tờ mỗi công đoạn, cả tháng — như sổ Excel thống kê.
           {
