@@ -38,6 +38,7 @@ vi.mock('@/modules/dept/technical/technical.service', () => ({
     syncClusterRoutesFromShaping: vi.fn(),
     syncClusterQtyFromShaping: vi.fn(),
     syncClustersFromShaping: vi.fn(async () => ({ created: 0, assigned: 0 })),
+    undoClustersFromShaping: vi.fn(async () => ({ unassigned: 0, removed: 0 })),
   },
 }))
 vi.mock('@/modules/core/rbac/rbac.service', () => ({
@@ -389,6 +390,55 @@ describe('componentsService.save — ghi ngược LỘ TRÌNH CỤM lên hồ s�
     expect(thuTu(productsService.syncClustersFromShaping)).toBeLessThan(
       thuTu(productsService.syncClusterRoutesFromShaping),
     )
+  })
+
+  it('gỡ cụm trên lệnh → hồ sơ gỡ theo, TRƯỚC lượt gán (16/12/2026, đo thật BN0228)', async () => {
+    vi.mocked(productsService.syncClusterRoutesFromShaping).mockResolvedValue({
+      updated: 0,
+      missing: [],
+    })
+    vi.mocked(componentsRepo.listByLsx).mockResolvedValueOnce([
+      { ...cumKhung, id: 'a1', group_code: 'FRAME', stages: null },
+      {
+        ...cumKhung,
+        id: 'a2',
+        cluster: 'Cụm thử',
+        name: 'Cụm thử',
+        group_code: 'FRAME',
+        stages: null,
+      },
+      { ...chiTiet, id: 'p1', cluster: 'Cụm thử', group_code: 'FRAME', stages: null },
+    ] as never)
+    vi.mocked(productsService.undoClustersFromShaping).mockResolvedValueOnce({
+      unassigned: 1,
+      removed: 1,
+    })
+    const r = await componentsService.save(thongKe, 'lsx1', [
+      { ...cumKhung, id: 'a1', group_code: 'FRAME', stages: null },
+      { ...chiTiet, id: 'p1', cluster: '', group_code: 'FRAME', stages: null },
+    ] as never)
+    expect(productsService.undoClustersFromShaping).toHaveBeenLastCalledWith('p1', {
+      roi: [{ name: 'Chân', group_code: 'FRAME', tu: 'Cụm thử' }],
+      boCum: ['Cụm thử'],
+    })
+    expect(r.clusters_undone).toEqual([
+      { product_code: 'SP1', unassigned: 1, removed: 1 },
+    ])
+    const thuTu = (fn: (...a: never[]) => unknown) =>
+      vi.mocked(fn).mock.invocationCallOrder.at(-1)!
+    expect(thuTu(productsService.undoClustersFromShaping)).toBeLessThan(
+      thuTu(productsService.syncClustersFromShaping),
+    )
+  })
+
+  it('không gỡ gì trên lệnh → không gọi lượt gỡ', async () => {
+    vi.mocked(productsService.syncClusterRoutesFromShaping).mockResolvedValue({
+      updated: 0,
+      missing: [],
+    })
+    vi.mocked(productsService.undoClustersFromShaping).mockClear()
+    await componentsService.save(thongKe, 'lsx1', [cumKhung, chiTiet] as never)
+    expect(productsService.undoClustersFromShaping).not.toHaveBeenCalled()
   })
 
   it('tắt syncProfileRoutes (lệnh ngoại lệ một lần) → không đụng hồ sơ', async () => {

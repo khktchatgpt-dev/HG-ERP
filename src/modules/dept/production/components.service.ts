@@ -21,6 +21,7 @@ import { ghepBangChiTiet } from '@/lib/ghep-bang-chi-tiet'
 import { vuongCumMacNhien } from '@/lib/tao-cum'
 import { DEFAULT_ASSEMBLY_NAME } from '@/lib/default-assembly'
 import { khoaCum } from '@/lib/khoa-cum'
+import { cumBoTrenLenh } from '@/lib/cum-ho-so-di-theo'
 import { isUnshaped, needsRoute, type ShapingRow } from '@/lib/shaping-status'
 import { countingOf, resolveStageConfigs, splitClusterRoute } from '@/lib/stage-config'
 import type { MaterialAllocation } from '@/lib/po-allocation'
@@ -359,6 +360,8 @@ export const componentsService = {
     qty_synced: { product_code: string; updated: number }[]
     /** Hồ sơ SP đã nhận CỤM tạo trên lệnh + chi tiết gán vào (12/12/2026, Q4). */
     clusters_synced: { product_code: string; created: number; assigned: number }[]
+    /** Hồ sơ SP GỠ theo phần lệnh vừa gỡ khỏi cụm (16/12/2026, lib/cum-ho-so-di-theo). */
+    clusters_undone: { product_code: string; unassigned: number; removed: number }[]
   }> {
     await assertAction(user, 'production.shaping.manage')
     const { lsx, orderLines } = await lsxWithLines(lsxId)
@@ -504,6 +507,11 @@ export const componentsService = {
     const clustersSynced: { product_code: string; created: number; assigned: number }[] =
       []
     const routesSkipped: { product_code: string; reason: string }[] = []
+    const clustersUndone: {
+      product_code: string
+      unassigned: number
+      removed: number
+    }[] = []
     if (opts.syncProfileRoutes !== false) {
       const seenProducts = new Set<string>()
       for (const line of orderLines) {
@@ -513,6 +521,21 @@ export const componentsService = {
           orderLines.filter((l) => l.product_id === line.product_id).map((l) => l.id),
         )
         const mine = input.filter((c) => lineIds.has(c.production_order_line_id))
+        // Gỡ TRƯỚC (16/12/2026): phần lượt Lưu này vừa gỡ khỏi cụm trên lệnh thì hồ sơ
+        // gỡ theo — chuyển X → Y là gỡ X rồi lượt gán dưới đưa vào Y. Lệnh không còn
+        // dòng cụm nào vẫn phải chạy (gỡ hết), nên đứng trước `if (!rows.size)`.
+        const go = cumBoTrenLenh(
+          cu.filter((c) => lineIds.has(c.production_order_line_id)),
+          mine,
+        )
+        if (go.roi.length || go.boCum.length) {
+          const u = await productsService.undoClustersFromShaping(line.product_id, go)
+          if ('skipped' in u) {
+            if (u.skipped !== 'no_parts')
+              routesSkipped.push({ product_code: line.product_code, reason: u.skipped })
+          } else if (u.unassigned > 0 || u.removed > 0)
+            clustersUndone.push({ product_code: line.product_code, ...u })
+        }
         const rows = new Map<
           string,
           { name: string; parts: { name: string; group_code: string | null }[] }
@@ -616,6 +639,7 @@ export const componentsService = {
       seeded,
       seed_skipped: seedSkipped,
       routes_synced: routesSynced,
+      clusters_undone: clustersUndone,
       routes_skipped: routesSkipped,
       routes_missing: routesMissing,
       qty_synced: qtySynced,

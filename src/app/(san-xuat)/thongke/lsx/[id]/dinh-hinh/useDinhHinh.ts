@@ -733,6 +733,7 @@ export function useDinhHinh(p: DinhHinhProps) {
         routes_missing: { product_code: string; cluster: string }[]
         qty_synced?: { product_code: string; updated: number }[]
         clusters_synced?: { product_code: string; created: number; assigned: number }[]
+        clusters_undone?: { product_code: string; unassigned: number; removed: number }[]
       }>(`/api/dept/production/lsx/${p.lsx.id}/components`, {
         method: 'PUT',
         body: {
@@ -808,11 +809,14 @@ export function useDinhHinh(p: DinhHinhProps) {
       const cumSynced = (res.clusters_synced ?? []).length
         ? ` · hồ sơ SP nhận cụm: ${res.clusters_synced!.map((x) => `${x.product_code} (${x.created} cụm mới, gán ${x.assigned} chi tiết)`).join(', ')}`
         : ''
+      const cumUndone = (res.clusters_undone ?? []).length
+        ? ` · hồ sơ SP gỡ theo: ${res.clusters_undone!.map((x) => `${x.product_code} (${[x.unassigned > 0 && `${x.unassigned} chi tiết về rời`, x.removed > 0 && `xoá ${x.removed} cụm`].filter(Boolean).join(', ')})`).join(', ')}`
+        : ''
       const syncMissing = (res.routes_missing ?? []).length
         ? ` · chỉ ghi trên lệnh (hồ sơ SP chưa có cụm): ${res.routes_missing.map((x) => `${x.cluster} của ${x.product_code}`).join(', ')}`
         : ''
       setThongBao(
-        `Đã lưu bảng định hình ${rowsLuu.length} dòng lúc ${gio}${seeded}${skipped}${cumSynced}${synced}${qtySynced}${syncSkipped}${syncMissing}`,
+        `Đã lưu bảng định hình ${rowsLuu.length} dòng lúc ${gio}${seeded}${skipped}${cumSynced}${cumUndone}${synced}${qtySynced}${syncSkipped}${syncMissing}`,
       )
       setDirty(false)
       setBoVua(null)
