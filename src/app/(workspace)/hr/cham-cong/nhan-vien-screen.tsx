@@ -204,15 +204,22 @@ function LuoiNhanVien({ v }: { v: NhanVienCtx }) {
           headline="Không có ai khớp bộ lọc"
           reason={`Ô "${LOC.find((o) => o.id === v.loc)!.ten}" có ${so(v.dem(v.loc))} người, nhưng không ai khớp ô tìm / bộ phận / ca.`}
           next={
-            <Btn
-              onClick={() => {
-                v.setTim('')
-                v.setBoPhan('')
-                v.setCa('')
-              }}
-            >
-              Bỏ lọc
-            </Btn>
+            <>
+              {v.tim && v.maChuaGhep.length > 0 && (
+                <Btn primary onClick={() => v.doiLoc('chua-ghep')}>
+                  {`Có ${so(v.maChuaGhep.length)} mã chưa ghép khớp “${v.tim}” — xem để ghép`}
+                </Btn>
+              )}
+              <Btn
+                onClick={() => {
+                  v.setTim('')
+                  v.setBoPhan('')
+                  v.setCa('')
+                }}
+              >
+                Bỏ lọc
+              </Btn>
+            </>
           }
         />
       </div>

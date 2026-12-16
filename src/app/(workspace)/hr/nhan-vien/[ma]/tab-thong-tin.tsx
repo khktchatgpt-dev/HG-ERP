@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Lock } from 'lucide-react'
 import { ngayVn } from '@/lib/nhan-su/bien-dong'
@@ -9,6 +8,7 @@ import { thamNien } from '@/lib/nhan-su/ho-so'
 import type { OHoSo } from '@/lib/nhan-su/sua-ho-so'
 import { lop } from '../luoi-ds'
 import type { HoSoCtx } from './useHoSoNv'
+import { GhepMa } from './ghep-ma'
 
 const RONG = <span className="e">—</span>
 const v = (x: ReactNode) => (x == null || x === '' ? RONG : x)
@@ -117,16 +117,7 @@ export function TabThongTin({ d }: { d: HoSoCtx }) {
             )}
           </Hang>
           <Hang ten="Mã trên máy">
-            {n.ma.length ? (
-              so(n.ma.map((m) => `${m.may} ${m.ma}`).join(' · '))
-            ) : n.khongChamCong ? (
-              RONG
-            ) : (
-              <span className="warn">chưa ghép mã nào</span>
-            )}
-            <Link className="lk" href="/hr/cham-cong/ma-may">
-              ghép ở Mã trên máy
-            </Link>
+            <GhepMa d={d} />
           </Hang>
           <Hang ten="Tài khoản ERP">
             {n.taiKhoan ? (

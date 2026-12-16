@@ -212,9 +212,21 @@ export function useHoSoNv(h: HoSoNvTrang, mucDau: Muc) {
       xong,
     )
 
+  /** Ghép / gỡ một mã trên máy (dòng hr_device_users); `quetMay` chuyển người KCC sang quẹt máy. */
+  const ghepMa = (duId: string, nvId: string | null, quetMay: boolean, xong: string) =>
+    chay(
+      () =>
+        api('/api/dept/hr/cham-cong/ma-may/ghep', {
+          method: 'POST',
+          body: { device_user_id: duId, employee_id: nvId, quet_may: quetMay },
+        }),
+      xong,
+    )
+
   return {
     h,
     n,
+    ghepMa,
     muc,
     setMuc,
     cccd,

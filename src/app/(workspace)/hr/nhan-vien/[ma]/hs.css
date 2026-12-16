@@ -217,3 +217,91 @@
     border-right: 0;
   }
 }
+
+/* Mã trên máy — ghép tại chỗ (ghep-ma.tsx, 15/12/2026) */
+.ns.ns .hs-ma {
+  flex-basis: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.ns.ns .hs-ma ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ns.ns .hs-ma li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.ns.ns .hs-ma .tim {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ns.ns .hs-ma .tim input {
+  width: 190px;
+  height: 26px;
+  border: 1px solid var(--ns-line);
+  border-radius: 0;
+  background: var(--ns-card);
+  padding: 0 7px;
+  font-family: var(--ns-mono);
+  font-size: 12.5px;
+  color: var(--ns-ink);
+}
+.ns.ns .hs-ma .tim input::placeholder {
+  font-family: inherit;
+  color: var(--ns-empty);
+}
+.ns.ns .hs-ma .tim input[aria-invalid='true'] {
+  border-color: var(--ns-stop);
+}
+.ns.ns .hs-ma .tim input:focus-visible {
+  outline: 2px solid var(--ns-act);
+  outline-offset: -1px;
+}
+.ns.ns .hs-ma .loi {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ns-stop);
+}
+.ns.ns .hs-ma .kcc {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ns-ink2);
+  cursor: pointer;
+}
+.ns.ns .hs-ma table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.ns.ns .hs-ma caption {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ns-ink3);
+  padding-bottom: 2px;
+}
+.ns.ns .hs-ma td {
+  padding: 3px 8px 3px 0;
+  border-top: 1px solid var(--ns-hair);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.ns.ns .hs-ma td:nth-child(3) {
+  white-space: normal;
+}
+.ns.ns .hs-ma td.r {
+  text-align: right;
+  padding-right: 0;
+}
+.ns.ns .hs-ma .ns-btn {
+  height: 24px;
+}
