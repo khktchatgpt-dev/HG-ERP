@@ -6,6 +6,9 @@ import {
   gomTheoNgay,
   khoangKy,
   khopTim,
+  locSoPhieu,
+  moTaLoc,
+  type SoPhieuDongVt,
   kyTuThamSo,
   laGhiHo,
   lyDoPhieu,
@@ -128,5 +131,55 @@ describe('tìm', () => {
     expect(khopTim(d, 'nem me ghe xoay')).toBe(true)
     expect(khopTim(d, 'luc giac')).toBe(true)
     expect(khopTim(d, 'son0112')).toBe(false)
+  })
+})
+
+describe('locSoPhieu — một hàm cho màn và Excel (15/12/2026)', () => {
+  const vt = (o: Partial<SoPhieuDongVt> & { id: string; doc_id: string }): SoPhieuDongVt => ({
+    doc_code: `PNK-${o.doc_id}`, doc_date: '2026-11-21', dao_cua: false, dao_boi: false,
+    tu_choi: false, ma: 'N1', code: 'VT', name: 'Vật tư', unit: 'Cái', qty: 1,
+    don_gia: null, thanh_tien: null, ben: null, lenh: [], ...o,
+  }) // prettier-ignore
+  const rows = [
+    p({ id: '1', created_by: 'u1', giu: ['u1'], thieu_ncc: true }),
+    p({ id: '2', created_by: 'u2', giu: ['u2'], dao_boi: { id: '9', code: 'PNK-9' } }),
+    p({ id: '3', created_by: 'u1', giu: ['u2'], dien_giai: 'hàng mẫu' }),
+  ]
+  const dong = [
+    vt({ id: 'a', doc_id: '1', code: 'NH-1070', name: 'Nhôm phi 6' }),
+    vt({ id: 'b', doc_id: '1', code: 'OC-01', name: 'Ốc' }),
+    vt({ id: 'c', doc_id: '3', code: 'OC-02', name: 'Ốc' }),
+  ]
+  const L = { q: '', ro: 'all', lyDo: '', nguoi: '', noi: '', giu: 'tat_ca', me: 'u1' }
+  const ids = (xs: { id: string }[]) => xs.map((x) => x.id)
+
+  it('không lọc → đủ phiếu, đủ dòng', () => {
+    const r = locSoPhieu('receipt', rows, dong, L)
+    expect(ids(r.ds)).toEqual(['1', '2', '3'])
+    expect(ids(r.dsDong)).toEqual(['a', 'b', 'c'])
+  })
+  it('rổ lọc SAU, truocRo giữ để đếm rổ', () => {
+    const r = locSoPhieu('receipt', rows, dong, { ...L, ro: 'thieu', nguoi: 'u1' })
+    expect(ids(r.truocRo)).toEqual(['1', '3'])
+    expect(ids(r.ds)).toEqual(['1'])
+    expect(ids(r.dsDong)).toEqual(['a', 'b'])
+  })
+  it('"Của tôi" theo người giữ', () => {
+    expect(ids(locSoPhieu('receipt', rows, dong, { ...L, giu: 'toi', me: 'u2' }).ds)).toEqual(['2', '3']) // prettier-ignore
+  })
+  it('tìm khớp mã vật tư → chỉ giữ dòng khớp; khớp diễn giải → giữ mọi dòng', () => {
+    const r = locSoPhieu('receipt', [{ ...rows[0], vt: 'NH-1070 Nhôm phi 6' }, rows[2]], dong, { ...L, q: 'nh-1070' }) // prettier-ignore
+    expect(ids(r.ds)).toEqual(['1'])
+    expect(ids(r.dsDong)).toEqual(['a'])
+    expect(ids(locSoPhieu('receipt', rows, dong, { ...L, q: 'hang mau' }).dsDong)).toEqual(['c']) // prettier-ignore
+  })
+  it('phiếu nhập bỏ qua nơi nhận', () => {
+    expect(locSoPhieu('receipt', rows, dong, { ...L, noi: 'Tổ Hàn' }).ds).toHaveLength(3)
+  })
+  it('moTaLoc nói đúng đang lọc gì', () => {
+    expect(moTaLoc('receipt', L, (id) => id)).toBe('')
+    expect(
+      moTaLoc('receipt', { ...L, ro: 'thieu', nguoi: 'u1', q: ' ốc ' }, () => 'Chị Nữ'),
+    ).toBe('tìm “ốc” · rổ: Thiếu số NCC · người lập: Chị Nữ')
   })
 })

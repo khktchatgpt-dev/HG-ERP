@@ -20,10 +20,13 @@ import {
   ThanhTT,
   type TabMuc,
 } from '../_erp/khung'
-import { HopThoai, OChu, OSo, docSoVn } from '../_erp/o-nhap'
+import { OChu, OSo, docSoVn } from '../_erp/o-nhap'
 import { RO_VT_NHAN, RO_VT_VIEC, type RoVatTu } from './ro-vat-tu'
 import { SuaMaHop, ThemMaHop } from './sua-ma'
 import { BoMaHop } from './bo-ma'
+import { BoNhieuMaHop } from './bo-nhieu-ma'
+import { DvtLaHop } from './dvt-la'
+import { DatKeNguongHop } from './dat-ke-nguong'
 
 export type VatTuRow = {
   id: string
@@ -144,6 +147,10 @@ export function VatTuKhoScreen({
   const [them, setThem] = useState(false)
   /** Mã đang mở hộp Ngừng dùng / Xoá (B7c). */
   const [boMa, setBoMa] = useState<VatTuRow | null>(null)
+  /** Hộp Ngừng dùng / Xoá NHIỀU mã (15/12/2026). */
+  const [boNhieu, setBoNhieu] = useState<VatTuRow[] | null>(null)
+  /** Hộp Đặt kệ / ngưỡng NHIỀU mã (15/12/2026). */
+  const [datNhieu, setDatNhieu] = useState<VatTuRow[] | null>(null)
 
   // Dữ liệu server đổi (đổi tab, sang trang) thì vẽ lại lưới — chỉnh state ngay
   // trong lượt render, không `useEffect`.
@@ -200,12 +207,23 @@ export function VatTuKhoScreen({
     } else setDvtLa({ r, unit: v })
   }
 
-  // Chọn MỘT dòng (không còn việc hàng loạt từ khi bỏ "Đã rà xong").
-  const lat = (id: string) => setChon((s) => (s.has(id) ? new Set() : new Set([id])))
+  // Ô tích chọn NHIỀU mã (15/12/2026 — ngừng dùng / xoá một lượt); bấm dòng vẫn
+  // chọn MỘT dòng để sửa ĐVT · kệ · ngưỡng.
+  const lat = (id: string) =>
+    setChon((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+  const daChon = rows.filter((r) => chon.has(r.id))
+  const tatCa = rows.length > 0 && daChon.length === rows.length
+  const nhanBo = daChon.length > 1 ? `Ngừng dùng / xoá ${daChon.length} mã…` : 'Ngừng dùng / xoá…' // prettier-ignore
 
   const dangLoc = qUrl.trim() !== '' || nhom !== ''
   const viec = RO_VT_VIEC[ro]
   const motMa = chon.size === 1 ? rows.find((r) => chon.has(r.id)) : null
+  const nhanSua = motMa ? `Sửa ${motMa.code}` : daChon.length > 1 ? `Đặt kệ / ngưỡng ${daChon.length} mã…` : 'Sửa mã' // prettier-ignore
   /*
     Ô GÕ TRÊN DÒNG (B4 "Kho cho người mới", 27/10/2026): đo trước 202 ô gõ sẵn ở
     màn đầu (ĐVT · kệ · ngưỡng × 50 dòng) — người mới không biết sửa ô nào là
@@ -264,44 +282,26 @@ export function VatTuKhoScreen({
               </ApNut>
               <ApNut
                 icon={<Pencil size={15} aria-hidden />}
-                onClick={motMa ? () => setSua(motMa.id) : undefined}
-                why={
-                  !canEdit
-                    ? 'Tài khoản này không sửa được danh mục'
-                    : motMa
-                      ? null
-                      : 'Tích đúng một mã trước (hoặc nhấp đúp dòng)'
-                }
+                onClick={!canEdit ? undefined : motMa ? () => setSua(motMa.id) : daChon.length > 1 ? () => setDatNhieu(daChon) : undefined} // prettier-ignore
+                why={!canEdit ? 'Tài khoản này không sửa được danh mục' : daChon.length > 0 ? null : 'Tích một mã để sửa, nhiều mã để đặt kệ / ngưỡng'} // prettier-ignore
               >
-                {motMa ? `Sửa ${motMa.code}` : 'Sửa mã'}
+                {nhanSua}
               </ApNut>
               {motMa && !motMa.is_active ? (
                 <ApNut
                   icon={<RotateCcw size={15} aria-hidden />}
                   onClick={canRetire && !busy ? () => void dungLai(motMa) : undefined}
-                  why={
-                    !canRetire
-                      ? 'Tài khoản này không đổi được trạng thái dùng của mã'
-                      : busy
-                        ? 'Đang lưu…'
-                        : null
-                  }
+                  why={!canRetire ? 'Tài khoản này không đổi được trạng thái dùng của mã' : busy ? 'Đang lưu…' : null} // prettier-ignore
                 >
                   {`Dùng lại ${motMa.code}`}
                 </ApNut>
               ) : (
                 <ApNut
                   icon={<Ban size={15} aria-hidden />}
-                  onClick={motMa && canRetire ? () => setBoMa(motMa) : undefined}
-                  why={
-                    !canRetire
-                      ? 'Tài khoản này không ngừng dùng / xoá được mã'
-                      : motMa
-                        ? null
-                        : 'Tích đúng một mã trước'
-                  }
+                  onClick={!canRetire ? undefined : motMa ? () => setBoMa(motMa) : daChon.length > 1 ? () => setBoNhieu(daChon) : undefined} // prettier-ignore
+                  why={!canRetire ? 'Tài khoản này không ngừng dùng / xoá được mã' : daChon.length > 0 ? null : 'Tích một hay nhiều mã trước'} // prettier-ignore
                 >
-                  Ngừng dùng / xoá…
+                  {nhanBo}
                 </ApNut>
               )}
             </ApNhom>
@@ -448,7 +448,14 @@ export function VatTuKhoScreen({
             </colgroup>
             <thead>
               <tr>
-                <th className="c0" aria-label="Chọn" />
+                <th className="c0">
+                  <input
+                    type="checkbox"
+                    checked={tatCa}
+                    onChange={() => setChon(tatCa ? new Set() : new Set(rows.map((r) => r.id)))} // prettier-ignore
+                    aria-label="Chọn cả trang"
+                  />
+                </th>
                 <th>Mã</th>
                 <th>Tên vật tư</th>
                 <th>ĐVT</th>
@@ -647,8 +654,14 @@ export function VatTuKhoScreen({
             <tfoot>
               <tr>
                 <td colSpan={hep ? 7 : 9}>
-                  {rows.length} mã trang này{motMa ? ` · đang chọn ${motMa.code}` : ''} ·
-                  bấm dòng để sửa ĐVT · kệ · ngưỡng, rời ô là lưu, mọi lượt sửa vào sổ vết
+                  {rows.length} mã trang này
+                  {motMa
+                    ? ` · đang chọn ${motMa.code}`
+                    : daChon.length > 1
+                      ? ` · đã tích ${daChon.length} mã`
+                      : ''}{' '}
+                  · bấm dòng để sửa ĐVT · kệ · ngưỡng, rời ô là lưu, mọi lượt sửa vào sổ
+                  vết
                 </td>
               </tr>
             </tfoot>
@@ -682,6 +695,35 @@ export function VatTuKhoScreen({
             setBoMa(null)
             setChon(new Set())
             setBao({ tone: 'ok', text: cau })
+            router.refresh()
+          }}
+        />
+      )}
+
+      {boNhieu && (
+        <BoNhieuMaHop
+          ds={boNhieu}
+          onClose={() => setBoNhieu(null)}
+          onDone={(xoa, cau, loi) => {
+            setRows((rs) => rs.filter((r) => !xoa.includes(r.id)))
+            setBoNhieu(null)
+            setChon(new Set())
+            setBao({ tone: loi ? 'stop' : 'ok', text: cau })
+            router.refresh()
+          }}
+        />
+      )}
+
+      {datNhieu && (
+        <DatKeNguongHop
+          ds={datNhieu}
+          keList={dsKe}
+          onClose={() => setDatNhieu(null)}
+          onDone={(doi, cau, loi) => {
+            const by = new Map(doi.map((d) => [d.id, d.patch]))
+            setRows((rs) => rs.map((r) => (by.has(r.id) ? { ...r, ...by.get(r.id) } : r)))
+            setDatNhieu(null)
+            setBao({ tone: loi ? 'stop' : 'ok', text: cau })
             router.refresh()
           }}
         />
@@ -738,44 +780,19 @@ export function VatTuKhoScreen({
       )}
 
       {dvtLa && (
-        <HopThoai
-          title={`Đơn vị tính “${dvtLa.unit}” chưa có trong danh sách`}
-          subtitle={`${dvtLa.r.code} · ${dvtLa.r.name} — đang là “${dvtLa.r.unit}”`}
-          onClose={() => {
+        <DvtLaHop
+          unit={dvtLa.unit}
+          r={dvtLa.r}
+          soDvt={dvtOptions.length}
+          onGiu={() => {
             setDvtLa(null)
             setDvtReset((n) => n + 1)
           }}
-          footer={
-            <>
-              <button
-                type="button"
-                className="kh-btn"
-                onClick={() => {
-                  setDvtLa(null)
-                  setDvtReset((n) => n + 1)
-                }}
-              >
-                Giữ “{dvtLa.r.unit}”
-              </button>
-              <button
-                type="button"
-                className="kh-btn p"
-                onClick={() => {
-                  void ghi(dvtLa.r.id, { unit: dvtLa.unit }, 'đơn vị tính')
-                  setDvtLa(null)
-                }}
-              >
-                Vẫn dùng “{dvtLa.unit}”
-              </button>
-            </>
-          }
-        >
-          <p>
-            Danh sách đơn vị đang có {dvtOptions.length} mục. Gõ sai chính tả thì một mã
-            sẽ mang đơn vị khác hẳn các mã cùng loại — phiếu nhập, xuất, tồn đều đếm theo
-            đơn vị này.
-          </p>
-        </HopThoai>
+          onDung={() => {
+            void ghi(dvtLa.r.id, { unit: dvtLa.unit }, 'đơn vị tính')
+            setDvtLa(null)
+          }}
+        />
       )}
     </KhoKhung>
   )

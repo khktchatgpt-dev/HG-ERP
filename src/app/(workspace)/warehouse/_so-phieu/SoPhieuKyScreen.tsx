@@ -19,17 +19,17 @@ import {
   coTinh,
   doiKy,
   khopTim,
-  khopTimDong,
   kyTrongCau,
+  locSoPhieu,
   lyDoPhieu,
+  NHAN_RO,
+  vaoRo,
   nhanKy,
-  nhomXuat,
   tongGiaTri,
   tongSo,
   type Ky,
   type RoNhap,
   type RoXuat,
-  type SoPhieuDong,
   type SoPhieuLoai,
 } from '@/lib/kho-so-phieu'
 import type { SoPhieuKy } from '@/modules/dept/warehouse/so-phieu.service'
@@ -50,15 +50,6 @@ import { ChonGiu } from './chon-giu'
 import { cheDoMacDinh, khopGiu, type CheDoGiu } from '@/lib/kho-phu-trach'
 
 const fmt = (n: number) => n.toLocaleString('vi-VN')
-
-const NHAN_RO: Record<RoNhap | RoXuat, string> = {
-  all: 'Tất cả',
-  thieu: 'Thiếu số NCC',
-  dao: 'Đã đảo',
-  lenh: 'Cấp cho lệnh',
-  tra: 'Trả NCC',
-  khac: 'Xuất khác',
-}
 
 export type SoPhieuLoc = {
   q: string
@@ -183,42 +174,19 @@ export function SoPhieuKyScreen({
 
   // Lọc theo tìm + lý do + người lập trước, rổ sau — số trên rổ là số của phần đã lọc.
   const theoNguoi = data.rows.filter((d) => khopGiu(d.giu ?? [], cheDo, meId))
-  const truocRo = theoNguoi.filter(
-    (d) =>
-      khopTim(d, q) &&
-      (!lyDo || lyDoPhieu(d).nhan === lyDo) &&
-      (!nguoi || d.created_by === nguoi) &&
-      (!noi || d.noi_nhan === noi),
-  )
-  const vaoRo = (d: SoPhieuDong, r: RoNhap | RoXuat) =>
-    r === 'all'
-      ? true
-      : nhap
-        ? r === 'thieu'
-          ? d.thieu_ncc
-          : !!d.dao_boi
-        : nhomXuat(d) === r
+  // Lọc bằng CÙNG hàm với file Excel (`locSoPhieu`, 15/12/2026) — bảng và file một số.
+  const loc1 = { q, ro, lyDo, nguoi, noi, giu: cheDo, me: meId }
+  const { truocRo, ds, dsDong } = locSoPhieu(loai, data.rows, data.dong, loc1)
   const demRo = Object.fromEntries(
-    ROS.map((r) => [r, truocRo.filter((d) => vaoRo(d, r)).length]),
+    ROS.map((r) => [r, truocRo.filter((d) => vaoRo(loai, d, r)).length]),
   ) as Record<string, number>
-  const ds = truocRo.filter((d) => vaoRo(d, ro))
   const t = tongSo(ds)
   const tKy = tongSo(data.rows)
   const sel = ds.find((d) => d.id === chon) ?? null
   const locThem = [lyDo, nguoi, nhap ? '' : noi].filter(Boolean).length
   const dangLoc = !!q.trim() || !!lyDo || !!nguoi || !!noi
   const tien = tongGiaTri(ds)
-
-  // Tab Theo dòng: dòng của các phiếu đang lọc. Ô tìm khớp mã / tên thì chỉ giữ dòng
-  // khớp; phiếu khớp vì trường khác (diễn giải…) thì giữ mọi dòng của nó.
-  const idPhieu = new Set(ds.map((d) => d.id))
-  const dongCuaPhieu = data.dong.filter((d) => idPhieu.has(d.doc_id))
-  const phieuCoDongKhop = new Set(
-    dongCuaPhieu.filter((d) => khopTimDong(d, q)).map((d) => d.doc_id),
-  )
-  const dsDong = dongCuaPhieu.filter(
-    (d) => !phieuCoDongKhop.has(d.doc_id) || khopTimDong(d, q),
-  )
+  const excelHref = `/api/dept/warehouse/so-phieu/excel?${new URLSearchParams({ loai, ky, q: q.trim(), ro, ly_do: lyDo, nguoi, noi: nhap ? '' : noi, giu: cheDo })}`
 
   const thangNay = today.slice(0, 7)
   const trongKy = kyTrongCau(ky)
@@ -368,10 +336,7 @@ export function SoPhieuKyScreen({
               </ApNut>
             </ApNhom>
             <ApNhom>
-              <ApNut
-                icon={<FileSpreadsheet size={15} aria-hidden />}
-                href={`/api/dept/warehouse/so-phieu/excel?loai=${loai}&ky=${ky}`}
-              >
+              <ApNut icon={<FileSpreadsheet size={15} aria-hidden />} href={excelHref}>
                 Xuất Excel
               </ApNut>
             </ApNhom>

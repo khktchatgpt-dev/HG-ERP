@@ -114,14 +114,68 @@ describe('VatTuKhoScreen (khung Kho lối ERP)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('chọn MỘT dòng: tích dòng khác là bỏ dòng trước; nút "Sửa" theo dòng đang chọn', () => {
+  it('ô tích chọn NHIỀU mã; bỏ tích còn một thì nút "Sửa" theo mã đó', () => {
     dung()
     fireEvent.click(screen.getByLabelText('Chọn BAO0687'))
     fireEvent.click(screen.getByLabelText('Chọn BAO0688'))
-    expect((screen.getByLabelText('Chọn BAO0687') as HTMLInputElement).checked).toBe(
-      false,
-    )
+    expect((screen.getByLabelText('Chọn BAO0687') as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByRole('button', { name: /Ngừng dùng \/ xoá 2 mã/ })).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('Chọn BAO0687'))
     expect(screen.getByRole('button', { name: /Sửa BAO0688/ })).toBeTruthy()
+  })
+
+  it('đặt kệ / ngưỡng NHIỀU mã: ô trống giữ nguyên, PATCH từng mã, lưới cập nhật', async () => {
+    api.mockResolvedValue({ material: {} })
+    dung()
+    fireEvent.click(screen.getByLabelText('Chọn BAO0687'))
+    fireEvent.click(screen.getByLabelText('Chọn BAO0688'))
+    fireEvent.click(screen.getByRole('button', { name: /Đặt kệ \/ ngưỡng 2 mã/ }))
+    const hop = screen.getByRole('dialog', { name: 'Đặt kệ / ngưỡng cho 2 mã' })
+    expect((within(hop).getByRole('button', { name: /^Ghi/ }) as HTMLButtonElement).disabled).toBe(true) // prettier-ignore
+    fireEvent.change(within(hop).getByLabelText('Ngưỡng tối thiểu'), { target: { value: 'abc' } }) // prettier-ignore
+    expect(within(hop).getByText('Ngưỡng phải là số ≥ 0')).toBeTruthy()
+    fireEvent.change(within(hop).getByLabelText('Ngưỡng tối thiểu'), { target: { value: '1.500' } }) // prettier-ignore
+    fireEvent.change(within(hop).getByLabelText('Kệ gợi ý'), {
+      target: { value: 'K-A1' },
+    })
+    fireEvent.click(within(hop).getByRole('button', { name: 'Ghi 2 mã' }))
+    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    expect(api.mock.calls.map((c) => [c[0], (c[1] as { body: unknown }).body])).toEqual([
+      ['/api/dept/warehouse/materials/a', { shelf_location: 'K-A1', min_stock: 1500 }],
+      ['/api/dept/warehouse/materials/b', { shelf_location: 'K-A1', min_stock: 1500 }],
+    ])
+    expect(screen.getByRole('status').textContent).toMatch(/^Đã đặt kệ K-A1 · ngưỡng 1\.500 cho 2 mã/) // prettier-ignore
+    expect(screen.getAllByDisplayValue('K-A1')).toHaveLength(2)
+  })
+
+  it('xoá NHIỀU mã: chưa dùng → DELETE, đã dùng → ngừng dùng với một lý do chung', async () => {
+    api.mockImplementation((url: string) => {
+      if (url === '/api/dept/warehouse/materials/a/usage')
+        return Promise.resolve({ usage: { po: 1, stock: 0, bom: 0, prices: 0, other: 0, de_nghi: 0 } }) // prettier-ignore
+      if (url.endsWith('/usage'))
+        return Promise.resolve({ usage: { po: 0, stock: 0, bom: 0, prices: 0, other: 0, de_nghi: 0 } }) // prettier-ignore
+      return Promise.resolve({ material: {} })
+    })
+    dung()
+    fireEvent.click(screen.getByLabelText('Chọn cả trang'))
+    fireEvent.click(screen.getByRole('button', { name: /Ngừng dùng \/ xoá 3 mã/ }))
+    const hop = await screen.findByRole('dialog', { name: 'Ngừng dùng / xoá 3 mã' })
+    const nut = await within(hop).findByRole('button', { name: 'Làm 3 mã' })
+    fireEvent.click(nut)
+    expect(within(hop).getByText(/Ghi lý do ngừng dùng/)).toBeTruthy()
+    fireEvent.change(within(hop).getByRole('textbox'), { target: { value: 'trùng mã' } })
+    fireEvent.click(nut)
+    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    const goi = api.mock.calls.filter((c) => (c[1] as { method?: string })?.method)
+    expect(goi.map((c) => `${(c[1] as { method: string }).method} ${c[0]}`)).toEqual([
+      'DELETE /api/dept/warehouse/materials/b',
+      'DELETE /api/dept/warehouse/materials/c',
+      'POST /api/dept/warehouse/materials/a/active',
+    ])
+    expect(screen.queryByText('BAO0688')).toBeNull()
+    expect(screen.getByRole('status').textContent).toMatch(
+      /^Đã xoá 2 mã · đã ngừng dùng 1 mã/,
+    )
   })
 
   it('B7a: nhấp đúp dòng → hộp Sửa; Lưu KHÔNG gửi giá / NCC / cờ rà', async () => {

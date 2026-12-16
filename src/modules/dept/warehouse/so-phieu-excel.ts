@@ -24,7 +24,8 @@ import type { SoPhieuKy } from './so-phieu.service'
  * EXCEL SỔ PHIẾU NHẬP / XUẤT (Kho B3, 07/12/2026 — Q6: bản chung trước, chưa theo
  * mẫu MISA). Hai tờ đổ từ CÙNG `SoPhieuKy` màn đang bày, không tính lại: "Theo
  * phiếu" (một phiếu một dòng + giá trị) và "Theo dòng" (mỗi dòng phiếu + đơn giá,
- * thành tiền). Cả kỳ, không theo lọc tại chỗ của màn.
+ * thành tiền). Từ 15/12/2026 nhận `data` ĐÃ LỌC bằng `locSoPhieu` — cùng hàm màn
+ * dùng — và ghi "đang lọc gì" (`o.loc`) lên dòng chú thích.
  */
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 
@@ -34,7 +35,7 @@ export function soPhieuFilename(loai: SoPhieuLoai, ky: Ky): string {
 
 export async function buildSoPhieuExcel(
   data: SoPhieuKy,
-  o: { loai: SoPhieuLoai; ky: Ky; today: string },
+  o: { loai: SoPhieuLoai; ky: Ky; today: string; loc?: string },
 ): Promise<Buffer> {
   const nhap = o.loai === 'receipt'
   const coGia = data.nguonGia != null
@@ -43,6 +44,7 @@ export async function buildSoPhieuExcel(
   stampWorkbook(wb, `Sổ ${ten.toLowerCase()} · Kho`)
   const ghi = [
     `${nhanKy(o.ky)} · xuất ngày ${dmy(o.today)}`,
+    o.loc ? `ĐANG LỌC ${o.loc}` : 'không lọc',
     coGia && data.nguonGia,
     'Phiếu đảo và phiếu đã bị đảo có trong sổ nhưng KHÔNG cộng vào giá trị',
   ]
