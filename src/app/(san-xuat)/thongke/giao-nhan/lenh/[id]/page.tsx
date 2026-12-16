@@ -15,15 +15,17 @@ const UUID = /^[0-9a-f-]{36}$/i
  */
 export default async function GiaoNhanLenhPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ tab?: string }>
 }) {
   const user = await authService.requirePageUser()
   const canRecord = user.role === 'admin' || (await isProductionStaff(user))
   if (!canRecord) redirect('/thongke/lenh')
-  const { id } = await params
+  const [{ id }, sp] = await Promise.all([params, searchParams])
   if (!UUID.test(id)) notFound()
   const data = await transferDocsService.trangLenh(user, id)
   if (!data) notFound()
-  return <GiaoNhanLenhScreen data={data} />
+  return <GiaoNhanLenhScreen data={data} tabDau={sp.tab === 'phieu' ? 'phieu' : 'du'} />
 }

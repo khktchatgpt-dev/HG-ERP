@@ -41,6 +41,16 @@ export const transferDocCreateSchema = z
     /** Người giao / nhận hàng thật — gõ tự do, mặc định tổ trưởng (0310, Q4 02/12/2026). */
     giver_name: z.string().trim().max(100).optional().nullable(),
     receiver_name: z.string().trim().max(100).optional().nullable(),
+    /**
+     * NHẬN MỘT NHỊP (chủ dự án chốt 10/12/2026: Thống kê ghi hộ cả hai phía):
+     * phiếu ra đời ở trạng thái đã nhận, số nhận = số giao từng dòng. Nhận lệch
+     * thì bỏ cờ này rồi nhận ở trang phiếu (đường hai nhịp vẫn giữ).
+     */
+    nhan_ngay: z.boolean().optional(),
+    /** Phiếu GIAO BÙ cho dòng chênh Thiếu (B3) — nhận xong thì dòng chênh đóng. */
+    diff_id: z.string().uuid().optional().nullable(),
+    /** Phiếu GIAO LẠI hàng đã sửa — trỏ phiếu trả lỗi PTL (B4). */
+    repair_doc_id: z.string().uuid().optional().nullable(),
     lines: z
       .array(
         z.object({
@@ -97,7 +107,13 @@ export const transferDocActionSchema = z.discriminatedUnion('action', [
       .array(
         z.object({
           transfer_id: z.string().uuid(),
+          /** ĐẠT (C1 12/12/2026 — cột cũ giữ nghĩa số vào khả dụng tổ sau). */
           received_qty: z.coerce.number().min(0, 'SL nhận không âm'),
+          /** LỖI (0318, B2) — hàng về tổ nhận nhưng không dùng được; bắt lý do. */
+          defect_qty: z.coerce.number().min(0, 'Lỗi không âm').optional(),
+          /** Mã lý do lỗi (`LY_DO_LOI`, lib/pgt-nhan). */
+          defect_reason: z.string().trim().max(30).optional().nullable(),
+          /** Ghi chú dòng: lý do Thừa / lỗi "khác" / đếm lại… */
           diff_reason: z.string().trim().max(200).optional().nullable(),
         }),
       )
@@ -145,7 +161,8 @@ export type TransferDocActionInput = z.infer<typeof transferDocActionSchema>
 
 export const transferSourceQuerySchema = z.object({
   lsx: z.string().uuid(),
-  stage: stageCode,
+  /** Bỏ trống = nguồn của MỌI công đoạn một lượt (Lập phiếu đổi tổ không tải lại). */
+  stage: stageCode.optional(),
 })
 export const transferInboxQuerySchema = z.object({
   lsx: z.string().uuid().optional(),

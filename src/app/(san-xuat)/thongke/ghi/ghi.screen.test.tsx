@@ -307,3 +307,70 @@ describe('Ghi sản lượng — ghi thêm cộng vào phiếu đã có (08/12/2
     expect(thanh()).toContain('cộng vào PBS-2026-1111')
   })
 })
+
+/**
+ * THỐNG KÊ THEO TỔNG ĐƠN HÀNG, KHÔNG CHIA ĐỢT (chủ dự án 10/12/2026: "thống kê không
+ * thể chia đợt … chỉ cần thống kê sản lượng theo tổng đơn hàng"). Lệnh vẫn lưu theo dòng
+ * giao hàng (mã × đợt), nhưng màn gõ không bày chữ "đợt" ở đâu — kể cả tooltip; máy tự
+ * chia số cho đợt xuất sớm trước (`chiaDot`).
+ */
+describe('Ghi sản lượng — theo tổng đơn hàng, không bày đợt (10/12/2026)', () => {
+  /** Mọi chữ người dùng đọc được: nội dung + tooltip + nhãn trợ năng. */
+  const chuNguoiDoc = (el: HTMLElement) =>
+    [
+      el.textContent ?? '',
+      ...[...el.querySelectorAll('[title]')].map((x) => x.getAttribute('title') ?? ''),
+      ...[...el.querySelectorAll('[aria-label]')].map(
+        (x) => x.getAttribute('aria-label') ?? '',
+      ),
+    ].join('\n')
+
+  const haiDot: Sheet = {
+    ...sheet,
+    groups: gomTheoMaHang<EntrySheetLine, EntrySheetGroup>([
+      {
+        ...nhom,
+        order_line_id: 'ol1',
+        qty: 54,
+        dot: 'Xuất 11.11',
+        ship_date: '2026-11-11',
+        dot_sort: 0,
+        lines: [
+          { ...dong, component_id: 'c-ong-1', needed: 108, done: 0, remaining: 108 },
+        ],
+      },
+      {
+        ...nhom,
+        order_line_id: 'ol2',
+        qty: 1810,
+        dot: 'Xuất 15.01',
+        ship_date: '2027-01-15',
+        dot_sort: 1,
+        lines: [
+          { ...dong, component_id: 'c-ong-2', needed: 3620, done: 0, remaining: 3620 },
+        ],
+      },
+    ]).map((g) => ({ ...g, han: null })),
+  }
+
+  it('mã hai đợt: một dòng, "phải làm" là tổng cả lệnh, không chữ "đợt"; gõ 120 máy tự chia 108 + 12', async () => {
+    const { container } = dung({ sheet: haiDot })
+    expect(screen.getAllByLabelText('Đạt Ống chân')).toHaveLength(1)
+    expect(container.textContent).toContain('1.864')
+    goDat('120')
+    expect(chuNguoiDoc(container)).not.toMatch(/đợt/i)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi sổ' }))
+    await waitFor(() => expect(api).toHaveBeenCalledTimes(1))
+    const body = (
+      api.mock.calls[0] as [
+        string,
+        { body: { entries: { component_id: string; qty: number }[] } },
+      ]
+    )[1].body
+    expect(body.entries.map((e) => [e.component_id, e.qty])).toEqual([
+      ['c-ong-1', 108],
+      ['c-ong-2', 12],
+    ])
+  })
+})

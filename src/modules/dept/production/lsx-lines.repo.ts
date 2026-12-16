@@ -116,6 +116,23 @@ export const lsxLinesRepo = {
     }))
   },
 
+  /**
+   * Mã HG các lệnh trước đã gắn cho dòng chi tiết "gốc.xxx" (hàng bù: dòng lệnh không
+   * mang product_id, chỉ giữ mã HG của SP gốc) — để "Tạo lệnh từ file" nhớ mã gốc
+   * từng gắn tay (B3, 16/12/2026).
+   */
+  async productCodesByPartPrefix(parent: string): Promise<string[]> {
+    const esc = parent.replace(/[%_\\]/g, (m) => `\\${m}`)
+    const { data, error } = await db()
+      .from('production_order_lines')
+      .select('product_code')
+      .ilike('customer_item_code', `${esc}.%`)
+      .not('product_code', 'is', null)
+      .limit(200)
+    if (error) throw error
+    return [...new Set((data ?? []).map((r) => r.product_code as string))]
+  },
+
   /** Dòng của nhiều lệnh — màn toàn cảnh/việc của tổ đọc một phát. */
   async listLinesBulk(lsxIds: string[]): Promise<LsxLine[]> {
     if (!lsxIds.length) return []

@@ -30,12 +30,13 @@ const dong = (them: Partial<TpLine> = {}): TpLine => ({
   component_id: 'c1',
   product_code: 'S0010HG-IR',
   product_name: 'IBIZA Sofa',
-  dot: null,
   name: 'Ống chân',
   cluster: null,
   sort: 1,
   needed: 3060,
   done: 3060,
+  needed_ma: them.needed !== undefined ? them.needed : 3060,
+  done_ma: them.done !== undefined ? them.done : 3060,
   shipped: 0,
   qty: 126,
   defect: 0,
@@ -112,7 +113,10 @@ describe('dòng', () => {
   })
 
   it('số kiểu VN "1.390" là 1390; gõ lại số cũ thì không đổi', () => {
-    expect(dongDoi(dong(), { qty: '1.390' }, labelOf).gui).toEqual({ id: 'l1', qty: 1390 })
+    expect(dongDoi(dong(), { qty: '1.390' }, labelOf).gui).toEqual({
+      id: 'l1',
+      qty: 1390,
+    })
     expect(dongDoi(dong(), { qty: '126' }, labelOf).gui).toBeNull()
   })
 
@@ -133,7 +137,10 @@ describe('dòng', () => {
     expect(dongProblem(dong(), { rework: '2', text: 'Lệch lỗ' }, labelOf)).toBeNull()
     const r = dongDoi(dong(), { rework: '2', text: 'Lệch lỗ' }, labelOf)
     expect(r.gui).toEqual({ id: 'l1', rework_qty: 2, text: 'Lệch lỗ' })
-    expect(r.doi.map((x) => x.nhan)).toEqual(['Ống chân · Sửa lại', 'Ống chân · Lý do lỗi'])
+    expect(r.doi.map((x) => x.nhan)).toEqual([
+      'Ống chân · Sửa lại',
+      'Ống chân · Lý do lỗi',
+    ])
   })
 
   it('dòng đang có mã lý do: sửa số Lỗi mà không gõ lại lý do vẫn lưu được', () => {
@@ -171,6 +178,22 @@ describe('vượt phải làm — không chặn, chỉ nói', () => {
   })
 })
 
+describe('vượt phải làm — so trên tổng của chi tiết trên cả lệnh (10/12/2026)', () => {
+  // Mã hai dòng lệnh: dòng sổ này rơi vào dòng lệnh đầu (cần 108, đã đủ 108); cả lệnh cần 3.728.
+  const haiDong = { needed: 108, done: 108, qty: 108, needed_ma: 3728, done_ma: 120 }
+  it('dòng lệnh đầu đã đủ nhưng cả lệnh còn thiếu → KHÔNG báo vượt', () => {
+    expect(vuotPhaiLam(dong(haiDong), 108)).toBeNull()
+    expect(vuotPhaiLam(dong(haiDong), 500)).toBeNull()
+  })
+  it('cả lệnh vượt mới báo, số trong câu là số cả lệnh', () => {
+    expect(vuotPhaiLam(dong({ ...haiDong, done_ma: 3728 }), 208)).toEqual({
+      done: 3828,
+      vuot: 100,
+      text: 'Ống chân — đã làm 3.828 / phải làm 3.728, vượt 100',
+    })
+  })
+})
+
 describe('vì sao chưa xoá được phiếu', () => {
   it('đã giao tổ sau nhiều hơn số còn lại sau khi xoá → vướng', () => {
     // xong 200, phiếu này 126, đã giao 100 → xoá thì còn 74 < 100.
@@ -192,15 +215,13 @@ describe('vì sao chưa xoá được phiếu', () => {
     const x = { closed: false, duocXoa: true, nguoiGhi: 'Kim Loan', ncr: null, giao: [] }
     expect(xoaVuong(x)).toBeNull()
     expect(xoaVuong({ ...x, closed: true })).toBe('lệnh đã đóng')
-    expect(xoaVuong({ ...x, duocXoa: false })).toBe(
-      'chỉ Kim Loan và quản trị xoá được',
-    )
+    expect(xoaVuong({ ...x, duocXoa: false })).toBe('chỉ Kim Loan và quản trị xoá được')
     expect(xoaVuong({ ...x, ncr: 'NCR-2026-0001' })).toBe(
       'có biên bản lỗi NCR-2026-0001 — huỷ biên bản trước',
     )
-    expect(
-      xoaVuong({ ...x, giao: [{ name: 'Ống chân', shipped: 100, con: 74 }] }),
-    ).toBe('đã giao tổ sau 100 Ống chân — đảo phiếu giao trước')
+    expect(xoaVuong({ ...x, giao: [{ name: 'Ống chân', shipped: 100, con: 74 }] })).toBe(
+      'đã giao tổ sau 100 Ống chân — đảo phiếu giao trước',
+    )
   })
 })
 

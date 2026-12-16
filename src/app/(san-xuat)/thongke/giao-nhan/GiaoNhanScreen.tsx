@@ -1,27 +1,17 @@
 'use client'
 
 import {
-  ApNhom,
+  ApNhomNhan,
   ApNut,
-  DauTrang,
   SxKhung,
   TabNgang,
   ThanhTT,
 } from '@/app/(workspace)/production/_erp/khung'
 import type { Chieu } from '@/lib/pgt-list'
-import { CHIP_TL, type ChipTL } from '@/lib/pgt-theo-lenh'
-import { cx, TAB_LABEL, type Payload } from './giao-nhan.shared'
+import { TAB_LABEL, type Payload, type Tab } from './giao-nhan.shared'
 import { BangChoGiao } from './bang-cho-giao'
 import { BangPhieu } from './bang-phieu'
-import { BangTheoLenh } from './bang-theo-lenh'
 import { useGiaoNhan } from './useGiaoNhan'
-
-const CHIP_LABEL: Record<ChipTL, string> = {
-  vuong: 'Đang vướng',
-  deu: 'Chạy đều',
-  chua_phieu: 'Chưa có phiếu',
-  tat_ca: 'Tất cả',
-}
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/
 
@@ -31,66 +21,81 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/
  * phiếu nào cần tôi động vào?" — mỗi phiếu một hàng, bấm hàng mở trang phiếu
  * (`/thongke/giao-nhan/[số]`: nhận, nhận hộ, huỷ, đảo, in). Gồm cả lệnh đã xong.
  */
-export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | null }) {
-  const d = useGiaoNhan(data, gui)
+export function GiaoNhanScreen({
+  data,
+  gui,
+  tabDau = null,
+}: {
+  data: Payload
+  gui: string | null
+  tabDau?: Tab | null
+}) {
+  const d = useGiaoNhan(data, gui, tabDau)
   const { p } = d
   const choNhan = d.counts.cho_nhan
   const lsxChon = p.ky.lsx
   const cg = d.tab === 'cho_giao'
-  const tl = d.tab === 'theo_lenh'
 
   return (
     <SxKhung bare label="Giao nhận">
       <div className="sx-body">
-        <DauTrang
-          crumb="Ghi sổ"
-          title="Giao nhận"
-          ctx={
-            d.team ? (
-              <>
-                đang xem: <b>{d.team.name}</b>
-              </>
-            ) : (
-              'mọi tổ'
-            )
-          }
-          actions={
-            <>
-              <ApNhom>
-                <ApNut href="/thongke/ghi">Ghi sản lượng</ApNut>
-                <ApNut onClick={() => window.open(d.inHomNay, '_blank')}>
-                  In phiếu hôm nay
-                </ApNut>
-              </ApNhom>
-              <ApNhom>
-                <ApNut
-                  primary
-                  href={
-                    lsxChon
-                      ? `/thongke/giao-nhan/moi?lsx=${lsxChon}`
-                      : '/thongke/giao-nhan/moi'
-                  }
-                >
-                  ＋ Lập phiếu giao
-                </ApNut>
-              </ApNhom>
-            </>
-          }
-        />
+        {/* Đầu trang hai dòng + Action Pane chia nhóm (Q5 bản vẽ RZL2DquF…, 10/12/2026). */}
+        <div className="tb3-ph">
+          <div className="t">
+            <span className="crumb">Giao nhận</span>
+            <h1>
+              Giao nhận{' '}
+              <span className="mut" style={{ fontWeight: 400, fontSize: 12.5 }}>
+                · {d.team ? <>đang xem {d.team.name}</> : 'mọi tổ'}
+              </span>
+            </h1>
+          </div>
+          <div className="tb3-ap" role="toolbar" aria-label="Thao tác">
+            <ApNhomNhan lb="Liên quan">
+              <ApNut href="/thongke/ghi">Ghi sản lượng</ApNut>
+              <ApNut
+                href={
+                  lsxChon
+                    ? `/thongke/giao-nhan/ton?lsx=${lsxChon}`
+                    : '/thongke/giao-nhan/ton'
+                }
+              >
+                Tồn BTP
+              </ApNut>
+            </ApNhomNhan>
+            <ApNhomNhan lb="In · Xuất">
+              <ApNut onClick={() => window.open(d.inHomNay, '_blank')}>
+                Phiếu hôm nay
+              </ApNut>
+            </ApNhomNhan>
+            <ApNhomNhan lb="Tạo">
+              <ApNut
+                primary
+                href={
+                  lsxChon
+                    ? `/thongke/giao-nhan/moi?lsx=${lsxChon}`
+                    : '/thongke/giao-nhan/moi'
+                }
+              >
+                ＋ Lập phiếu giao
+              </ApNut>
+            </ApNhomNhan>
+          </div>
+        </div>
 
         <TabNgang
           label="Phiếu giao tổ"
           tabs={d.tabs.map((t) => ({
             key: t,
             label: TAB_LABEL[t],
-            n: t === 'theo_lenh' ? d.chipN.vuong : d.counts[t],
+            n: d.counts[t],
             on: d.tab === t,
             onClick: () => d.setTab(t),
           }))}
         />
 
         <div className="sx-hc">
-          {!tl && (
+          {
             <label className="c">
               Tổ
               <select
@@ -107,8 +112,8 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
                 ))}
               </select>
             </label>
-          )}
-          {d.teamId && !cg && !tl && (
+          }
+          {d.teamId && !cg && (
             <label className="c">
               Chiều
               <select
@@ -128,7 +133,6 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
               value={lsxChon ?? ''}
               onChange={(e) => d.doiLoc({ lsx: e.target.value || null })}
               aria-label="Lọc lệnh"
-              style={tl ? { width: 120 } : undefined}
             >
               <option value="">tất cả</option>
               {p.lsx.map((l) => (
@@ -168,32 +172,15 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
               </label>
             </>
           )}
-          {tl &&
-            CHIP_TL.map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="tab"
-                aria-selected={d.chipTL === c}
-                className={cx('c', d.chipTL === c && 'on', d.chipN[c] === 0 && 'z')}
-                onClick={() => d.setChipTL(c)}
-              >
-                {CHIP_LABEL[c]} <b>{d.chipN[c]}</b>
-              </button>
-            ))}
           <input
             className="sx-in"
             value={d.tim}
             onChange={(e) => d.setTim(e.target.value)}
             placeholder={
-              tl
-                ? 'Tìm lệnh, khách…'
-                : cg
-                  ? 'Tìm mã lệnh, khách…'
-                  : 'Tìm số phiếu, mã SP, cụm, người lập…'
+              cg ? 'Tìm mã lệnh, khách…' : 'Tìm số phiếu, mã SP, cụm, người lập…'
             }
             aria-label="Tìm phiếu"
-            style={{ width: tl ? 110 : 240 }}
+            style={{ width: 240 }}
           />
         </div>
 
@@ -236,7 +223,7 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
           </div>
         )}
 
-        {cg ? <BangChoGiao d={d} /> : tl ? <BangTheoLenh d={d} /> : <BangPhieu d={d} />}
+        {cg ? <BangChoGiao d={d} /> : <BangPhieu d={d} />}
 
         <ThanhTT
           left={
@@ -258,11 +245,9 @@ export function GiaoNhanScreen({ data, gui }: { data: Payload; gui: string | nul
             </>
           }
           right={
-            tl
-              ? 'Số gom từ tab Chờ giao + phiếu · bấm mã lệnh mở Hồ sơ lệnh, Xem › mở mọi phiếu của lệnh'
-              : cg
-                ? 'Tồn = làm xong chưa giao, cùng số lưới Lập phiếu · vàng = nằm quá 2 ngày'
-                : 'Không bắt lập phiếu — ghi sổ vẫn được'
+            cg
+              ? 'Tồn = làm xong chưa giao, cùng số lưới Lập phiếu · vàng = nằm quá 2 ngày'
+              : 'Không bắt lập phiếu — ghi sổ vẫn được'
           }
         />
       </div>

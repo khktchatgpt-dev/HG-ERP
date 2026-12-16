@@ -32,6 +32,7 @@ export const DOC_KINDS = [
   'PBS',
   'DNM',
   'PGT',
+  'PTL',
 ] as const
 export type DocKind = (typeof DOC_KINDS)[number]
 
@@ -329,6 +330,27 @@ export const DEFAULT_DOC_TEMPLATES: Record<DocKind, DocTemplate> = {
     signatures: [
       { role: 'Tổ giao', hint: 'ký, ghi rõ họ tên' },
       { role: 'Tổ nhận', hint: 'ký, ghi rõ họ tên' },
+      { role: 'Thống kê', hint: 'ký, ghi rõ họ tên' },
+    ],
+    default_terms: '',
+    printable: true,
+  },
+  // 0318 (12/12/2026, B4 giao nhận BTP) — hàng lỗi đi ngược tổ nhận → tổ giao sửa;
+  // in cùng khung tờ PGT. Phải khớp seed 0318.
+  PTL: {
+    kind: 'PTL',
+    label: 'Phiếu trả hàng lỗi (bán thành phẩm)',
+    prefix: 'PTL',
+    pattern: '{prefix}-{yyyy}-{seq}',
+    seq_pad: 4,
+    reset_scope: 'year',
+    title_vi: 'PHIẾU TRẢ HÀNG LỖI',
+    title_en: 'DEFECT RETURN NOTE',
+    national_heading: false,
+    form_no: null,
+    signatures: [
+      { role: 'Tổ trả', hint: 'ký, ghi rõ họ tên' },
+      { role: 'Tổ nhận sửa', hint: 'ký, ghi rõ họ tên' },
       { role: 'Thống kê', hint: 'ký, ghi rõ họ tên' },
     ],
     default_terms: '',

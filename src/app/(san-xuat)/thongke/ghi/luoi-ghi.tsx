@@ -203,9 +203,11 @@ const SL_SP_W = 48
 const dm = (iso: string) => dmy(iso).slice(0, 5)
 
 /**
- * Đầu nhóm MÃ HÀNG (Q2, Q9): mã · tên · PHẢI LÀM bao nhiêu · mấy đợt · đủ bao
+ * Đầu nhóm MÃ HÀNG (Q2, Q9): mã · tên · PHẢI LÀM bao nhiêu (tổng cả lệnh) · đủ bao
  * nhiêu bộ ở công đoạn này · hạn công đoạn (từ Giao tổ & hạn). "Thiếu …" chỉ
  * nói khi đã có chi tiết bắt đầu làm — lúc mọi thứ là 0 thì câu đó vô nghĩa.
+ * KHÔNG nói số đợt: thống kê làm theo tổng đơn hàng, không chia đợt (chủ dự án
+ * 10/12/2026) — máy tự chia số cho đợt xuất sớm trước (`chiaDot`).
  */
 function DauSp({ d, g, nCols }: { d: GhiCtx; g: Grp; nCols: number }) {
   return (
@@ -218,7 +220,7 @@ function DauSp({ d, g, nCols }: { d: GhiCtx; g: Grp; nCols: number }) {
   )
 }
 
-/** "phải làm 372 cái · 5 đợt · đủ 0/372 bộ · hạn phôi: …" — đầu nhóm và thanh chọn mã dùng chung. */
+/** "phải làm 372 cái · đủ 0/372 bộ · hạn phôi: …" — đầu nhóm và thanh chọn mã dùng chung. */
 export function ThongTinMa({ d, g, lead = true }: { d: GhiCtx; g: Grp; lead?: boolean }) {
   const db = d.nhom.sp.get(g.order_line_id)
   const stage = d.sheet.stage_label.toLowerCase()
@@ -230,7 +232,6 @@ export function ThongTinMa({ d, g, lead = true }: { d: GhiCtx; g: Grp; lead?: bo
       </span>
       <b className="num">{fmt(g.qty)}</b> {g.unit}
       <span className="mut" style={{ fontWeight: 400 }}>
-        {g.dots > 1 && <> · {g.dots} đợt</>}
         {db?.sets != null && (
           <>
             {' '}
@@ -355,7 +356,6 @@ function Dong({
   const sug = d.suggestedSet.has(l.component_id)
   // Ô Lý do chỉ mở khi dòng có phần không đạt (Q4) — hoặc đã có chữ từ trước.
   const coLoi = defect > 0 || rework > 0 || !!(draft.reason ?? '').trim()
-  const chia = d.chiaCua(l)
   const realId = l.parts[0]?.component_id ?? l.component_id
 
   return (
@@ -380,11 +380,6 @@ function Dong({
           <span className="dmb">{l.cum_ct} chi tiết</span>
         )}
         {l.is_virtual && isFinishRowId(realId) && <span className="pill m">bộ</span>}
-        {chia && (
-          <span className="pill b" title="Số đạt tự chia cho đợt xuất sớm trước">
-            {chia}
-          </span>
-        )}
         {l.today_qty > 0 && (
           <span className="pill b" title="Đã ghi hôm nay (mọi phiếu) — tránh gõ đúp">
             +{fmt(l.today_qty)} hôm nay

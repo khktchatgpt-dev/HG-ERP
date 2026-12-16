@@ -33,6 +33,8 @@ import { hasPermission, assertAction, canAction } from '@/modules/core/rbac/rbac
 import { BadRequest, Conflict, NotFound } from '@/server/http'
 import { buildCopiedParts } from '@/lib/bom-copy'
 import { khoaCum } from '@/lib/khoa-cum'
+import type { GoCum } from '@/lib/cum-ho-so-di-theo'
+import { DEFAULT_ASSEMBLY_NAME } from '@/lib/default-assembly'
 import {
   calcPartDerived,
   derivedOnEdit,
@@ -1164,6 +1166,95 @@ export const productsService = {
       )
     }
     return { updated: writes.length, missing }
+  },
+
+  /**
+   * Ghi ngược CỤM từ bảng chi tiết của lệnh lên hồ sơ SP (bản vẽ 12/12/2026, Q4):
+   * thống kê tạo cụm trên lệnh cho mã chưa chia cụm → hồ sơ nhận cụm đó (tạo nếu
+   * chưa có, khớp tên bằng `khoaCum`) và các chi tiết hồ sơ CÙNG TÊN + NHÓM đang
+   * RỜI được gán vào. Chi tiết đã thuộc cụm khác ở hồ sơ giữ nguyên (đó là quyết
+   * định của Kỹ thuật); không tạo chi tiết mới; hồ sơ khoá / chưa có định mức thì
+   * bỏ qua. Cụm mặc nhiên không bao giờ lên hồ sơ.
+   */
+  async syncClustersFromShaping(
+    productId: string,
+    rows: { name: string; parts: { name: string; group_code: string | null }[] }[],
+  ): Promise<
+    | { created: number; assigned: number }
+    | { skipped: 'locked' | 'not_found' | 'no_parts' }
+  > {
+    const product = await productsRepo.findById(productId)
+    if (!product) return { skipped: 'not_found' }
+    if (product.locked_at) return { skipped: 'locked' }
+    const parts = await productProfileRepo.parts(productId)
+    if (!parts.length) return { skipped: 'no_parts' }
+    const clusters = await productProfileRepo.clusters(productId)
+    const coSan = new Set(clusters.map((c) => khoaCum(c.name)))
+    const kCt = (name: string, g: string | null) => `${khoaCum(name)}|${g ?? ''}`
+    let created = 0
+    let assigned = 0
+    for (const r of rows) {
+      if (!khoaCum(r.name) || khoaCum(r.name) === khoaCum(DEFAULT_ASSEMBLY_NAME)) continue
+      if (!coSan.has(khoaCum(r.name))) created++
+      const c = await productProfileRepo.ensureCluster(productId, r.name)
+      coSan.add(khoaCum(c.name))
+      const muon = new Set(r.parts.map((x) => kCt(x.name, x.group_code)))
+      const ids = parts
+        .filter((x) => !x.cluster_id && muon.has(kCt(x.part_name, x.group_code ?? null)))
+        .map((x) => x.id)
+      if (ids.length) {
+        assigned += await productProfileRepo.assignCluster(productId, ids, c.id)
+        for (const x of parts) if (ids.includes(x.id)) x.cluster_id = c.id
+      }
+    }
+    return { created, assigned }
+  },
+
+  /**
+   * Chiều NGƯỢC của `syncClustersFromShaping` (16/12/2026): lượt Lưu bảng chi tiết
+   * vừa GỠ trên lệnh (lib/cum-ho-so-di-theo) thì hồ sơ gỡ theo — chi tiết hồ sơ
+   * cùng tên + nhóm đang nằm ĐÚNG cụm đó thì về rời (đang ở cụm khác: Kỹ thuật đã
+   * xếp, giữ); cụm lệnh vừa bỏ mà ở hồ sơ không còn chi tiết nào thì xoá. Hồ sơ
+   * khoá thì bỏ qua như lượt gán. Chạy TRƯỚC lượt gán: chuyển X → Y là gỡ X rồi gán Y.
+   */
+  async undoClustersFromShaping(
+    productId: string,
+    go: GoCum,
+  ): Promise<
+    | { unassigned: number; removed: number }
+    | { skipped: 'locked' | 'not_found' | 'no_parts' }
+  > {
+    if (!go.roi.length && !go.boCum.length) return { unassigned: 0, removed: 0 }
+    const product = await productsRepo.findById(productId)
+    if (!product) return { skipped: 'not_found' }
+    if (product.locked_at) return { skipped: 'locked' }
+    const parts = await productProfileRepo.parts(productId)
+    if (!parts.length) return { skipped: 'no_parts' }
+    const clusters = await productProfileRepo.clusters(productId)
+    const theoTen = new Map(clusters.map((c) => [khoaCum(c.name), c]))
+    const kCt = (name: string, g: string | null) => `${khoaCum(name)}|${g ?? ''}`
+
+    const ids = new Set<string>()
+    for (const r of go.roi) {
+      const c = theoTen.get(khoaCum(r.tu))
+      if (!c) continue
+      for (const x of parts)
+        if (
+          x.cluster_id === c.id &&
+          kCt(x.part_name, x.group_code ?? null) === kCt(r.name, r.group_code)
+        )
+          ids.add(x.id)
+    }
+    const unassigned = await productProfileRepo.assignCluster(productId, [...ids], null)
+    for (const x of parts) if (ids.has(x.id)) x.cluster_id = null
+
+    let removed = 0
+    for (const ten of go.boCum) {
+      const c = theoTen.get(khoaCum(ten))
+      if (!c || parts.some((x) => x.cluster_id === c.id)) continue
+      if (await productProfileRepo.deleteCluster(productId, c.id)) removed++
+    }
+    return { unassigned, removed }
   },
 
   /**

@@ -16,7 +16,12 @@ import {
   type MaterialNeed,
 } from '@/lib/component-needs'
 import { componentRoute, routeForGroup } from '@/lib/stage-route'
+import { datCuoiChoChiTietMoi } from '@/lib/chi-tiet-trong-cum'
 import { ghepBangChiTiet } from '@/lib/ghep-bang-chi-tiet'
+import { vuongCumMacNhien } from '@/lib/tao-cum'
+import { DEFAULT_ASSEMBLY_NAME } from '@/lib/default-assembly'
+import { khoaCum } from '@/lib/khoa-cum'
+import { cumBoTrenLenh } from '@/lib/cum-ho-so-di-theo'
 import { isUnshaped, needsRoute, type ShapingRow } from '@/lib/shaping-status'
 import { countingOf, resolveStageConfigs, splitClusterRoute } from '@/lib/stage-config'
 import type { MaterialAllocation } from '@/lib/po-allocation'
@@ -293,14 +298,15 @@ export const componentsService = {
   /** Đọc: mọi NV đã đăng nhập (xưởng xem việc phải làm, kho/GĐ tra cứu). */
   async list(_user: User, lsxId: string) {
     const { lsx, orderLines } = await lsxWithLines(lsxId)
-    const [lines, coSo, pgt, daDung] = await Promise.all([
+    const [lines, coSo, pgt, dung] = await Promise.all([
       componentsRepo.listByLsx(lsxId),
       // Báo TRƯỚC cho UI khoá bảng (banner) thay vì để người nhập bấm Lưu rồi
       // mới ăn 400 — save vẫn chặn ở dưới làm lớp cuối.
       entriesRepo.existsForLsx(lsxId),
       transfersRepo.phieuKhoaBang(lsxId),
-      componentsRepo.usedStages(lsxId),
+      componentsRepo.usedRows(lsxId),
     ])
+    const daDung = dung.stages
     return {
       lsx_status: lsx.status,
       /**
@@ -315,6 +321,8 @@ export const componentsService = {
       used_ids: [...daDung.keys()],
       /** id dòng → công đoạn đã có số — màn Lộ trình khoá đúng ô đó (01/12/2026). */
       used_stages: Object.fromEntries([...daDung].map(([id, s]) => [id, [...s]])),
+      /** id dòng → số dòng sổ / gia công / giao nhận gắn vào nó — câu "Xoá + số" nói mất bao nhiêu. */
+      used_counts: Object.fromEntries(dung.counts),
       /** Mã phiếu giao đang khoá bảng — câu khoá nói đúng phiếu. */
       locked_pgt: pgt,
       order_lines: orderLines,
@@ -350,6 +358,10 @@ export const componentsService = {
     routes_missing: { product_code: string; cluster: string }[]
     /** Hồ sơ SP đã nhận SỐ CỤM / SP từ bảng này (13/11/2026). */
     qty_synced: { product_code: string; updated: number }[]
+    /** Hồ sơ SP đã nhận CỤM tạo trên lệnh + chi tiết gán vào (12/12/2026, Q4). */
+    clusters_synced: { product_code: string; created: number; assigned: number }[]
+    /** Hồ sơ SP GỠ theo phần lệnh vừa gỡ khỏi cụm (16/12/2026, lib/cum-ho-so-di-theo). */
+    clusters_undone: { product_code: string; unassigned: number; removed: number }[]
   }> {
     await assertAction(user, 'production.shaping.manage')
     const { lsx, orderLines } = await lsxWithLines(lsxId)
@@ -380,9 +392,14 @@ export const componentsService = {
       productionRepo.listStages(),
     ])
     const nhan = (s: string) => (catalog ?? []).find((x) => x.code === s)?.label ?? s
+    // 11/12/2026: chi tiết GÕ TAY thêm vào một cụm đã có dòng cụm thì dừng ngay trước
+    // công đoạn cụm bắt đầu, như dòng nạp từ BOM và dòng thêm từ Dán sổ. Trước đó nó
+    // mang công đoạn cuối trống → đi hết lộ trình nhóm, hiện lẻ ở Hàn · Nguội · Sơn
+    // cạnh dòng cụm (lệnh 02 ROSCO, ghế Sofa). Chỉ dòng CHƯA có id; dòng đang có giữ
+    // nguyên — lib/chi-tiet-trong-cum.
     const ke = ghepBangChiTiet(
       cu,
-      input,
+      datCuoiChoChiTietMoi(input, cu, daDung),
       daDung,
       nhan,
       (r) =>
@@ -394,6 +411,20 @@ export const componentsService = {
         }),
       opts.deleteNumbers === true,
     )
+    // Q6 (bản vẽ 12/12/2026): mã đã ghi sổ theo cụm mặc nhiên không chia cụm thật được.
+    const vuong = vuongCumMacNhien(
+      cu,
+      input.map((c) => ({ ...c, kind: c.kind ?? ('part' as const) })),
+      (id) => daDung.has(id),
+    )
+    if (vuong.length) {
+      const ma = vuong.map(
+        (id) => orderLines.find((l) => l.id === id)?.product_code ?? id,
+      )
+      throw BadRequest(
+        `${ma.join(', ')} đã ghi sổ theo "${DEFAULT_ASSEMBLY_NAME}" — tạo cụm thật sẽ tách số đã ghi. Xoá / đảo các dòng sổ đó trước, hoặc giữ không chia cụm`,
+      )
+    }
     if (ke.chan.length) {
       const dau = ke.chan.slice(0, 3).map((c) => `"${c.name}" ${c.ly_do}`)
       throw BadRequest(
@@ -471,8 +502,68 @@ export const componentsService = {
     // cùng SP; cụm chỉ có trên lệnh thì báo, không tự đẻ ở hồ sơ. Dòng cụm
     // `stages: null` (= theo hồ sơ) không ghi gì. Mặc định bật; bỏ tick khi
     // lệnh là ngoại lệ một lần.
-    const routesSynced: { product_code: string; updated: number }[] = []
+    // ── Ghi ngược CỤM (tạo trên lệnh) lên hồ sơ SP — Q4 bản vẽ 12/12/2026 ─────
+    // Chạy TRƯỚC lộ trình + số cụm: hai lượt đó chỉ vá cụm hồ sơ đã có.
+    const clustersSynced: { product_code: string; created: number; assigned: number }[] =
+      []
     const routesSkipped: { product_code: string; reason: string }[] = []
+    const clustersUndone: {
+      product_code: string
+      unassigned: number
+      removed: number
+    }[] = []
+    if (opts.syncProfileRoutes !== false) {
+      const seenProducts = new Set<string>()
+      for (const line of orderLines) {
+        if (!line.product_id || seenProducts.has(line.product_id)) continue
+        seenProducts.add(line.product_id)
+        const lineIds = new Set(
+          orderLines.filter((l) => l.product_id === line.product_id).map((l) => l.id),
+        )
+        const mine = input.filter((c) => lineIds.has(c.production_order_line_id))
+        // Gỡ TRƯỚC (16/12/2026): phần lượt Lưu này vừa gỡ khỏi cụm trên lệnh thì hồ sơ
+        // gỡ theo — chuyển X → Y là gỡ X rồi lượt gán dưới đưa vào Y. Lệnh không còn
+        // dòng cụm nào vẫn phải chạy (gỡ hết), nên đứng trước `if (!rows.size)`.
+        const go = cumBoTrenLenh(
+          cu.filter((c) => lineIds.has(c.production_order_line_id)),
+          mine,
+        )
+        if (go.roi.length || go.boCum.length) {
+          const u = await productsService.undoClustersFromShaping(line.product_id, go)
+          if ('skipped' in u) {
+            if (u.skipped !== 'no_parts')
+              routesSkipped.push({ product_code: line.product_code, reason: u.skipped })
+          } else if (u.unassigned > 0 || u.removed > 0)
+            clustersUndone.push({ product_code: line.product_code, ...u })
+        }
+        const rows = new Map<
+          string,
+          { name: string; parts: { name: string; group_code: string | null }[] }
+        >()
+        for (const c of mine) {
+          if (c.kind !== 'assembly') continue
+          const name = (c.cluster ?? c.name).trim()
+          if (!rows.has(khoaCum(name))) rows.set(khoaCum(name), { name, parts: [] })
+        }
+        for (const c of mine) {
+          const x = c.kind === 'part' ? rows.get(khoaCum(c.cluster)) : undefined
+          if (x) x.parts.push({ name: c.name, group_code: c.group_code ?? null })
+        }
+        if (!rows.size) continue
+        const r = await productsService.syncClustersFromShaping(line.product_id, [
+          ...rows.values(),
+        ])
+        if ('skipped' in r) {
+          if (r.skipped !== 'no_parts')
+            routesSkipped.push({ product_code: line.product_code, reason: r.skipped })
+          continue
+        }
+        if (r.created > 0 || r.assigned > 0)
+          clustersSynced.push({ product_code: line.product_code, ...r })
+      }
+    }
+
+    const routesSynced: { product_code: string; updated: number }[] = []
     const routesMissing: { product_code: string; cluster: string }[] = []
     if (opts.syncProfileRoutes !== false) {
       const seenProducts = new Set<string>()
@@ -548,9 +639,11 @@ export const componentsService = {
       seeded,
       seed_skipped: seedSkipped,
       routes_synced: routesSynced,
+      clusters_undone: clustersUndone,
       routes_skipped: routesSkipped,
       routes_missing: routesMissing,
       qty_synced: qtySynced,
+      clusters_synced: clustersSynced,
     }
   },
 

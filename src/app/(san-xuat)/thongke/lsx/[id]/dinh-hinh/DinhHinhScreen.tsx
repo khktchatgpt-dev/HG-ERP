@@ -10,6 +10,7 @@ import {
 import type { DinhHinhProps } from './dinh-hinh.shared'
 import { nhanKhoa } from './phieu-khoa'
 import { LuoiChiTiet } from './luoi-chi-tiet'
+import { DaiMa, GanCum, ThanhMa } from './thanh-ma'
 import { useDinhHinh } from './useDinhHinh'
 
 /**
@@ -41,6 +42,7 @@ export function DinhHinhScreen(props: DinhHinhProps) {
   const nChuaNap = maChuaDinhHinh.length - nChuaDm
   const maSeed = maCua(d.chuaDinhMuc)
   const khaiRieng = d.rowsHien.filter((r) => r.stages != null).length
+  const soBiXoa = d.boCoSo.reduce((a, x) => a + x.soDong, 0)
 
   return (
     <SxKhung bare label={`Bảng chi tiết ${p.lsx.code}`}>
@@ -50,10 +52,8 @@ export function DinhHinhScreen(props: DinhHinhProps) {
           title="Bảng chi tiết (BOM Kỹ thuật)"
           ctx={
             <>
-              {p.lsx.customer_name} · <b>{tatCaMa.length}</b> mã
-              {tatCaMa.length < p.orderLines.length &&
-                ` (${p.orderLines.length} dòng SP)`}{' '}
-              · <b>{d.rowsHien.length}</b> dòng ·{' '}
+              {p.lsx.customer_name} · <b>{tatCaMa.length}</b> mã ·{' '}
+              <b>{d.rowsHien.length}</b> dòng ·{' '}
               {p.lsxClosed ? (
                 <span className="pill m">lệnh đã kết thúc</span>
               ) : p.lockedByEntries ? (
@@ -82,19 +82,8 @@ export function DinhHinhScreen(props: DinhHinhProps) {
                     Chép từ lệnh trước
                   </ApNut>
                 )}
-                {editable && (
-                  <ApNut
-                    onClick={() => d.lineThem && d.addRow(d.lineThem)}
-                    why={d.lineThem ? null : 'chọn SP ở ô lọc'}
-                  >
-                    + Thêm dòng
-                  </ApNut>
-                )}
               </ApNhom>
               <ApNhom>
-                <ApNut onClick={d.toggleMore}>
-                  {d.more ? 'Ẩn cột quy cách' : 'Cột quy cách'}
-                </ApNut>
                 <ApNut href={`/thongke/lo-trinh?lsx=${p.lsx.id}`}>
                   Khai lộ trình công đoạn
                 </ApNut>
@@ -109,39 +98,8 @@ export function DinhHinhScreen(props: DinhHinhProps) {
           }
         />
 
-        <div className="sx-hc">
-          <label className="c">
-            SP
-            <select
-              value={d.spLoc}
-              onChange={(e) => d.setSpLoc(e.target.value)}
-              aria-label="Lọc SP"
-            >
-              <option value="">tất cả</option>
-              {d.linesHien.map((l) => {
-                const g = d.dotCua(l.id)
-                return (
-                  <option key={l.id} value={l.id}>
-                    {l.product_code}
-                    {g.dot > 1 ? ` · ${g.dot} đợt` : ''}
-                  </option>
-                )
-              })}
-            </select>
-          </label>
-          <span className="sx-leg" style={{ padding: 0, border: 0 }}>
-            <span>
-              <i className="r" /> thiếu bắt buộc / sai số (chặn)
-            </span>
-            <span>
-              <i className="w" /> ĐM kg trống ở nhóm khung (nghi ngờ)
-            </span>
-          </span>
-          <span className="sp mut">
-            Ô vàng gõ được · số lẻ gõ phẩy (1,25), chấm là nghìn (1.390 = 1390) · Ctrl+V
-            dán vùng từ Excel · Enter xuống dòng · Xoá hỏi lại một lần
-          </span>
-        </div>
+        <ThanhMa d={d} />
+        <DaiMa d={d} />
 
         {d.boVua && (
           <div className="sx-note">
@@ -157,7 +115,14 @@ export function DinhHinhScreen(props: DinhHinhProps) {
         {d.boCoSo.length > 0 && (
           <div className="sx-note">
             <span>
-              <b>Lưu sẽ xoá luôn số đã ghi</b> của {d.boCoSo.length} dòng đã bỏ:{' '}
+              <b>Lưu sẽ xoá luôn số đã ghi</b> của {d.boCoSo.length} dòng đã bỏ
+              {soBiXoa > 0 && (
+                <>
+                  {' '}
+                  — <b>{soBiXoa.toLocaleString('vi-VN')}</b> dòng sổ
+                </>
+              )}
+              :{' '}
               {d.boCoSo
                 .slice(0, 4)
                 .map(
@@ -210,16 +175,18 @@ export function DinhHinhScreen(props: DinhHinhProps) {
           </div>
         )}
 
+        {editable && d.chon.size > 0 && <GanCum d={d} />}
+
         <LuoiChiTiet d={d} />
 
         {editable && (
           <div className="sx-cb">
             <span className="sum">
               Sắp lưu <b>{d.rowsHien.length}</b> dòng
-              {d.rowsLuu.length !== d.rowsHien.length && (
+              {d.biNhap.size > 0 && (
                 <>
                   {' '}
-                  → <b>{d.rowsLuu.length}</b> dòng vào lệnh (nhân theo đợt)
+                  · nhập <b>{d.biNhap.size}</b> dòng trùng tên làm một
                 </>
               )}{' '}
               · cập nhật theo dòng (dòng có sổ giữ nguyên số)
@@ -247,10 +214,17 @@ export function DinhHinhScreen(props: DinhHinhProps) {
             ) : d.luuWhy && d.luuWhy !== 'Chưa đổi gì' ? (
               <span className="blk">
                 Chưa lưu được: {d.luuWhy}
-                {d.first && (
+                {d.first ? (
                   <button type="button" className="lnk" onClick={d.goFirst}>
                     Tới dòng
                   </button>
+                ) : (
+                  d.cumThieu.length > 0 &&
+                  d.maVuongMn.length === 0 && (
+                    <button type="button" className="lnk" onClick={d.goFirst}>
+                      Tạo dòng cụm
+                    </button>
+                  )
                 )}
               </span>
             ) : (
@@ -263,17 +237,17 @@ export function DinhHinhScreen(props: DinhHinhProps) {
               </span>
             )}
             <span className="sp">
-              {khaiRieng > 0 && (
+              {(khaiRieng > 0 || d.coCumMoi) && (
                 <label
                   className="sx-ck"
-                  title="Kế hoạch định hình trên lệnh là đường chính — hồ sơ SP nhận lộ trình cụm theo bản này (khớp tên cụm). Bỏ tick khi lệnh là ngoại lệ một lần."
+                  title="Kế hoạch định hình trên lệnh là đường chính — hồ sơ SP nhận cụm mới (gán chi tiết cùng tên đang rời), lộ trình cụm và số cụm / SP theo bản này (khớp tên cụm). Hồ sơ khoá thì bỏ qua. Bỏ tick khi lệnh là ngoại lệ một lần."
                 >
                   <input
                     type="checkbox"
                     checked={d.syncProfile}
                     onChange={(e) => d.setSyncProfile(e.target.checked)}
                   />
-                  Cập nhật lộ trình cụm vào hồ sơ SP
+                  Cập nhật cụm + lộ trình cụm vào hồ sơ SP
                 </label>
               )}
               {/* Ai thấy ô này: `canSeedProfile` (perms.ts). Q5 (15/11) từng ẩn với

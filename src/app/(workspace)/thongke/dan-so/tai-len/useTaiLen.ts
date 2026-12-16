@@ -169,7 +169,7 @@ export function useTaiLen() {
             ketQuaMoi[t.ten_to] = gopKetQua(parts)
             setKetQua({ ...ketQuaMoi })
             setLoi(
-              `Đã dừng sau đợt này. Tải lại cùng file rồi bấm Ghi để ghi tiếp — ô đã ghi tự bỏ qua.`,
+              `Đã dừng sau lượt này. Tải lại cùng file rồi bấm Ghi để ghi tiếp — ô đã ghi tự bỏ qua.`,
             )
             setBuoc('xong')
             return

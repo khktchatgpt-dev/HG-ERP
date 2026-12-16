@@ -88,6 +88,19 @@ export type TransferDocLike = {
   status: 'da_giao' | 'da_nhan' | 'da_huy'
   /** Phiếu ĐẢO của phiếu nào — from/to đã hoán đổi so với phiếu gốc. */
   reverses_doc_id: string | null
+  /**
+   * 'tra_loi' = phiếu TRẢ HÀNG LỖI (0318, B4): hàng lỗi đi ngược về tổ giao sửa
+   * → trừ "đã giao" ở `to_stage` (công đoạn sửa), không đụng "đã nhận".
+   * Thiếu/undefined = phiếu giao thường.
+   */
+  kind?: 'giao' | 'tra_loi' | null
+  /**
+   * Phiếu GIAO BÙ cho dòng chênh Thiếu (0318, B3): số giao đã tính ở phiếu gốc
+   * (hàng đếm thiếu chưa rời tổ giao) → phiếu bù chỉ cộng "đã nhận".
+   */
+  diff_id?: string | null
+  /** Phiếu giao LẠI hàng đã sửa — trỏ phiếu trả lỗi (B4). */
+  repair_doc_id?: string | null
 }
 
 export type TransferLineLike = {
@@ -95,6 +108,8 @@ export type TransferLineLike = {
   component_id: string
   qty: number
   received_qty: number | null
+  /** Lỗi lúc nhận (0318) — hàng đã sang tổ nhận nhưng không vào khả dụng. */
+  defect_qty?: number | null
 }
 
 export type TransferTotal = {
@@ -104,6 +119,16 @@ export type TransferTotal = {
   received: number
   /** Có phiếu nào TỚI công đoạn này không — để biết "đã nhận = 0" là 0 thật hay chưa ai lập phiếu. */
   has_inbound: boolean
+  /**
+   * Σ ĐẠT của phiếu đi TỪ công đoạn này đã được tổ sau nhận (C3, 12/12/2026) —
+   * "Đủ / thiếu" đo bằng số này: hàng lỗi, thiếu, đang trên đường chưa tính là tới.
+   */
+  delivered: number
+  /**
+   * LỖI ĐANG SỬA ở công đoạn này (B4): Σ phiếu trả lỗi về đây − Σ phiếu giao lại
+   * hàng đã sửa đi từ đây. Hàng đó nằm ở tổ nhưng KHÔNG khả dụng.
+   */
+  dang_sua: number
 }
 
 export const totalKey = (componentId: string, stage: string) => `${componentId}|${stage}`
@@ -123,7 +148,7 @@ export function transferTotals(
   const get = (k: string) => {
     let t = out.get(k)
     if (!t) {
-      t = { shipped: 0, received: 0, has_inbound: false }
+      t = { shipped: 0, received: 0, has_inbound: false, delivered: 0, dang_sua: 0 }
       out.set(k, t)
     }
     return t
@@ -134,17 +159,35 @@ export function transferTotals(
     if (!d || d.status === 'da_huy') continue
     if (d.reverses_doc_id) {
       get(totalKey(l.component_id, d.to_stage)).shipped -= l.qty
-      get(totalKey(l.component_id, d.from_stage)).received -= l.qty
+      get(totalKey(l.component_id, d.from_stage)).received -= l.received_qty ?? l.qty
+      get(totalKey(l.component_id, d.to_stage)).delivered -= l.received_qty ?? l.qty
       continue
     }
-    get(totalKey(l.component_id, d.from_stage)).shipped += l.qty
+    if (d.kind === 'tra_loi') {
+      // Hàng lỗi về lại tổ giao (to_stage của phiếu trả) — như chưa giao đi.
+      const t = get(totalKey(l.component_id, d.to_stage))
+      t.shipped -= l.qty
+      t.dang_sua += l.qty
+      continue
+    }
+    if (d.repair_doc_id) get(totalKey(l.component_id, d.from_stage)).dang_sua -= l.qty
+    const nhan = d.status === 'da_nhan'
+    const dat = l.received_qty ?? l.qty
+    // Đã nhận mà Đạt + Lỗi vượt Giao (Thừa) → hàng rời tổ giao nhiều hơn số ghi.
+    const di = nhan ? Math.max(l.qty, dat + (l.defect_qty ?? 0)) : l.qty
+    if (!d.diff_id) get(totalKey(l.component_id, d.from_stage)).shipped += di
     const inb = get(totalKey(l.component_id, d.to_stage))
     inb.has_inbound = true
-    if (d.status === 'da_nhan') inb.received += l.received_qty ?? l.qty
+    if (nhan) {
+      inb.received += dat
+      get(totalKey(l.component_id, d.from_stage)).delivered += dat
+    }
   }
   for (const t of out.values()) {
     t.shipped = r2(t.shipped)
     t.received = r2(t.received)
+    t.delivered = r2(t.delivered)
+    t.dang_sua = r2(Math.max(0, t.dang_sua))
   }
   return out
 }

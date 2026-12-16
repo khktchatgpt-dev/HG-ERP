@@ -157,12 +157,17 @@ export const productionRepo = {
   },
 
   async existsByCode(code: string): Promise<boolean> {
+    return !!(await productionRepo.idByCode(code))
+  },
+
+  /** id lệnh theo số lệnh (đúng từng chữ) — màn tạo từ file chỉ sang lệnh đã có. */
+  async idByCode(code: string): Promise<string | null> {
     const { data } = await db()
       .from('production_orders')
       .select('id')
       .eq('code', code)
       .maybeSingle()
-    return !!data
+    return (data as { id: string } | null)?.id ?? null
   },
 
   async list(filter: {

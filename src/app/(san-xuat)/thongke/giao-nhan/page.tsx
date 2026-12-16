@@ -3,6 +3,8 @@ import { authService } from '@/modules/core/auth/auth.service'
 import { transferDocsService } from '@/modules/dept/production/transfer-docs.service'
 import { isProductionStaff } from '@/modules/dept/production/perms'
 import { vnTodayIso } from '@/lib/local-date'
+import { DS_TABS } from '@/lib/pgt-list'
+import { laMuc, TAB_CUA_MUC, type PgtTab } from '@/lib/pgt-muc'
 import { GiaoNhanScreen } from './GiaoNhanScreen'
 
 export const metadata = { title: 'Sản xuất · Giao nhận' }
@@ -26,7 +28,14 @@ function lui(iso: string, n: number) {
 export default async function GiaoNhanPage({
   searchParams,
 }: {
-  searchParams: Promise<{ lsx?: string; gui?: string; tu?: string; den?: string }>
+  searchParams: Promise<{
+    lsx?: string
+    gui?: string
+    tu?: string
+    den?: string
+    muc?: string
+    tab?: string
+  }>
 }) {
   const user = await authService.requirePageUser()
   const sp = await searchParams
@@ -40,5 +49,19 @@ export default async function GiaoNhanPage({
   const data = await transferDocsService.danhSach(user, { tu, den, lsxId: lsx })
   // `?gui=`: vừa gửi phiếu — báo một dòng (giữ cho liên kết cũ).
   const gui = sp.gui && /^[A-Za-z0-9_-]{1,40}$/.test(sp.gui) ? sp.gui : null
-  return <GiaoNhanScreen data={data} gui={gui} />
+  // `?muc=` (mục menu Luân chuyển BTP) mở tab đầu của mục; `?tab=` (ô đếm Tổng
+  // quan) mở đúng tab. Không có cả hai → tab theo vai (Q1 03/12). Bấm menu khi đang
+  // ở trang: prop đổi → hook đổi tab (không remount, giữ tổ / ô tìm).
+  // Tab Theo lệnh cũ (link đã lưu) → trang Theo lệnh riêng (Q6, 12/12/2026).
+  if (sp.tab === 'theo_lenh') redirect('/thongke/giao-nhan/theo-lenh')
+  // Mục "Xử lý chênh" cũ (tab phiếu có chênh) → hộp thư dòng chênh (B3, 12/12/2026).
+  if (sp.muc === 'chenh') redirect('/thongke/giao-nhan/chenh')
+  const TABS: readonly string[] = [...DS_TABS, 'cho_giao']
+  const tabDau: PgtTab | null =
+    sp.tab && TABS.includes(sp.tab)
+      ? (sp.tab as PgtTab)
+      : laMuc(sp.muc)
+        ? TAB_CUA_MUC[sp.muc]
+        : null
+  return <GiaoNhanScreen data={data} gui={gui} tabDau={tabDau} />
 }

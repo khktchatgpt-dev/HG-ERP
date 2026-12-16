@@ -13,6 +13,7 @@ import {
 } from '@/app/(workspace)/production/_erp/khung'
 import { dmy, fmt } from './ghi.shared'
 import { LuoiGhi } from './luoi-ghi'
+import { BaoTru } from './bao-tru'
 import { ThanhMaHang } from './thanh-ma-hang'
 import { ChonLenh, DaiLenhKhongChay, DaiMaChuaGhi } from './ma-chua-ghi'
 import { useGhi, type GhiCtx, type GhiProps } from './useGhi'
@@ -367,6 +368,7 @@ export function GhiScreen(p: GhiProps) {
         )}
 
         <LuoiGhi d={d} />
+        <BaoTru d={d} />
 
         {/* THANH CHỐT — ngoại lệ thanh đáy của khuôn nhập liệu */}
         <div className="sx-cb">

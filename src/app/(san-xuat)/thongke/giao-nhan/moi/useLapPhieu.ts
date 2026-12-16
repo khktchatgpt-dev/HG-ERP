@@ -5,8 +5,20 @@ import { api, apiErrorText } from '@/lib/api'
 import { ghiBanXemTruoc, PGT_NHAP } from '@/lib/po-print-nhap'
 import { useRouterBao } from '@/lib/tai-trang'
 import { num, type SourceRow } from '../giao-nhan.shared'
-import { chonNhom, ctKeyOf, dvOf, gomNhom, raiSo } from '@/lib/pgt-nhom'
-import type { LapPhieuPayload } from '@/modules/dept/production/transfer-docs.service'
+import {
+  chonNhom,
+  ctKeyOf,
+  dvOf,
+  gomNhom,
+  raiSo,
+  raiTheoCum,
+  type CumNhom,
+} from '@/lib/pgt-nhom'
+import type {
+  ChoGiaoRow,
+  LapPhieuPayload,
+} from '@/modules/dept/production/transfer-docs.service'
+import type { PhieuNoi } from '@/modules/dept/production/transfer-diffs.service'
 
 /**
  * State + xử lý trang LẬP PHIẾU GIAO (B1 bản vẽ C3CFrTWYecbksn1AP3WNSV, duyệt
@@ -30,8 +42,17 @@ const O_DAU = 'pg-o-dau'
 /** id bảng lưới — Enter / câu chặn tìm ô gõ trong đây (không dùng ref: d đi qua mọi khối). */
 export const LUOI = 'pg-luoi'
 
-/** `chon`: mở từ tab Chờ giao — tổ giao + công đoạn chọn sẵn (`?tu=&cd=`). */
-export function useLapPhieu(p: LapPhieuPayload, chon: { tu?: string; cd?: string } = {}) {
+/**
+ * `chon`: mở từ tab Chờ giao — tổ giao + công đoạn chọn sẵn (`?tu=&cd=`); từ
+ * tầng 3 Tồn BTP thêm `ct` = khoá chi tiết / cụm đã tick (`ctKeyOf`) → tick sẵn.
+ */
+/** Mở Lập phiếu có điền sẵn: từ Chờ giao / Tồn BTP, hoặc phiếu NỐI (giao bù · giao lại). */
+export type ChonLap = { tu?: string; cd?: string; ct?: string[]; noi?: PhieuNoi }
+
+/** Công đoạn không có dòng nào — hằng để memo không chạy lại mỗi lần vẽ. */
+const KHONG_DONG: SourceRow[] = []
+
+export function useLapPhieu(p: LapPhieuPayload, chon: ChonLap = {}) {
   const router = useRouterBao()
   const team = (id: string) => p.teams.find((t) => t.id === id) ?? null
   const stageLabel = (c: string | null | undefined) =>
@@ -42,16 +63,24 @@ export function useLapPhieu(p: LapPhieuPayload, chon: { tu?: string; cd?: string
     chon.tu && team(chon.tu) ? chon.tu : cdChon ? '' : (p.me?.team_id ?? '')
   const [tuTo, setTuTo] = useState(tuMacDinh)
   const [tuCd, setTuCd] = useState(cdChon ?? team(tuMacDinh)?.stage_code ?? '')
-  const [denTo, setDenTo] = useState('')
-  const [denCd, setDenCd] = useState('')
+  const [denTo, setDenTo] = useState(chon.noi?.den_to ?? '')
+  const [denCd, setDenCd] = useState(chon.noi?.den_cd ?? '')
   const [lsxId, setLsxId] = useState(p.lsx_chon ?? '')
   const [ngay, setNgay] = useState(p.today)
   const [nguoiGiao, setNguoiGiao] = useState(team(tuMacDinh)?.head ?? '')
-  const [nguoiNhan, setNguoiNhan] = useState('')
-  const [note, setNote] = useState('')
+  const [nguoiNhan, setNguoiNhan] = useState(
+    chon.noi?.den_to ? (team(chon.noi.den_to)?.head ?? '') : '',
+  )
+  /** Nhận một nhịp — mặc định BẬT (chốt 10/12/2026: Thống kê ghi hộ cả hai phía). */
+  const [nhanLuon, setNhanLuon] = useState(true)
+  const [note, setNote] = useState(chon.noi?.nhan ?? '')
 
-  const [nguon, setNguon] = useState<SourceRow[] | null>(null)
-  const [nguonLoi, setNguonLoi] = useState<string | null>(null)
+  /** Nguồn MỌI công đoạn của lệnh, tải một lượt — đổi tổ / công đoạn không gọi lại máy chủ. */
+  const [tatCa, setTatCa] = useState<{
+    lsx: string
+    by: Record<string, SourceRow[]>
+  } | null>(null)
+  const [nguonLoi, setNguonLoi] = useState<{ lsx: string; msg: string } | null>(null)
   const [giao, setGiao] = useState<Record<string, string>>({})
   const [ghiChu, setGhiChu] = useState<Record<string, string>>({})
   const [loc, setLoc] = useState('')
@@ -71,22 +100,63 @@ export function useLapPhieu(p: LapPhieuPayload, chon: { tu?: string; cd?: string
   const [busy, setBusy] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
 
-  // Tải nguồn mỗi khi (lệnh, công đoạn giao) đổi. Đổi thì số đã gõ không còn nghĩa.
+  // Tải nguồn MỘT lần mỗi lệnh (mọi công đoạn) — trước 12/12/2026 mỗi lần chọn tổ
+  // giao khác công đoạn là gọi lại 2–4 s ("mỗi khi chọn tổ sẽ load lại").
   useEffect(() => {
-    if (!lsxId || !tuCd) return
+    if (!lsxId) return
     let huy = false
-    api<SourceRow[]>(
-      `/api/dept/production/giao-nhan/nguon?lsx=${lsxId}&stage=${encodeURIComponent(tuCd)}`,
-    )
-      .then((rows) => !huy && setNguon(rows))
-      .catch((e) => !huy && setNguonLoi(apiErrorText(e, 'Không tải được dòng của lệnh')))
+    api<Record<string, SourceRow[]>>(`/api/dept/production/giao-nhan/nguon?lsx=${lsxId}`)
+      .then((by) => !huy && setTatCa({ lsx: lsxId, by }))
+      .catch(
+        (e) =>
+          !huy &&
+          setNguonLoi({
+            lsx: lsxId,
+            msg: apiErrorText(e, 'Không tải được dòng của lệnh'),
+          }),
+      )
     return () => {
       huy = true
     }
-  }, [lsxId, tuCd])
+  }, [lsxId])
+  const nguon: SourceRow[] | null =
+    tatCa && tatCa.lsx === lsxId && tuCd ? (tatCa.by[tuCd] ?? KHONG_DONG) : null
+  // Bảng CẶP TỔ còn hàng của lệnh (Q2 bản vẽ RZL2DquF…, 10/12/2026): bày khi chưa
+  // chọn tổ giao; bấm một hàng là điền Từ (+ Đến theo lộ trình khi nguồn tải xong).
+  const [choGiao, setChoGiao] = useState<{ lsx: string; rows: ChoGiaoRow[] } | null>(null)
+  useEffect(() => {
+    if (!lsxId) return
+    let huy = false
+    api<ChoGiaoRow[]>(`/api/dept/production/giao-nhan/cho-giao?lsx=${lsxId}`)
+      .then((rows) => !huy && setChoGiao({ lsx: lsxId, rows }))
+      .catch(() => !huy && setChoGiao({ lsx: lsxId, rows: [] }))
+    return () => {
+      huy = true
+    }
+  }, [lsxId])
+  // Tồn BTP tầng 3 (Q4): dòng đã tick ở đó → chọn sẵn mọi đợt còn hàng, MỘT lần khi
+  // nguồn tải xong (điều chỉnh state theo dữ liệu, không effect).
+  const [ctDaDien, setCtDaDien] = useState(false)
+  if (!ctDaDien && nguon && chon.noi) {
+    // Phiếu nối: một chi tiết, đúng số còn phải giao bù / giao lại.
+    setCtDaDien(true)
+    const r = nguon.find((x) => x.component_id === chon.noi!.component_id)
+    if (r) {
+      setGiao({ [r.component_id]: String(chon.noi.qty) })
+      setCumMo(new Set(gomNhom([r]).flatMap((s) => s.cums.map((c) => c.key))))
+    }
+  }
+  if (!ctDaDien && nguon && chon.ct?.length) {
+    setCtDaDien(true)
+    const ks = new Set(chon.ct)
+    const rows = nguon.filter((r) => ks.has(ctKeyOf(r)))
+    if (rows.length) {
+      setGiao((g) => chonNhom(rows, g))
+      // Mở cụm chứa dòng đã chọn — cụm mặc định gập, không mở thì không thấy gì.
+      setCumMo(new Set(gomNhom(rows).flatMap((s) => s.cums.map((c) => c.key))))
+    }
+  }
   const datLaiNguon = () => {
-    setNguon(null)
-    setNguonLoi(null)
     setGiao({})
     setGhiChu({})
     setCumMo(new Set())
@@ -130,6 +200,17 @@ export function useLapPhieu(p: LapPhieuPayload, chon: { tu?: string; cd?: string
     if (id !== tuTo) chonDenTo('')
     setGoiYDaDien(null)
   }
+  /** Bấm một hàng bảng cặp tổ: công đoạn có MỘT tổ thì chọn tổ đó, nhiều tổ (Sơn) thì
+   *  chỉ đặt công đoạn và đưa con trỏ vào ô Từ — không đoán tổ. */
+  const chonCap = (stage: string) => {
+    const ts = p.teams.filter((t) => t.stage_code === stage)
+    if (ts.length === 1) {
+      chonTuTo(ts[0].id)
+      return
+    }
+    setTuCd(stage)
+    setTimeout(() => document.getElementById('pg-tu')?.focus(), 0)
+  }
   const chonTuCd = (st: string) => {
     if (st !== tuCd) datLaiNguon()
     setTuCd(st)
@@ -155,7 +236,7 @@ export function useLapPhieu(p: LapPhieuPayload, chon: { tu?: string; cd?: string
       (r) =>
         (!chiConTon || r.on_hand > 0 || r.component_id in giao) &&
         (!q ||
-          `${r.product_code} ${r.cluster ?? ''} ${r.name} ${r.spec ?? ''}`
+          `${r.product_code} ${r.product_name ?? ''} ${r.cluster ?? ''} ${r.name} ${r.spec ?? ''}`
             .toLowerCase()
             .includes(q)),
     )
@@ -268,6 +349,28 @@ export function useLapPhieu(p: LapPhieuPayload, chon: { tu?: string; cd?: string
     })
   }
   const roiCum = () => setCumNhap(null)
+  /**
+   * Gõ SỐ CỤM (bộ) ở dòng cụm → mỗi chi tiết = số cụm × định mức, rải xuống đợt
+   * (`raiTheoCum`). 12/12/2026, chủ dự án: "giao đủ chi tiết để làm 300 cụm thì
+   * thống kê phải tự tính". Khoá gõ riêng (`#n`) để không lẫn với ô tổng của cụm.
+   */
+  const goSoCum = (c: CumNhom<SourceRow>, v: string) => {
+    setCumNhap({ key: c.key + '#n', v })
+    const ids = c.rows.map((r) => r.component_id)
+    const rai = raiTheoCum(c, num(v))
+    setGiao((g) => {
+      const x = { ...g }
+      for (const id of ids) delete x[id]
+      for (const [id, q] of Object.entries(rai)) x[id] = String(q)
+      return x
+    })
+    setRaiIds((s) => {
+      const x = new Set(s)
+      for (const id of ids) x.delete(id)
+      for (const id of Object.keys(rai)) x.add(id)
+      return x
+    })
+  }
 
   /** Mở nhóm chứa dòng rồi đưa con trỏ tới ô của nó (câu cảnh báo bấm được). */
   const moToi = (r: SourceRow) => {
@@ -344,7 +447,12 @@ export function useLapPhieu(p: LapPhieuPayload, chon: { tu?: string; cd?: string
                     ? { msg: 'Chưa chọn dòng nào — tick cụm hoặc gõ số', o: O_DAU }
                     : dongGiao.length > 1000
                       ? { msg: 'Quá 1.000 dòng — tách thành hai phiếu', o: O_DAU }
-                      : null
+                      : nhanLuon && !nguoiNhan.trim()
+                        ? {
+                            msg: 'Nhận luôn — ghi tên người nhận hàng thật',
+                            o: 'pg-nguoi-nhan',
+                          }
+                        : null
   function diToi(o: string) {
     if ((o === 'pg-tu-cd' && !tuDoiCd) || (o === 'pg-den-cd' && !denDoiCd)) {
       if (o === 'pg-tu-cd') setTuDoiCd(true)
@@ -373,6 +481,9 @@ export function useLapPhieu(p: LapPhieuPayload, chon: { tu?: string; cd?: string
     note: note.trim() || null,
     giver_name: nguoiGiao.trim() || null,
     receiver_name: nguoiNhan.trim() || null,
+    nhan_ngay: nhanLuon,
+    diff_id: chon.noi?.diff_id ?? null,
+    repair_doc_id: chon.noi?.repair_doc_id ?? null,
     lines: dongGiao.map((x) => ({
       component_id: x.component_id,
       qty: num(giao[x.component_id]),
@@ -431,10 +542,14 @@ export function useLapPhieu(p: LapPhieuPayload, chon: { tu?: string; cd?: string
     setNguoiGiao,
     nguoiNhan,
     setNguoiNhan,
+    nhanLuon,
+    setNhanLuon,
     note,
     setNote,
     nguon: lsxId && tuCd ? nguon : [],
-    nguonLoi,
+    choGiao: lsxId && choGiao?.lsx === lsxId ? choGiao.rows : null,
+    chonCap,
+    nguonLoi: nguonLoi && nguonLoi.lsx === lsxId ? nguonLoi.msg : null,
     giao,
     setGiao,
     ghiChu,
@@ -459,6 +574,7 @@ export function useLapPhieu(p: LapPhieuPayload, chon: { tu?: string; cd?: string
     latNhom,
     goCum,
     cumNhap,
+    goSoCum,
     roiCum,
     raiIds,
     moToi,

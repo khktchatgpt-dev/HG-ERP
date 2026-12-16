@@ -1,3 +1,4 @@
+import { dungCay } from '@/lib/cay-cum'
 import { docSo, hienSo, laSoSai } from '@/lib/so-o-luoi'
 import type { StageConfig } from '@/lib/stage-config'
 
@@ -31,6 +32,8 @@ export type InitialRow = {
   note: string | null
   /** Dòng CỤM mà hồ sơ SP chưa khai SL cụm / SP — ô CT/SP để trống, ghi "chưa có". */
   cum_chua_khai?: boolean
+  /** Khoá lớp khi gom theo mã (lib/gom-dot-ma) — dòng tương ứng ở các đợt của mã. */
+  lop?: string | null
 }
 
 /** Một dòng đang gõ. Ô số giữ CHUỖI để gõ "0,53" không bị nhảy. */
@@ -60,6 +63,8 @@ export type Draft = {
   note: string
   /** Xem `InitialRow.cum_chua_khai`. Gõ số vào thì lưu kèm ghi ngược hồ sơ SP. */
   cum_chua_khai: boolean
+  /** Xem `InitialRow.lop`; dòng thêm mới = trống. */
+  lop: string | null
 }
 
 export type OrderLine = {
@@ -85,6 +90,8 @@ export type DinhHinhProps = {
   usedIds: string[]
   /** id dòng → công đoạn đã có số — màn Lộ trình khoá ô ✓ đó (01/12/2026). */
   usedStages: Record<string, string[]>
+  /** id dòng → số dòng sổ / gia công / giao nhận gắn vào nó — câu "Xoá + số" nói mất bao nhiêu. */
+  usedCounts?: Record<string, number>
   /** Số phiếu PBS đang khoá bảng — để câu chặn nói đúng số. */
   pbsCount: number
   /** Mã các phiếu đó — câu chặn bày link tới từng phiếu ở Sổ theo ngày (15/11/2026). */
@@ -96,8 +103,9 @@ export type DinhHinhProps = {
   /** SP mở sẵn — id dòng lệnh (Lộ trình công đoạn) hoặc MÃ HÀNG (`?sp=` từ Ghi sản lượng). */
   initialSp?: string
   /**
-   * Gom các đợt cùng mã hàng có bộ chi tiết giống nhau thành MỘT nhóm, lưu thì chép
-   * cho mọi đợt (bản vẽ 15/11 SNZSog1E… Q2). Chỉ màn Bảng chi tiết bật.
+   * Mỗi mã hàng MỘT bảng: các đợt cùng mã bày một nhóm (hợp các dòng theo tên), lưu
+   * áp cho mọi đợt (bản vẽ 15/11 SNZSog1E… Q2; từ 10/12/2026 gom cả khi các đợt đang
+   * lệch — lib/gom-dot-ma). Chỉ màn Bảng chi tiết bật.
    */
   gomTheoMa?: boolean
   /**
@@ -107,27 +115,8 @@ export type DinhHinhProps = {
   canSeedProfile?: boolean
 }
 
-/** Chữ ký nội dung một dòng chi tiết — so hai đợt cùng mã có cùng bộ không. */
-export const chuKyDong = (r: InitialRow): string =>
-  JSON.stringify([
-    r.kind,
-    r.cluster,
-    r.name,
-    r.group_code,
-    r.material_id,
-    r.spec_thickness_mm,
-    r.spec_width_mm,
-    r.spec_length_mm,
-    r.wall_thickness_mm,
-    r.unit,
-    r.qty_per_unit,
-    r.dm_kg,
-    r.qty_per_assembly,
-    r.first_stage,
-    r.final_stage,
-    r.stages ?? null,
-    r.note,
-  ])
+/** Chữ ký nội dung một dòng đang gõ (bỏ khoá React) — so bảng đang bày với lúc mở màn. */
+export const chuKyNhap = (d: Draft): string => JSON.stringify({ ...d, key: '' })
 
 /** Cột GÕ ĐƯỢC theo thứ tự trên lưới — trục ngang của bàn phím và vùng dán. */
 export type EditCol = {
@@ -139,18 +128,75 @@ export type EditCol = {
   spec?: boolean
   required?: boolean
 }
+// Bản vẽ 15/12/2026 (WScZrpDSyD99QucxpyXKWb, Q2–Q3): Tên đứng đầu, Cụm là ô CHỌN ở
+// cuối (vẫn nhận dán tên cụm); "CT/SP" hai nghĩa đổi thành "SL / SP" — cột SL / cụm
+// suy ra (chỉ đọc) không nằm trong danh sách này vì không gõ được.
 export const EDIT_COLS: EditCol[] = [
-  { key: 'cluster', label: 'Cụm', kind: 'text', width: 120 },
-  { key: 'name', label: 'Tên chi tiết', kind: 'text', width: 220, required: true },
-  { key: 'group_code', label: 'Nhóm vật tư', kind: 'select', width: 124 },
+  { key: 'name', label: 'Tên chi tiết', kind: 'text', width: 210, required: true },
+  { key: 'group_code', label: 'Nhóm vật tư', kind: 'select', width: 110 },
   { key: 'unit', label: 'ĐVT', kind: 'text', width: 52 },
-  { key: 'qty_per_unit', label: 'CT/SP', kind: 'num', width: 74, required: true },
+  { key: 'qty_per_unit', label: 'SL / SP', kind: 'num', width: 70, required: true },
   { key: 'dm_kg', label: 'ĐM kg', kind: 'num', width: 84 },
   { key: 'spec_thickness_mm', label: 'Dày', kind: 'num', width: 56, spec: true },
   { key: 'spec_width_mm', label: 'Rộng', kind: 'num', width: 56, spec: true },
   { key: 'spec_length_mm', label: 'Dài cắt', kind: 'num', width: 70, spec: true },
   { key: 'wall_thickness_mm', label: 'δ', kind: 'num', width: 48, spec: true },
   { key: 'note', label: 'Ghi chú', kind: 'text', width: 0 },
+  { key: 'cluster', label: 'Cụm', kind: 'text', width: 130 },
+]
+
+/** Cột SL / cụm (chỉ đọc) đứng ngay sau cột này. */
+export const SL_CUM_SAU: EditCol['key'] = 'qty_per_unit'
+export const SL_CUM_W = 76
+
+/** Cây của một mã trên lưới: cụm → chi tiết, rồi rời, thành phẩm, ngoài khung. */
+export type CayDong = {
+  cum: { asm: Draft; con: { dr: Draft; slCum: number | null }[] }[]
+  /** Khung rời + chi tiết gõ tên cụm chưa có dòng CỤM (`moCoi`). */
+  roi: Draft[]
+  moCoi: ReadonlySet<string>
+  /** Dòng thành phẩm + dòng CỤM trùng tên — bày phẳng sau khung rời. */
+  khac: Draft[]
+  ngoai: Draft[]
+}
+
+/** Xếp các dòng của MỘT mã thành cây (lib/cay-cum.dungCay), giữ thứ tự gốc trong nhóm. */
+export function cayDong(rs: readonly Draft[]): CayDong {
+  const c = dungCay(
+    rs.map((dr) => ({
+      key: dr.key,
+      kind: dr.kind,
+      cluster: dr.cluster.trim() || null,
+      name: dr.name,
+      group_code: dr.group_code || null,
+      qty_per_unit: num(dr.qty_per_unit),
+      first_stage: dr.first_stage,
+      final_stage: dr.final_stage,
+      stages: dr.stages,
+      dr,
+    })),
+  )
+  const moCoi = new Set(c.moCoi.map((x) => x.key))
+  const roi = new Set([...c.roi, ...c.moCoi].map((x) => x.key))
+  const khac = new Set([...c.thanhPham, ...c.cumTrung].map((x) => x.key))
+  return {
+    cum: c.cum.map((n) => ({
+      asm: n.cum.dr,
+      con: n.chiTiet.map((x) => ({ dr: x.dong.dr, slCum: x.slCum })),
+    })),
+    roi: rs.filter((r) => roi.has(r.key)),
+    moCoi,
+    khac: rs.filter((r) => khac.has(r.key)),
+    ngoai: c.ngoai.map((x) => x.dr),
+  }
+}
+
+/** Thứ tự dòng đúng như lưới bày — trục dọc của bàn phím và vùng dán. */
+export const thuTuCay = (c: CayDong): Draft[] => [
+  ...c.cum.flatMap((n) => [n.asm, ...n.con.map((x) => x.dr)]),
+  ...c.roi,
+  ...c.khac,
+  ...c.ngoai,
 ]
 export const visibleCols = (more: boolean) => EDIT_COLS.filter((c) => more || !c.spec)
 
@@ -190,6 +236,7 @@ export function toDraft(r: InitialRow): Draft {
     stages: r.stages ?? null,
     note: r.note ?? '',
     cum_chua_khai: !!r.cum_chua_khai,
+    lop: r.lop ?? null,
   }
 }
 
@@ -241,8 +288,8 @@ export function rowProblems(d: Draft): { key: EditCol['key']; msg: string }[] {
     out.push({
       key: 'qty_per_unit',
       msg: laSoSai(d.qty_per_unit)
-        ? `CT/SP "${d.qty_per_unit.trim()}" không phải số`
-        : 'CT/SP phải > 0',
+        ? `SL / SP "${d.qty_per_unit.trim()}" không phải số`
+        : 'SL / SP phải > 0',
     })
   return out
 }
@@ -272,4 +319,44 @@ export function writeMore(v: boolean) {
     /* riêng tư chặn storage — phiên này vẫn đổi */
   }
   for (const cb of moreListeners) cb()
+}
+
+/**
+ * Xếp dòng theo CỤM để đọc được (12/12/2026, chủ dự án: "trong bảng chi tiết có cụm hiện
+ * nút cụm, có cụm không"): DB giữ thứ tự nạp nên dòng CỤM nằm lẫn giữa chi tiết — đo
+ * 02 ROSCO, mã 2722875 có hai dòng CỤM nằm sau 8 chi tiết; không lệnh nào THIẾU dòng cụm.
+ * Trong mỗi dòng lệnh: cụm theo thứ tự xuất hiện đầu tiên, dòng CỤM đứng đầu khối rồi tới
+ * chi tiết của nó (giữ thứ tự cũ); dòng không cụm xuống cuối. Chỉ gọi lúc NẠP (mở trang,
+ * tải lại, Nạp từ BOM) — gọi khi đang gõ thì sửa ô Cụm là dòng nhảy chỗ.
+ */
+export function xepTheoCum<
+  T extends Pick<Draft, 'production_order_line_id' | 'kind' | 'cluster'>,
+>(rows: T[]): T[] {
+  const kc = (r: T) => r.cluster.trim().toLowerCase()
+  const thuLine = new Map<string, number>()
+  const thuCum = new Map<string, number>()
+  rows.forEach((r) => {
+    if (!thuLine.has(r.production_order_line_id))
+      thuLine.set(r.production_order_line_id, thuLine.size)
+    const k = r.production_order_line_id + '|' + kc(r)
+    if (kc(r) && !thuCum.has(k)) thuCum.set(k, thuCum.size)
+  })
+  return rows
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => {
+      const la = thuLine.get(a.r.production_order_line_id)!
+      const lb = thuLine.get(b.r.production_order_line_id)!
+      if (la !== lb) return la - lb
+      const ca = kc(a.r)
+        ? thuCum.get(a.r.production_order_line_id + '|' + kc(a.r))!
+        : Infinity
+      const cb = kc(b.r)
+        ? thuCum.get(b.r.production_order_line_id + '|' + kc(b.r))!
+        : Infinity
+      if (ca !== cb) return ca - cb
+      const ka = a.r.kind === 'assembly' ? 0 : 1
+      const kb = b.r.kind === 'assembly' ? 0 : 1
+      return ka - kb || a.i - b.i
+    })
+    .map((x) => x.r)
 }

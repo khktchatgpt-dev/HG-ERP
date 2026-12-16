@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from 'react'
 import { api, apiErrorText } from '@/lib/api'
 import { cumKey, gopDong, nhomCum, raiTheoGiao, type Muc } from '@/lib/pgt-gop'
 import { useRouterBao } from '@/lib/tai-trang'
+import { tachNhan, vuongNhan, type DongNhan } from '@/lib/pgt-nhan'
 import { num } from '../giao-nhan.shared'
 import type { PgtDetail } from '@/modules/dept/production/transfer-docs.service'
 
@@ -12,10 +13,27 @@ import type { PgtDetail } from '@/modules/dept/production/transfer-docs.service'
  * 02/12/2026). Tổ nhận gõ SL nhận ngay trên dòng; chênh bắt lý do; Thống kê
  * NHẬN HỘ thì bắt tên người nhận thật (Q2). Huỷ / đảo hỏi lý do tại chỗ.
  */
-export type NhanO = { received: string; reason: string }
+/** Ô nhận của một mục: Đạt · Lỗi · lý do lỗi · ghi chú (B2, C1–C2 12/12/2026). */
+export type NhanO = { received: string; loi: string; ly_do: string; reason: string }
 export type Chan = { msg: string; o: string }
 export const oNhan = (id: string) => `pn-${id}`
 export const oGiao = (id: string) => `pg-g-${id}`
+/** Id ô theo loại vướng của lib/pgt-nhan. */
+const oVuong = (id: string, o: 'dat' | 'loi' | 'ly_do' | 'ghi_chu') =>
+  o === 'dat' ? oNhan(id) : o === 'ghi_chu' ? `${oNhan(id)}-ld` : `${oNhan(id)}-${o}`
+
+/**
+ * Rải Đạt + Lỗi gõ ở MỤC xuống dòng thật (mỗi đợt một dòng): Đạt lấp theo số
+ * giao từng dòng, Lỗi lấp phần còn trống; dư dồn dòng cuối (thừa).
+ */
+function raiNhan(parts: { id: string; qty: number }[], dat: number, loi: number) {
+  const d = raiTheoGiao(parts, dat)
+  const l = raiTheoGiao(
+    parts.map((x) => ({ id: x.id, qty: Math.max(0, x.qty - (d[x.id] ?? 0)) })),
+    loi,
+  )
+  return { d, l }
+}
 
 export function usePhieu(p: PgtDetail) {
   const router = useRouterBao()
@@ -26,6 +44,10 @@ export function usePhieu(p: PgtDetail) {
   const [taiLai, startTaiLai] = useTransition()
   const [loi, setLoi] = useState<string | null>(null)
   const [thongBao, setThongBao] = useState<string | null>(null)
+  /** Vừa xác nhận nhận ở lượt này → dải kết quả (dòng chênh · phiếu kế tiếp). */
+  const [vuaNhan, setVuaNhan] = useState(false)
+  /** Tab dưới đầu phiếu: dòng hàng | dòng chênh (B2). */
+  const [tab, setTab] = useState<'hang' | 'chenh'>('hang')
   const ban = busy || taiLai
   /** Một dòng mỗi chi tiết / cụm — đợt xuất không bày (03/12/2026). */
   const muc = useMemo(() => gopDong(p.lines), [p.lines])
@@ -66,30 +88,48 @@ export function usePhieu(p: PgtDetail) {
             : null
 
   const oCua = (id: string, qty: number): NhanO =>
-    nhap[id] ?? { received: String(qty), reason: '' }
+    nhap[id] ?? { received: String(qty), loi: '', ly_do: '', reason: '' }
   const sua = (id: string, qty: number, patch: Partial<NhanO>) => {
     setNhap((n) => ({ ...n, [id]: { ...oCua(id, qty), ...patch } }))
     setLoi(null)
   }
-  const nhanSo = (l: Muc<PgtDetail['lines'][number]>) =>
+  type MucL = Muc<PgtDetail['lines'][number]>
+  /** ĐẠT của mục: đang gõ (chờ nhận) hoặc đã ghi. */
+  const nhanSo = (l: MucL) =>
     p.status === 'da_giao' ? num(oCua(l.id, l.qty).received) : (l.received_qty ?? 0)
-  const chenh = (l: Muc<PgtDetail['lines'][number]>) =>
-    Math.round((nhanSo(l) - l.qty) * 100) / 100
-
-  const thieuLyDo = muc.find((l) => chenh(l) !== 0 && !oCua(l.id, l.qty).reason.trim())
-  const amSo = muc.find((l) => nhanSo(l) < 0)
+  const loiSo = (l: MucL) =>
+    p.status === 'da_giao'
+      ? num(oCua(l.id, l.qty).loi)
+      : l.parts.reduce((a, x) => a + (x.defect_qty ?? 0), 0)
+  /** Thiếu / Thừa tự tính (C1) — không ai gõ. */
+  const tach = (l: MucL) => tachNhan({ qty: l.qty, dat: nhanSo(l), loi: loiSo(l) })
+  /** Mục có chênh (Lỗi / Thiếu / Thừa) — giữ tên cũ cho cụm, dải trạng thái. */
+  const chenh = (l: MucL) => {
+    const t = tach(l)
+    return loiSo(l) > 0 ? -loiSo(l) : t.thua > 0 ? t.thua : -t.thieu
+  }
+  const dongNhan = (l: MucL): DongNhan => {
+    const o = oCua(l.id, l.qty)
+    return {
+      id: l.id,
+      name: l.name,
+      qty: l.qty,
+      dat: num(o.received),
+      loi: num(o.loi),
+      ly_do_loi: o.ly_do || null,
+      ghi_chu: o.reason.trim() || null,
+    }
+  }
+  const vuong = p.can.nhan ? vuongNhan(muc.map(dongNhan)) : []
   const chan: Chan | null = !p.can.nhan
     ? null
-    : amSo
-      ? { msg: `${amSo.name}: SL nhận không âm`, o: oNhan(amSo.id) }
-      : thieuLyDo
-        ? {
-            msg: `${thieuLyDo.name}: nhận ${nhanSo(thieuLyDo)} khác giao ${thieuLyDo.qty} — ghi lý do chênh`,
-            o: `${oNhan(thieuLyDo.id)}-ld`,
-          }
-        : p.se_nhan_ho && !nguoiNhan.trim()
-          ? { msg: 'Nhận hộ tổ nhận — ghi tên người nhận hàng', o: 'pn-nguoi' }
-          : null
+    : vuong[0]
+      ? { msg: vuong[0].msg, o: oVuong(vuong[0].id, vuong[0].o) }
+      : p.se_nhan_ho && !nguoiNhan.trim()
+        ? { msg: 'Nhận hộ tổ nhận — ghi tên người nhận hàng', o: 'pn-nguoi' }
+        : null
+  /** Ô nào đang vướng (tô đỏ đúng ô thanh chốt chỉ tới). */
+  const oVuongSet = new Set(vuong.map((v) => oVuong(v.id, v.o)))
   /**
    * NHẬN THEO CỤM (04/12/2026): chi tiết gom dưới dòng cụm, mặc định GẬP.
    * Cụm mở khi người dùng bấm, khi có chi tiết lệch, hoặc khi đang sửa số giao.
@@ -110,7 +150,7 @@ export function usePhieu(p: PgtDetail) {
   }
   const diToi = (o: string) => {
     // Ô nằm trong cụm đang gập → mở cụm trước rồi mới focus.
-    const id = o.replace(/^pn-|^pg-g-/, '').replace(/-ld$/, '')
+    const id = o.replace(/^pn-|^pg-g-/, '').replace(/-(ld|loi|ly_do)$/, '')
     const m = muc.find((x) => x.id === id)
     if (m) setMo((x) => new Map(x).set(cumKey(m), true))
     setTimeout(() => {
@@ -148,21 +188,31 @@ export function usePhieu(p: PgtDetail) {
 
   const xacNhan = () => {
     if (chan) return diToi(chan.o)
-    void goi('Đã xác nhận nhận', {
-      action: 'nhan',
-      receiver_name: nguoiNhan.trim() || null,
-      // Số nhận gõ ở MỤC → rải xuống dòng thật (mỗi đợt một dòng), lý do chênh
-      // ghi vào dòng nào lệch.
-      lines: muc.flatMap((m) => {
-        const o = oCua(m.id, m.qty)
-        const rai = raiTheoGiao(m.parts, num(o.received))
-        return m.parts.map((l) => ({
-          transfer_id: l.id,
-          received_qty: rai[l.id],
-          diff_reason: rai[l.id] !== l.qty ? o.reason.trim() || null : null,
-        }))
-      }),
-    })
+    void goi(
+      'Đã xác nhận nhận',
+      {
+        action: 'nhan',
+        receiver_name: nguoiNhan.trim() || null,
+        // Số nhận gõ ở MỤC → rải xuống dòng thật (mỗi đợt một dòng), lý do chênh
+        // ghi vào dòng nào lệch.
+        lines: muc.flatMap((m) => {
+          const o = oCua(m.id, m.qty)
+          const { d, l: rl } = raiNhan(m.parts, num(o.received), num(o.loi))
+          return m.parts.map((l) => ({
+            transfer_id: l.id,
+            received_qty: d[l.id] ?? 0,
+            defect_qty: rl[l.id] ?? 0,
+            defect_reason: (rl[l.id] ?? 0) > 0 ? o.ly_do || null : null,
+            diff_reason: o.reason.trim() || null,
+          }))
+        }),
+      },
+      () => {
+        setNhap({})
+        setVuaNhan(true)
+        startTaiLai(() => router.refresh())
+      },
+    )
   }
   const luuSua = () => {
     if (!suaGiao) return
@@ -197,6 +247,9 @@ export function usePhieu(p: PgtDetail) {
 
   const tongGiao = muc.reduce((a, l) => a + l.qty, 0)
   const tongNhan = muc.reduce((a, l) => a + nhanSo(l), 0)
+  const tongLoi = muc.reduce((a, l) => a + loiSo(l), 0)
+  const tongThieu = muc.reduce((a, l) => a + tach(l).thieu, 0)
+  const tongThua = muc.reduce((a, l) => a + tach(l).thua, 0)
   /** Một đơn vị thì cộng được; trộn chi tiết + cụm thì chân bảng không cộng (luật B6). */
   const motDv = new Set(muc.map((l) => l.unit)).size === 1
 
@@ -211,7 +264,17 @@ export function usePhieu(p: PgtDetail) {
     oCua,
     sua,
     nhanSo,
+    loiSo,
+    tach,
     chenh,
+    oVuongSet,
+    vuaNhan,
+    setVuaNhan,
+    tab,
+    setTab,
+    tongLoi,
+    tongThieu,
+    tongThua,
     nguoiNhan,
     setNguoiNhan,
     hoi,

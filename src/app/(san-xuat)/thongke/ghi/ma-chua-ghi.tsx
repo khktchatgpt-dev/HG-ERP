@@ -68,7 +68,10 @@ export const napHref = (lsxId: string) => `/thongke/lsx/${lsxId}/dinh-hinh`
 export const khaiHref = (lsxId: string, ma?: string) =>
   `/thongke/lsx/${lsxId}/dinh-hinh${ma ? `?sp=${encodeURIComponent(ma)}` : ''}`
 
-/** Bảng mã hàng chưa ghi được — mã · tên · số lượng · đợt · tình trạng · ai gỡ (Q2, Q3). */
+/**
+ * Bảng mã hàng chưa ghi được — mã · tên · số lượng (tổng cả lệnh) · tình trạng · ai gỡ
+ * (Q2, Q3). Không có cột "Đợt": thống kê làm theo tổng đơn hàng (chủ dự án 10/12/2026).
+ */
 export function BangMaChuaGhi({
   lsxId,
   ma,
@@ -89,7 +92,6 @@ export function BangMaChuaGhi({
           <col style={{ width: 150 }} />
           <col />
           <col style={{ width: 96 }} />
-          <col style={{ width: 56 }} />
           <col style={{ width: 360 }} />
         </colgroup>
         <thead>
@@ -97,9 +99,6 @@ export function BangMaChuaGhi({
             <th>Mã hàng</th>
             <th>Tên</th>
             <th className="r">Số lượng</th>
-            <th className="r" title="Số dòng lệnh (đợt) của mã này">
-              Đợt
-            </th>
             <th>Tình trạng · ai gỡ</th>
           </tr>
         </thead>
@@ -109,7 +108,6 @@ export function BangMaChuaGhi({
               <td className="ma">{m.ma}</td>
               <td title={m.ten}>{m.ten}</td>
               <td className="r num">{fmt(m.sl)}</td>
-              <td className="r num">{fmt(m.dot)}</td>
               <td>
                 {m.tinh_trang === 'chua_nap' ? (
                   <>

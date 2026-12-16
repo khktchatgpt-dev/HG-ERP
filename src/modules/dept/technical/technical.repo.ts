@@ -505,6 +505,30 @@ export const productsRepo = {
     return (data ?? []) as ProductPickRow[]
   },
 
+  /**
+   * MỌI hồ sơ đang dùng của một khách (theo id HOẶC nhãn chữ — 26 SP LAURA chỉ có
+   * nhãn) — để khớp dòng tờ LSX theo tên (lib/lsx-tu-file). Trần 2.000: khách
+   * lớn nhất hôm nay ~200 hồ sơ.
+   */
+  async listPickByCustomer(
+    customerId: string,
+    labels: string[],
+  ): Promise<ProductPickRow[]> {
+    const names = labels.map((l) => l.replace(/"/g, '').trim()).filter(Boolean)
+    const ors = [
+      `customer_id.eq.${customerId}`,
+      ...names.map((n) => `customer_name.ilike."${n.replace(/[%_]/g, (m) => `\\${m}`)}"`),
+    ]
+    const { data } = await db()
+      .from('technical_products')
+      .select(PICK_COLS)
+      .eq('is_active', true)
+      .or(ors.join(','))
+      .order('code')
+      .limit(2000)
+    return (data ?? []) as ProductPickRow[]
+  },
+
   /** Như `listForPick` nhưng lấy đúng một tập id, GIỮ thứ tự id truyền vào. */
   async listPickByIds(ids: string[]): Promise<ProductPickRow[]> {
     if (ids.length === 0) return []

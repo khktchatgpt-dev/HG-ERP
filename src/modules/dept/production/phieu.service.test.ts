@@ -393,6 +393,69 @@ describe('Đọc trang phiếu', () => {
     expect(p.lap_san).toBe(true)
   })
 
+  it('mã HAI dòng lệnh (hai đợt giao): Cần / Đã làm là tổng cả lệnh, dòng cùng chi tiết đứng liền nhau', async () => {
+    vi.mocked(entryDocsRepo.findFullByNo).mockResolvedValue({
+      ...DOC,
+      lsx_code: '02/26-27 - ROSCO',
+      lsx_status: 'in_progress',
+      team_name: 'Tổ Phôi',
+      created_by_name: 'Kim Loan',
+      nhap_bu: false,
+    } as never)
+    const e = (id: string, comp: string, ten: string, sort: number, qty: number) => ({
+      ...dong(id, { component_id: comp, component_name: ten, qty }),
+      component_cluster: 'Chân giữa',
+      component_sort: sort,
+      component_dm_kg: null,
+      created_at: '2026-12-07T08:38:00Z',
+    })
+    // Thứ tự đọc từ DB: theo dòng lệnh (đợt 1 hết rồi mới tới đợt 2).
+    vi.mocked(entriesRepo.listForReview).mockResolvedValue([
+      e('a1', 'ong-1', 'Ống chân', 1, 108),
+      e('b1', 'pat-1', 'Pát đế chân', 2, 54),
+      e('a2', 'ong-2', 'Ống chân', 1, 12),
+    ] as never)
+    const row = (id: string, ten: string, can: number, done: number) => ({
+      id,
+      tier: 'part',
+      name: ten,
+      cluster: 'Chân giữa',
+      total_needed: can,
+      cells: { phoi: { done, shipped: 0 } },
+    })
+    vi.mocked(lsxDossierService.get).mockResolvedValue({
+      lsx: { id: 'lsx1', status: 'in_progress' },
+      lines: [
+        {
+          product_code: '2723876-A',
+          product_name: 'IBIZA Sofa',
+          qty: 54,
+          rows: [row('ong-1', 'Ống chân', 108, 108), row('pat-1', 'Pát đế chân', 54, 54)],
+        },
+        {
+          product_code: '2723876-A',
+          product_name: 'IBIZA Sofa',
+          qty: 1810,
+          // Tên lệch hoa thường / khoảng trắng vẫn là một chi tiết (cùng khoá Bảng chi tiết).
+          rows: [
+            row('ong-2', 'ống  chân', 3620, 12),
+            row('pat-2', 'Pát đế chân', 1810, 0),
+          ],
+        },
+      ],
+    } as never)
+    const p = (await phieuService.get(user, 'PBS-2026-1127'))!
+    expect(
+      p.lines.map((l) => [l.id, l.name, l.needed, l.done, l.needed_ma, l.done_ma]),
+    ).toEqual([
+      ['a1', 'Ống chân', 108, 108, 3728, 120],
+      ['a2', 'Ống chân', 3620, 12, 3728, 120],
+      ['b1', 'Pát đế chân', 54, 54, 1864, 54],
+    ])
+    // Không còn trường nào mang nhãn đợt xuống màn.
+    expect(p.lines.every((l) => !('dot' in l))).toBe(true)
+  })
+
   it('lệnh đã đóng → chỉ xem, kể cả người có quyền', async () => {
     vi.mocked(entryDocsRepo.findFullByNo).mockResolvedValue({
       ...DOC,

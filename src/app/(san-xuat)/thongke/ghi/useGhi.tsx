@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from 'react'
+import { baoTruTheoDong, type DauVaoNhom } from '@/lib/dau-vao-ghep'
 import { useRouterBao } from '@/lib/tai-trang'
 import { api, apiErrorText } from '@/lib/api'
 import type { LenhOption, LenhTinhTrang } from '@/lib/ma-chua-ghi'
@@ -19,7 +20,7 @@ import {
 } from '@/lib/gio-cong'
 import { dongBo, maMacDinh, TAT_CA_MA, xepTheoCum, type DongBo } from '@/lib/ghi-nhom'
 import { khoaCum } from '@/lib/khoa-cum'
-import { chiaDot, chiaText } from '@/lib/ghi-gom-dot'
+import { chiaDot } from '@/lib/ghi-gom-dot'
 import {
   buildEditCols,
   cellId,
@@ -47,6 +48,11 @@ import {
 } from './ghi.shared'
 
 export type GhiProps = {
+  /**
+   * Đầu vào chờ làm của lệnh đang mở ở công đoạn đang ghi (bản vẽ FWUQk21p…
+   * khung 4) — dòng báo trước "ghi N cụm sẽ trừ…". Không có thì không báo.
+   */
+  dauVao?: DauVaoNhom[]
   sheet: Sheet
   userTeamId: string | null
   /**
@@ -294,6 +300,26 @@ export function useGhi(p: GhiProps) {
         })),
     [drafts, allRows],
   )
+  /** Dòng báo trước khi ghi cụm / bộ: trừ chi tiết nào, chi tiết nào sẽ âm (Q2, không chặn). */
+  const baoTru = useMemo(
+    () =>
+      p.dauVao?.length
+        ? baoTruTheoDong(
+            p.dauVao,
+            sheet.stage,
+            allRows
+              .filter(({ l }) => isTyped(drafts[l.component_id]))
+              .map(({ g, l }) => ({
+                lsx_id: g.lsx_id,
+                product_code: g.product_code,
+                kind: l.kind,
+                cluster: l.cluster,
+                so: num(drafts[l.component_id].qty) + num(drafts[l.component_id].defect),
+              })),
+          )
+        : [],
+    [p.dauVao, sheet.stage, allRows, drafts],
+  )
   const typedQty = typed.reduce((a, t) => a + num(t.d.qty), 0)
   const typedDefect = typed.reduce((a, t) => a + num(t.d.defect), 0)
   const typedRework = typed.reduce((a, t) => a + num(t.d.rework), 0)
@@ -425,13 +451,6 @@ export function useGhi(p: GhiProps) {
     date === sheet.today
       ? (sheet.targets.find((t) => t.team_id === teamId)?.qty ?? null)
       : null
-  /** Nhãn "đợt 1: 108 · đợt 2: 12" cho dòng gom đang gõ — rỗng khi một đợt. */
-  const chiaCua = (l: (typeof allRows)[number]['l']): string => {
-    if (l.parts.length < 2) return ''
-    const d = drafts[l.component_id]
-    if (!d || num(d.qty) <= 0) return ''
-    return chiaText(chiaDot(l.parts, { qty: num(d.qty), defect: 0, rework: 0, kg: null }))
-  }
 
   /** Nhãn của liên kết gỡ chặn + việc nó làm (theo mức chặn của nút Ghi sổ). */
   const goBlocked = (): { label: string; run: () => void } | null => {
@@ -672,6 +691,7 @@ export function useGhi(p: GhiProps) {
     router.push(ghiHref({ lsx: sheet.lsx?.id, stage: code }))
 
   return {
+    baoTru,
     sheet,
     lsxOptions: p.lsxOptions,
     cols,
@@ -733,7 +753,6 @@ export function useGhi(p: GhiProps) {
     motMa,
     nhomChon,
     chiTieu,
-    chiaCua,
     warnings,
     setWarnings,
     loi,

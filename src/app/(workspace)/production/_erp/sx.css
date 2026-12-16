@@ -2444,6 +2444,185 @@
   background: var(--sx-stop-wash);
   border-color: var(--sx-stop);
 }
+/* Tạo cụm trên bảng (bản vẽ 12/12/2026 21UqkvksR61CnjjF4GTU7W). Ô số cụm / SP máy điền
+   sẵn: viền vàng NÉT ĐỨT = "kiểm lại", không chặn. Dòng CỤM: vạch xanh trái + nền nhạt để
+   khối cụm đọc được. Dải xanh dưới đầu SP: cụm đã gõ tên mà chưa có dòng CỤM. */
+.sx.sx .sx-tb.sx-dh > tbody > tr > td.ed.kiem .sx-cell {
+  border: 1px dashed var(--sx-warn);
+  background: var(--sx-warn-wash);
+}
+.sx.sx .sx-tb.sx-dh > tbody > tr.d.cum > td {
+  background: #eef2fb;
+}
+.sx.sx .sx-tb.sx-dh > tbody > tr.d.cum > td:first-child {
+  box-shadow: inset 3px 0 0 var(--sx-act);
+}
+.sx.sx .sx-tb.sx-dh td.ck {
+  text-align: center;
+  padding: 0;
+}
+/* Bảng chi tiết DẠNG CÂY (bản vẽ 15/12/2026 WScZrpDSyD99QucxpyXKWb): chi tiết trong cụm
+   thụt vào dưới dòng CỤM, vạch dọc nối cây vẽ bằng nền của ô Tên (không ::before —
+   giả phần tử đẩy ô gõ xuống, hàng thành 2 tầng). Khung rời của mã đã có cụm tô vàng
+   = cảnh báo, không chặn (Q5). */
+.sx.sx .sx-tb.sx-cay > tbody > tr.d.con > td.n {
+  padding-left: 26px;
+  background-image: linear-gradient(var(--sx-fill), var(--sx-fill));
+  background-size: 1px 100%;
+  background-position: 13px 0;
+  background-repeat: no-repeat;
+}
+.sx.sx .sx-tb.sx-cay > tbody > tr.d.cum > td {
+  font-weight: 600;
+}
+.sx.sx .sx-cumten {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sx.sx .sx-cumten .tg {
+  width: 18px;
+  height: 22px;
+  border: 0;
+  background: none;
+  color: var(--sx-ink2);
+  cursor: pointer;
+  flex: none;
+}
+.sx.sx .sx-cumten .pill {
+  flex: none;
+}
+/* "Đi qua" một dòng: chữ dài ("Phôi → vào CỤM MẶT BÀN") cắt bằng … , đủ chữ ở tooltip —
+   để xuống dòng thì hàng cao gấp đôi (đo 15/12 ở 1280). */
+.sx.sx .sx-tb.sx-cay > tbody > tr > td.qua {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sx.sx .sx-tb.sx-cay > tbody > tr.d.vang > td,
+.sx.sx .sx-tb.sx-cay > tbody > tr.grp2.vang > td {
+  background: var(--sx-warn-wash);
+}
+.sx.sx .sx-tb.sx-cay > tbody > tr.grp2.vang > td {
+  color: var(--sx-warn);
+  font-weight: 600;
+}
+.sx.sx .sx-tb.sx-dh > tbody > tr.taocum > td {
+  background: var(--sx-act-wash);
+  border-top: 1px solid #c7d4f3;
+  border-bottom: 1px solid #c7d4f3;
+  padding: 4px 8px;
+  white-space: normal;
+}
+.sx.sx .sx-tb.sx-dh > tbody > tr.taocum .sx-btn {
+  margin: 0 8px;
+}
+.sx.sx .sx-tb.sx-dh > tbody > tr.taocum .vg {
+  color: var(--sx-stop);
+}
+.sx.sx .sx-gancum {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sx.sx .sx-gancum input {
+  height: 24px;
+  width: 180px;
+  border: 1px solid var(--sx-line);
+  padding: 0 6px;
+  font: inherit;
+}
+/* Bảng chi tiết bước 3 (15/12/2026): thanh mã ‹ ›, dải "Sổ sẽ bày", thanh chọn nhiều dòng */
+.sx.sx .sx-gancum {
+  align-items: center;
+  background: var(--sx-act-wash);
+}
+.sx.sx .sx-gancum input.so {
+  width: 52px;
+  text-align: right;
+  font-family: var(--sx-mono);
+}
+.sx.sx .sx-gancum select {
+  height: 24px;
+  border: 1px solid var(--sx-line);
+  background: var(--sx-card);
+  font: inherit;
+}
+.sx.sx .sx-gancum .blk {
+  color: var(--sx-stop);
+}
+.sx.sx .sx-btn.sm {
+  height: 24px;
+  padding: 0 8px;
+}
+.sx.sx .sx-btn.vien {
+  border: 1px solid var(--sx-line);
+  background: var(--sx-card);
+}
+.sx.sx .sx-thanhma .c select {
+  max-width: 230px;
+}
+.sx.sx .sx-thanhma .nav {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--sx-line);
+  background: var(--sx-card);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--sx-act);
+  cursor: pointer;
+}
+.sx.sx .sx-thanhma .nav:disabled {
+  color: var(--sx-ink3);
+  cursor: default;
+}
+.sx.sx .sx-thanhma .c .mut {
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+.sx.sx .sx-thanhma b.w {
+  color: var(--sx-warn);
+}
+.sx.sx .sx-thanhma .sp {
+  flex: 1;
+}
+.sx.sx .sx-dai-ma > div {
+  padding: 4px 14px;
+}
+.sx.sx .sx-dai-ma .v {
+  font-size: 14px;
+}
+.sx.sx .sx-sosebay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--sx-line);
+  background: var(--sx-raised);
+  font-size: 12.5px;
+  color: var(--sx-ink2);
+}
+.sx.sx .sx-sosebay.w {
+  background: var(--sx-warn-wash);
+}
+.sx.sx .sx-sosebay .cd {
+  font-weight: 600;
+  color: var(--sx-ink);
+}
+.sx.sx .sx-sosebay .sl {
+  font-family: var(--sx-mono);
+}
+.sx.sx .sx-sosebay .mui {
+  color: var(--sx-ink3);
+}
+.sx.sx .sx-sosebay .canh {
+  margin-left: auto;
+  color: var(--sx-warn);
+  font-weight: 600;
+}
 .sx.sx .sx-tb.sx-dh th.c,
 .sx.sx .sx-tb.sx-dh td.xo {
   text-align: center;
@@ -3354,6 +3533,11 @@
 .sx.sx .pg-lat:hover {
   color: var(--sx-act);
 }
+/* Tên SP cạnh mã ở dòng SP của Lập phiếu — mã thôi thì không ai nhận ra (12/12/2026). */
+.sx.sx .pg-ten {
+  font-weight: 400;
+  color: var(--sx-ink);
+}
 .sx.sx .sx-tb.pg-v2 > tbody > tr > td.ed.rai .sx-cell {
   box-shadow: inset 0 0 0 1px var(--sx-act);
   outline: 1px dashed var(--sx-act);
@@ -3372,6 +3556,18 @@
   gap: 6px;
   color: var(--sx-ink3);
   margin-right: 8px;
+}
+/* "Nhận luôn, đủ số" (10/12/2026) — ô tick cạnh nút gửi, không kéo giãn như ô ghi chú */
+.sx.sx .sx-cb .pg-nl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sx-ink);
+  margin: 0 4px;
+  cursor: pointer;
+}
+.sx.sx .sx-cb .pg-nl input {
+  margin: 0;
 }
 .sx.sx .sx-cb .pg-gc input {
   width: 240px;
@@ -3652,4 +3848,1027 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ── Tồn BTP ba tầng — DÁNG v2 (bản vẽ 69sM3sD119keYVSkNBLa7e, duyệt Q1–Q5 10/12/2026) ──
+   Đầu trang hai dòng + Action Pane chia nhóm có nhãn · dải trường ngang (thay FactBox)
+   · thanh tầng · lưới kín bề ngang, ô số có vạch dữ liệu (--sx-fill, KHÔNG phải màu
+   hành động hay vòng đời). Luật lưới dùng `.sx-tb.sx-tb.tb3` để thắng `.sx-tb.sx-tb`. */
+.sx.sx .tb3-ph {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--sx-hair);
+}
+.sx.sx .tb3-ph .t {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sx.sx .tb3-ph .crumb {
+  font-size: 11.5px;
+  color: var(--sx-ink3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sx.sx .tb3-ph h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sx.sx .tb3-ph h1 .ma {
+  font-family: var(--sx-mono);
+  font-size: 15px;
+}
+.sx.sx .tb3-ap {
+  margin-left: auto;
+  display: flex;
+  align-items: stretch;
+  flex: none;
+}
+.sx.sx .tb3-ap > .g {
+  display: flex;
+  flex-direction: column;
+  padding: 0 8px;
+  border-left: 1px solid var(--sx-hair);
+}
+.sx.sx .tb3-ap > .g:first-child {
+  border-left: 0;
+}
+.sx.sx .tb3-ap .lb {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--sx-ink3);
+  padding-left: 2px;
+}
+.sx.sx .tb3-ap .row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.sx.sx .tb3-ap .sx-btn {
+  height: 26px;
+}
+
+/* dải trường (header fields) */
+.sx.sx .tb3-nt {
+  display: grid;
+  border-bottom: 1px solid var(--sx-hair);
+  flex: none;
+}
+.sx.sx .tb3-nt > div {
+  padding: 5px 14px;
+  border-left: 1px solid var(--sx-hair);
+  min-width: 0;
+}
+.sx.sx .tb3-nt > div:first-child {
+  border-left: 0;
+}
+.sx.sx .tb3-nt > div > span {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sx-ink3);
+}
+.sx.sx .tb3-nt > div > b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sx.sx .tb3-nt .ma {
+  font-family: var(--sx-mono);
+  font-size: 13px;
+}
+.sx.sx .tb3-nt small,
+.sx.sx .tb3 td.han small {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--sx-ink3);
+}
+.sx.sx .tb3-nt small.stop,
+.sx.sx .tb3 td.han small.stop {
+  color: var(--sx-stop);
+}
+.sx.sx .tb3-nt .act {
+  color: var(--sx-act);
+}
+.sx.sx .tb3-nt .stop {
+  color: var(--sx-stop);
+}
+
+/* thanh tầng (đường dẫn khoan sâu) + ô tìm + Chờ giao / Tồn */
+.sx.sx .tb3-tang {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 34px;
+  padding: 0 14px;
+  background: var(--sx-raised);
+  border-bottom: 1px solid var(--sx-line);
+  flex: none;
+  font-size: 12.5px;
+}
+.sx.sx .tb3-tang nav {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.sx.sx .tb3-tang .s {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.sx.sx .tb3-tang .s + .s::before {
+  content: '›';
+  color: var(--sx-empty);
+  margin: 0 8px 0 4px;
+}
+.sx.sx .tb3-tang .s small {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--sx-ink3);
+}
+.sx.sx .tb3-tang .s a {
+  color: var(--sx-act);
+  text-decoration: none;
+}
+.sx.sx .tb3-tang .s a:hover {
+  text-decoration: underline;
+}
+.sx.sx .tb3-tang .s b {
+  font-weight: 700;
+}
+.sx.sx .tb3-kb {
+  display: inline-flex;
+  border: 1px solid var(--sx-line);
+  background: var(--sx-card);
+}
+.sx.sx .tb3-kb > * {
+  width: 22px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  color: var(--sx-act);
+  text-decoration: none;
+}
+.sx.sx .tb3-kb > * + * {
+  border-left: 1px solid var(--sx-line);
+}
+.sx.sx .tb3-kb > a:hover {
+  background: var(--sx-act-wash);
+}
+.sx.sx .tb3-kb > .off {
+  color: var(--sx-empty);
+}
+.sx.sx .tb3-tang .loc {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.sx.sx .tb3-in {
+  width: 220px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--sx-line);
+  border-radius: 0;
+  background: var(--sx-card);
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--sx-ink);
+}
+.sx.sx .tb3-in:focus-visible {
+  outline: 2px solid var(--sx-act);
+  outline-offset: -1px;
+}
+.sx.sx .tb3-seg {
+  display: inline-flex;
+  border: 1px solid var(--sx-line);
+  background: var(--sx-card);
+}
+.sx.sx .tb3-seg button {
+  height: 22px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--sx-ink2);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.sx.sx .tb3-seg button + button {
+  border-left: 1px solid var(--sx-line);
+}
+.sx.sx .tb3-seg button.on {
+  background: var(--sx-act);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* lưới */
+.sx.sx .sx-tb.sx-tb.tb3 > thead > tr > th {
+  vertical-align: bottom;
+}
+.sx.sx .sx-tb.sx-tb.tb3 > thead > tr > th small {
+  display: block;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #b8c2d4;
+}
+.sx.sx .sx-tb.sx-tb.tb3 > thead > tr > th.col {
+  background: #2f3f5e;
+  box-shadow: inset 0 -3px 0 #7aa0ff;
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr > td {
+  height: 28px;
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr > td.ma {
+  font-family: var(--sx-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr > td.han .ma {
+  font-family: var(--sx-mono);
+  font-size: 12px;
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr > td.z {
+  color: var(--sx-empty);
+  text-align: center;
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr > td.col {
+  background: color-mix(in srgb, var(--sx-act) 5%, var(--sx-card));
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr > td.chev {
+  padding: 0;
+  text-align: center;
+  color: var(--sx-empty);
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr.d:hover > td.chev {
+  color: var(--sx-act);
+}
+/* ô số + vạch dữ liệu: số trên, vạch 3px dưới chân ô */
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr > td.o {
+  position: relative;
+  text-align: right;
+  font-family: var(--sx-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr > td.o > a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr > td.o span {
+  position: relative;
+  top: -2px;
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr > td.o i {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 4px;
+  height: 3px;
+  background: var(--sx-hair);
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr > td.o i b {
+  display: block;
+  height: 100%;
+  background: var(--sx-fill);
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr > td.o:has(> a):hover {
+  box-shadow: inset 0 0 0 1px var(--sx-act);
+  color: var(--sx-act);
+  font-weight: 600;
+  cursor: pointer;
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr > td.o.stop {
+  color: var(--sx-stop);
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr.gap > td {
+  color: var(--sx-ink3);
+  white-space: normal;
+  background: var(--sx-card);
+  cursor: default;
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr.gap > td b {
+  color: var(--sx-ink2);
+  font-weight: 600;
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr.grp > td {
+  background: #eef1f6;
+  font-weight: 700;
+  border-top: 1px solid var(--sx-line);
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr.grp > td .mut {
+  font-weight: 400;
+}
+.sx.sx .tb3-gap {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--sx-ink);
+  cursor: pointer;
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tbody > tr.d.am > td {
+  background: var(--sx-stop-wash);
+}
+.sx.sx .sx-tb.sx-tb.tb3 > tfoot > tr > td {
+  font-weight: 700;
+}
+
+/* ── Lập phiếu giao — DÁNG v2 (bản vẽ RZL2DquFyMYXtRPM1VtKEX, duyệt Q1–Q6 10/12/2026) ──
+   Dải trường đầu phiếu MỘT hàng (Dynamics transfer order header) · thanh lọc ·
+   bảng cặp tổ lúc chưa chọn tổ · ô Tồn có vạch dữ liệu. */
+.sx.sx .pg-nt {
+  display: grid;
+  grid-template-columns: 186px 1.2fr 20px 1.2fr 124px 1fr 1fr 96px;
+  border-bottom: 1px solid var(--sx-hair);
+  flex: none;
+}
+.sx.sx .pg-nt > div {
+  padding: 5px 10px 7px;
+  border-left: 1px solid var(--sx-hair);
+  min-width: 0;
+}
+.sx.sx .pg-nt > div:first-child {
+  border-left: 0;
+}
+.sx.sx .pg-nt > .arw {
+  display: grid;
+  place-items: end center;
+  padding: 0 0 11px;
+  color: var(--sx-ink3);
+  border-left: 0;
+}
+.sx.sx .pg-nt > .arw + div {
+  border-left: 0;
+}
+.sx.sx .pg-nt .l {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sx-ink3);
+  margin-bottom: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sx.sx .pg-nt .l small {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+}
+.sx.sx .pg-nt .l .lnk {
+  margin-left: auto;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11.5px;
+}
+.sx.sx .pg-nt .row {
+  display: flex;
+  gap: 4px;
+}
+.sx.sx .pg-nt .f {
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--sx-line);
+  border-radius: 0;
+  background: var(--sx-card);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sx-ink);
+}
+.sx.sx .pg-nt .f.cd {
+  width: 96px;
+  flex: none;
+  font-weight: 400;
+}
+.sx.sx .pg-nt .f.ma {
+  font-family: var(--sx-mono);
+  font-size: 12.5px;
+}
+.sx.sx .pg-nt .f::placeholder {
+  color: var(--sx-empty);
+  font-weight: 400;
+}
+.sx.sx .pg-nt .f.on {
+  border-color: var(--sx-act);
+  box-shadow: inset 0 0 0 1px var(--sx-act);
+}
+.sx.sx .pg-nt .f:focus-visible {
+  outline: 2px solid var(--sx-act);
+  outline-offset: -1px;
+}
+.sx.sx .pg-nt .ck {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sx.sx .pg-loc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--sx-hair);
+  background: var(--sx-raised);
+  flex: none;
+}
+.sx.sx .pg-loc .tb3-in {
+  width: 240px;
+}
+.sx.sx .pg-loc .n {
+  margin-left: auto;
+  color: var(--sx-ink3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.sx.sx .pg-emp {
+  padding: 12px 14px 8px;
+  color: var(--sx-ink2);
+}
+.sx.sx .pg-emp b {
+  color: var(--sx-ink);
+}
+.sx.sx .sx-tb.pg-cap {
+  width: auto;
+  min-width: 820px;
+  margin: 0 14px 12px;
+}
+.sx.sx .sx-tb.pg-cap tbody tr.d {
+  cursor: pointer;
+}
+.sx.sx .sx-tb.pg-cap td.chev {
+  text-align: center;
+  color: var(--sx-empty);
+  padding: 0;
+}
+.sx.sx .sx-tb.pg-cap tr.d:hover td.chev {
+  color: var(--sx-act);
+}
+/* ô số có vạch dữ liệu — dùng chung (Lập phiếu, danh sách Chờ giao) */
+.sx.sx .sx-tb.sx-tb td.vach {
+  position: relative;
+}
+.sx.sx .sx-tb.sx-tb td.vach > span {
+  position: relative;
+  top: -2px;
+}
+.sx.sx .sx-tb.sx-tb td.vach > i {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  height: 3px;
+  background: var(--sx-hair);
+}
+.sx.sx .sx-tb.sx-tb td.vach > i > b {
+  display: block;
+  height: 100%;
+  background: var(--sx-fill);
+}
+
+/* Danh sách Giao nhận — tab Chờ giao v2 (Q4 bản vẽ RZL2DquF…) + rỗng sát đầu cột. */
+.sx.sx .sx-tb.sx-cg tbody tr.d {
+  cursor: pointer;
+}
+.sx.sx .sx-tb.sx-cg tbody tr.d.tiep td {
+  border-top-color: transparent;
+}
+.sx.sx .sx-tb.sx-cg td.han small {
+  font-size: 11.5px;
+}
+.sx.sx .sx-tb.sx-cg td.han small.stop {
+  color: var(--sx-stop);
+  font-weight: 600;
+}
+.sx.sx .sx-tb.sx-cg td.chev {
+  text-align: center;
+  color: var(--sx-empty);
+  padding: 0;
+}
+.sx.sx .sx-tb.sx-cg tr.d:hover td.chev {
+  color: var(--sx-act);
+}
+.sx.sx .sx-tb.sx-tb td.o-rong {
+  height: auto;
+  padding: 12px 14px;
+  text-align: left;
+  white-space: normal;
+}
+.sx.sx .sx-tb.sx-tb td.o-rong b {
+  color: var(--sx-ink);
+}
+
+/* Tồn BTP — chế độ Đầu vào chờ làm (bản vẽ FWUQk21p…, 11/12/2026). */
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.cd > td {
+  background: var(--sx-card);
+  color: var(--sx-ink3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-top: 2px solid var(--sx-line);
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.d {
+  cursor: default;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.d:has(> td.chev) {
+  cursor: pointer;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr > td.ct {
+  padding-left: 26px;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.grp > td {
+  height: 38px;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.grp > td small {
+  display: block;
+  font-family: var(--sx-sans, inherit);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--sx-ink3);
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv .tag {
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: 6px;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv .tag.stop,
+.sx.sx .sx-tb.sx-tb.tb3.dv td.stop {
+  color: var(--sx-stop);
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv .tag.mut {
+  color: var(--sx-ink3);
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv td.o.cham {
+  box-shadow: inset 3px 0 0 var(--sx-warn);
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv td.am,
+.sx.sx .sx-tb.sx-tb.tb3.dv td.xam {
+  padding: 0;
+}
+.sx.sx .dv-am {
+  width: 100%;
+  height: 100%;
+  min-height: 27px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-family: var(--sx-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: right;
+  color: var(--sx-stop);
+  cursor: pointer;
+}
+.sx.sx td.xam .dv-am {
+  color: var(--sx-ink3);
+  font-weight: 400;
+}
+.sx.sx .dv-am:hover,
+.sx.sx .dv-am:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--sx-act);
+  outline: none;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.d.on td.am,
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.d.on td.xam {
+  box-shadow: inset 0 0 0 2px var(--sx-act);
+  background: color-mix(in srgb, var(--sx-act) 6%, var(--sx-card));
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.d.on > td {
+  background: color-mix(in srgb, var(--sx-act) 3%, var(--sx-card));
+}
+.sx.sx .dv-why {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 2px solid var(--sx-line);
+  background: var(--sx-card);
+}
+.sx.sx .dv-why > div {
+  padding: 8px 14px;
+}
+.sx.sx .dv-why > div + div {
+  border-left: 1px solid var(--sx-hair);
+}
+.sx.sx .dv-why h5 {
+  margin: 0 0 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sx-ink3);
+}
+.sx.sx .dv-why .eq {
+  font-family: var(--sx-mono);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.sx.sx .dv-why .eq .stop {
+  color: var(--sx-stop);
+  font-weight: 700;
+}
+.sx.sx .dv-why ol {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+.sx.sx .o-rong-p {
+  padding: 12px 14px;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr > td.wrap {
+  white-space: normal;
+  line-height: 1.45;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.sx.sx .sx-tb.sx-tb.tb3.dv > tbody > tr.grp > td {
+  white-space: nowrap;
+  overflow: visible;
+}
+
+/* Ghi sản lượng — dòng báo trước sẽ trừ chi tiết nào (bản vẽ FWUQk21p… khung 4). */
+.sx.sx .sx-trbox {
+  flex: none;
+  max-height: 96px;
+  overflow-y: auto;
+  padding: 5px 14px;
+  border-top: 1px solid var(--sx-hair);
+  background: #fbfcfe;
+  font-size: 12.5px;
+  color: var(--sx-ink2);
+}
+.sx.sx .sx-trbox p {
+  margin: 0;
+  line-height: 1.6;
+}
+.sx.sx .sx-trbox b {
+  font-family: var(--sx-mono);
+  font-weight: 600;
+  color: var(--sx-ink);
+}
+.sx.sx .sx-trbox .am {
+  color: var(--sx-stop);
+  font-weight: 600;
+}
+.sx.sx .sx-trbox .mut {
+  color: var(--sx-ink3);
+}
+
+/* ── Đủ / thiếu giao nhận (B1, bản vẽ CDbbzH7k…, 12/12/2026) ──
+   Ô = còn thiếu; vạch dưới = % đã giao; mép vàng = có hàng xong chưa giao. */
+.sx.sx .sx-tb.sx-dt > thead > tr > th small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #b8c2d4;
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt {
+  position: relative;
+  padding-bottom: 7px;
+  text-align: right;
+  font-family: var(--sx-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt > i {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  height: 3px;
+  background: var(--sx-hair);
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt > i > b {
+  display: block;
+  height: 100%;
+  background: var(--sx-fill);
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt.cho {
+  box-shadow: inset 3px 0 0 var(--sx-warn);
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt.du {
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--sx-done);
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt.chua {
+  color: var(--sx-empty);
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt sup {
+  font-family: inherit;
+  font-size: 10px;
+  color: var(--sx-ink3);
+  margin-left: 2px;
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt:hover {
+  outline: 1px solid var(--sx-act);
+  outline-offset: -1px;
+  color: var(--sx-act);
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.dt.chon {
+  outline: 2px solid var(--sx-act);
+  outline-offset: -2px;
+  background: var(--sx-act-wash);
+  color: var(--sx-act);
+  font-weight: 600;
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.na {
+  text-align: center;
+  color: var(--sx-empty);
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr.cum > td {
+  background: #f5f7fa;
+  font-weight: 600;
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.t1 {
+  padding-left: 24px;
+}
+.sx.sx .sx-tb.sx-dt > tbody > tr > td.t2 {
+  padding-left: 40px;
+  color: var(--sx-ink2);
+}
+.sx.sx .sx-tb.sx-dt > tfoot > tr > td {
+  position: sticky;
+  bottom: 0;
+  padding: 4px 8px;
+  background: var(--sx-raised);
+  border-top: 2px solid var(--sx-line);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sx.sx .sx-dt-leg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--sx-hair);
+  font-size: 11.5px;
+  color: var(--sx-ink3);
+}
+.sx.sx .sx-dt-leg em {
+  display: inline-block;
+  width: 3px;
+  height: 12px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  background: var(--sx-warn);
+}
+.sx.sx .sx-dt-leg u {
+  display: inline-block;
+  width: 22px;
+  height: 3px;
+  margin-right: 5px;
+  vertical-align: 2px;
+  background: var(--sx-fill);
+  text-decoration: none;
+}
+.sx.sx .sx-vs {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  border-top: 2px solid var(--sx-line);
+  background: var(--sx-card);
+}
+.sx.sx .sx-vs > div {
+  padding: 8px 14px;
+}
+.sx.sx .sx-vs > div + div {
+  border-left: 1px solid var(--sx-hair);
+}
+.sx.sx .sx-vs h5 {
+  margin: 0 0 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--sx-ink3);
+  text-transform: uppercase;
+}
+.sx.sx .sx-vs .eq {
+  font-family: var(--sx-mono);
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+.sx.sx .sx-vs .eq b {
+  color: var(--sx-ink);
+}
+.sx.sx .sx-vs .eq .w {
+  color: var(--sx-warn);
+}
+.sx.sx .sx-vs ol {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+
+/* ── Trang phiếu · NHẬN TÁCH Đạt / Lỗi / Thiếu / Thừa (B2, bản vẽ YGuhv8bp… khung
+   1–2, 12/12/2026). Tên ở cột 2 (bỏ cột quy cách) nên thụt chi tiết dời theo; dòng
+   lệch có vạch vàng mép trái; dải kết quả sau khi nhận. ── */
+.sx.sx .sx-tb.sx-pg.pg-nh tbody tr.pg-con td:nth-child(3) {
+  padding-left: 6px;
+}
+.sx.sx .sx-tb.sx-pg.pg-nh tbody tr.pg-con td:nth-child(2) {
+  padding-left: 22px;
+}
+.sx.sx .sx-tb.sx-pg.pg-nh tbody tr.pg-lech td:first-child {
+  box-shadow: inset 3px 0 0 var(--sx-warn);
+}
+.sx.sx .sx-tb.sx-pg.pg-nh select.sx-cell {
+  width: 100%;
+  border: 0;
+  font: inherit;
+}
+.sx.sx .pg-res {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  align-items: center;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--sx-line);
+  background: var(--sx-done-wash, #eaf5ee);
+  font-size: 12.5px;
+}
+.sx.sx .pg-res .sp {
+  margin-left: auto;
+}
+
+/* Xử lý chênh (B3): bốn cách là nhãn radio xếp dọc; cách không hợp thì mờ + nói vì sao. */
+.sx.sx .pg-cach {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--sx-line);
+}
+.sx.sx .pg-cach > label {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 0 6px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--sx-line);
+  cursor: pointer;
+}
+.sx.sx .pg-cach > label input {
+  grid-row: span 2;
+  margin: 2px 0 0;
+  accent-color: var(--sx-act);
+}
+.sx.sx .pg-cach > label small {
+  color: var(--sx-ink3);
+  font-size: 11.5px;
+}
+.sx.sx .pg-cach > label.on {
+  background: var(--sx-act-wash);
+}
+.sx.sx .pg-cach > label.off {
+  cursor: not-allowed;
+  color: var(--sx-ink3);
+}
+.sx.sx .sx-tb.sx-pg > tbody > tr.d.on > td {
+  background: var(--sx-act-wash);
+}
+
+/* ── Nhiều cỡ màn hình — khu Giao nhận (12/12/2026, chủ dự án: "chưa phù hợp cho nhiều
+   loại màn hình"). Đo 6 màn × 5 cỡ (1024 · 1280 · 1366 · 1536 · 1920): 1920 ổn; lỗi dồn
+   ở màn hẹp — laptop, hoặc màn 1920 phóng 125–150 % (còn ~1.000–1.300 px trừ sidebar).
+   1. Lưới Lập phiếu: cột cố định cộng 784 px, khung ở 1024 chỉ 812 → cột TÊN còn ~28 px,
+      không thấy dòng nào. Nay cột co theo màn + lưới tối thiểu 900 px (tên ≥ 240 px).
+   2. Đầu phiếu 8 ô một hàng: ở 1024 ô Từ / Đến / Người giao / nhận còn 3–6 chữ. Hẹp thì
+      xuống hai hàng.
+   3. Bảng cuộn ngang: cột đầu ghim trái để không mất tên (luật chung, cuối mục). */
+.sx.sx col.pg-c-ck {
+  width: 34px;
+}
+.sx.sx col.pg-c-qc {
+  width: 150px;
+}
+.sx.sx col.pg-c-so {
+  width: 78px;
+}
+.sx.sx col.pg-c-ton {
+  width: 92px;
+}
+.sx.sx col.pg-c-gn {
+  width: 104px;
+}
+.sx.sx col.pg-c-gc {
+  width: 170px;
+}
+.sx.sx .sx-tb.sx-tb.pg-v2 {
+  min-width: 900px;
+}
+@media (max-width: 1440px) {
+  .sx.sx col.pg-c-qc {
+    width: 120px;
+  }
+  .sx.sx col.pg-c-so {
+    width: 70px;
+  }
+  .sx.sx col.pg-c-ton {
+    width: 84px;
+  }
+  .sx.sx col.pg-c-gn {
+    width: 92px;
+  }
+  .sx.sx col.pg-c-gc {
+    width: 120px;
+  }
+}
+@media (max-width: 1400px) {
+  .sx.sx .pg-nt {
+    grid-template-columns: 186px 1fr 20px 1fr 140px;
+  }
+  /* Hàng 2: Người giao (dưới Lệnh + Từ) · Người nhận (dưới → + Đến) · Nhận luôn. */
+  .sx.sx .pg-nt > div:nth-child(n + 6) {
+    border-top: 1px solid var(--sx-hair);
+  }
+  .sx.sx .pg-nt > div:nth-child(6) {
+    grid-column: 1 / 3;
+    border-left: 0;
+  }
+  .sx.sx .pg-nt > div:nth-child(7) {
+    grid-column: 3 / 5;
+  }
+}
+/* Cột đầu MỌI lưới của khu ghim trái — ở 1024 cả 9 lưới Thống kê tràn ngang 110–390 px
+   (Ghi sản lượng, Phiếu đã ghi, trang phiếu, Sổ công đoạn, Năng suất, Báo cáo, Tồn BTP,
+   Hồ sơ lệnh…), kéo sang phải là mất tên dòng. Ô nào cũng đã có nền đặc nên chỉ cần
+   sticky. Lưới vừa khung thì không thấy khác gì. */
+.sx.sx .sx-tb.sx-tb > * > tr > :first-child {
+  position: sticky;
+  left: 0;
+}
+.sx.sx .sx-tb.sx-tb > thead > tr > :first-child {
+  z-index: 3;
+}
+.sx.sx .sx-tb.sx-tb > tbody > tr > :first-child {
+  z-index: 1;
+}
+.sx.sx .sx-tb.sx-tb > tfoot > tr > :first-child {
+  z-index: 2;
+}
+/* Ô gộp nhiều cột (hàng ngày, dòng tổng, hàng rỗng) mà ghim cả ô thì che mất các cột
+   bên cạnh — để ô cuộn theo lưới, chỉ ghim phần chữ bọc trong .sx-ghim. */
+.sx.sx .sx-tb.sx-tb > tbody > tr > td[colspan]:first-child {
+  position: static;
+}
+.sx.sx .sx-tb.sx-tb > tfoot > tr > td[colspan]:first-child {
+  position: sticky;
+  left: auto;
+}
+.sx.sx .sx-ghim {
+  position: sticky;
+  left: 8px;
+  display: inline-block;
+}
+
+/* Ô SỐ CỤM ở dòng cụm Lập phiếu (12/12/2026): chữ đơn vị "cụm" / "bộ" nằm trong ô, bên
+   phải — nói rõ ô này gõ số CỤM, không phải số chi tiết. */
+.sx.sx .sx-tb.pg-v2 td.pg-socum {
+  position: relative;
+}
+.sx.sx .sx-tb.pg-v2 td.pg-socum .sx-cell {
+  padding-right: 34px;
+}
+.sx.sx .sx-tb.pg-v2 td.pg-socum .dv {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--sx-ink3);
+  pointer-events: none;
 }

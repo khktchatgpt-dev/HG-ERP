@@ -1,4 +1,5 @@
 import { resolveSignatures, type DocTemplate } from '@/lib/doc-templates'
+import { nhanLyDo } from '@/lib/pgt-nhan'
 import { gopDong } from '@/lib/pgt-gop'
 import type { PgtDetail } from '@/modules/dept/production/transfer-docs.service'
 import {
@@ -123,7 +124,15 @@ export function GiaoToBody({ p, company, tpl }: GiaoToPrint) {
                   {daNhan ? so(l.received_qty ?? 0) : ''}
                 </td>
                 <td className={`${printCell} text-left`}>
-                  {[chenh ? l.diff_reason : null, l.note].filter(Boolean).join(' · ')}
+                  {[
+                    daNhan && l.defect_qty > 0
+                      ? `lỗi ${so(l.defect_qty)}${l.defect_reason ? ` (${nhanLyDo(l.defect_reason)})` : ''}`
+                      : null,
+                    chenh || l.defect_qty > 0 ? l.diff_reason : null,
+                    l.note,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </td>
               </tr>
             )

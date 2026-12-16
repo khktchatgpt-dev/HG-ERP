@@ -155,11 +155,16 @@ describe('transferTotals — phiếu giao tổ hai nhịp (0289)', () => {
       shipped: 150,
       received: 0,
       has_inbound: false,
+      // C3: chỉ 98 đạt đã tới tổ sau; 50 còn chờ nhận.
+      delivered: 98,
+      dang_sua: 0,
     })
     expect(t.get(totalKey('x', 'nguoi'))).toEqual({
       shipped: 0,
       received: 98,
       has_inbound: true,
+      delivered: 0,
+      dang_sua: 0,
     })
   })
 

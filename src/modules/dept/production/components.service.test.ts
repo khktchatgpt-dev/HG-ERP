@@ -5,6 +5,10 @@ vi.mock('./components.repo', () => ({
     listByLsx: vi.fn(),
     replaceAll: vi.fn(),
     usedStages: vi.fn(async () => new Map<string, Set<string>>()),
+    usedRows: vi.fn(async () => ({
+      stages: new Map<string, Set<string>>(),
+      counts: new Map<string, number>(),
+    })),
     saveMerged: vi.fn(),
     phieuCuaDong: vi.fn(),
     donPhieuRong: vi.fn(),
@@ -33,6 +37,8 @@ vi.mock('@/modules/dept/technical/technical.service', () => ({
     seedPartsFromShaping: vi.fn(),
     syncClusterRoutesFromShaping: vi.fn(),
     syncClusterQtyFromShaping: vi.fn(),
+    syncClustersFromShaping: vi.fn(async () => ({ created: 0, assigned: 0 })),
+    undoClustersFromShaping: vi.fn(async () => ({ unassigned: 0, removed: 0 })),
   },
 }))
 vi.mock('@/modules/core/rbac/rbac.service', () => ({
@@ -87,6 +93,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(componentsRepo.listByLsx).mockResolvedValue([])
   vi.mocked(componentsRepo.usedStages).mockResolvedValue(new Map())
+  vi.mocked(componentsRepo.usedRows).mockResolvedValue({
+    stages: new Map(),
+    counts: new Map(),
+  })
   vi.mocked(transfersRepo.phieuKhoaBang).mockResolvedValue([])
   vi.mocked(productionRepo.findById).mockResolvedValue(LSX as never)
   vi.mocked(lsxLinesRepo.listLines).mockResolvedValue([LINE] as never)
@@ -357,6 +367,80 @@ describe('componentsService.save — ghi ngược LỘ TRÌNH CỤM lên hồ s�
     expect(r.routes_missing).toEqual([])
   })
 
+  it('cụm tạo trên lệnh → hồ sơ nhận cụm + tên chi tiết, TRƯỚC lượt lộ trình (12/12/2026 Q4)', async () => {
+    vi.mocked(productsService.syncClusterRoutesFromShaping).mockResolvedValue({
+      updated: 1,
+      missing: [],
+    })
+    vi.mocked(productsService.syncClustersFromShaping).mockResolvedValueOnce({
+      created: 1,
+      assigned: 1,
+    })
+    const r = await componentsService.save(thongKe, 'lsx1', [
+      cumKhung,
+      chiTiet,
+      { ...chiTiet, cluster: '', name: 'Ốc' },
+    ] as never)
+    expect(productsService.syncClustersFromShaping).toHaveBeenLastCalledWith('p1', [
+      { name: 'Cụm khung', parts: [{ name: 'Chân', group_code: null }] },
+    ])
+    expect(r.clusters_synced).toEqual([{ product_code: 'SP1', created: 1, assigned: 1 }])
+    const thuTu = (fn: (...a: never[]) => unknown) =>
+      vi.mocked(fn).mock.invocationCallOrder.at(-1)!
+    expect(thuTu(productsService.syncClustersFromShaping)).toBeLessThan(
+      thuTu(productsService.syncClusterRoutesFromShaping),
+    )
+  })
+
+  it('gỡ cụm trên lệnh → hồ sơ gỡ theo, TRƯỚC lượt gán (16/12/2026, đo thật BN0228)', async () => {
+    vi.mocked(productsService.syncClusterRoutesFromShaping).mockResolvedValue({
+      updated: 0,
+      missing: [],
+    })
+    vi.mocked(componentsRepo.listByLsx).mockResolvedValueOnce([
+      { ...cumKhung, id: 'a1', group_code: 'FRAME', stages: null },
+      {
+        ...cumKhung,
+        id: 'a2',
+        cluster: 'Cụm thử',
+        name: 'Cụm thử',
+        group_code: 'FRAME',
+        stages: null,
+      },
+      { ...chiTiet, id: 'p1', cluster: 'Cụm thử', group_code: 'FRAME', stages: null },
+    ] as never)
+    vi.mocked(productsService.undoClustersFromShaping).mockResolvedValueOnce({
+      unassigned: 1,
+      removed: 1,
+    })
+    const r = await componentsService.save(thongKe, 'lsx1', [
+      { ...cumKhung, id: 'a1', group_code: 'FRAME', stages: null },
+      { ...chiTiet, id: 'p1', cluster: '', group_code: 'FRAME', stages: null },
+    ] as never)
+    expect(productsService.undoClustersFromShaping).toHaveBeenLastCalledWith('p1', {
+      roi: [{ name: 'Chân', group_code: 'FRAME', tu: 'Cụm thử' }],
+      boCum: ['Cụm thử'],
+    })
+    expect(r.clusters_undone).toEqual([
+      { product_code: 'SP1', unassigned: 1, removed: 1 },
+    ])
+    const thuTu = (fn: (...a: never[]) => unknown) =>
+      vi.mocked(fn).mock.invocationCallOrder.at(-1)!
+    expect(thuTu(productsService.undoClustersFromShaping)).toBeLessThan(
+      thuTu(productsService.syncClustersFromShaping),
+    )
+  })
+
+  it('không gỡ gì trên lệnh → không gọi lượt gỡ', async () => {
+    vi.mocked(productsService.syncClusterRoutesFromShaping).mockResolvedValue({
+      updated: 0,
+      missing: [],
+    })
+    vi.mocked(productsService.undoClustersFromShaping).mockClear()
+    await componentsService.save(thongKe, 'lsx1', [cumKhung, chiTiet] as never)
+    expect(productsService.undoClustersFromShaping).not.toHaveBeenCalled()
+  })
+
   it('tắt syncProfileRoutes (lệnh ngoại lệ một lần) → không đụng hồ sơ', async () => {
     await componentsService.save(thongKe, 'lsx1', [cumKhung] as never, {
       syncProfileRoutes: false,
@@ -534,6 +618,19 @@ describe('khoá bảng khi lệnh có phiếu giao nhận (15/11/2026)', () => {
     expect(r.locked_pgt).toEqual(['PGT-2026-0003'])
   })
 
+  it('list: dòng đã có số trả kèm công đoạn + SỐ DÒNG SỔ gắn vào nó (10/12/2026)', async () => {
+    vi.mocked(componentsRepo.listByLsx).mockResolvedValue([])
+    vi.mocked(entriesRepo.existsForLsx).mockResolvedValue(true)
+    vi.mocked(componentsRepo.usedRows).mockResolvedValue({
+      stages: new Map([['c1', new Set(['phoi', 'han'])]]),
+      counts: new Map([['c1', 7]]),
+    })
+    const r = await componentsService.list(thongKe, 'lsx1')
+    expect(r.used_ids).toEqual(['c1'])
+    expect(r.used_stages).toEqual({ c1: ['phoi', 'han'] })
+    expect(r.used_counts).toEqual({ c1: 7 })
+  })
+
   it('list: không sổ, không phiếu giao → không khoá', async () => {
     vi.mocked(componentsRepo.listByLsx).mockResolvedValue([])
     vi.mocked(entriesRepo.existsForLsx).mockResolvedValue(false)
@@ -575,6 +672,56 @@ describe('khoá bảng khi lệnh có phiếu giao nhận (15/11/2026)', () => {
     expect(ke.them.map((t) => t.row.name)).toEqual(['Giằng'])
     expect(ke.xoa).toEqual([])
     expect(componentsRepo.replaceAll).not.toHaveBeenCalled()
+  })
+
+  it('save: chi tiết GÕ TAY thêm vào cụm đã có dòng cụm → dừng trước công đoạn cụm bắt đầu; dòng đang có giữ nguyên (11/12/2026)', async () => {
+    // Lệnh 02 ROSCO, ghế Sofa: "Pat LK mê chân sau" gõ tay vào Cụm mê mang công đoạn
+    // cuối trống → đi hết phôi → hàn → nguội → sơn, hiện lẻ ở Hàn cạnh dòng cụm.
+    const cum = {
+      id: 'cum',
+      production_order_line_id: 'line1',
+      kind: 'assembly',
+      cluster: 'Cụm mê',
+      name: 'Cụm mê',
+      group_code: 'FRAME',
+      first_stage: 'han',
+      qty_per_unit: 1,
+    }
+    const cu = {
+      id: 'cu',
+      production_order_line_id: 'line1',
+      kind: 'part',
+      cluster: 'Cụm mê',
+      name: 'Thanh cũ',
+      group_code: 'FRAME',
+      qty_per_unit: 2,
+    }
+    vi.mocked(componentsRepo.listByLsx).mockResolvedValue([cum, cu] as never)
+    vi.mocked(componentsRepo.usedStages).mockResolvedValue(new Map())
+    await componentsService.save(thongKe, 'lsx1', [
+      cum,
+      cu,
+      {
+        production_order_line_id: 'line1',
+        cluster: 'cụm mê',
+        name: 'Pat LK mê chân sau',
+        group_code: 'FRAME',
+        qty_per_unit: 2,
+      },
+      {
+        production_order_line_id: 'line1',
+        cluster: null,
+        name: 'Thanh rời',
+        group_code: 'FRAME',
+        qty_per_unit: 1,
+      },
+    ] as never)
+    const ke = vi.mocked(componentsRepo.saveMerged).mock.calls.at(-1)![1]
+    expect(ke.them.map((t) => [t.row.name, t.row.final_stage ?? null])).toEqual([
+      ['Pat LK mê chân sau', 'phoi'],
+      ['Thanh rời', null],
+    ])
+    expect(ke.sua.find((s) => s.id === 'cu')!.row.final_stage ?? null).toBeNull()
   })
 
   it('save: bỏ dòng đã có sổ → chặn, nói tên, KHÔNG ghi gì', async () => {
