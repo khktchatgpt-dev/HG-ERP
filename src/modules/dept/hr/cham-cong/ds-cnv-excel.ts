@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs'
+import { chenLogoExcel } from '@/server/excel-logo'
 import type { User } from '@/modules/core/users/users.repo'
 import { assertAction, canAction } from '@/modules/core/rbac/rbac.service'
 import { settingsService } from '@/modules/core/settings/settings.service'
@@ -112,8 +113,18 @@ export async function veDsCnv(x: DuLieuDsCnv): Promise<{ buf: Buffer; soCccd: nu
 
   function dauSheet(ws: ExcelJS.Worksheet, tieuDe: string, cot: Cot[], ghi: string) {
     const n = cot.length + 1
-    ws.addRow([x.congTy.ten.toUpperCase()]).font = { bold: true }
-    ws.addRow([x.congTy.diaChi ? `Đ/C: ${x.congTy.diaChi}` : '']).font = { bold: true }
+    const dCty = ws.addRow([x.congTy.ten.toUpperCase()])
+    dCty.font = { bold: true }
+    const dDc = ws.addRow([x.congTy.diaChi ? `Đ/C: ${x.congTy.diaChi}` : ''])
+    dDc.font = { bold: true }
+    // Logo trái hai dòng công ty + địa chỉ, chữ thụt sang (16/12/2026). Ô không
+    // gộp — chữ tràn sang ô bên như trước, helper không bật xuống dòng.
+    chenLogoExcel(wb, ws, {
+      dong: dCty.number,
+      soDong: 2,
+      oThut: [dCty.getCell(1), dDc.getCell(1)],
+      denCot: n,
+    })
     const t = ws.addRow([tieuDe])
     t.font = { bold: true, size: 14 }
     ws.mergeCells(t.number, 1, t.number, n)

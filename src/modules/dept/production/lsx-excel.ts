@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs'
+import { chenLogoExcel } from '@/server/excel-logo'
 import type { LsxSheetColumn, LsxTemplate } from '@/lib/lsx-template'
 import {
   groupCell,
@@ -180,6 +181,14 @@ export async function buildLsxExcel(input: {
     )} tháng ${String(d.getMonth() + 1).padStart(2, '0')} năm ${d.getFullYear()}`,
     { font: { italic: true, size: 10 }, alignment: { horizontal: 'center' } },
   )
+
+  // Logo trái ba dòng đầu thư, chữ công ty thụt sang nhường chỗ (16/12/2026).
+  chenLogoExcel(wb, ws, {
+    dong: 1,
+    soDong: 3,
+    oThut: [ws.getCell(1, 1), ws.getCell(2, 1), ws.getCell(3, 1)],
+    denCot: rightStart - 1,
+  })
 
   /* ── Tiêu đề ────────────────────────────────────────────────────────────── */
   r += 2

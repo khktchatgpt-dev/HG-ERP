@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs'
+import { chenLogoExcel } from '@/server/excel-logo'
 import { PO_STATUS_LABEL, isPoStatus } from '@/lib/po-status'
 import {
   MEETING_LEVEL,
@@ -129,13 +130,14 @@ function wideRow(
  * dòng bảng bị đẩy xuống.
  */
 function dauTo(
+  wb: ExcelJS.Workbook,
   ws: ExcelJS.Worksheet,
   r: SupplyOrdersReport,
   ten: string,
   lastCol: number,
 ) {
   const c = r.company
-  wideRow(ws, (c.company_name || 'Công ty').toUpperCase(), lastCol, {
+  const dCty = wideRow(ws, (c.company_name || 'Công ty').toUpperCase(), lastCol, {
     bold: true,
     size: 11,
   })
@@ -146,7 +148,18 @@ function dauTo(
   ]
     .filter(Boolean)
     .join(' · ')
-  wideRow(ws, lienHe || '', lastCol, { size: 9, color: { argb: MUTED } })
+  const dLh = wideRow(ws, lienHe || '', lastCol, { size: 9, color: { argb: MUTED } })
+  // Logo trái hai dòng công ty + liên hệ, chữ thụt sang nhường chỗ (16/12/2026).
+  chenLogoExcel(wb, ws, {
+    dong: dCty.number,
+    soDong: 2,
+    oThut: [dCty.getCell(1), dLh.getCell(1)],
+    denCot: lastCol,
+  })
+  // Trả căn lề đã đặt — chỗ gọi đặt lại sau khi tô kiểu theo cột (xem BẪY ở dưới).
+  const giu = [dCty.getCell(1), dLh.getCell(1)].map(
+    (o) => [o, { ...o.alignment }] as [ExcelJS.Cell, Partial<ExcelJS.Alignment>],
+  )
   const t = wideRow(ws, ten, lastCol, { bold: true, size: 14 })
   t.height = 24
   const phamVi =
@@ -159,6 +172,7 @@ function dauTo(
     lastCol,
     { size: 10, color: { argb: MUTED } },
   )
+  return giu
 }
 
 type Kpi = { col: number; label: string; value: number; note?: string; money?: boolean }
@@ -236,7 +250,7 @@ export async function buildSupplyOrdersExcel(r: SupplyOrdersReport): Promise<Buf
     s1,
     [5, 18, 26, 14, 14, 11, 11, 11, 14, 7, 10, 11, 8, 9, 14, 13, 13, 7, 16, 28, 30],
   )
-  dauTo(s1, r, 'BÁO CÁO ĐƠN HÀNG THEO LỆNH SẢN XUẤT', nCols)
+  const oDauTo = dauTo(wb, s1, r, 'BÁO CÁO ĐƠN HÀNG THEO LỆNH SẢN XUẤT', nCols)
 
   const kpis: Kpi[] = [
     { col: 2, label: 'Lệnh đang chạy', value: r.lsx.length },
@@ -365,6 +379,10 @@ export async function buildSupplyOrdersExcel(r: SupplyOrdersReport): Promise<Buf
   setFmt([6, 7, 8], DATE_FMT)
   for (const c of [3, 20, 21])
     s1.getColumn(c).alignment = { wrapText: true, vertical: 'top' }
+  // BẪY (16/12/2026): đặt căn lề cho CẢ CỘT 3 thì ô C1, C2 — nằm trong ô gộp đầu tờ —
+  // ghi đè căn lề của ô chủ A1, A2 (exceljs dồn kiểu ô con về ô chủ): mất phần thụt
+  // nhường chỗ logo, chữ công ty đè lên logo. Trả lại căn lề đầu tờ.
+  for (const [o, a] of oDauTo) o.alignment = a
   // Có dòng khối theo lệnh → tắt lọc tự động (lọc sẽ giấu dòng khối, mất ngữ cảnh).
   finishTable(s1, { head, lastRow: bodyLast, freezeCols: 2, autoFilter: false })
 

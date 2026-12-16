@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs'
+import { chenLogoExcel } from '@/server/excel-logo'
 import {
   cellDigits,
   cellRaw,
@@ -449,6 +450,13 @@ function buildBomSheet(wb: ExcelJS.Workbook, input: ProductExcelInput) {
     align: 'center',
   })
   outline(ws, r - 2, isoFrom, r, N)
+  // Logo trái ba dòng đầu thư, chữ công ty thụt sang nhường chỗ (16/12/2026).
+  chenLogoExcel(wb, ws, {
+    dong: r - 2,
+    soDong: 3,
+    oThut: [ws.getCell(r - 2, 1), ws.getCell(r - 1, 1), ws.getCell(r, 1)],
+    denCot: isoFrom - 1,
+  })
   r++
 
   /* ── Tiêu đề ───────────────────────────────────────────────────────────── */
