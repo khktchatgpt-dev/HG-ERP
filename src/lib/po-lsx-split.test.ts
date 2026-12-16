@@ -7,6 +7,7 @@ import {
   chiaNhieuDong,
   boLenhKhoiChia,
   tienTheoLenh,
+  lenhChoPhieu,
   type LsxSplit,
 } from './po-lsx-split'
 
@@ -286,5 +287,24 @@ describe('tienTheoLenh', () => {
     )
     expect(r.lenh[1]).toMatchObject({ dong: 1, tien: 0 })
     expect(r.chuaChia.dong).toBe(0)
+  })
+})
+
+describe('lenhChoPhieu — bộ lệnh in lên phiếu / Excel', () => {
+  const SET = [
+    { id: 'L1', code: '01/26-27 - LAURA' },
+    { id: 'L2', code: '02/26-27 - LAURA' },
+  ]
+  it('đơn gộp CHƯA chia dòng nào → [] (phiếu không cột Chia lệnh)', () => {
+    expect(lenhChoPhieu(SET, [{ lsx_split: null }, { lsx_split: [] }])).toEqual([])
+    // Phần chia số 0 không tính là đã chia.
+    expect(lenhChoPhieu(SET, [{ lsx_split: [{ production_order_id: 'L2', qty: 0 }] }])).toEqual([])
+  })
+  it('chỉ một dòng đã chia → trả đủ bộ lệnh', () => {
+    const lines = [{ lsx_split: null }, { lsx_split: [{ production_order_id: 'L2', qty: 5 }] }]
+    expect(lenhChoPhieu(SET, lines)).toEqual(SET)
+  })
+  it('đơn một lệnh → []', () => {
+    expect(lenhChoPhieu([SET[0]], [{ lsx_split: [{ production_order_id: 'L1', qty: 5 }] }])).toEqual([])
   })
 })

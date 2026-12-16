@@ -225,6 +225,18 @@ describe('phiếu in đơn gộp lệnh — cột Chia lệnh', () => {
     expect(head).toHaveLength(PO_PRINT_ORDER.aluminium.length)
     expect(document.body.textContent).not.toContain('PHÂN THEO LỆNH')
   })
+
+  // 14/12/2026 — PO-2026-0347 (Kimpack, 42 dòng, 2 lệnh, chưa chia) in "01 LAURA: n" ở mọi dòng.
+  it('đơn gộp CHƯA chia dòng nào: không cột, không khối; dải trên màn nói chưa chia', () => {
+    const a = { ...line('aluminium'), id: 'a', lsx_split: null }
+    const b = { ...line('aluminium'), id: 'b', lsx_split: [] }
+    const { head } = ve(SET, [a, b])
+    expect(head).not.toContain('Chia lệnh')
+    expect(head).toHaveLength(PO_PRINT_ORDER.aluminium.length)
+    const text = document.body.textContent ?? ''
+    expect(text).not.toContain('PHÂN THEO LỆNH')
+    expect(text).toContain('chưa dòng nào chia lệnh')
+  })
 })
 
 /*
@@ -308,5 +320,76 @@ describe('dòng chiết khấu trên phiếu in (0292, PO-2026-0242)', () => {
       'Thuế GTGT:',
       'TỔNG THANH TOÁN:',
     ])
+  })
+})
+
+/*
+ * GOM THEO SP (14/12/2026, bản vẽ KSMTZ7fhSnzuTyVyt818Uh): PO-0347 Kimpack 42 dòng
+ * cho 9 SP in phẳng thì NCC không biết thùng / thanh / lót nào của ghế nào.
+ */
+describe('phiếu in đơn mua — gom dòng theo SP', () => {
+  const ve = (lines: PoPrintLine[]) => {
+    const { container } = render(
+      <PoPrintSheet
+        company={company}
+        po={header('carton')}
+        supplier={null}
+        lines={lines}
+      />,
+    )
+    return container.querySelector('table.border-collapse')!
+  }
+  const dong = (id: string, sp: string | null, gia: number) => ({
+    ...line('carton'),
+    id,
+    for_product: sp,
+    qty_demand: sp ? 85 : null,
+    qty_ordered: 2,
+    unit_price: gia,
+  })
+
+  it('≥ 2 SP: tiêu đề nhóm (tên · SL ĐH · cộng nhóm), STT liền theo thứ tự nhóm', () => {
+    const main = ve([
+      dong('a', 'Arm Chair', 100),
+      dong('b', 'Syrid Middle', 50),
+      dong('c', 'Arm Chair', 10),
+    ])
+    const nhom = [...main.querySelectorAll('tbody.break-inside-avoid')]
+    expect(nhom).toHaveLength(2)
+    expect(nhom[0].textContent).toContain('1. Arm Chair')
+    expect(nhom[0].textContent).toContain('SL đơn hàng 85')
+    expect(nhom[0].textContent).toContain('2 dòng · cộng 29.964')
+    const stt = [...main.querySelectorAll('tbody tr:not(.bg-gray-100) td:first-child')]
+      .map((td) => td.textContent)
+      .slice(0, 3)
+    expect(stt).toEqual(['1', '2', '3'])
+    expect(nhom[1].textContent).toContain('2. Syrid Middle')
+  })
+
+  it('một SP hoặc chưa ghi: bảng phẳng như cũ', () => {
+    const main = ve([dong('a', 'Arm Chair', 100), dong('b', null, 50)])
+    expect(main.querySelectorAll('tbody.break-inside-avoid')).toHaveLength(0)
+  })
+})
+
+describe('phiếu in đơn mua — gom theo SP bỏ cột Ghi chú trắng', () => {
+  const heads = (note: string | null) => {
+    const { container } = render(
+      <PoPrintSheet
+        company={company}
+        po={header('carton')}
+        supplier={null}
+        lines={[
+          { ...line('carton'), id: 'a', for_product: 'A', note },
+          { ...line('carton'), id: 'b', for_product: 'B', note: null },
+        ]}
+      />,
+    )
+    const main = container.querySelector('table.border-collapse')!
+    return [...main.querySelectorAll('thead td')].map((td) => td.textContent?.trim())
+  }
+  it('không dòng nào ghi chú → không cột; có một dòng → giữ', () => {
+    expect(heads(null)).not.toContain('Ghi chú')
+    expect(heads('giao trước')).toContain('Ghi chú')
   })
 })

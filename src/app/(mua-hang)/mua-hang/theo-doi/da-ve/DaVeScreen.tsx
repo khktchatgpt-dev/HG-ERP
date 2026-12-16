@@ -418,7 +418,7 @@ export function DaVeScreen({
                   {`Xem cả phòng · ${allRows.length} phiếu`}
                 </Btn>
                 <Btn icon="nhanHang" href="/mua-hang/theo-doi">
-                  Sang Đang về để nhận hàng
+                  Sang Đang về
                 </Btn>
               </span>
             }

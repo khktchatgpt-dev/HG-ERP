@@ -70,6 +70,8 @@ export type Line = {
    * (payload không mang) — nay chỉ mang theo, không bày ô sửa.
    */
   product_code?: string
+  /** THUỘC SP — phiếu in gom dòng theo tên này (`lib/po-nhom-sp`). */
+  for_product?: string
   /** Tồn hiện tại — NULL = chưa có sổ kho, hiện "kho ?" thay vì tồn 0 giả. */
   on_hand: number | null
   spec: string
@@ -995,6 +997,7 @@ export type PoLineDto = {
   note: string | null
   /** Mã SP khách (tem/bao bì chia theo SP) — mang theo, không có ô sửa. */
   product_code?: string | null
+  for_product?: string | null
   material_grade: string | null
   dm_per_sp: number | null
   qty_demand: number | null
@@ -1087,6 +1090,7 @@ function lineFromPoRaw(l: PoLineDto, onHand: number | null, keepQty2: boolean): 
     name: l.material_name,
     unit: l.material_unit,
     product_code: s2(l.product_code),
+    for_product: s2(l.for_product),
     on_hand: onHand,
     spec: s2(l.spec),
     note: s2(l.note),

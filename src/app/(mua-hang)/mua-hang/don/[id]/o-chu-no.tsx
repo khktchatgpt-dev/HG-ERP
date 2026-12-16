@@ -30,6 +30,7 @@ export function OChuNo({
   mono = false,
   maxLength,
   minWidth = 320,
+  fillOnEnter,
 }: {
   /** Giá trị đã chốt. */
   value: string
@@ -43,6 +44,8 @@ export function OChuNo({
   maxLength?: number
   /** Bề rộng tối thiểu khi nở (px). Ô rộng hơn thì giữ bề rộng ô. */
   minWidth?: number
+  /** Enter ở ô TRỐNG thì chốt chữ này (cột Thuộc SP: chép tên SP dòng trên). */
+  fillOnEnter?: string
 }) {
   const wrap = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState<string | null>(null)
@@ -106,6 +109,10 @@ export function OChuNo({
           if (e.key === 'Enter') {
             // Không xuống dòng cứng; lưới (gridKeys) nhận tiếp Enter để sang ô kế.
             e.preventDefault()
+            if (fillOnEnter && !shown.trim()) {
+              onCommit(fillOnEnter)
+              setDraft(null)
+            }
             e.currentTarget.blur()
           }
           if (e.key === 'Escape') setDraft(null)

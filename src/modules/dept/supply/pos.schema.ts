@@ -59,6 +59,8 @@ export const poLineInputSchema = z.object({
   // mã vật tư (tem PQ 45 dòng / 2 mã). Màn soạn MANG THEO để lưu không xoá mất
   // (07/10/2026 — trước đó replaceLines ghi lại dòng không có cột này).
   product_code: optText(100),
+  // THUỘC SP — phiếu in gom dòng theo tên này (lib/po-nhom-sp).
+  for_product: optText(200),
   dm_per_sp: optNum(1e6), // định mức / sản phẩm
   qty_demand: optNum(1e9), // SL đơn hàng (nhu cầu gộp)
   qty_on_hand: optNum(1e9), // tồn kho lúc lập đơn

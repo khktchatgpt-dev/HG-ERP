@@ -238,6 +238,22 @@ export function lenhNgan(code: string): string {
 }
 
 /**
+ * BỘ LỆNH IN LÊN PHIẾU / EXCEL (14/12/2026). Đơn gộp mà CHƯA dòng nào chia → []:
+ * phiếu không có cột "Chia lệnh" và khối "Phân theo lệnh". Trước đó PO-2026-0347
+ * (Kimpack, 42 dòng, LAURA 01 + 02, chưa chia) in "01 LAURA: n" ở MỌI dòng — vừa
+ * chiếm một cột, vừa nói với NCC rằng cả đơn là của lệnh 01. Chỉ cần MỘT dòng đã
+ * chia là phiếu bày lại đủ (dòng chưa chia = trọn lệnh chính, quy ước 0185).
+ */
+export function lenhChoPhieu<T extends { id: string; code: string }>(
+  lsxSet: T[],
+  lines: { lsx_split?: LsxSplit[] | null }[],
+): T[] {
+  if (lsxSet.length < 2) return []
+  const daChia = lines.some((l) => (l.lsx_split ?? []).some((s) => Number(s.qty) > 0))
+  return daChia ? lsxSet : []
+}
+
+/**
  * CHỮ CHIA LỆNH CỦA MỘT DÒNG cho phiếu in / Excel (10/10/2026 — user chọn cột
  * "Chia lệnh" trên phiếu): mỗi lệnh có phần một mục "08 MX: 200", theo thứ tự bộ
  * lệnh của đơn (lệnh chính đầu). Dòng chưa chia = trọn lệnh chính (quy ước 0185).

@@ -96,6 +96,15 @@ export function CanhBaoChuaChia({
   if (lsxSet.length < 2) return null
   const n = tinh(lines, lsxSet).chuaChia.dong
   if (n === 0) return null
+  // Chưa chia dòng nào → phiếu không in phần chia lệnh (`lenhChoPhieu`), nói đúng điều đó.
+  if (n === lines.length)
+    return (
+      <p className="mb-2 bg-amber-50 px-3 py-1.5 text-[12px] text-amber-900 print:hidden">
+        Màn in · không in ra giấy — đơn gộp {lsxSet.length} lệnh nhưng{' '}
+        <b>chưa dòng nào chia lệnh</b>, nên phiếu không in cột Chia lệnh. Cần NCC chia
+        kiện theo lệnh thì chia ở mục <b>Chia lệnh</b> của đơn trước khi gửi.
+      </p>
+    )
   return (
     <p className="mb-2 bg-amber-50 px-3 py-1.5 text-[12px] text-amber-900 print:hidden">
       Màn in · không in ra giấy — <b>{n} dòng chưa chia lệnh</b>: phiếu đang ghi trọn{' '}

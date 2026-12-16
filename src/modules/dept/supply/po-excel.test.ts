@@ -348,3 +348,40 @@ describe('buildPoExcel — cột trắng ở mọi dòng không xuất (12/10/20
     expect(t).toContain('Bản in + công')
   })
 })
+
+// 14/12/2026 — file Excel gom nhóm theo SP giống phiếu in (lib/po-nhom-sp, Q6).
+describe('buildPoExcel — gom dòng theo SP', () => {
+  it('≥ 2 SP: dòng tiêu đề nhóm đứng trên dòng đầu nhóm, STT liền', async () => {
+    const buf = await buildPoExcel({
+      company: COMPANY,
+      po: header({ code: 'SP-01' }),
+      supplier: null,
+      lines: [
+        line({
+          id: 'a',
+          for_product: 'Arm Chair',
+          qty_demand: 85,
+          qty_ordered: 2,
+          unit_price: 100,
+        }),
+        line({ id: 'b', for_product: 'Syrid Middle', qty_ordered: 1, unit_price: 50 }),
+        line({
+          id: 'c',
+          for_product: 'Arm Chair',
+          qty_demand: 85,
+          qty_ordered: 1,
+          unit_price: 10,
+        }),
+      ],
+    })
+    const ws = await load(buf)
+    const h1 = findCell(ws, '1. Arm Chair · SL đơn hàng 85 — 2 dòng · cộng 210')
+    const h2 = findCell(ws, '2. Syrid Middle — 1 dòng · cộng 50')
+    expect(h1).toBeTruthy()
+    expect(h2).toBeTruthy()
+    // Sau tiêu đề nhóm 1 là STT 1, 2; sau tiêu đề nhóm 2 là STT 3.
+    expect(ws.getCell(Number(h1!.row) + 1, 1).value).toBe(1)
+    expect(ws.getCell(Number(h1!.row) + 2, 1).value).toBe(2)
+    expect(ws.getCell(Number(h2!.row) + 1, 1).value).toBe(3)
+  })
+})

@@ -220,7 +220,13 @@ export function GiaoNhanSheet({
               : 'Không còn dòng nào chờ về.'}
           </span>
           <span className="ml-auto flex flex-wrap items-center gap-1.5">
-            {recv.receive.ok && data.canReceive ? (
+            {/* 10/12/2026: Kho nhận hàng + ghi phiếu; Cung ứng (không có quyền ghi phiếu
+                kho) chỉ dời lịch / sửa đợt / chốt thiếu — không bày nút nhận. */}
+            {!data.canReceive ? (
+              <span className="text-k-sm text-muted-foreground">
+                Kho nhận hàng & ghi phiếu
+              </span>
+            ) : recv.receive.ok ? (
               <Btn primary href={`/mua-hang/don/${po.id}/nhan`}>
                 {nhanNhan}
               </Btn>

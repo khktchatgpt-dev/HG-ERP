@@ -31,6 +31,8 @@ export type DupLine = {
   */
   note?: string | null
   product_code?: string | null
+  /** THUỘC SP (14/12/2026) — khác SP là hai dòng khác nhau, như khác ghi chú. */
+  for_product?: string | null
   material_grade?: string | null
   die_code?: string | null
   dimension_text?: string | null
@@ -53,6 +55,7 @@ export function poLineDupKey(l: DupLine): string | null {
     num(l.bar_length_m),
     txt(l.note),
     txt(l.product_code),
+    txt(l.for_product),
     txt(l.material_grade),
     txt(l.die_code),
     txt(l.dimension_text),
@@ -81,5 +84,5 @@ export function duplicateLinePairs(lines: readonly DupLine[]): [number, number][
 export function duplicateLinesMessage(pairs: readonly [number, number][]): string | null {
   if (pairs.length === 0) return null
   const list = pairs.map(([a, b]) => `Dòng ${b + 1} trùng dòng ${a + 1}`).join(', ')
-  return `${list}: giống hệt nhau (cùng mã, quy cách, chiều dài, ghi chú, mã SP)`
+  return `${list}: giống hệt nhau (cùng mã, quy cách, chiều dài, ghi chú, mã SP, thuộc SP)`
 }

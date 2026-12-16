@@ -54,7 +54,7 @@ describe('duplicateLinePairs — trùng dòng đơn mua', () => {
       [0, 2],
     ])
     expect(duplicateLinesMessage(pairs)).toBe(
-      'Dòng 2 trùng dòng 1, Dòng 3 trùng dòng 1: giống hệt nhau (cùng mã, quy cách, chiều dài, ghi chú, mã SP)',
+      'Dòng 2 trùng dòng 1, Dòng 3 trùng dòng 1: giống hệt nhau (cùng mã, quy cách, chiều dài, ghi chú, mã SP, thuộc SP)',
     )
     expect(duplicateLinesMessage([])).toBeNull()
   })
@@ -70,5 +70,13 @@ describe('duplicateLinePairs — chỉ GIỐNG HỆT mới là trùng (07/10/202
   })
   it('giống hệt (kể cả ghi chú viết hoa/thường, khoảng trắng) → trùng', () => {
     expect(duplicateLinePairs([{ material_id: A, note: 'Bàn tròn', spec: 'M8' }, { material_id: A, note: ' bàn  tròn ', spec: 'm8' }])).toEqual([[0, 1]]) // prettier-ignore
+  })
+})
+
+describe('trùng dòng — thuộc SP (14/12/2026)', () => {
+  it('cùng vật tư, khác Thuộc SP → không trùng; cùng SP → trùng', () => {
+    const a = { material_id: 'm1', spec: 'x', for_product: 'Imani - T1' }
+    expect(duplicateLinePairs([a, { ...a, for_product: 'Imani - T2' }])).toEqual([])
+    expect(duplicateLinePairs([a, { ...a, for_product: ' imani -  t1 ' }])).toEqual([[0, 1]])
   })
 })
