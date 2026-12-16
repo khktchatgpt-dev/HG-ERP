@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { CalendarRange, ClipboardList } from 'lucide-react'
+import { CalendarRange, ClipboardList, FileUp } from 'lucide-react'
 import {
   Chon,
   CountCell,
@@ -63,8 +63,13 @@ export function SoLenhScreen(props: SoLenhProps) {
               Kế hoạch xuất
             </ToolBtn>
             {d.canIssue && (
-              <ToolBtn href="/sales/orders?tab=todo" icon={ClipboardList} primary>
+              <ToolBtn href="/sales/orders?tab=todo" icon={ClipboardList}>
                 Phát lệnh từ đơn
+              </ToolBtn>
+            )}
+            {d.canIssue && (
+              <ToolBtn href="/sales/lsx/tu-file" icon={FileUp} primary>
+                Tạo từ file Excel
               </ToolBtn>
             )}
           </>

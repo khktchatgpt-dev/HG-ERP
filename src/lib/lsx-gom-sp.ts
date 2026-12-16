@@ -125,3 +125,53 @@ export function maCanTra(groups: { lines: GomLine[] }[]): string[] {
   for (const g of groups) for (const b of gomTheoSp(g.lines)) if (b.sp) out.add(b.sp.code)
   return [...out]
 }
+
+/**
+ * Tiền tố chung của tên nước ngoài các chi tiết trong một khối SP (Q4 phiếu in, 16/12/2026):
+ * "Hali Rope Chair, Black - HG - Seat frame" + "… - Base frame" → "Hali Rope Chair, Black
+ * - HG". Chỉ cắt ở " - " có khoảng trắng hai bên, cần ≥ 2 tên khác rỗng và mọi tên còn
+ * lại phần riêng sau khi cắt; không thì null (in nguyên văn).
+ */
+export function tienToChung(names: (string | null)[]): string | null {
+  const xs = names.map((n) => (n ?? '').trim())
+  if (xs.length < 2 || xs.some((x) => !x)) return null
+  let p = xs[0]
+  for (const x of xs) {
+    let i = 0
+    while (i < p.length && i < x.length && p[i] === x[i]) i++
+    p = p.slice(0, i)
+  }
+  const cut = p.lastIndexOf(' - ')
+  if (cut <= 0) return null
+  const head = p.slice(0, cut).trim()
+  return xs.every((x) => x.slice(cut + 3).trim()) ? head : null
+}
+
+/** Bỏ tiền tố chung (kèm " - ") khỏi một tên; không bắt đầu bằng nó thì trả nguyên văn. */
+export function catTienTo(name: string | null, head: string | null): string {
+  const s = (name ?? '').trim()
+  if (!head) return s
+  const pre = `${head} - `
+  return s.startsWith(pre) ? s.slice(pre.length).trim() : s
+}
+
+/**
+ * Kế hoạch gộp ô theo chiều dọc (Q1–Q3 phiếu in, 16/12/2026): các ô LIỀN NHAU cùng chữ
+ * (khác rỗng) gộp làm một — trả `span[i]` = số hàng ô đầu khối chiếm, 0 = ô bị gộp
+ * (không vẽ), 1 = đứng riêng. `moi[i]` = true thì hàng i không được gộp vào hàng trên.
+ */
+export function gopO(texts: string[], moi: boolean[] = []): number[] {
+  const span = texts.map(() => 1)
+  let start = 0
+  for (let i = 1; i <= texts.length; i++) {
+    const same =
+      i < texts.length && !moi[i] && texts[i] !== '' && texts[i] === texts[start]
+    if (same) continue
+    if (i - start > 1) {
+      span[start] = i - start
+      for (let j = start + 1; j < i; j++) span[j] = 0
+    }
+    start = i
+  }
+  return span
+}

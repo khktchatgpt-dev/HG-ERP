@@ -1,0 +1,496 @@
+/*
+ * TẠO LỆNH TỪ FILE EXCEL — lối ERP, viết tay, KHÔNG kit (dựng lại 16/12/2026 sau khi
+ * chủ dự án chê "UI/UX kém quá"; bản vẽ https://claude.ai/artifact/JB3XxQpmdvofkGMSoeGMmq,
+ * bảng "Vẽ lại 16/12", duyệt Q1–Q4). Khung CHÉP từ `warehouse/_erp/kho.css` — không import
+ * chéo giữa hai phòng. Chỉ áp cho màn này (Q4), các màn Bán hàng khác giữ nguyên.
+ *
+ * Khung: đầu trang + Action Pane · dải chip đầu đơn · tab có số · (lưới | ngăn phải
+ * "Cách đọc cột") · thanh chốt. Chốt chiều cao = 100dvh − đỉnh màn → chỉ lưới cuộn.
+ *
+ * ĐỘ ƯU TIÊN: mọi luật mở đầu bằng `.lf.lf` để thắng tiện ích Tailwind + token theme-v3.
+ */
+.lf.lf {
+  --lf-card: #ffffff;
+  --lf-raised: #f4f6f9;
+  --lf-ink: #12161f;
+  --lf-ink2: #3a4252;
+  --lf-ink3: #5d6675;
+  --lf-line: #c9d0db;
+  --lf-hair: #e3e7ee;
+  --lf-zebra: #fafbfc;
+  --lf-act: #1f4bb8;
+  --lf-act-wash: #e3eafa;
+  --lf-head: #25324a;
+  --lf-po: #e9edf3;
+  --lf-warn: #8a5200;
+  --lf-warn-wash: #fbf0dc;
+  --lf-stop: #b0241a;
+  --lf-stop-wash: #fbe9e7;
+  --lf-done: #1f6b3d;
+  --lf-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--lf-card);
+  color: var(--lf-ink);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.lf.lf .m {
+  font-family: var(--lf-mono);
+  font-variant-numeric: tabular-nums;
+}
+.lf.lf .g {
+  color: var(--lf-ink3);
+}
+.lf.lf .warn {
+  color: var(--lf-warn);
+  font-weight: 600;
+}
+.lf.lf .stop {
+  color: var(--lf-stop);
+  font-weight: 600;
+}
+.lf.lf .ok {
+  color: var(--lf-done);
+}
+.lf.lf .lnk {
+  color: var(--lf-act);
+  font-family: var(--lf-mono);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.lf.lf .lk {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--lf-act);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.lf.lf input,
+.lf.lf select {
+  height: 24px;
+  padding: 0 5px;
+  border: 1px solid var(--lf-line);
+  border-radius: 0;
+  background: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--lf-ink);
+}
+.lf.lf input:focus,
+.lf.lf select:focus {
+  outline: 2px solid var(--lf-act);
+  outline-offset: -1px;
+}
+.lf.lf .bad {
+  border-color: var(--lf-stop);
+}
+
+/* ── 1 · Đầu trang + Action Pane ── */
+.lf.lf .lf-ph {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--lf-line);
+}
+.lf.lf .lf-ph .crumb {
+  font-size: 12px;
+  color: var(--lf-ink3);
+}
+.lf.lf .lf-ph .crumb a {
+  color: inherit;
+  text-decoration: none;
+}
+.lf.lf .lf-ph .crumb a:hover {
+  text-decoration: underline;
+}
+.lf.lf .lf-ph h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.lf.lf .lf-ap {
+  margin-left: auto;
+  display: flex;
+  border: 1px solid var(--lf-line);
+}
+.lf.lf .lf-ap > div {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border-right: 1px solid var(--lf-line);
+}
+.lf.lf .lf-ap > div:last-child {
+  border-right: 0;
+}
+.lf.lf .lf-btn {
+  height: 28px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--lf-ink);
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+}
+.lf.lf .lf-btn:hover,
+.lf.lf .lf-btn[aria-pressed='true'] {
+  background: var(--lf-act-wash);
+}
+.lf.lf .lf-btn.p {
+  background: var(--lf-act);
+  color: #fff;
+  font-weight: 600;
+}
+.lf.lf .lf-btn.p:hover {
+  background: #183d97;
+}
+.lf.lf .lf-btn.p[aria-disabled='true'],
+.lf.lf .lf-btn.p:disabled {
+  background: #c6ccd6;
+  color: #3a4252;
+  cursor: not-allowed;
+}
+.lf.lf .lf-btn:focus-visible,
+.lf.lf .lf-tab:focus-visible,
+.lf.lf .lk:focus-visible,
+.lf.lf .tg:focus-visible {
+  outline: 2px solid var(--lf-act);
+  outline-offset: -2px;
+}
+
+/* ── 2 · Dải chip đầu đơn ── */
+.lf.lf .lf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--lf-line);
+}
+.lf.lf .lf-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-right: 1px solid var(--lf-hair);
+  white-space: nowrap;
+}
+.lf.lf .lf-chip .k {
+  font-size: 11px;
+  color: var(--lf-ink3);
+}
+
+/* ── 3 · Tab ngang có số ── */
+.lf.lf .lf-tabs {
+  display: flex;
+  align-items: stretch;
+  background: var(--lf-raised);
+  border-bottom: 1px solid var(--lf-line);
+}
+.lf.lf .lf-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-right: 1px solid var(--lf-line);
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--lf-ink2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lf.lf .lf-tab:hover {
+  background: var(--lf-card);
+}
+.lf.lf .lf-tab[aria-selected='true'] {
+  background: var(--lf-card);
+  color: var(--lf-ink);
+  box-shadow: inset 0 -2px 0 var(--lf-act);
+}
+.lf.lf .lf-tabs .r {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+/* ── 4 · Thân: lưới | ngăn phải ── */
+.lf.lf .lf-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.lf.lf .lf-grid {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+.lf.lf .lf-tb {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+.lf.lf .lf-tb thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 6px 8px;
+  background: var(--lf-head);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lf.lf .lf-tb th.r,
+.lf.lf .lf-tb td.r {
+  text-align: right;
+}
+.lf.lf .lf-tb tbody td {
+  height: 30px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--lf-hair);
+  background: var(--lf-card);
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lf.lf .lf-tb tbody tr.po td {
+  height: 28px;
+  background: var(--lf-po);
+  border-bottom: 1px solid var(--lf-line);
+  font-weight: 600;
+}
+.lf.lf .lf-tb tbody tr.po td .g {
+  font-weight: 400;
+}
+.lf.lf .lf-tb tbody tr.sp td {
+  height: 42px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--lf-line);
+}
+.lf.lf .lf-tb tbody tr.sp.bad td {
+  background: var(--lf-stop-wash);
+}
+.lf.lf .lf-tb tbody tr.ct td {
+  background: var(--lf-zebra);
+}
+.lf.lf .lf-tb tbody tr.ct td.ten {
+  padding-left: 30px;
+}
+.lf.lf .lf-tb tbody tr.wn td {
+  background: var(--lf-warn-wash);
+}
+.lf.lf .lf-tb tbody tr.er td {
+  background: var(--lf-stop-wash);
+}
+.lf.lf .lf-tb tbody tr.rong td {
+  height: 56px;
+  text-align: center;
+  color: var(--lf-ink3);
+}
+.lf.lf .lf-tb tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 6px 8px;
+  background: var(--lf-po);
+  border-top: 1px solid var(--lf-line);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lf.lf .sp-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lf.lf .sp-cell .nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.lf.lf .tg {
+  width: 16px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--lf-ink3);
+  cursor: pointer;
+}
+.lf.lf .anh {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  object-fit: cover;
+}
+.lf.lf .anh-s {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  object-fit: cover;
+}
+.lf.lf .no-anh {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eef1f5;
+  color: #8f98a7;
+  font-size: 10px;
+}
+.lf.lf .how {
+  font-size: 12px;
+  color: var(--lf-ink3);
+}
+.lf.lf td select {
+  width: 100%;
+  min-width: 0;
+}
+
+/* ngăn phải "Cách đọc cột" (FactBox) */
+.lf.lf .lf-fb {
+  width: clamp(240px, 24vw, 300px);
+  flex: none;
+  overflow: auto;
+  border-left: 1px solid var(--lf-line);
+}
+.lf.lf .lf-fb h2 {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  background: var(--lf-raised);
+  border-bottom: 1px solid var(--lf-line);
+  font-size: 12px;
+  font-weight: 700;
+}
+.lf.lf .lf-fb table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.lf.lf .lf-fb td {
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--lf-hair);
+  vertical-align: top;
+}
+
+/* ── 5 · Thanh chốt ── */
+.lf.lf .lf-commit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 6px 14px;
+  border-top: 2px solid var(--lf-line);
+  background: var(--lf-raised);
+}
+.lf.lf .lf-commit .mt {
+  display: flex;
+  flex-direction: column;
+}
+.lf.lf .lf-commit .mt .k {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--lf-ink3);
+}
+.lf.lf .lf-commit .mt .v {
+  font-family: var(--lf-mono);
+  font-size: 15px;
+  font-weight: 700;
+}
+.lf.lf .lf-commit .why {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.lf.lf .lf-commit .why .s {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--lf-stop);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.lf.lf .lf-commit .why .s.done {
+  color: var(--lf-done);
+  text-decoration: none;
+  cursor: default;
+}
+.lf.lf .lf-commit .why .w {
+  display: block;
+  font-size: 12px;
+  color: var(--lf-warn);
+}
+.lf.lf .lf-commit .go {
+  margin-left: auto;
+}
+.lf.lf .lf-commit .lf-btn.p {
+  height: 32px;
+  padding: 0 18px;
+}
+
+/* ── chưa chọn file / lỗi đọc ── */
+.lf.lf .lf-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 14px;
+  padding: 14px 16px;
+  border: 1px dashed var(--lf-line);
+}
+.lf.lf .lf-drop.on {
+  border-color: var(--lf-act);
+  background: var(--lf-act-wash);
+}
+.lf.lf label.lf-btn {
+  cursor: pointer;
+}

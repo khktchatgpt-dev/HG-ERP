@@ -2,7 +2,15 @@ import { Fragment } from 'react'
 import type { LsxSheetColumn, LsxTemplate } from '@/lib/lsx-template'
 import type { LsxGroup, LsxLine } from '@/modules/dept/production/lsx-lines.repo'
 import { fmtN, groupCell, isReady, lineCell, valueState } from '@/lib/lsx-sheet-cells'
-import { gomTheoSp, tenNgan, type SpHead, type SpInfo } from '@/lib/lsx-gom-sp'
+import {
+  catTienTo,
+  gomTheoSp,
+  gopO,
+  tenNgan,
+  tienToChung,
+  type SpHead,
+  type SpInfo,
+} from '@/lib/lsx-gom-sp'
 import {
   PrintLetterhead,
   PrintPage,
@@ -78,8 +86,10 @@ const emphasisCls = (c: LsxSheetColumn, head: boolean) => {
 /** Hàng SP gốc khi gom theo SP — nền xám nhạt, chữ đậm. */
 const SP_ROW = 'bg-gray-100 font-semibold print:bg-gray-100'
 
+/** `head` = tiền tố chung của tên nước ngoài trong khối SP (Q4 16/12) — in trên hàng SP. */
 type HangIn =
-  { kind: 'sp'; sp: SpHead } | { kind: 'line'; l: LsxLine; li: number; inSp: boolean }
+  | { kind: 'sp'; sp: SpHead; lines: LsxLine[]; head: string | null }
+  | { kind: 'line'; l: LsxLine; li: number; inSp: boolean; head: string | null }
 
 /**
  * Dòng của một nhóm → hàng in: SP có ≥ 2 dòng đứng dưới một hàng SP (lsx-gom-sp,
@@ -91,10 +101,47 @@ function hangIn(lines: LsxLine[]): HangIn[] {
   for (const b of gomTheoSp(
     lines.map((l) => ({ ...l, product_code: l.product_code ?? '' })),
   )) {
-    if (b.sp) out.push({ kind: 'sp', sp: b.sp })
-    for (const l of b.lines) out.push({ kind: 'line', l, li: li++, inSp: !!b.sp })
+    const head = b.sp ? tienToChung(b.lines.map((l) => l.name_foreign)) : null
+    if (b.sp) out.push({ kind: 'sp', sp: b.sp, lines: b.lines, head })
+    for (const l of b.lines) out.push({ kind: 'line', l, li: li++, inSp: !!b.sp, head })
   }
   return out
+}
+
+/**
+ * GỘP Ô DỌC (16/12/2026, chủ dự án: "thông tin trùng lặp sao không gộp", duyệt Q1–Q3):
+ *  · Q1 Mã SP — hàng SP + các chi tiết của nó thành MỘT ô;
+ *  · Q2 Thời gian xuất — các hàng liền nhau cùng ngày trong một PO (hàng SP mang ngày
+ *    chung của chi tiết, khác nhau thì để trống — tự ngắt khối);
+ *  · Q3 quy cách (Sơn / Nệm / Mây…) — chi tiết liền nhau cùng chữ trong MỘT khối SP.
+ * Trả kế hoạch theo chỉ số cột: `span[ri]` (0 = ô bị gộp, không vẽ).
+ */
+function keHoachGop(cols: LsxSheetColumn[], rows: HangIn[]): Map<number, number[]> {
+  const plan = new Map<number, number[]>()
+  cols.forEach((c, ci) => {
+    const src = c.source
+    const isCode = src.kind === 'line' && src.field === 'product_code'
+    const isShip = src.kind === 'line' && src.field === 'ship'
+    const isSpec = src.kind === 'spec'
+    if (!isCode && !isShip && !isSpec) return
+    const texts = rows.map((r) => {
+      if (r.kind === 'line') return lineCell(c, r.l)
+      if (isCode) return r.sp.code
+      if (isShip) {
+        const xs = r.lines.map((l) => lineCell(c, l))
+        return xs.every((x) => x === xs[0]) ? xs[0] : ''
+      }
+      return ''
+    })
+    const moi = rows.map((r, i) => {
+      if (isShip) return false
+      if (r.kind === 'sp') return true
+      if (!r.inSp) return true
+      return isSpec && rows[i - 1]?.kind === 'sp'
+    })
+    plan.set(ci, gopO(texts, moi))
+  })
+  return plan
 }
 
 const readyCls = (l: LsxLine): string =>
@@ -233,6 +280,14 @@ export function LsxPrintSheet({
             // Cột nhóm gộp ô suốt các dòng + dòng "Total Cube" khép nhóm.
             const rows = hangIn(g.lines)
             const span = rows.length + (template.group_total ? 1 : 0)
+            const plan = keHoachGop(cols, rows)
+            /** rowSpan của ô (ci, ri) theo kế hoạch gộp; null = ô đã gộp lên trên, bỏ qua. */
+            const gop = (ci: number, ri: number): number | undefined | null => {
+              const n = plan.get(ci)?.[ri]
+              if (n === undefined) return undefined
+              if (n === 0) return null
+              return n > 1 ? n : undefined
+            }
             return (
               <Fragment key={g.id}>
                 {template.group_mode === 'title_row' && g.title && (
@@ -280,10 +335,13 @@ export function LsxPrintSheet({
                     const url = info?.image_file_id
                       ? imageUrls.get(info.image_file_id)
                       : undefined
+                    const spLine = r
                     return (
                       <tr key={`sp-${r.sp.code}`} className={SP_ROW}>
                         {cols.map((c, ci) => {
                           if (isGroupCol(c)) return groupTd(c, ci)
+                          const rs = gop(ci, ri)
+                          if (rs === null) return null
                           if (c.source.kind === 'image')
                             return (
                               <td key={ci} className={td}>
@@ -305,15 +363,20 @@ export function LsxPrintSheet({
                                 ? (r.sp.root ?? '')
                                 : f === 'name_vi'
                                   ? (info?.name ?? '')
-                                  : f === 'unit'
-                                    ? (r.sp.unit ?? '')
-                                    : f === 'qty' && r.sp.qty !== null
-                                      ? fmtN(r.sp.qty)
-                                      : ''
+                                  : f === 'name_foreign'
+                                    ? (spLine.head ?? '')
+                                    : f === 'ship' && rs
+                                      ? lineCell(c, spLine.lines[0])
+                                      : f === 'unit'
+                                        ? (r.sp.unit ?? '')
+                                        : f === 'qty' && r.sp.qty !== null
+                                          ? fmtN(r.sp.qty)
+                                          : ''
                           return (
                             <td
                               key={ci}
-                              className={`${td} whitespace-pre-wrap ${f === 'product_code' ? 'font-mono' : ''}`}
+                              rowSpan={rs}
+                              className={`${td} whitespace-pre-wrap ${f === 'product_code' ? 'font-mono' : ''} ${rs ? emphasisCls(c, false) : ''} ${f === 'product_code' && rs && spLine.lines.every(isReady) ? readyCls(spLine.lines[0]) : ''}`}
                             >
                               {text}
                             </td>
@@ -324,7 +387,13 @@ export function LsxPrintSheet({
                   }
 
                   const { li, inSp } = r
-                  const l = inSp ? { ...r.l, name_vi: tenNgan(r.l.name_vi) } : r.l
+                  const l = inSp
+                    ? {
+                        ...r.l,
+                        name_vi: tenNgan(r.l.name_vi),
+                        name_foreign: catTienTo(r.l.name_foreign, r.head),
+                      }
+                    : r.l
                   const changed = isRevision && l.changed_in_rev === header.revision
                   return (
                     <tr
@@ -362,6 +431,8 @@ export function LsxPrintSheet({
                             </td>
                           )
                         }
+                        const rs = gop(ci, ri)
+                        if (rs === null) return null
                         const mono =
                           c.source.kind === 'line' &&
                           (c.source.field === 'product_code' ||
@@ -370,6 +441,7 @@ export function LsxPrintSheet({
                         return (
                           <td
                             key={ci}
+                            rowSpan={rs}
                             className={`${td} whitespace-pre-wrap ${
                               mono ? 'font-mono' : ''
                             } ${emphasisCls(c, false)} ${valueCls(

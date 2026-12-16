@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { gomTheoSp, maCanTra, maGoc, spInfoTheoMa, tenNgan } from './lsx-gom-sp'
+import {
+  catTienTo,
+  gomTheoSp,
+  gopO,
+  maCanTra,
+  maGoc,
+  spInfoTheoMa,
+  tenNgan,
+  tienToChung,
+} from './lsx-gom-sp'
 
 const d = (
   product_code: string,
@@ -102,5 +111,37 @@ describe('maCanTra', () => {
         { lines: [d('B', '4')] },
       ]),
     ).toEqual(['A'])
+  })
+})
+
+describe('phiếu in gộp ô (Q1–Q4, 16/12/2026)', () => {
+  it('tienToChung: cắt ở " - " cuối của phần chung', () => {
+    expect(
+      tienToChung([
+        'Hali Rope Chair, Black - HG - Seat frame',
+        'Hali Rope Chair, Black - HG - Base frame',
+        'Hali Rope Chair, Black - HG - Seat cushion',
+      ]),
+    ).toBe('Hali Rope Chair, Black - HG')
+    expect(catTienTo('Hali Rope Chair, Black - HG - Seat frame', 'Hali Rope Chair, Black - HG')).toBe('Seat frame') // prettier-ignore
+  })
+  it('tienToChung: một tên, tên rỗng, hay không có " - " chung → null', () => {
+    expect(tienToChung(['A - x'])).toBeNull()
+    expect(tienToChung(['A - x', ''])).toBeNull()
+    expect(tienToChung(['Chair seat', 'Chair base'])).toBeNull()
+    // cắt ở " - " cuối của PHẦN CHUNG, không phải của từng tên
+    expect(tienToChung(['A - B', 'A - B - C'])).toBe('A')
+  })
+  it('catTienTo: không bắt đầu bằng tiền tố thì giữ nguyên', () => {
+    expect(catTienTo('Khác - x', 'A')).toBe('Khác - x')
+    expect(catTienTo(' x ', null)).toBe('x')
+  })
+  it('gopO: gộp ô liền nhau cùng chữ, bỏ qua ô rỗng', () => {
+    expect(gopO(['a', 'a', 'a', 'b', '', '', 'b'])).toEqual([3, 0, 0, 1, 1, 1, 1])
+    expect(gopO([])).toEqual([])
+    expect(gopO(['x'])).toEqual([1])
+  })
+  it('gopO: hàng đánh dấu mới không gộp vào hàng trên', () => {
+    expect(gopO(['a', 'a', 'a', 'a'], [false, false, true, false])).toEqual([2, 0, 2, 0])
   })
 })
