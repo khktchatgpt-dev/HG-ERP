@@ -6,7 +6,7 @@ import { ordersRepo } from '@/modules/dept/sales/orders.repo'
 import { customersRepo } from '@/modules/dept/sales/sales.repo'
 import { amountInWords } from '@/lib/amount-words'
 import { shipWeekLabel } from '@/lib/ship-week'
-import { PrintPage } from '../../PrintSheet'
+import { PrintLogo, PrintPage } from '../../PrintSheet'
 
 /**
  * SALES CONTRACT — mẫu in theo đúng hợp đồng thật của công ty (17891HG-MX):
@@ -79,7 +79,11 @@ export default async function OrderContractPrintPage({
   return (
     <PrintPage orientation="portrait" maxWidth="max-w-3xl">
       {/* Tiêu đề lấy từ mẫu chứng từ (0164); phần thân hợp đồng in theo khuôn
-          riêng Article 1-9 nên không dùng khối ký dùng chung. */}
+          riêng Article 1-9 nên không dùng khối ký dùng chung.
+          Logo căn giữa TRÊN tiêu đề (16/12/2026): hợp đồng không có đầu phiếu
+          công ty bên trái như các phiếu khác, nên logo đứng chung trục với tiêu
+          đề; 48px như báo giá — cùng là tờ gửi khách. */}
+      <PrintLogo className="mx-auto mb-2 h-12 w-auto" />
       <h1 className="text-center text-2xl font-bold tracking-wide">{tpl.title_vi}</h1>
       <div className="mt-1 flex justify-between text-[12px]">
         <div>

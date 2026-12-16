@@ -108,6 +108,7 @@ export function PrintLetterhead({
   nationalHeading = true,
   formNo,
   dateLabel,
+  logo = 'thuong',
 }: {
   company: PrintCompany
   date: Date
@@ -115,6 +116,8 @@ export function PrintLetterhead({
   formNo?: { code: string; note: React.ReactNode }
   /** Đè dòng ngày (báo giá tiếng Anh dùng "Date: 06/07/2026"). */
   dateLabel?: string
+  /** `lon` = logo 48px (phiếu gửi khách); mặc định 40px. */
+  logo?: 'thuong' | 'lon'
 }) {
   const info = [
     company.company_tax_code && `MST: ${company.company_tax_code}`,
@@ -124,6 +127,17 @@ export function PrintLetterhead({
 
   return (
     <div className="flex justify-between gap-4 text-[12px]">
+      {/*
+          Logo (16/12/2026) — SVG cắt sát, nền trong suốt. 40px (≈ hai dòng chữ):
+          chủ dự án chấm bản 52–64px "hơi lớn". Khối chữ công ty cao 54px (khổ
+          ngang) / 72px (khổ dọc, địa chỉ xuống 2 dòng) nên logo không bao giờ
+          làm đầu phiếu cao thêm. Trần đo được ở khổ dọc là 60px — quá nữa thì
+          dòng "MST · SĐT · Fax" của đơn đặt hàng xuống dòng.
+          `logo="lon"` (báo giá gửi khách): 48px.
+        */}
+      <PrintLogo
+        className={`${logo === 'lon' ? 'h-12' : 'h-10'} w-auto shrink-0 self-center`}
+      />
       {/*
         Cột công ty lấy PHẦN CÒN LẠI sau khối quốc hiệu, không khoá 55%: khổ dọc có
         bề ngang vùng in chỉ 186mm, 55% = 387px mà dòng "Địa chỉ: … - Gia Lai" cần
@@ -157,6 +171,19 @@ export function PrintLetterhead({
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * Logo công ty trên giấy in. Bộ file ở `public/brand/`: `logo.svg` (màu, dùng
+ * mặc định), `logo-mot-mau.svg` (toàn màu xanh — cho chỗ in đen trắng mà vương
+ * miện vàng ra xám quá nhạt), `logo.png` 800px nền trong suốt (cho Excel —
+ * exceljs không nhận SVG).
+ */
+export function PrintLogo({ className }: { className?: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- file tĩnh SVG, không cần tối ưu ảnh
+    <img src="/brand/logo.svg" alt="Hoang Gia Furniture" className={className} />
   )
 }
 

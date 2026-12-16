@@ -111,6 +111,7 @@ export default async function QuotePrintPage({
         date={new Date()}
         nationalHeading={tpl.national_heading}
         dateLabel={`Date: ${new Date().toLocaleDateString('en-GB')}`}
+        logo="lon"
       />
       <PrintTitle vi={tpl.title_vi} en={tpl.title_en ?? undefined} />
 

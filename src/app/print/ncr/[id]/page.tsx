@@ -6,7 +6,7 @@ import { settingsService } from '@/modules/core/settings/settings.service'
 import { ncrRepo } from '@/modules/dept/production/ncr.repo'
 import { productionRepo } from '@/modules/dept/production/production.repo'
 import { loaiLoi, MUC_DO, pct, soKiemTra, tongNcr, tyLeLoi } from '@/lib/bien-ban-loi'
-import { PrintPage, printCell } from '../../PrintSheet'
+import { PrintLogo, PrintPage, printCell } from '../../PrintSheet'
 
 /**
  * BIÊN BẢN XỬ LÝ SẢN PHẨM LỖI (NCR) — mẫu ISO HG-QT-01/M01, lần ban hành 01/00,
@@ -124,7 +124,8 @@ export default async function NcrPrintPage({
                 className={`${printCell} w-[120px] text-center align-middle text-[11px] font-bold uppercase`}
                 rowSpan={2}
               >
-                {company.company_name ?? 'Hoàng Gia'}
+                <PrintLogo className="mx-auto h-auto w-[88px]" />
+                <span className="sr-only">{company.company_name ?? 'Hoàng Gia'}</span>
               </td>
               <td
                 className={`${printCell} text-center align-middle text-[15px] font-bold`}
