@@ -344,7 +344,10 @@ function Dong({
   const rework = num(draft.rework)
   const adding = qty + defect + rework
   const overRemaining = l.remaining > 0 && qty + defect > l.remaining
-  const overAvail = l.available != null && adding > 0 && adding > l.available
+  // Chỉ tô ô khi công đoạn trước CÓ ghi sổ mà gõ vượt; khả dụng ≤ 0 thường là sổ
+  // công đoạn trước ghi chậm — tô vàng mọi ô là cảnh báo thừa (gỡ 17/12/2026).
+  const overAvail =
+    l.available != null && l.available > 0 && adding > 0 && adding > l.available
   const isSet = l.kind === 'assembly'
   /** Định mức chưa có số / SP: cụm Kỹ thuật chưa khai SL cụm / SP, hoặc dòng không có số. */
   const chuaCoDm = l.cum_khai === false || l.qty_per_unit == null
@@ -441,10 +444,14 @@ function Dong({
           title={
             l.available == null
               ? 'Đầu lộ trình — đầu vào từ kho / NCC, không có khái niệm nhận'
-              : undefined
+              : l.available < 0
+                ? `Đã làm nhiều hơn số công đoạn trước ghi sổ ${fmt(-l.available)} — công đoạn trước chưa ghi đủ, không phải thiếu hàng`
+                : undefined
           }
         >
-          {l.available == null ? '·' : fmt(l.available)}
+          {/* 17/12/2026: không bày số âm — âm chỉ nghĩa là sổ công đoạn trước ghi
+              chậm hơn xưởng, đọc "−253" người dùng tưởng thiếu hàng. */}
+          {l.available == null ? '·' : fmt(Math.max(0, l.available))}
         </td>
       )}
       <td className={cx('r num', l.done === 0 && 'empty')}>

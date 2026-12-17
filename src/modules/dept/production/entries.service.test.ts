@@ -274,7 +274,7 @@ describe('entriesService.record', () => {
     expect(entriesRepo.insertMany).toHaveBeenCalled()
   })
 
-  it('WIP liên cấp: hàn cụm vượt số chi tiết con đã xong → warning (0088)', async () => {
+  it('hàn cụm vượt số chi tiết con đã xong → vẫn ghi, KHÔNG cảnh báo (gỡ 17/12/2026)', async () => {
     const part = {
       id: 'chan',
       production_order_id: 'lsx1',
@@ -313,8 +313,7 @@ describe('entriesService.record', () => {
       'lsx1',
       record({ entries: [{ component_id: 'asm', qty: 100, defect_qty: 0 }] }),
     )
-    expect(warnings.length).toBe(1)
-    expect(warnings[0]).toContain('CHÂN cần 200 nhưng mới xong 150')
+    expect(warnings).toEqual([])
     expect(entriesRepo.insertMany).toHaveBeenCalled()
   })
 
@@ -557,7 +556,7 @@ describe('entriesService.record', () => {
     expect(entriesRepo.insertMany).toHaveBeenCalled()
   })
 
-  it('công đoạn SAU vượt số công đoạn TRƯỚC → KHÔNG chặn, trả warning (WIP âm)', async () => {
+  it('công đoạn SAU vượt số công đoạn TRƯỚC → vẫn ghi, KHÔNG cảnh báo (gỡ 17/12/2026)', async () => {
     // Lộ trình dòng: phôi → hàn. Phôi mới xong 20 mà ghi hàn 30.
     // final_stage do NGƯỜI khai → chi tiết không bị gộp vào cụm mặc nhiên,
     // vẫn được ghi ở hàn (27/08 — lib/default-assembly).
@@ -578,8 +577,7 @@ describe('entriesService.record', () => {
       } as never,
     ])
     const { warnings } = await entriesService.record(thongKe, 'lsx1', record())
-    expect(warnings.length).toBe(1)
-    expect(warnings[0]).toContain('Hàn sẽ thành 30 mà Phôi mới xong 20')
+    expect(warnings).toEqual([])
     expect(entriesRepo.insertMany).toHaveBeenCalled()
   })
 

@@ -5,11 +5,9 @@ import { jobsRepo, type Job } from './jobs.repo'
 import { lsxLinesRepo } from './lsx-lines.repo'
 import { calcComponent } from '@/lib/component-needs'
 import {
-  assemblyWipWarning,
   backflushKg,
   overrunWarning,
   summarizeComponent,
-  stageChainWarning,
   summarizeTeamWip,
   syncedSets,
   teamWipShortageWarning,
@@ -542,58 +540,10 @@ export const entriesService = {
       addingByComp.set(e.component_id, (addingByComp.get(e.component_id) ?? 0) + e.qty)
     }
 
-    // Cảnh báo WIP ÂM THEO CHUỖI (24/08): công đoạn sau vượt số đã xong công
-    // đoạn TRƯỚC của cùng chi tiết. Cần lộ trình dòng để biết công đoạn trước;
-    // công đoạn ĐẦU của chính chi tiết/cụm thì bỏ (cụm đã có cảnh báo liên cấp).
-    for (const [compId, adding] of addingByComp) {
-      const comp = byId.get(compId)!
-      const route = routeByLine.get(comp.production_order_line_id)
-      if (!route) continue
-      const idx = route.indexOf(input.stage)
-      if (idx <= 0) continue
-      if (comp.first_stage === input.stage) continue
-      const prev = route[idx - 1]
-      const w = stageChainWarning(
-        comp.name,
-        stageLabel(input.stage),
-        stageLabel(prev),
-        doneByCompStage.get(`${compId}|${prev}`) ?? 0,
-        doneByCompStage.get(`${compId}|${input.stage}`) ?? 0,
-        adding,
-      )
-      if (w) warnings.push(w)
-    }
-    for (const [compId, adding] of addingByComp) {
-      const asm = byId.get(compId)
-      if (!asm || asm.kind !== 'assembly') continue
-      // Chỉ đối chiếu tiêu hao chi tiết ở công đoạn đầu của cụm (nơi ghép lại).
-      if (asm.first_stage && input.stage !== asm.first_stage) continue
-      const assembliesAfter =
-        (doneByCompStage.get(`${compId}|${input.stage}`) ?? 0) + adding
-      // Cụm CÓ `cluster` → con là các chi tiết cùng cluster (0088). Cụm KHÔNG
-      // cluster = cụm CẢ DÒNG (vật chất hoá từ cụm mặc nhiên) → con là mọi chi
-      // tiết của dòng đã chốt công đoạn cuối; định mức per cụm thiếu thì suy
-      // từ CT/SP chia số cụm/SP.
-      const children = components
-        .filter(
-          (c) =>
-            c.kind !== 'assembly' &&
-            c.production_order_line_id === asm.production_order_line_id &&
-            c.final_stage != null &&
-            (asm.cluster == null
-              ? true
-              : c.cluster === asm.cluster && c.qty_per_assembly != null),
-        )
-        .map((c) => ({
-          name: c.name,
-          qtyPerAssembly: Number(
-            c.qty_per_assembly ?? c.qty_per_unit / (asm.qty_per_unit || 1),
-          ),
-          partDone: doneByCompStage.get(`${c.id}|${c.final_stage}`) ?? 0,
-        }))
-      const w = assemblyWipWarning(asm.name, assembliesAfter, children)
-      if (w) warnings.push(w)
-    }
+    // Cảnh báo "công đoạn sau vượt công đoạn trước" (24/08) và "hàn cụm VƯỢT số
+    // chi tiết đã xong" (0088) ĐÃ GỠ 17/12/2026 (chủ dự án: "bỏ phần cảnh báo đi").
+    // Xưởng làm trước, sổ công đoạn trước ghi sau là chuyện thường; cảnh báo ra
+    // hàng chục câu mỗi lượt ghi mà không ai cần xử lý. Cột Khả dụng đã nói đủ.
 
     // Cảnh báo VƯỢT SỐ ĐƯỢC GIAO (0090): tổ có đi qua sổ bàn giao (issued > 0)
     // mà ghi quá available = giao − trả − đã dùng. Không chặn (FR-PR-07).
