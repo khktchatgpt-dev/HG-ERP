@@ -26,6 +26,7 @@ import {
 } from './technical.repo'
 import { productRevisionsRepo } from './product-revisions.repo'
 import { profileRepo } from './profile.repo'
+import { gomManh, type ManhGom } from '@/lib/cum-phan-khach'
 
 export type HoSoFile = {
   id: string
@@ -91,6 +92,8 @@ export type HoSoData = {
     source: string | null
   } | null
   revisions: HoSoRevision[]
+  /** Mảnh khách đã đặt riêng trên lệnh hàng bù, gom theo mã phần (C1, 0319). */
+  manh: ManhGom[]
 }
 
 /** Dòng nào thiếu số để tính: SL trống, hoặc dòng có quy cách thanh mà không có dài cắt. */
@@ -128,6 +131,7 @@ export const profileService = {
       rev,
       plan,
       revisions,
+      manhDat,
     ] = await Promise.all([
       productProfileRepo.parts(id),
       partGroupsRepo.list(),
@@ -140,6 +144,7 @@ export const profileService = {
       productRevisionsRepo.maxRev(id),
       canPrice ? profileRepo.planOf(id) : Promise.resolve(null),
       productRevisionsRepo.list(id),
+      profileRepo.manhDatOfCode(product.code),
     ])
     const ids = [
       product.owner_id,
@@ -176,6 +181,7 @@ export const profileService = {
     return {
       product,
       rev,
+      manh: gomManh(manhDat),
       creatorName: product.created_by ? (names.get(product.created_by) ?? null) : null,
       ownerName: product.owner_id ? (names.get(product.owner_id) ?? null) : null,
       imageUrl: product.image_file_id ? fileImageSrc(product.image_file_id) : null,

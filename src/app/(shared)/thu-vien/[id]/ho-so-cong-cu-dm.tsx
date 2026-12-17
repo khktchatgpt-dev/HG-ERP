@@ -11,6 +11,7 @@ import { PartsRollupCard } from '@/components/technical/PartsRollupCard'
 import type { PartView } from '@/components/technical/ProductProfileCards'
 import { OTxt, soVn } from './ho-so-o'
 import { nz, type HoSoView } from './ho-so.shared'
+import { manhChoChia, tenCumKhongTrung } from '@/lib/cum-phan-khach'
 import type { HoSoCtx } from './useHoSo'
 
 /**
@@ -78,7 +79,9 @@ export function CongCuDinhMuc({
         </div>
       )}
 
-      {d.clusters.length > 0 && <Cum d={d} c={c} sua={dung && c.cheDoSua} />}
+      {(d.clusters.length > 0 || d.manh.length > 0) && (
+        <Cum d={d} c={c} sua={dung && c.cheDoSua} />
+      )}
 
       {d.parts.length > 0 && (
         <details className="panel dm-rollup">
@@ -115,7 +118,9 @@ export function CongCuDinhMuc({
 }
 
 /**
- * CỤM của SP: đổi tên, SL cụm/SP, bỏ cụm. Lộ trình công đoạn KHÔNG sửa ở đây —
+ * CỤM của SP: đổi tên, mã phần khách (0319), SL cụm/SP, bỏ cụm. Dưới bảng: mảnh
+ * khách đã đặt riêng trên lệnh hàng bù mà CHƯA có cụm mang mã phần đó (C1) — Kỹ
+ * thuật tạo cụm từ mảnh, rồi gom dòng định mức vào bằng "Gom thành cụm…". Lộ trình công đoạn KHÔNG sửa ở đây —
  * kế hoạch định hình trên lệnh là đường chính (CLAUDE.md, 04/11/2026).
  */
 function Cum({ d, c, sua }: { d: HoSoView; c: HoSoCtx; sua: boolean }) {
@@ -134,6 +139,30 @@ function Cum({ d, c, sua }: { d: HoSoView; c: HoSoCtx; sua: boolean }) {
       c.toast.success(ok)
     } catch (e) {
       c.toast.error('Chưa lưu được', e instanceof ApiError ? e.message : 'Có lỗi')
+    }
+  }
+
+  const cho = manhChoChia(d.manh, d.clusters)
+  const [dangTao, setDangTao] = useState<string | null>(null)
+
+  async function taoCum(phan: string, ten: string) {
+    setDangTao(phan)
+    const name = tenCumKhongTrung(
+      ten,
+      phan,
+      d.clusters.map((x) => x.name),
+    )
+    try {
+      await api(`/api/dept/technical/products/${d.id}/clusters`, {
+        method: 'POST',
+        body: { name, customer_part_code: phan },
+      })
+      c.router.refresh()
+      c.toast.success(`Đã tạo cụm “${name}”`, `Phần ${phan} — gom dòng định mức vào cụm này`)
+    } catch (e) {
+      c.toast.error('Chưa tạo được cụm', e instanceof ApiError ? e.message : 'Có lỗi')
+    } finally {
+      setDangTao(null)
     }
   }
 
@@ -161,6 +190,7 @@ function Cum({ d, c, sua }: { d: HoSoView; c: HoSoCtx; sua: boolean }) {
         <thead>
           <tr>
             <th>Cụm ({d.clusters.length})</th>
+            <th title="Hậu tố mã phần của khách — 1705778.P1 → P1">Mã phần khách</th>
             <th className="num">SL cụm / SP</th>
             <th className="num">Số dòng chi tiết</th>
             {sua && <th aria-label="Thao tác" />}
@@ -179,6 +209,21 @@ function Cum({ d, c, sua }: { d: HoSoView; c: HoSoCtx; sua: boolean }) {
                     if (raw.trim())
                       return patch(x.id, { name: raw.trim() }, 'Đã đổi tên cụm')
                   }}
+                />
+              </td>
+              <td>
+                <OTxt
+                  sua={sua}
+                  value={x.customer_part_code ?? ''}
+                  ph="—"
+                  w={70}
+                  onSave={(raw) =>
+                    patch(
+                      x.id,
+                      { customer_part_code: raw.trim() },
+                      raw.trim() ? 'Đã lưu mã phần' : 'Đã bỏ mã phần',
+                    )
+                  }
                 />
               </td>
               <td className="num">
@@ -216,6 +261,56 @@ function Cum({ d, c, sua }: { d: HoSoView; c: HoSoCtx; sua: boolean }) {
           ))}
         </tbody>
       </table>
+      {cho.length > 0 && (
+        <table className="xl dm-manh" aria-label="Mảnh khách chưa có cụm">
+          <caption>
+            Mảnh khách đã đặt riêng, chưa có cụm ({cho.length}/{d.manh.length})
+            <span className="g">
+              {' '}
+              · lệnh hàng bù giữ dòng này ở trạng thái “chờ Kỹ thuật chia cụm”
+            </span>
+          </caption>
+          <thead>
+            <tr>
+              <th>Mã khách</th>
+              <th>Phần</th>
+              <th className="num">SL đặt</th>
+              <th>Lệnh</th>
+              {sua && <th aria-label="Thao tác" />}
+            </tr>
+          </thead>
+          <tbody>
+            {cho.map((m) => (
+              <tr key={m.phan}>
+                <td className="mono">{m.ma_khach}</td>
+                <td>{m.ten}</td>
+                <td className="num">
+                  {nz(m.qty, 0)} {m.unit ?? ''}
+                </td>
+                <td className="mono">{m.lenh.join(', ')}</td>
+                {sua && (
+                  <td>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={dangTao !== null}
+                      title={`Tạo cụm mới mang mã phần ${m.phan}`}
+                      onClick={() => void taoCum(m.phan, m.ten)}
+                    >
+                      {dangTao === m.phan ? 'Đang tạo…' : 'Tạo cụm'}
+                    </button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {d.manh.length > 0 && cho.length === 0 && (
+        <p className="dm-manh-ok">
+          Mọi mảnh khách đã đặt ({d.manh.length}) đều có cụm mang mã phần.
+        </p>
+      )}
     </section>
   )
 }

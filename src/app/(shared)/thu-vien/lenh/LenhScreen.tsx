@@ -33,7 +33,8 @@ export function LenhScreen({ lenh, all }: { lenh: LsxHoSo[]; all: boolean }) {
   ].sort()
   const conNgay = (s: string | null) =>
     s ? Math.round((new Date(s).getTime() - now) / 86_400_000) : null
-  const thieuCua = (r: LsxHoSoLine) => r.thieu.length > 0 || r.thieu_so > 0
+  const thieuCua = (r: LsxHoSoLine) =>
+    r.thieu.length > 0 || r.thieu_so > 0 || r.manh_cho > 0
   const khop = (r: LsxHoSoLine) => {
     if (loc === 'bom') return r.thieu.includes('bom')
     if (loc === 'so') return r.thieu_so > 0
@@ -260,6 +261,7 @@ export function LenhScreen({ lenh, all }: { lenh: LsxHoSo[]; all: boolean }) {
                       {l.counts.thieu_so ? ` · ${l.counts.thieu_so} thiếu số` : ''}
                       {l.counts.thieu_bv ? ` · ${l.counts.thieu_bv} thiếu bản vẽ` : ''}
                       {l.counts.thieu_dg ? ` · ${l.counts.thieu_dg} thiếu đóng gói` : ''}
+                      {l.counts.cho_cum ? ` · ${l.counts.cho_cum} chờ chia cụm` : ''}
                     </span>
                     {l.counts.du === l.counts.sp ? (
                       <span className="ok">đủ hồ sơ</span>
@@ -296,6 +298,15 @@ export function LenhScreen({ lenh, all }: { lenh: LsxHoSo[]; all: boolean }) {
                           khoá
                         </span>
                       )}
+                      {r.manh > 0 && (
+                        <span
+                          className="tag"
+                          style={{ marginLeft: 6 }}
+                          title="Lệnh hàng bù đặt từng phần của SP này — gộp một hàng"
+                        >
+                          {r.manh} mảnh khách
+                        </span>
+                      )}
                     </td>
                     <td className="num">{r.qty.toLocaleString('vi-VN')}</td>
                     <td className="num muted">
@@ -329,6 +340,9 @@ export function LenhScreen({ lenh, all }: { lenh: LsxHoSo[]; all: boolean }) {
                         ? [
                             ...r.thieu.map((o: HoSoO) => HO_SO_TEN[o]),
                             ...(r.thieu_so ? [`${r.thieu_so} dòng thiếu số`] : []),
+                            ...(r.manh_cho
+                              ? [`${r.manh_cho}/${r.manh} mảnh chờ chia cụm`]
+                              : []),
                           ].join(' · ')
                         : 'đủ'}
                     </td>

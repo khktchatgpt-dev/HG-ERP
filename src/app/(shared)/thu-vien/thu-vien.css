@@ -3401,3 +3401,31 @@
 .tv .chon-bar .muted {
   color: var(--ink3);
 }
+
+/* ── C1 (16/12/2026): mã phần khách trên cụm + mảnh khách chưa có cụm (0319) ── */
+.tv .dm-cum table.dm-manh {
+  margin-top: 10px;
+}
+.tv .dm-cum table.dm-manh caption {
+  caption-side: top;
+  text-align: left;
+  padding: 6px 10px;
+  font-weight: 600;
+  color: var(--warn);
+}
+.tv .dm-cum table.dm-manh caption .g {
+  font-weight: 400;
+  color: var(--ink2);
+}
+.tv .dm-cum .mono {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+.tv .dm-cum .dm-manh-ok {
+  padding: 6px 10px;
+  color: var(--ink2);
+  font-size: 12px;
+}
+.tv .dm-cum table.dm-manh .btn {
+  white-space: nowrap;
+}

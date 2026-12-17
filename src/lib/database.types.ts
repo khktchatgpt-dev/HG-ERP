@@ -4657,6 +4657,7 @@ export type Database = {
           barcode: string | null
           cbm: number | null
           changed_in_rev: number | null
+          cluster_id: string | null
           checks: Json
           created_at: string
           customer_item_code: string | null
@@ -4686,6 +4687,7 @@ export type Database = {
           barcode?: string | null
           cbm?: number | null
           changed_in_rev?: number | null
+          cluster_id?: string | null
           checks?: Json
           created_at?: string
           customer_item_code?: string | null
@@ -4715,6 +4717,7 @@ export type Database = {
           barcode?: string | null
           cbm?: number | null
           changed_in_rev?: number | null
+          cluster_id?: string | null
           checks?: Json
           created_at?: string
           customer_item_code?: string | null
@@ -5638,6 +5641,7 @@ export type Database = {
       }
       sales_order_lines: {
         Row: {
+          cluster_id: string | null
           id: string
           note: string | null
           order_id: string
@@ -5648,6 +5652,7 @@ export type Database = {
           unit_price: number
         }
         Insert: {
+          cluster_id?: string | null
           id?: string
           note?: string | null
           order_id: string
@@ -5658,6 +5663,7 @@ export type Database = {
           unit_price?: number
         }
         Update: {
+          cluster_id?: string | null
           id?: string
           note?: string | null
           order_id?: string
@@ -8934,6 +8940,7 @@ export type Database = {
           stages_source: string | null
           stages_updated_at: string | null
           created_at: string
+          customer_part_code: string | null
           final_stage: string | null
           first_stage: string | null
           id: string
@@ -8949,6 +8956,7 @@ export type Database = {
           stages_source?: string | null
           stages_updated_at?: string | null
           created_at?: string
+          customer_part_code?: string | null
           final_stage?: string | null
           first_stage?: string | null
           id?: string
@@ -8964,6 +8972,7 @@ export type Database = {
           stages_source?: string | null
           stages_updated_at?: string | null
           created_at?: string
+          customer_part_code?: string | null
           final_stage?: string | null
           first_stage?: string | null
           id?: string

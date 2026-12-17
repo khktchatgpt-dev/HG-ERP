@@ -33,6 +33,7 @@ import { hasPermission, assertAction, canAction } from '@/modules/core/rbac/rbac
 import { BadRequest, Conflict, NotFound } from '@/server/http'
 import { buildCopiedParts } from '@/lib/bom-copy'
 import { khoaCum } from '@/lib/khoa-cum'
+import { noiCum } from './cum-noi'
 import type { GoCum } from '@/lib/cum-ho-so-di-theo'
 import { DEFAULT_ASSEMBLY_NAME } from '@/lib/default-assembly'
 import {
@@ -274,6 +275,40 @@ type CreateInput = {
 async function baoBomDoi(productId: string, by: string): Promise<void> {
   await emit({ name: 'product.bom.changed', product_id: productId, changed_by: by })
 }
+
+/**
+ * Mã phần khách (0319) là duy nhất trong một SP — kiểm TRƯỚC khi ghi để báo câu đọc
+ * được thay cho lỗi index trùng (500). `exceptId` = cụm đang sửa.
+ */
+/**
+ * Mã phần của cụm vừa đổi → nối lại dòng lệnh mảnh khách của SP (C2, 0320). Chạy SAU
+ * khi cụm đã lưu và NUỐT LỖI có chủ ý: cụm là việc Kỹ thuật bấm, đã thành; dòng lệnh
+ * lệch thì lần nối sau (tạo lệnh, sửa cụm khác) tính lại từ đầu.
+ */
+async function noiCumCuaSp(productId: string) {
+  try {
+    const p = await productsRepo.findById(productId)
+    if (p) await noiCum({ productCodes: [p.code] })
+  } catch (e) {
+    console.error('[cum-noi] nối dòng lệnh lỗi', productId, e)
+  }
+}
+
+async function assertMaPhanRieng(
+  productId: string,
+  code: string | null | undefined,
+  except: { id?: string; name?: string },
+) {
+  if (!code) return
+  const dup = (await productProfileRepo.clusters(productId)).find(
+    (c) =>
+      c.id !== except.id &&
+      (except.name === undefined || khoaCum(c.name) !== khoaCum(except.name)) &&
+      (c.customer_part_code ?? '').toUpperCase() === code,
+  )
+  if (dup) throw BadRequest(`Phần ${code} đã là cụm “${dup.name}” — mỗi phần một cụm`)
+}
+
 
 export const productsService = {
   async list(
@@ -1294,11 +1329,22 @@ export const productsService = {
     await assertAction(user, 'technical.bom.save')
     const product = await productsRepo.findById(productId)
     if (!product) throw NotFound('Sản phẩm không tồn tại')
+    // Kiểm TRƯỚC khi tạo: hỏng thì không để lại cụm mới không mã.
+    await assertMaPhanRieng(productId, input.customer_part_code, { name: input.name })
     const cluster = await productProfileRepo.ensureCluster(productId, input.name)
+    // Tên trùng cụm cũ đang mang MÃ PHẦN KHÁC (0319): gán đè là mất mảnh của cụm cũ.
+    const code = input.customer_part_code
+    if (code && cluster.customer_part_code && cluster.customer_part_code !== code)
+      throw BadRequest(
+        `Cụm “${cluster.name}” đã là phần ${cluster.customer_part_code} — đặt tên khác cho phần ${code}`,
+      )
     // `ensureCluster` chỉ đặt tên — các số của cụm (SL cụm/SP, lộ trình) đi tiếp
     // qua patch để "gõ tên mới" và "khai đầy đủ" dùng chung một đường.
     const rest = { ...input, name: undefined }
-    return (await productProfileRepo.patchCluster(productId, cluster.id, rest)) ?? cluster
+    const saved =
+      (await productProfileRepo.patchCluster(productId, cluster.id, rest)) ?? cluster
+    if (input.customer_part_code) await noiCumCuaSp(productId)
+    return saved
   },
 
   async updateCluster(
@@ -1309,8 +1355,10 @@ export const productsService = {
   ) {
     await assertAction(user, 'technical.bom.save')
     await assertProductUnlocked(productId)
+    await assertMaPhanRieng(productId, patch.customer_part_code, { id: clusterId })
     const cluster = await productProfileRepo.patchCluster(productId, clusterId, patch)
     if (!cluster) throw NotFound('Cụm không tồn tại')
+    if (patch.customer_part_code !== undefined) await noiCumCuaSp(productId)
     return cluster
   },
 

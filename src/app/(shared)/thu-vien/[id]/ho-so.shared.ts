@@ -113,7 +113,10 @@ export function toHoSoView(
       name: c.name,
       qty_per_product: c.qty_per_product,
       stages: c.stages ?? null,
+      customer_part_code: c.customer_part_code ?? null,
     })),
+    /** Mảnh khách đặt riêng trên lệnh hàng bù (C1, 0319) — gom theo mã phần. */
+    manh: d.manh,
     stageCfgs: lists.stageCfgs ?? [],
     routeSource: lists.routeSource ?? null,
     bom_rev: p.bom_rev ?? null,

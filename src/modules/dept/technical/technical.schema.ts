@@ -403,6 +403,18 @@ export const productClusterCreateSchema = z.object({
   stages: stageListSchema.optional().nullable(),
   note: z.string().trim().max(500).optional().nullable(),
   sort_order: z.coerce.number().int().optional(),
+  /**
+   * Mã phần của khách (0319, C1) — hậu tố sau mã SKU khách: `P1`, `FIX`. Ghi HOA,
+   * chuỗi rỗng = bỏ mã. Không nhận dấu chấm: chỉ hậu tố, không cả `1705778.P1`.
+   */
+  customer_part_code: z
+    .string()
+    .trim()
+    .max(40)
+    .regex(/^[A-Za-z0-9_-]*$/, 'Mã phần chỉ gồm chữ, số, "-" hoặc "_" — vd P1, FIX')
+    .transform((v) => (v ? v.toUpperCase() : null))
+    .optional()
+    .nullable(),
 })
 
 export const productClusterUpdateSchema = productClusterCreateSchema.partial()

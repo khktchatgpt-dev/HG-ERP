@@ -5,6 +5,7 @@
  */
 
 import { db } from '@/server/db'
+import type { ManhDat } from '@/lib/cum-phan-khach'
 
 export type LsxOfProduct = {
   id: string
@@ -26,6 +27,38 @@ export type SaleOfProduct = {
 }
 
 export const profileRepo = {
+  /**
+   * Mảnh khách đã đặt riêng cho SP này (C1, 0319): dòng lệnh hàng bù giữ mã HG gốc ở
+   * `product_code`, bỏ trống `product_id`, mã khách mang hậu tố (`1705778.P1`). Lọc
+   * hậu tố "là phần" để ở `lib/cum-phan-khach` — đây chỉ lấy dòng có dấu chấm.
+   */
+  async manhDatOfCode(code: string): Promise<ManhDat[]> {
+    type R = {
+      customer_item_code: string | null
+      name_vi: string | null
+      unit: string | null
+      qty: number | null
+      production_orders: { code: string; status: string } | null
+    }
+    const { data, error } = await db()
+      .from('production_order_lines')
+      .select('customer_item_code, name_vi, unit, qty, production_orders(code, status)')
+      .eq('product_code', code)
+      .is('product_id', null)
+      .like('customer_item_code', '%.%')
+      .order('sort_order')
+    if (error) throw new Error(error.message)
+    return ((data ?? []) as unknown as R[])
+      .filter((r) => r.production_orders && r.production_orders.status !== 'cancelled')
+      .map((r) => ({
+        customer_item_code: r.customer_item_code ?? '',
+        name_vi: r.name_vi,
+        unit: r.unit,
+        qty: Number(r.qty ?? 0),
+        lsx_code: r.production_orders!.code,
+      }))
+  },
+
   async lsxOfProduct(productId: string): Promise<LsxOfProduct[]> {
     type R = {
       production_order_id: string
