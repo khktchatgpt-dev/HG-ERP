@@ -2160,3 +2160,16 @@
 .kh.kh .kh-pl .kh-khai-dv {
   padding-left: 0;
 }
+
+/* ── Hàng đầu nhóm trong lưới (tab "Có thể trùng", 17/12/2026) ── */
+.kh.kh .kh-tb.kh-tb > tbody > tr.nh > td {
+  padding: 8px 8px 4px;
+  border-top: 1px solid var(--kh-line);
+  border-bottom: 1px solid var(--kh-hair);
+  background: var(--kh-raised);
+  white-space: normal;
+  cursor: default;
+}
+.kh.kh .kh-tb.kh-tb > tbody > tr:first-child.nh > td {
+  border-top: 0;
+}

@@ -62,3 +62,20 @@ describe('materialsRepo.usage đếm đủ bảng trỏ tới vật tư', () => 
     expect(counted.size).toBeGreaterThanOrEqual(9)
   })
 })
+
+describe('materialsRepo.usageMany đếm ĐÚNG các bảng của usage', () => {
+  it('hai danh sách bảng khớp nhau (cột "Nếu bỏ" của tab Có thể trùng = hộp xoá)', () => {
+    const repo = readFileSync(
+      resolve(ROOT, 'src/modules/dept/warehouse/warehouse.repo.ts'),
+      'utf8',
+    )
+    const cat = (start: string, end: string) =>
+      repo.slice(repo.indexOf(start), repo.indexOf(end, repo.indexOf(start)))
+    const one = cat('async usage(', 'async usageMany(')
+    const many = cat('async usageMany(', 'async listForDup(')
+    const a = [...one.matchAll(/n\('(\w+)'\)/g)].map((m) => m[1]).sort()
+    const b = [...many.matchAll(/dem\('(\w+)'\)/g)].map((m) => m[1]).sort()
+    expect(b).toEqual(a)
+    expect(a.length).toBeGreaterThanOrEqual(9)
+  })
+})

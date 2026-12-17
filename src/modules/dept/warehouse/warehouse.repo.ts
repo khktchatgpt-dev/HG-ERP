@@ -521,6 +521,118 @@ export const materialsRepo = {
   },
 
   /**
+   * `usage` cho NHIỀU mã một lượt (tab "Có thể trùng", 17/12/2026) — cột "Nếu bỏ"
+   * phải ra đúng câu hộp Ngừng dùng / xoá sẽ nói, nên đếm ĐÚNG các bảng của
+   * `usage` (test `material-usage-tables` canh hai danh sách khớp nhau). Đọc cột
+   * `material_id` của các dòng trỏ tới `ids`, lặp trang 1.000 dòng.
+   */
+  async usageMany(ids: string[]): Promise<Map<string, MaterialUsage>> {
+    const out = new Map<string, MaterialUsage>()
+    if (ids.length === 0) return out
+    const dem = async (table: string) => {
+      const c = new Map<string, number>()
+      for (let i = 0; i < ids.length; i += 100) {
+        const phan = ids.slice(i, i + 100)
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await db()
+            .from(table as 'warehouse_movements')
+            .select('material_id')
+            .in('material_id', phan)
+            .order('material_id')
+            .range(from, from + 999)
+          if (error) throw new Error(`Không đếm được ${table}: ${error.message}`)
+          const page = (data as { material_id: string }[] | null) ?? []
+          for (const r of page) c.set(r.material_id, (c.get(r.material_id) ?? 0) + 1)
+          if (page.length < 1000) break
+        }
+      }
+      return c
+    }
+    const [
+      po,
+      mv,
+      stocktake,
+      bomLines,
+      dies,
+      prodComp,
+      prices,
+      needs,
+      plan,
+      deNghi,
+      chonNcc,
+    ] = await Promise.all([
+      dem('supply_purchase_order_lines'),
+      dem('warehouse_movements'),
+      dem('warehouse_stocktake_lines'),
+      dem('technical_bom_lines'),
+      dem('technical_die_materials'),
+      dem('production_components'),
+      dem('supply_supplier_prices'),
+      dem('supply_lsx_needs'),
+      dem('supply_lsx_material_plan'),
+      dem('warehouse_purchase_request_lines'),
+      dem('supply_lsx_sourcing'),
+    ])
+    const g = (m: Map<string, number>, id: string) => m.get(id) ?? 0
+    for (const id of ids) {
+      out.set(id, {
+        po: g(po, id),
+        stock: g(mv, id) + g(stocktake, id),
+        bom: g(bomLines, id) + g(dies, id) + g(prodComp, id),
+        prices: g(prices, id),
+        other: g(needs, id) + g(plan, id) + g(chonNcc, id),
+        de_nghi: g(deNghi, id),
+      })
+    }
+    return out
+  },
+
+  /** Mọi mã ĐANG DÙNG, đủ cột để nhận diện mã trùng (`lib/vat-tu-trung`). */
+  async listForDup(): Promise<
+    {
+      id: string
+      code: string
+      name: string
+      spec: string | null
+      unit: string
+      group_name: string | null
+      shelf_location: string | null
+      created_at: string
+    }[]
+  > {
+    type Row = {
+      id: string
+      code: string
+      name: string
+      spec: string | null
+      unit: string
+      group_name: string | null
+      shelf_location: string | null
+      created_at: string
+    }
+    const cols = 'id, code, name, spec, unit, group_name, shelf_location, created_at'
+    const { count, error: e0 } = await db()
+      .from('warehouse_materials')
+      .select('id', { count: 'exact', head: true })
+      .eq('is_active', true)
+    if (e0 || count == null) throw new Error(`Không đếm được danh mục: ${e0?.message}`)
+    // Song song theo trang 1.000 dòng (PostgREST trả tối đa 1.000 / lượt).
+    const pages = await Promise.all(
+      Array.from({ length: Math.ceil(count / 1000) }, async (_, i) => {
+        const { data, error } = await db()
+          .from('warehouse_materials')
+          .select(cols)
+          .eq('is_active', true)
+          .order('id')
+          .range(i * 1000, i * 1000 + 999)
+        if (error) throw new Error(error.message)
+        return (data as Row[] | null) ?? []
+      }),
+    )
+    return pages.flat()
+  },
+
+  /**
    * Trần tồn theo vật tư (P3.1) — nuôi cảnh báo "mua vượt trần" trên form PO.
    * View warehouse_stock không mang max_stock nên tra thẳng danh mục.
    */

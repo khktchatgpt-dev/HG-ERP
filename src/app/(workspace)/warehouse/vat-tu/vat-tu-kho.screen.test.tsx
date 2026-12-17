@@ -78,7 +78,8 @@ describe('VatTuKhoScreen (khung Kho lối ERP)', () => {
       within(tl)
         .getAllByRole('tab')
         .map((t) => t.textContent),
-    ).toEqual(['Chưa có kệ495', 'Chưa khai ngưỡng13.476', 'Tất cả13.481'])
+      // "Có thể trùng" (17/12/2026): người bỏ được mã mới thấy, không số trên màn này.
+    ).toEqual(['Chưa có kệ495', 'Chưa khai ngưỡng13.476', 'Tất cả13.481', 'Có thể trùng'])
     expect(screen.queryByRole('button', { name: /Đã rà xong/ })).toBeNull()
   })
 

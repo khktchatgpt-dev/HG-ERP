@@ -18,7 +18,6 @@ import {
   TabNgang,
   ThanhLoc,
   ThanhTT,
-  type TabMuc,
 } from '../_erp/khung'
 import { OChu, OSo, docSoVn } from '../_erp/o-nhap'
 import { RO_VT_NHAN, RO_VT_VIEC, type RoVatTu } from './ro-vat-tu'
@@ -27,6 +26,7 @@ import { BoMaHop } from './bo-ma'
 import { BoNhieuMaHop } from './bo-nhieu-ma'
 import { DvtLaHop } from './dvt-la'
 import { DatKeNguongHop } from './dat-ke-nguong'
+import { tabsVatTu } from './tab-vat-tu'
 
 export type VatTuRow = {
   id: string
@@ -57,15 +57,6 @@ const duoiNguong = (r: VatTuRow) =>
   !!r.ton && r.min_stock > 0 && r.ton.on_hand < r.min_stock
 
 const fmt = (n: number) => n.toLocaleString('vi-VN')
-/** Thứ tự tab theo VIỆC: chưa kệ → chưa ngưỡng → tất cả (rổ "Chờ Kho rà" bỏ 14/10). */
-const THU_TU: RoVatTu[] = ['no_shelf', 'no_min', 'all', 'off']
-const TAB_MAU: Record<RoVatTu, { mau: string; tone: TabMuc['tone'] }> = {
-  no_shelf: { mau: 'c-mut', tone: 'mut' },
-  no_min: { mau: 'c-mut', tone: 'mut' },
-  all: { mau: 'c-mut', tone: 'mut' },
-  off: { mau: 'c-mut', tone: 'mut' },
-}
-
 type Bao = { tone: 'ok' | 'stop'; text: string }
 
 /**
@@ -247,18 +238,8 @@ export function VatTuKhoScreen({
     }
   } // prettier-ignore
 
-  // Q4: tab "Ngừng dùng" chỉ hiện khi có mã ngừng (hoặc đang đứng ở đó).
-  const tabs: TabMuc[] = THU_TU.filter(
-    (id) => id !== 'off' || counts.off > 0 || ro === 'off',
-  ).map((id) => ({
-    key: id,
-    label: RO_VT_NHAN[id],
-    on: ro === id,
-    onClick: () => dat({ ro: id === roMacDinh ? null : id }),
-    n: counts[id],
-    tone: counts[id] > 0 ? TAB_MAU[id].tone : undefined,
-    mau: TAB_MAU[id].mau,
-  }))
+  // Dải tab chung với trang "Có thể trùng" (17/12/2026) — `tab-vat-tu.ts`.
+  const tabs = tabsVatTu({ ro, counts, canRetire, roMacDinh, chon: (id) => dat({ ro: id === roMacDinh ? null : id }) }) // prettier-ignore
 
   return (
     <KhoKhung label="Danh mục vật tư">

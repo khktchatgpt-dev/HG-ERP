@@ -17,6 +17,7 @@ import { normalizeUnit } from '@/lib/unit'
 import { nhomChoDongTuGo } from '@/lib/nhom-dong-tu-go'
 import { catalogFillPatch, type CatalogLineInfo } from '@/lib/po-catalog-backfill'
 import { diffMaterial } from '@/lib/material-diff'
+import { gomNhom, locNhom, type TangTrung } from '@/lib/vat-tu-trung'
 import { emit } from '@/events/bus'
 // BẮT BUỘC: handler chỉ tồn tại sau khi module này được import — thiếu dòng
 // này thì `emit` chạy vào hư không, vết không ai ghi mà cũng không ai báo lỗi.
@@ -616,6 +617,49 @@ export const materialsService = {
   async usage(user: User, id: string): Promise<MaterialUsage> {
     void user // xem vật tư là PUBLIC (warehouse.material.view)
     return materialsRepo.usage(id)
+  },
+
+  /**
+   * TAB "CÓ THỂ TRÙNG" (17/12/2026, bản vẽ GRHDLPDJdwrGHUiM9t7C3o, Q1–Q5) — các nhóm
+   * mã có thể trùng của một tầng, một trang. Chỉ người có quyền ngừng dùng / xoá mã
+   * (Q5). Nhóm dựng trên CẢ danh mục đang dùng rồi mới lọc theo nhóm vật tư / ô tìm:
+   * lọc trước là cắt mất mã trùng nằm ở nhóm khác (26/100 nhóm, đo 17/12).
+   * Đếm chỗ dùng chỉ cho mã của trang này (`usageMany`, cùng bảng với hộp xoá).
+   */
+  async dupGroups(
+    user: User,
+    f: { tang: TangTrung; nhom?: string; q?: string; trang: number; pageSize: number },
+  ) {
+    await assertAction(user, 'warehouse.material.retire')
+    const all = await materialsRepo.listForDup()
+    const theoTang = { ten: gomNhom('ten', all), co: gomNhom('co', all) }
+    const loc = (ds: (typeof theoTang)['ten']) =>
+      locNhom(
+        f.nhom ? ds.filter((g) => g.rows.some((m) => m.group_name === f.nhom)) : ds,
+        f.q ?? '',
+      )
+    const dem = { ten: loc(theoTang.ten).length, co: loc(theoTang.co).length }
+    const ds = loc(theoTang[f.tang])
+    const soTrang = Math.max(1, Math.ceil(ds.length / f.pageSize))
+    const trang = Math.min(Math.max(1, f.trang), soTrang)
+    const page = ds.slice((trang - 1) * f.pageSize, trang * f.pageSize)
+    const usage = await materialsRepo.usageMany(
+      page.flatMap((g) => g.rows.map((m) => m.id)),
+    )
+    return {
+      groups: page.map((g) => ({
+        key: g.key,
+        ten: g.ten,
+        rows: g.rows.map((m) => ({ ...m, usage: usage.get(m.id) ?? null })),
+      })),
+      total: ds.length,
+      soMa: ds.reduce((n, g) => n + g.rows.length, 0),
+      dem,
+      /** Số nhóm tầng `ten` trên CẢ danh mục, không theo lọc — số trên tab. */
+      demTab: theoTang.ten.length,
+      trang,
+      soTrang,
+    }
   },
 
   /**
