@@ -19,7 +19,8 @@ import type { HoSoLenhCtx } from './useHoSoLenh'
  * https://claude.ai/artifact/XjhnTj3ksfKYmBZrchjSDa, duyệt B1-1…B1-7). Trả lời:
  * "SP / cụm nào của lệnh này làm ngoài, ở điểm nào, từ công đoạn nào tới công đoạn nào?"
  * Phương án gom theo MÃ (gộp đợt — B1-3); sau mỗi phạm vi là dòng "Xưởng làm" = phần
- * tổ trong xưởng còn phải làm. Giao / nhận (cột Đã giao · Đã nhận) là việc của B2.
+ * tổ trong xưởng còn phải làm. Đã giao · Đã nhận · Ở điểm đọc phiếu gia công (B2 bước 3a,
+ * cùng lib/gia-cong-so với Sổ gia công).
  */
 export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
   const { data, p } = d
@@ -69,15 +70,18 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
       </div>
     ) : (
       <div className="sx-grid">
-        <table className="sx-tb sx-lnt" style={{ minWidth: 980 }}>
+        <table className="sx-tb sx-lnt" style={{ minWidth: 1180 }}>
           <colgroup>
-            <col style={{ width: 230 }} />
-            <col style={{ width: 260 }} />
-            <col style={{ width: 170 }} />
+            <col style={{ width: 210 }} />
+            <col style={{ width: 200 }} />
+            <col style={{ width: 140 }} />
+            <col style={{ width: 76 }} />
             <col style={{ width: 84 }} />
-            <col style={{ width: 92 }} />
+            <col style={{ width: 76 }} />
+            <col style={{ width: 76 }} />
+            <col style={{ width: 76 }} />
+            <col style={{ width: 82 }} />
             <col style={{ width: 96 }} />
-            <col style={{ width: 120 }} />
             <col />
           </colgroup>
           <thead>
@@ -87,6 +91,9 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
               <th>Điểm</th>
               <th className="r">Cần</th>
               <th className="r">Làm ngoài</th>
+              <th className="r">Đã giao</th>
+              <th className="r">Đã nhận</th>
+              <th className="r">Ở điểm</th>
               <th>Hạn điểm</th>
               <th>Đơn gia công</th>
               <th>Ghi chú</th>
@@ -98,7 +105,7 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
               return (
                 <Fragment key={pv.product_code}>
                   <tr className="grp">
-                    <td colSpan={8}>
+                    <td colSpan={11}>
                       <span className="ma">{pv.product_code}</span>
                       <span className="mut" style={{ fontWeight: 400 }}>
                         {' '}
@@ -110,7 +117,14 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
                   {phamViCo.map((cluster) => {
                     const dong = ps.filter((x) => x.cluster_name === cluster)
                     const can = canCua(pv, cluster)
-                    const xuong = xuongLam(pv, cluster, ln.plans)
+                    // "Làm ngoài" theo thực tế → phần xưởng = cần − Σ đã giao ngoài (Màn 4).
+                    const giaoNgoai = dong.reduce(
+                      (a, x) => a + (ln.so[x.id]?.giao ?? 0),
+                      0,
+                    )
+                    const xuong =
+                      xuongLam(pv, cluster, ln.plans) ??
+                      (can != null && giaoNgoai > 0 ? Math.max(0, can - giaoNgoai) : null)
                     const qpu = pv.clusters.find((c) => c.name === cluster)?.qty_per_unit
                     return (
                       <Fragment key={cluster ?? ''}>
@@ -129,6 +143,12 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
                               {cluster ?? 'Cả SP'}
                               {qpu != null && <span className="mut"> ×{fmt(qpu)}</span>}
                               {x.auto_created && <span className="mut"> · tự tạo</span>}
+                              {ln.nhan_tu[x.id] && (
+                                <span className="mut">
+                                  {' '}
+                                  · nhận từ {ln.nhan_tu[x.id].join(', ')}
+                                </span>
+                              )}
                             </td>
                             <td>
                               <span className="sx-lnk">
@@ -148,6 +168,16 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
                                 <span className="mut">thực tế</span>
                               )}
                             </td>
+                            <SoO n={ln.so[x.id]?.giao} />
+                            <SoO
+                              n={ln.so[x.id]?.dat}
+                              title={
+                                ln.so[x.id]?.loi_ve
+                                  ? `+ ${fmt(ln.so[x.id].loi_ve)} lỗi về`
+                                  : undefined
+                              }
+                            />
+                            <SoO n={ln.so[x.id]?.o_diem} b />
                             <td className="num">
                               {x.due_date ? (
                                 dmy(x.due_date)
@@ -171,9 +201,12 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
                           </td>
                           <td></td>
                           <td className="r num">{xuong != null ? fmt(xuong) : ''}</td>
-                          <td colSpan={3} className="mut">
-                            {xuong == null &&
-                              'theo số thực giao — tính từ phiếu giao (B2)'}
+                          <td colSpan={6} className="mut">
+                            {xuong == null
+                              ? 'theo số thực giao — chưa có phiếu giao'
+                              : giaoNgoai > 0 && dong.some((x) => x.qty == null)
+                                ? 'cần − đã giao ngoài'
+                                : ''}
                           </td>
                         </tr>
                       </Fragment>
@@ -185,7 +218,7 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={8}>
+              <td colSpan={11}>
                 {fmt(ln.plans.length)} phương án · {fmt(diemDung.length)} điểm
                 <span className="mut" style={{ fontWeight: 400 }}>
                   {' '}
@@ -250,5 +283,14 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
         )}
       </div>
     </>
+  )
+}
+
+/** Ô số của phiếu gia công: 0 / chưa có phiếu thì gạch nhạt, âm (lệch) tô đỏ. */
+function SoO({ n, b, title }: { n?: number; b?: boolean; title?: string }) {
+  return (
+    <td className={cx('r num', b && 'b', n != null && n < 0 && 'stop')} title={title}>
+      {n ? fmt(n) : <span className="empty">—</span>}
+    </td>
   )
 }

@@ -1,4 +1,5 @@
 import { lamNgoaiRepo, type DiemGiaCong, type DonGiaCong } from './lam-ngoai.repo'
+import { soCua, soTheoPhuongAn } from '@/lib/gia-cong-so'
 import { giaCongRepo } from './gia-cong.repo'
 import { lsxLinesRepo } from './lsx-lines.repo'
 import { componentsRepo } from './components.repo'
@@ -40,6 +41,43 @@ export type LamNgoaiPayload = {
   can_edit: boolean
   /** Lý do chỉ xem (lệnh đóng / thiếu quyền); null khi sửa được. */
   chi_xem: string | null
+  /** Số theo phiếu gia công mỗi phương án (B2 bước 3a) — cùng lib/gia-cong-so với Sổ gia công. */
+  so: Record<string, { giao: number; dat: number; loi_ve: number; o_diem: number }>
+  /** Phương án nhận hàng chuyển thẳng từ điểm khác: id → tên điểm đi ("nhận từ A"). */
+  nhan_tu: Record<string, string[]>
+}
+
+/** Số phiếu của các phương án một lệnh. Đọc hỏng → rỗng (tab vẫn bày phương án). */
+async function soCuaLenh(
+  lsxId: string,
+): Promise<Pick<LamNgoaiPayload, 'so' | 'nhan_tu'>> {
+  try {
+    const tatCa = await giaCongRepo.plansOfLsx(lsxId)
+    if (!tatCa.length) return { so: {}, nhan_tu: {} }
+    const lines = await giaCongRepo.linesForPlans(tatCa.map((p) => p.id))
+    const so = soTheoPhuongAn(lines)
+    const ten = new Map(tatCa.map((p) => [p.id, p.supplier_name]))
+    const nhanTu: Record<string, string[]> = {}
+    for (const l of lines) {
+      if (l.kind !== 'chuyen' || !l.to_plan_id) continue
+      const a = ten.get(l.plan_id)
+      if (!a) continue
+      const ds = (nhanTu[l.to_plan_id] ??= [])
+      if (!ds.includes(a)) ds.push(a)
+    }
+    return {
+      so: Object.fromEntries(
+        tatCa.map((p) => {
+          const x = soCua(so, p.id)
+          return [p.id, { giao: x.giao, dat: x.dat, loi_ve: x.loi_ve, o_diem: x.o_diem }]
+        }),
+      ),
+      nhan_tu: nhanTu,
+    }
+  } catch (e) {
+    console.error('soCuaLenh', lsxId, e)
+    return { so: {}, nhan_tu: {} }
+  }
 }
 
 async function coQuyen(user: User): Promise<boolean> {
@@ -128,12 +166,13 @@ export const lamNgoaiService = {
   },
 
   async forLsx(user: User, lsxId: string, lsxStatus: string): Promise<LamNgoaiPayload> {
-    const [plans, diem, don, quyen, stages] = await Promise.all([
+    const [plans, diem, don, quyen, stages, soPhieu] = await Promise.all([
       lamNgoaiRepo.listOpen([lsxId]),
       lamNgoaiRepo.listDiem(),
       lamNgoaiRepo.listDonCuaLenh(lsxId),
       coQuyen(user),
       productionRepo.listStages(),
+      soCuaLenh(lsxId),
     ])
     const dong = LENH_DONG.has(lsxStatus)
     return {
@@ -147,6 +186,7 @@ export const lamNgoaiService = {
         : quyen
           ? null
           : 'Chỉ Kế hoạch SX, Thống kê hoặc quản lý sản xuất khai được phương án.',
+      ...soPhieu,
     }
   },
 

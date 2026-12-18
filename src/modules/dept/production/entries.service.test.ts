@@ -36,6 +36,9 @@ vi.mock('./stage-fields.repo', async (orig) => ({
   ...(await orig<typeof import('./stage-fields.repo')>()),
   stageFieldsRepo: { listActive: vi.fn().mockResolvedValue([]) },
 }))
+vi.mock('./gia-cong-so-lenh', () => ({
+  datGiaCongCuaLenh: vi.fn().mockResolvedValue([]),
+}))
 vi.mock('./outsource.repo', () => ({
   outsourceRepo: { listByLsx: vi.fn() },
 }))

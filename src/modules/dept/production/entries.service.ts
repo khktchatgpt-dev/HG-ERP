@@ -38,6 +38,7 @@ import { materializeFinishRow } from './finish-row.materialize'
 import { fieldsForStage, stageFieldsRepo, type StageField } from './stage-fields.repo'
 import { transfersRepo } from './transfers.repo'
 import { outsourceRepo } from './outsource.repo'
+import { datGiaCongCuaLenh } from './gia-cong-so-lenh'
 import { entryDocsRepo, type EntryDocJoined } from './entry-docs.repo'
 import { ncrRepo } from './ncr.repo'
 import { shiftIso, vnTodayIso } from '@/lib/local-date'
@@ -769,6 +770,48 @@ export const entriesService = {
       )
     }
 
+    // PHIẾU GIA CÔNG (0324, B2 bước 3a): đạt quy về ô sổ theo khoảng của phương án —
+    // cùng đường với sổ gia công cũ ở trên (cộng vào "đã làm" + đếm phần GC).
+    const routeOf = (c: (typeof components)[number]) =>
+      finishRouteOverride(c, counting.finish) ??
+      planByLine.get(c.production_order_line_id)?.own_route.get(c.id) ??
+      componentRoute(routeByLine.get(c.production_order_line_id), c)
+    const gcPhieu = await datGiaCongCuaLenh(lsxId, {
+      stages: stages.map((s) => ({ code: s.code, label: s.label })),
+      lines: orderLines.map((l) => {
+        const plan = planByLine.get(l.id)!
+        const lc = components.filter((c) => c.production_order_line_id === l.id)
+        const fin = lc.find((c) => isFinishRow(c, counting.finish))
+        return {
+          id: l.id,
+          product_code: l.product_code,
+          qty: l.qty,
+          virtual_stages: plan.virtual_stages,
+          absorbed: lc.filter((c) => plan.own_route.has(c.id)).map((c) => c.id),
+          finish: !lc.length
+            ? null
+            : fin
+              ? { id: fin.id, route: routeOf(fin) }
+              : { id: finishRowId(l.id), route: [...counting.finish] },
+        }
+      }),
+      comps: components.map((c) => ({
+        id: c.id,
+        line_id: c.production_order_line_id,
+        kind: c.kind,
+        name: c.name,
+        cluster: c.cluster,
+        total_needed: totalByComponent.get(c.id) ?? 0,
+        route: routeOf(c),
+        is_finish: isFinishRow(c, counting.finish),
+      })),
+    })
+    for (const g of gcPhieu) {
+      add(g.component_id, g.stage, g.qty, 0)
+      const k = `${g.component_id}|${g.stage}`
+      gcByCompStage.set(k, (gcByCompStage.get(k) ?? 0) + g.qty)
+    }
+
     const views: ComponentOutputView[] = components.map((c) => {
       const perStage = agg.get(c.id) ?? new Map()
       const outputs = [...perStage.entries()].map(([stage, v]) => ({
@@ -885,7 +928,17 @@ export const entriesService = {
         material_code: null,
         material_name: null,
         allowed_stages: [...counting.finish],
-        summary: summarizeComponent(l.qty, [...counting.finish], []),
+        // Dòng ảo chỉ có số khi phiếu gia công cả SP đi qua chặng thành phẩm (3a).
+        summary: summarizeComponent(
+          l.qty,
+          [...counting.finish],
+          [...(agg.get(finishRowId(l.id))?.entries() ?? [])].map(([stage, v]) => ({
+            stage,
+            done: v.done,
+            defect: v.defect,
+            rework: v.rework,
+          })),
+        ),
         is_virtual: true,
       })
     }

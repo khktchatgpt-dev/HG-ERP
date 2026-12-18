@@ -154,6 +154,16 @@ export const giaCongRepo = {
     }
   },
 
+  /** Mọi phương án của một lệnh (cả đã đóng) — đạt gia công vào sổ lệnh (B2 bước 3a). */
+  async plansOfLsx(lsxId: string): Promise<KhoanSo[]> {
+    const { data, error } = await db()
+      .from('production_outsource_plans')
+      .select(PLAN_SELECT)
+      .eq('production_order_id', lsxId)
+    if (error) throw error
+    return ((data ?? []) as unknown as PlanRaw[]).map(unwrapPlan)
+  },
+
   async plansByIds(ids: string[]): Promise<(KhoanSo & { status: string })[]> {
     if (!ids.length) return []
     const { data, error } = await db()
