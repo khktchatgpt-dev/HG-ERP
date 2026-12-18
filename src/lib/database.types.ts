@@ -4952,6 +4952,91 @@ export type Database = {
           },
         ]
       }
+      production_outsource_plans: {
+        Row: {
+          auto_created: boolean
+          closed_reason: string | null
+          cluster_name: string | null
+          created_at: string
+          created_by: string | null
+          due_date: string | null
+          id: string
+          note: string | null
+          po_id: string | null
+          product_code: string
+          production_order_id: string
+          qty: number | null
+          stage_from: string
+          stage_to: string
+          status: string
+          supplier_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          auto_created?: boolean
+          closed_reason?: string | null
+          cluster_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          id?: string
+          note?: string | null
+          po_id?: string | null
+          product_code: string
+          production_order_id: string
+          qty?: number | null
+          stage_from: string
+          stage_to: string
+          status?: string
+          supplier_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          auto_created?: boolean
+          closed_reason?: string | null
+          cluster_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          id?: string
+          note?: string | null
+          po_id?: string | null
+          product_code?: string
+          production_order_id?: string
+          qty?: number | null
+          stage_from?: string
+          stage_to?: string
+          status?: string
+          supplier_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_outsource_plans_po_id_fkey"
+            columns: ["po_id"]
+            isOneToOne: false
+            referencedRelation: "supply_purchase_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_outsource_plans_production_order_id_fkey"
+            columns: ["production_order_id"]
+            isOneToOne: false
+            referencedRelation: "production_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_outsource_plans_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "supply_suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       production_outsource_entries: {
         Row: {
           component_id: string
@@ -7929,6 +8014,7 @@ export type Database = {
           is_active: boolean
           is_carrier: boolean
           is_marketplace: boolean
+          is_outsource: boolean
           lead_time_days: number | null
           legal_rep: string | null
           lock_reason: string | null
@@ -7989,6 +8075,7 @@ export type Database = {
           is_active?: boolean
           is_carrier?: boolean
           is_marketplace?: boolean
+          is_outsource?: boolean
           lead_time_days?: number | null
           legal_rep?: string | null
           lock_reason?: string | null
@@ -8049,6 +8136,7 @@ export type Database = {
           is_active?: boolean
           is_carrier?: boolean
           is_marketplace?: boolean
+          is_outsource?: boolean
           lead_time_days?: number | null
           legal_rep?: string | null
           lock_reason?: string | null

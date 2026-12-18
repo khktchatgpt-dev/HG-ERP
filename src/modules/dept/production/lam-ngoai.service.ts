@@ -1,0 +1,222 @@
+import { lamNgoaiRepo, type DiemGiaCong, type DonGiaCong } from './lam-ngoai.repo'
+import { lsxLinesRepo } from './lsx-lines.repo'
+import { componentsRepo } from './components.repo'
+import { productionRepo } from './production.repo'
+import {
+  chanPhuongAn,
+  phamViTuLenh,
+  type PhamVi,
+  type PhuongAn,
+  type StageRef,
+} from '@/lib/lam-ngoai'
+import type { User } from '@/modules/core/users/users.repo'
+import { canAction } from '@/modules/core/rbac/rbac.service'
+import { BadRequest, Conflict, Forbidden, NotFound } from '@/server/http'
+import type {
+  DiemGiaCongInput,
+  LamNgoaiCreateInput,
+  LamNgoaiUpdateInput,
+} from './lam-ngoai.schema'
+
+/**
+ * PHƯƠNG ÁN LÀM NGOÀI trên lệnh (gia công ngoài B1, 0322). Ai khai / sửa (B1-2):
+ * Kế hoạch SX (`production.plan.manage` — gồm quản đốc + admin) và Thống kê
+ * (`production.outsource.record`). Lệnh hoàn thành / huỷ thì chỉ xem.
+ * Luật khai là `chanPhuongAn` (lib) — CÙNG hàm màn dùng để bày câu chặn.
+ */
+
+const LENH_DONG = new Set(['completed', 'cancelled'])
+
+export type LamNgoaiPayload = {
+  plans: PhuongAn[]
+  /** Danh mục công đoạn (đủ, theo thứ tự) — lệnh chưa có bảng chi tiết vẫn chọn được khoảng. */
+  stages: StageRef[]
+  diem: DiemGiaCong[]
+  don: DonGiaCong[]
+  can_edit: boolean
+  /** Lý do chỉ xem (lệnh đóng / thiếu quyền); null khi sửa được. */
+  chi_xem: string | null
+}
+
+async function coQuyen(user: User): Promise<boolean> {
+  const [a, b] = await Promise.all([
+    canAction(user, 'production.plan.manage'),
+    canAction(user, 'production.outsource.record'),
+  ])
+  return a || b
+}
+
+async function boiCanh(lsxId: string): Promise<{ stages: StageRef[]; phamVi: PhamVi[] }> {
+  const [lines, comps, stages] = await Promise.all([
+    lsxLinesRepo.listLinesBulk([lsxId]),
+    componentsRepo.listByLsx(lsxId),
+    productionRepo.listStages(),
+  ])
+  const cumCuaDong = new Map<
+    string,
+    { tier: string; name: string; qty_per_unit: number }[]
+  >()
+  for (const c of comps) {
+    if (c.kind !== 'assembly') continue
+    const arr = cumCuaDong.get(c.production_order_line_id) ?? []
+    arr.push({ tier: 'cluster', name: c.name, qty_per_unit: Number(c.qty_per_unit) || 1 })
+    cumCuaDong.set(c.production_order_line_id, arr)
+  }
+  return {
+    stages: stages.map((s) => ({ code: s.code, label: s.label })),
+    phamVi: phamViTuLenh(
+      lines.map((l) => ({
+        product_code: l.product_code ?? '',
+        product_name: l.name_vi ?? l.product_code ?? '',
+        unit: l.unit ?? '',
+        qty: Number(l.qty) || 0,
+        rows: cumCuaDong.get(l.id) ?? [],
+      })),
+    ),
+  }
+}
+
+async function lenhMo(user: User, lsxId: string) {
+  const lsx = await productionRepo.findById(lsxId)
+  if (!lsx) throw NotFound('Lệnh sản xuất không tồn tại')
+  if (!(await coQuyen(user)))
+    throw Forbidden('Chỉ Kế hoạch SX, Thống kê hoặc quản lý sản xuất khai được phương án')
+  if (LENH_DONG.has(lsx.status)) throw Conflict('Lệnh đã đóng — phương án chỉ xem')
+  return lsx
+}
+
+async function kiemDiemVaDon(lsxId: string, supplierId: string, poId: string | null) {
+  const diem = await lamNgoaiRepo.findDiem(supplierId)
+  if (!diem) throw BadRequest('Điểm gia công không tồn tại')
+  if (!diem.is_outsource) await lamNgoaiRepo.markOutsource(supplierId)
+  if (poId) {
+    const don = await lamNgoaiRepo.listDonCuaLenh(lsxId)
+    if (!don.some((d) => d.id === poId))
+      throw BadRequest('Đơn gia công phải là đơn mẫu Gia công của chính lệnh này')
+  }
+}
+
+export const lamNgoaiService = {
+  async forLsx(user: User, lsxId: string, lsxStatus: string): Promise<LamNgoaiPayload> {
+    const [plans, diem, don, quyen, stages] = await Promise.all([
+      lamNgoaiRepo.listOpen([lsxId]),
+      lamNgoaiRepo.listDiem(),
+      lamNgoaiRepo.listDonCuaLenh(lsxId),
+      coQuyen(user),
+      productionRepo.listStages(),
+    ])
+    const dong = LENH_DONG.has(lsxStatus)
+    return {
+      plans,
+      stages: stages.map((s) => ({ code: s.code, label: s.label })),
+      diem,
+      don,
+      can_edit: quyen && !dong,
+      chi_xem: dong
+        ? 'Lệnh đã đóng — phương án chỉ xem. Mở lại lệnh ở Lệnh SX nếu còn hàng ở điểm.'
+        : quyen
+          ? null
+          : 'Chỉ Kế hoạch SX, Thống kê hoặc quản lý sản xuất khai được phương án.',
+    }
+  },
+
+  async create(user: User, v: LamNgoaiCreateInput): Promise<{ n: number }> {
+    await lenhMo(user, v.lsx_id)
+    const [ctx, plans] = await Promise.all([
+      boiCanh(v.lsx_id),
+      lamNgoaiRepo.listOpen([v.lsx_id]),
+    ])
+    const qty = v.qty ?? null
+    const chan = chanPhuongAn({ ...v, qty }, { ...ctx, plans })
+    if (chan.length) throw BadRequest(chan.join(' · '))
+    await kiemDiemVaDon(v.lsx_id, v.supplier_id, v.po_id ?? null)
+    const n = await lamNgoaiRepo.insertMany(
+      (v.cluster_names ?? [null]).map((cluster_name) => ({
+        production_order_id: v.lsx_id,
+        product_code: v.product_code,
+        cluster_name,
+        stage_from: v.stage_from,
+        stage_to: v.stage_to,
+        supplier_id: v.supplier_id,
+        qty,
+        due_date: v.due_date ?? null,
+        po_id: v.po_id ?? null,
+        note: v.note || null,
+        created_by: user.id,
+        updated_by: user.id,
+      })),
+    )
+    return { n }
+  },
+
+  async update(user: User, id: string, v: LamNgoaiUpdateInput): Promise<void> {
+    const cur = await lamNgoaiRepo.findById(id)
+    if (!cur || cur.status !== 'open') throw NotFound('Phương án không tồn tại')
+    await lenhMo(user, cur.production_order_id)
+    const [ctx, plans] = await Promise.all([
+      boiCanh(cur.production_order_id),
+      lamNgoaiRepo.listOpen([cur.production_order_id]),
+    ])
+    const qty = v.qty ?? null
+    const chan = chanPhuongAn(
+      {
+        product_code: cur.product_code,
+        cluster_names: cur.cluster_name == null ? null : [cur.cluster_name],
+        stage_from: v.stage_from,
+        stage_to: v.stage_to,
+        supplier_id: v.supplier_id,
+        qty,
+      },
+      { ...ctx, plans: plans.filter((p) => p.id !== id) },
+    )
+    if (chan.length) throw BadRequest(chan.join(' · '))
+    await kiemDiemVaDon(cur.production_order_id, v.supplier_id, v.po_id ?? null)
+    await lamNgoaiRepo.update(id, {
+      stage_from: v.stage_from,
+      stage_to: v.stage_to,
+      supplier_id: v.supplier_id,
+      qty,
+      due_date: v.due_date ?? null,
+      po_id: v.po_id ?? null,
+      note: v.note || null,
+      updated_by: user.id,
+    })
+  },
+
+  /**
+   * Bỏ phương án. B1 chưa có phiếu giao nên xoá hẳn; từ B2, phương án đã có phiếu
+   * thì phải "Rút về" (Q10) — chặn ở đây khi bảng phiếu gia công có mặt.
+   */
+  async remove(user: User, id: string): Promise<void> {
+    const cur = await lamNgoaiRepo.findById(id)
+    if (!cur || cur.status !== 'open') throw NotFound('Phương án không tồn tại')
+    await lenhMo(user, cur.production_order_id)
+    await lamNgoaiRepo.remove(id)
+  },
+
+  /** Thêm điểm gia công tại chỗ: trùng tên thì dùng lại NCC đó (gắn nhãn), không tạo đôi. */
+  async addDiem(
+    user: User,
+    v: DiemGiaCongInput,
+  ): Promise<{ id: string; reused: boolean }> {
+    if (!(await coQuyen(user)))
+      throw Forbidden('Chỉ Kế hoạch SX, Thống kê hoặc quản lý sản xuất thêm được điểm')
+    const ten = v.company_name?.trim() || v.short_name
+    const trung =
+      (await lamNgoaiRepo.findDiemByName(v.short_name)) ??
+      (v.company_name ? await lamNgoaiRepo.findDiemByName(v.company_name) : null)
+    if (trung) {
+      await lamNgoaiRepo.markOutsource(trung.id)
+      return { id: trung.id, reused: true }
+    }
+    const id = await lamNgoaiRepo.insertDiem({
+      name: ten,
+      short_name: v.short_name,
+      contact_name: v.contact_name || null,
+      contact_phone: v.contact_phone || null,
+      note: v.stage_label ? `Gia công: ${v.stage_label}` : 'Điểm gia công',
+      created_by: user.id,
+    })
+    return { id, reused: false }
+  },
+}

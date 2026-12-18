@@ -14,6 +14,7 @@ import { cx, dmy, fmt, STATUS_LABEL, TAB_LABEL, TABS } from './ho-so-lenh.shared
 import { BangDongBo, DaiNamSo } from './bang-dong-bo'
 import { DaiCongDoan } from './khoi-luong'
 import { TabKeHoach } from './tab-ke-hoach'
+import { TabLamNgoai } from './tab-lam-ngoai'
 import { TabPhieu } from './tab-phieu'
 import { useHoSoLenh, type HoSoLenhProps } from './useHoSoLenh'
 
@@ -39,6 +40,7 @@ export function HoSoLenhScreen(props: HoSoLenhProps) {
   const nhanTab = {
     dong_bo: data.lines.length,
     ke_hoach: data.jobs.length,
+    lam_ngoai: props.lamNgoai?.plans.length ?? 0,
     phieu: data.pbs.length + data.pgt.length,
     trao_doi: undefined,
   } as const
@@ -278,6 +280,7 @@ export function HoSoLenhScreen(props: HoSoLenhProps) {
           </>
         )}
         {d.tab === 'ke_hoach' && <TabKeHoach d={d} />}
+        {d.tab === 'lam_ngoai' && <TabLamNgoai d={d} />}
         {d.tab === 'phieu' && <TabPhieu d={d} />}
         {d.tab === 'trao_doi' && (
           <div className="sx-grid" style={{ padding: 12 }}>

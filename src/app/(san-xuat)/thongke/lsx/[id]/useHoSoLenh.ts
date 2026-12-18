@@ -6,6 +6,7 @@ import { api, apiErrorText } from '@/lib/api'
 import { lsxStatusLabel } from '@/lib/lsx-status'
 import { crewProblem, parseCrew } from '@/lib/gio-cong'
 import { gomTheoDot, khopTim } from '@/lib/ho-so-lenh'
+import type { LamNgoaiPayload } from '@/modules/dept/production/lam-ngoai.service'
 import { daysLeft, type Payload, type Pick, type TabKey } from './ho-so-lenh.shared'
 
 export type HoSoLenhProps = {
@@ -18,6 +19,8 @@ export type HoSoLenhProps = {
   meName: string
   /** `?tab=` trên URL — Sổ đã ghi mở thẳng tab Phiếu. */
   initialTab?: TabKey
+  /** Phương án làm ngoài (gia công ngoài B1) — null khi đọc hỏng, tab vẫn mở được. */
+  lamNgoai: LamNgoaiPayload | null
 }
 
 /**
@@ -210,14 +213,21 @@ export function useHoSoLenh(p: HoSoLenhProps) {
    * Ghi chính thức phiếu nháp. Số chính thức phải có GIỜ CÔNG (0296): nháp chưa
    * có thì bấm lần đầu mở ô Số CN · Giờ ngay trên dòng, bấm lần hai mới gửi.
    */
-  const [gioPhieu, setGioPhieu] = useState<{ id: string; cn: string; gio: string } | null>(
-    null,
-  )
+  const [gioPhieu, setGioPhieu] = useState<{
+    id: string
+    cn: string
+    gio: string
+  } | null>(null)
   const gioPhieuLoi =
     gioPhieu &&
-    (crewProblem(parseCrew({ shift: '', workers: gioPhieu.cn, hours: gioPhieu.gio }))?.msg ??
+    (crewProblem(parseCrew({ shift: '', workers: gioPhieu.cn, hours: gioPhieu.gio }))
+      ?.msg ??
       null)
-  const pbsChinhThuc = (x: { id: string; doc_no: string; labor_hours: number | null }) => {
+  const pbsChinhThuc = (x: {
+    id: string
+    doc_no: string
+    labor_hours: number | null
+  }) => {
     if (x.labor_hours != null && x.labor_hours > 0) {
       return run(`Phiếu ${x.doc_no} đã ghi chính thức`, () =>
         api(`/api/dept/production/entry-docs/${x.id}`, { method: 'PATCH' }),
@@ -233,7 +243,10 @@ export function useHoSoLenh(p: HoSoLenhProps) {
     return run(`Phiếu ${x.doc_no} đã ghi chính thức`, () =>
       api(`/api/dept/production/entry-docs/${x.id}`, {
         method: 'PATCH',
-        body: { worker_count: crew.worker_count, hours_per_worker: crew.hours_per_worker },
+        body: {
+          worker_count: crew.worker_count,
+          hours_per_worker: crew.hours_per_worker,
+        },
       }),
     )
   }

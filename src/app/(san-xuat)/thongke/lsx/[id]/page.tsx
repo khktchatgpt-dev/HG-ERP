@@ -5,6 +5,7 @@ import { lsxDossierService } from '@/modules/dept/production/lsx-dossier.service
 import { isProductionStaff } from '@/modules/dept/production/perms'
 import { HttpError } from '@/server/http'
 import { Rong, SxKhung } from '@/app/(workspace)/production/_erp/khung'
+import { lamNgoaiService } from '@/modules/dept/production/lam-ngoai.service'
 import { HoSoLenhScreen } from './HoSoLenhScreen'
 import { TABS, type TabKey } from './ho-so-lenh.shared'
 
@@ -51,12 +52,17 @@ export default async function LsxDocPage({
     }
     throw e
   }
-  const [staff, canPlan, canComplete] = await Promise.all([
+  const [staff, canPlan, canComplete, lamNgoai] = await Promise.all([
     isProductionStaff(user),
     canAction(user, 'production.plan.manage'),
     // Đóng lệnh = production.progress.track (quản đốc, GĐ, admin). Ép đóng chỉ
     // admin/manager — hỏi TRƯỚC để nút nói đúng thứ bấm được.
     canAction(user, 'production.progress.track'),
+    // Gia công ngoài B1: hỏng thì tab báo không tải được, hồ sơ vẫn mở.
+    lamNgoaiService.forLsx(user, id, data.lsx.status).catch((e) => {
+      console.error('lam-ngoai forLsx', e)
+      return null
+    }),
   ])
   const mgmt = user.role === 'admin' || user.role === 'manager'
   return (
@@ -69,6 +75,7 @@ export default async function LsxDocPage({
       meId={user.id}
       meName={user.name ?? user.email}
       initialTab={initialTab}
+      lamNgoai={lamNgoai}
     />
   )
 }

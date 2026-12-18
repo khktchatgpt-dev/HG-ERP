@@ -12,11 +12,12 @@ export type Row = DossierRow
 export type Cell = DossierCell
 export type Stage = DossierStage
 
-export const TABS = ['dong_bo', 'ke_hoach', 'phieu', 'trao_doi'] as const
+export const TABS = ['dong_bo', 'ke_hoach', 'lam_ngoai', 'phieu', 'trao_doi'] as const
 export type TabKey = (typeof TABS)[number]
 export const TAB_LABEL: Record<TabKey, string> = {
   dong_bo: 'Tiến độ',
   ke_hoach: 'Kế hoạch tổ & hạn',
+  lam_ngoai: 'Làm ngoài',
   phieu: 'Phiếu',
   trao_doi: 'Trao đổi',
 }
