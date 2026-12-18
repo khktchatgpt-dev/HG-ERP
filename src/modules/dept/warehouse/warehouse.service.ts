@@ -4,6 +4,8 @@ import { hasPermission, assertAction, canAction } from '@/modules/core/rbac/rbac
 import { BadRequest, Conflict, Forbidden, NotFound } from '@/server/http'
 import { groupGateError } from '@/lib/material-group-gate'
 import { usageText, usageTotal, type MaterialUsage } from '@/lib/material-usage'
+import { chanNgungDung, lyDoNgungLoi, type ChanNgung } from '@/lib/ngung-dung-ma'
+import { stockRepo } from './stock.repo'
 import { type PoTemplate } from '@/lib/po-template'
 import {
   MIN_KEY_LEN,
@@ -620,6 +622,19 @@ export const materialsService = {
   },
 
   /**
+   * Thứ đang giữ mã lại, không cho ngừng dùng (18/12/2026): đơn mua còn chạy +
+   * tồn hiện tại. Hộp thoại bày trước khi bấm; `setActive` chặn bằng CÙNG hàm.
+   */
+  async retireBlockers(user: User, id: string): Promise<ChanNgung> {
+    void user // xem vật tư là PUBLIC (warehouse.material.view)
+    const [don, ton] = await Promise.all([
+      materialsRepo.openPoCodes(id),
+      stockRepo.onHand(id),
+    ])
+    return { don, ton }
+  },
+
+  /**
    * TAB "CÓ THỂ TRÙNG" (17/12/2026, bản vẽ GRHDLPDJdwrGHUiM9t7C3o, Q1–Q5) — các nhóm
    * mã có thể trùng của một tầng, một trang. Chỉ người có quyền ngừng dùng / xoá mã
    * (Q5). Nhóm dựng trên CẢ danh mục đang dùng rồi mới lọc theo nhóm vật tư / ô tìm:
@@ -714,9 +729,19 @@ export const materialsService = {
     const before = await materialsRepo.findById(id)
     if (!before) throw NotFound('Vật tư không tồn tại')
     const reason = input.reason?.trim() || null
-    if (!input.active && (reason?.length ?? 0) < 3)
-      throw BadRequest('Ghi lý do ngừng dùng')
     if (before.is_active === input.active) return before
+    if (!input.active) {
+      const loiLyDo = lyDoNgungLoi(reason)
+      if (loiLyDo) throw BadRequest(loiLyDo)
+      // Chặn hẳn, không ai vượt (chủ dự án 18/12): mã ngừng dùng thì Kho không
+      // nhập được — còn đơn chạy là kẹt nhận hàng, còn tồn là tồn mồ côi.
+      const chan = chanNgungDung(
+        await materialsService.retireBlockers(user, id),
+        before.unit,
+      )
+      if (chan.length > 0)
+        throw Conflict(`Chưa ngừng dùng ${before.code} được. ${chan.join(' ')}`)
+    }
     const saved = await materialsRepo.patch(id, { is_active: input.active })
     await emit({
       name: 'material.changed',

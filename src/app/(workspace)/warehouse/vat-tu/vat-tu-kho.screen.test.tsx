@@ -70,6 +70,8 @@ const doi = (label: string, v: string) => {
   fireEvent.blur(o)
 }
 
+const KHONG_CHAN = { don: [], ton: 0 }
+
 describe('VatTuKhoScreen (khung Kho lối ERP)', () => {
   it('tab theo việc: Chưa có kệ → Chưa khai ngưỡng → Tất cả (không còn "Chờ Kho rà")', () => {
     dung()
@@ -152,9 +154,9 @@ describe('VatTuKhoScreen (khung Kho lối ERP)', () => {
   it('xoá NHIỀU mã: chưa dùng → DELETE, đã dùng → ngừng dùng với một lý do chung', async () => {
     api.mockImplementation((url: string) => {
       if (url === '/api/dept/warehouse/materials/a/usage')
-        return Promise.resolve({ usage: { po: 1, stock: 0, bom: 0, prices: 0, other: 0, de_nghi: 0 } }) // prettier-ignore
+        return Promise.resolve({ usage: { po: 1, stock: 0, bom: 0, prices: 0, other: 0, de_nghi: 0 }, chan: KHONG_CHAN }) // prettier-ignore
       if (url.endsWith('/usage'))
-        return Promise.resolve({ usage: { po: 0, stock: 0, bom: 0, prices: 0, other: 0, de_nghi: 0 } }) // prettier-ignore
+        return Promise.resolve({ usage: { po: 0, stock: 0, bom: 0, prices: 0, other: 0, de_nghi: 0 }, chan: KHONG_CHAN }) // prettier-ignore
       return Promise.resolve({ material: {} })
     })
     dung()
@@ -163,8 +165,10 @@ describe('VatTuKhoScreen (khung Kho lối ERP)', () => {
     const hop = await screen.findByRole('dialog', { name: 'Ngừng dùng / xoá 3 mã' })
     const nut = await within(hop).findByRole('button', { name: 'Làm 3 mã' })
     fireEvent.click(nut)
-    expect(within(hop).getByText(/Ghi lý do ngừng dùng/)).toBeTruthy()
-    fireEvent.change(within(hop).getByRole('textbox'), { target: { value: 'trùng mã' } })
+    expect(within(hop).getByText(/lý do ngừng dùng/)).toBeTruthy()
+    fireEvent.change(within(hop).getByRole('textbox'), {
+      target: { value: 'trùng mã BAO0699' },
+    })
     fireEvent.click(nut)
     await waitFor(() => expect(refresh).toHaveBeenCalled())
     const goi = api.mock.calls.filter((c) => (c[1] as { method?: string })?.method)
@@ -298,10 +302,10 @@ describe('VatTuKhoScreen (khung Kho lối ERP)', () => {
     expect(screen.queryByRole('tab', { name: /Ngừng dùng/ })).toBeNull()
   })
 
-  it('B7c: mã ĐÃ DÙNG → chỉ Ngừng dùng, bắt lý do ≥ 3 ký tự rồi mới gửi', async () => {
+  it('B7c: mã ĐÃ DÙNG → chỉ Ngừng dùng, bắt lý do rõ ràng rồi mới gửi', async () => {
     api.mockImplementation((url: string, opt?: { method?: string }) => {
       if (url.endsWith('/usage'))
-        return Promise.resolve({ usage: { po: 2, stock: 2, bom: 0, prices: 0, other: 0, de_nghi: 0 } }) // prettier-ignore
+        return Promise.resolve({ usage: { po: 2, stock: 2, bom: 0, prices: 0, other: 0, de_nghi: 0 }, chan: KHONG_CHAN }) // prettier-ignore
       if (opt?.method === 'POST') return Promise.resolve({ material: {} })
       return Promise.resolve({})
     })
@@ -311,7 +315,9 @@ describe('VatTuKhoScreen (khung Kho lối ERP)', () => {
     const hop = await screen.findByRole('dialog', { name: 'Ngừng dùng BAO0687' })
     expect(within(hop).getByText(/không xoá được/)).toBeTruthy()
     fireEvent.click(within(hop).getByRole('button', { name: 'Ngừng dùng' }))
-    expect(within(hop).getByText(/Ghi lý do ngừng dùng/)).toBeTruthy()
+    expect(within(hop).getByText(/lý do ngừng dùng/)).toBeTruthy()
+    fireEvent.change(within(hop).getByRole('textbox'), { target: { value: 'không' } })
+    fireEvent.click(within(hop).getByRole('button', { name: 'Ngừng dùng' }))
     expect(api.mock.calls.some((c) => (c[1] as { method?: string })?.method === 'POST')).toBe(false) // prettier-ignore
     fireEvent.change(within(hop).getByRole('textbox'), { target: { value: 'trùng mã BAO0688' } }) // prettier-ignore
     fireEvent.click(within(hop).getByRole('button', { name: 'Ngừng dùng' }))
@@ -322,10 +328,26 @@ describe('VatTuKhoScreen (khung Kho lối ERP)', () => {
     expect(screen.getByRole('status').textContent).toMatch(/^Đã ngừng dùng BAO0687/)
   })
 
+  it('18/12: mã còn trên đơn mua đang chạy / còn tồn → không ngừng dùng được, nói đơn nào', async () => {
+    api.mockImplementation((url: string) => {
+      if (url.endsWith('/usage'))
+        return Promise.resolve({ usage: { po: 2, stock: 2, bom: 0, prices: 0, other: 0, de_nghi: 0 }, chan: { don: ['PO-2026-0279'], ton: 4 } }) // prettier-ignore
+      return Promise.resolve({})
+    })
+    dung()
+    fireEvent.click(screen.getByLabelText('Chọn BAO0687'))
+    fireEvent.click(screen.getByRole('button', { name: /Ngừng dùng \/ xoá/ }))
+    const hop = await screen.findByRole('dialog', { name: 'Ngừng dùng BAO0687' })
+    expect(await within(hop).findByText(/PO-2026-0279/)).toBeTruthy()
+    expect(within(hop).getByText(/Còn tồn 4/)).toBeTruthy()
+    expect(within(hop).queryByRole('textbox')).toBeNull()
+    expect((within(hop).getByRole('button', { name: 'Ngừng dùng' }) as HTMLButtonElement).disabled).toBe(true) // prettier-ignore
+  })
+
   it('B7c: mã CHƯA DÙNG → Xoá mã (DELETE), dòng biến khỏi lưới', async () => {
     api.mockImplementation((url: string, opt?: { method?: string }) => {
       if (url.endsWith('/usage'))
-        return Promise.resolve({ usage: { po: 0, stock: 0, bom: 0, prices: 0, other: 0, de_nghi: 0 } }) // prettier-ignore
+        return Promise.resolve({ usage: { po: 0, stock: 0, bom: 0, prices: 0, other: 0, de_nghi: 0 }, chan: KHONG_CHAN }) // prettier-ignore
       return Promise.resolve({})
     })
     dung()

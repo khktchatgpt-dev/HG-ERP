@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Btn, Field, NoticeBar, Tag, TextArea, useToast } from '@/components/kit'
 import { api, apiErrorText } from '@/lib/api'
 import { usageTotal, type MaterialUsage } from '@/lib/material-usage'
+import { chanNgungDung, lyDoNgungLoi, type ChanNgung } from '@/lib/ngung-dung-ma'
 import type { Material } from '@/modules/dept/warehouse/warehouse.repo'
 
 /**
@@ -27,16 +28,24 @@ export type BoMaCtx = {
   onActiveChanged: (m: Material) => void
 }
 
+/**
+ * Số chỗ dùng + câu chặn ngừng dùng (18/12/2026): mã còn trên đơn mua đang chạy
+ * hoặc còn tồn thì KHÔNG ngừng dùng được — Kho không nhập được mã ngừng dùng.
+ */
+export type UsageCoChan = MaterialUsage & { chan: string[] }
+
 export type LanNgung = { at: string; by: string | null; reason: string | null }
 
 /** Nạp số chỗ dùng khi panel mở (chỉ khi có quyền — không quyền thì khỏi hỏi). */
 export function useMaHienDung(id: string, enabled: boolean) {
-  const [usage, setUsage] = useState<MaterialUsage | null>(null)
+  const [usage, setUsage] = useState<UsageCoChan | null>(null)
   useEffect(() => {
     if (!enabled) return
     let live = true
-    api<{ usage: MaterialUsage }>(`/api/dept/warehouse/materials/${id}/usage`)
-      .then((r) => live && setUsage(r.usage))
+    api<{ usage: MaterialUsage; chan: ChanNgung }>(
+      `/api/dept/warehouse/materials/${id}/usage`,
+    )
+      .then((r) => live && setUsage({ ...r.usage, chan: chanNgungDung(r.chan) }))
       .catch(() => live && setUsage(null))
     return () => {
       live = false
@@ -123,7 +132,7 @@ export function KhoiBoMa({
   onCancel,
 }: {
   m: Material
-  usage: MaterialUsage
+  usage: UsageCoChan
   ctx: BoMaCtx
   onCancel: () => void
 }) {
@@ -131,10 +140,12 @@ export function KhoiBoMa({
   const [lyDo, setLyDo] = useState('')
   const [busy, setBusy] = useState(false)
   const daDung = usageTotal(usage) > 0
-  const thieuLyDo = lyDo.trim().length < 3
+  const biChan = daDung && usage.chan.length > 0
+  const loiLyDo = lyDoNgungLoi(lyDo)
+  const thieuLyDo = loiLyDo != null
 
   async function ngung() {
-    if (thieuLyDo) return
+    if (thieuLyDo || biChan) return
     setBusy(true)
     try {
       const r = await api<{ material: Material }>(
@@ -181,7 +192,24 @@ export function KhoiBoMa({
         )}
       </div>
 
-      {daDung ? (
+      {biChan ? (
+        <div
+          role="alert"
+          className="text-k-sm mt-2 border border-l-[3px] border-[var(--stop-line)] border-l-[var(--stop)] bg-[var(--stop-wash)] px-3 py-2.5"
+        >
+          <p className="text-[var(--ink-2)]">
+            <b>Không ngừng dùng được</b>.
+          </p>
+          {usage.chan.map((c) => (
+            <p key={c} className="mt-1 text-[var(--ink-2)]">
+              · {c}
+            </p>
+          ))}
+          <div className="mt-2 flex justify-end">
+            <Btn onClick={onCancel}>Đóng</Btn>
+          </div>
+        </div>
+      ) : daDung ? (
         <div className="text-k-sm mt-2 border border-l-[3px] border-[var(--warn-line)] border-l-[var(--warn)] bg-[var(--warn-wash)] px-3 py-2.5">
           <p className="text-[var(--ink-2)]">
             <b>Không xoá được</b> — xoá thì đơn mua và sổ kho mất dấu vết món hàng này.{' '}
@@ -200,9 +228,7 @@ export function KhoiBoMa({
           </div>
           <div className="mt-2 flex items-center justify-end gap-2">
             {thieuLyDo && (
-              <span className="text-k-sm mr-auto text-[var(--ink-3)]">
-                Ghi lý do (ít nhất 3 ký tự) để ngừng dùng.
-              </span>
+              <span className="text-k-sm mr-auto text-[var(--ink-3)]">{loiLyDo}</span>
             )}
             <Btn onClick={onCancel}>Thôi</Btn>
             <Btn

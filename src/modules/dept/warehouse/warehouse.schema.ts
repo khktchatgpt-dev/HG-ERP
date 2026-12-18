@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { LY_DO_TOI_THIEU, lyDoNgungLoi } from '@/lib/ngung-dung-ma'
 /*
   HAI BỘ MÃ LÝ DO ĐANG CÙNG TỒN TẠI (16/09/2026) — đợt Kho 15/09 và đợt dựng
   lại khu Kho làm song song, mỗi bên một bộ: `ly-do-xuat` (danh sách trong mã
@@ -680,8 +681,10 @@ export const materialActiveSchema = z
     active: z.boolean(),
     reason: z.string().trim().max(300).optional(),
   })
-  .refine((v) => v.active || (v.reason?.length ?? 0) >= 3, {
-    message: 'Ghi lý do ngừng dùng (ít nhất 3 ký tự)',
+  // 18/12/2026: ≥ 3 ký tự để lọt 12/20 lý do "không" — nay dùng chung luật với
+  // hộp thoại và service (`lyDoNgungLoi`).
+  .refine((v) => v.active || lyDoNgungLoi(v.reason) == null, {
+    message: `Ghi rõ lý do ngừng dùng (ít nhất ${LY_DO_TOI_THIEU} ký tự)`,
     path: ['reason'],
   })
 export type MaterialActiveInput = z.infer<typeof materialActiveSchema>

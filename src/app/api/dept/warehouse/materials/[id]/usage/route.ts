@@ -9,6 +9,10 @@ type Params = { params: Promise<{ id: string }> }
 export const GET = handle(async (_req: Request, { params }: Params) => {
   const user = await authService.requireUser()
   const { id } = await params
-  const usage = await materialsService.usage(user, id)
-  return NextResponse.json({ usage })
+  const [usage, chan] = await Promise.all([
+    materialsService.usage(user, id),
+    // Thứ giữ mã lại, không cho ngừng dùng (18/12/2026) — cùng hàm setActive chặn.
+    materialsService.retireBlockers(user, id),
+  ])
+  return NextResponse.json({ usage, chan })
 })

@@ -6,6 +6,7 @@ import { searchTokens, xepTheoDoKhop } from '@/lib/search-text'
 const TRAN_XEP = 1000
 import { soMaLonNhat } from '@/lib/material-key'
 import type { MaterialUsage } from '@/lib/material-usage'
+import { PO_DANG_CHAY } from '@/lib/ngung-dung-ma'
 import { supplierIdsIn, withSupplierNames } from '@/lib/material-change-display'
 
 export type Material = {
@@ -518,6 +519,24 @@ export const materialsRepo = {
       other: needs + plan + chonNcc,
       de_nghi: deNghi,
     }
+  },
+
+  /**
+   * Mã các đơn mua CÒN CHẠY (`PO_DANG_CHAY`) có dòng trỏ tới mã này — chốt chặn
+   * ngừng dùng (18/12/2026): mã ngừng dùng thì Kho không nhập được, đơn kẹt.
+   */
+  async openPoCodes(id: string): Promise<string[]> {
+    const { data, error } = await db()
+      .from('supply_purchase_order_lines')
+      .select('po:supply_purchase_orders!inner(code, status)')
+      .eq('material_id', id)
+      .in('po.status', [...PO_DANG_CHAY])
+    // Đọc hỏng thì ném — sai về phía an toàn, không ngừng dùng nhầm.
+    if (error) throw new Error(`materialsRepo.openPoCodes: ${error.message}`)
+    const codes = ((data ?? []) as unknown as { po: { code: string | null } | null }[])
+      .map((r) => r.po?.code)
+      .filter((c): c is string => !!c)
+    return [...new Set(codes)].sort()
   },
 
   /**
