@@ -1,0 +1,242 @@
+/**
+ * SỐ GIA CÔNG (B2, 0324 — bản vẽ https://claude.ai/artifact/CqEaovg9cit5uZL1ZyqpsR).
+ *
+ * MỘT hàm cho mọi chỗ bày số gia công: sổ gia công theo điểm, lưới ghi phiếu, trang
+ * phiếu, tab Làm ngoài, Tiến độ / Sổ công đoạn. Màn nào tự cộng lại là lỗi.
+ *
+ * Đơn vị là đơn vị của phương án (cụm, hoặc bộ khi cả SP — B2-2). Nghĩa từng dòng phiếu:
+ *   giao                  → phương án: giao += qty
+ *   nhan                  → phương án: dat += qty, loi_ve += defect_qty
+ *   chuyen · lam_xong     → A: dat += ký (Q15), thieu_chuyen += báo − ký
+ *                           B: giao += ký
+ *   chuyen · nguyen_trang → A: chuyen_di += ký, thieu_chuyen += báo − ký (không đạt)
+ *                           B: giao += ký
+ * Ở điểm = giao − đạt − lỗi về − chuyển đi nguyên trạng − thiếu khi chuyển.
+ * Ký nhiều hơn báo: thiếu = 0, đạt = số ký → ở điểm của A âm (lên tab Lệch, B3 xử lý).
+ */
+
+export type LoaiPhieu = 'giao' | 'nhan' | 'chuyen'
+export type KieuChuyen = 'lam_xong' | 'nguyen_trang'
+
+export type DongPhieuSo = {
+  kind: LoaiPhieu
+  move_kind: KieuChuyen | null
+  entry_date: string
+  plan_id: string
+  to_plan_id: string | null
+  qty: number
+  defect_qty: number
+  signed_qty: number | null
+}
+
+export type SoPhuongAn = {
+  giao: number
+  dat: number
+  loi_ve: number
+  chuyen_di: number
+  thieu_chuyen: number
+  o_diem: number
+  /** Ngày nhận / chuyển đi gần nhất (hàng RỜI điểm); null = chưa lần nào. */
+  lan_nhan_cuoi: string | null
+  /** Ngày giao / nhận chuyển tới gần nhất (hàng VÀO điểm). */
+  lan_giao_cuoi: string | null
+  so_phieu: number
+}
+
+const rong = (): SoPhuongAn => ({
+  giao: 0,
+  dat: 0,
+  loi_ve: 0,
+  chuyen_di: 0,
+  thieu_chuyen: 0,
+  o_diem: 0,
+  lan_nhan_cuoi: null,
+  lan_giao_cuoi: null,
+  so_phieu: 0,
+})
+
+const muon = (a: string | null, b: string) => (a == null || b > a ? b : a)
+
+/** Số của từng phương án từ mọi dòng phiếu (thứ tự không quan trọng). */
+export function soTheoPhuongAn(lines: DongPhieuSo[]): Map<string, SoPhuongAn> {
+  const out = new Map<string, SoPhuongAn>()
+  const lay = (id: string) => {
+    let s = out.get(id)
+    if (!s) out.set(id, (s = rong()))
+    return s
+  }
+  for (const l of lines) {
+    const a = lay(l.plan_id)
+    a.so_phieu += 1
+    if (l.kind === 'giao') {
+      a.giao += l.qty
+      a.lan_giao_cuoi = muon(a.lan_giao_cuoi, l.entry_date)
+    } else if (l.kind === 'nhan') {
+      a.dat += l.qty
+      a.loi_ve += l.defect_qty
+      a.lan_nhan_cuoi = muon(a.lan_nhan_cuoi, l.entry_date)
+    } else {
+      const ky = l.signed_qty ?? l.qty
+      if (l.move_kind === 'lam_xong') a.dat += ky
+      else a.chuyen_di += ky
+      a.thieu_chuyen += Math.max(0, l.qty - ky)
+      a.lan_nhan_cuoi = muon(a.lan_nhan_cuoi, l.entry_date)
+      if (l.to_plan_id) {
+        const b = lay(l.to_plan_id)
+        b.so_phieu += 1
+        b.giao += ky
+        b.lan_giao_cuoi = muon(b.lan_giao_cuoi, l.entry_date)
+      }
+    }
+  }
+  for (const s of out.values())
+    s.o_diem = s.giao - s.dat - s.loi_ve - s.chuyen_di - s.thieu_chuyen
+  return out
+}
+
+export const soCua = (m: Map<string, SoPhuongAn>, planId: string): SoPhuongAn =>
+  m.get(planId) ?? rong()
+
+export type TinhTrang = 'chua_giao' | 'dang' | 'lau' | 'lech' | 'du'
+
+/** Số ngày không nhận gì thì khoản lên tab "Lâu chưa nhận" (bản vẽ Màn 1). */
+export const NGAY_LAU = 14
+
+function truNgay(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - n)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * Tình trạng của một khoản — MỘT hàm cho tab, badge menu và chữ trên dòng.
+ * "Lâu" = còn hàng ở điểm mà mốc gần nhất (lần nhận cuối, chưa nhận thì lần giao cuối)
+ * đã qua NGAY_LAU ngày. Lệch = ở điểm âm (nhận / ký vượt giao).
+ */
+export function tinhTrang(s: SoPhuongAn, today: string): TinhTrang {
+  if (s.o_diem < 0) return 'lech'
+  if (s.so_phieu === 0 || (s.giao === 0 && s.o_diem === 0)) return 'chua_giao'
+  if (s.o_diem === 0) return 'du'
+  const moc = s.lan_nhan_cuoi ?? s.lan_giao_cuoi
+  if (moc != null && moc < truNgay(today, NGAY_LAU)) return 'lau'
+  return 'dang'
+}
+
+export type KhoanPhuongAn = {
+  id: string
+  production_order_id: string
+  product_code: string
+  cluster_name: string | null
+  stage_from: string
+  stage_to: string
+  supplier_id: string
+}
+
+/**
+ * Đạt gia công cộng vào sản lượng: MỖI công đoạn trong khoảng của phương án nhận đủ số
+ * đạt (Q7). Khoá `lsx|mã|cụm ('' = cả SP)|công đoạn`. Không gắn tổ nào (không vào
+ * Năng suất tổ). `khoangCua` là `khoang()` của lib/lam-ngoai, truyền vào để test gọn.
+ */
+export function datTheoCongDoan(
+  plans: KhoanPhuongAn[],
+  so: Map<string, SoPhuongAn>,
+  khoangCua: (from: string, to: string) => string[],
+): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const p of plans) {
+    const dat = so.get(p.id)?.dat ?? 0
+    if (!dat) continue
+    for (const st of khoangCua(p.stage_from, p.stage_to)) {
+      const k = `${p.production_order_id}|${p.product_code}|${p.cluster_name ?? ''}|${st}`
+      out.set(k, (out.get(k) ?? 0) + dat)
+    }
+  }
+  return out
+}
+
+/** Ở điểm cộng theo điểm (cả lệnh) — Màn 5 và câu chặn ngừng dùng điểm (B2-10). */
+export function oDiemTheoDiem(
+  plans: { id: string; supplier_id: string }[],
+  so: Map<string, SoPhuongAn>,
+): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const p of plans) {
+    const o = so.get(p.id)?.o_diem ?? 0
+    if (o > 0) out.set(p.supplier_id, (out.get(p.supplier_id) ?? 0) + o)
+  }
+  return out
+}
+
+const fmt = (n: number) => n.toLocaleString('vi-VN')
+
+/**
+ * Câu chặn ngừng dùng / xoá một điểm (B2-10). Rỗng = ngừng được. Dùng chung cho Màn 5
+ * (Thống kê) và Danh mục NCC (Cung ứng).
+ */
+export function chanNgungDiem(v: {
+  o_diem: number
+  phuong_an_mo: number
+  lenh: string[]
+}): string | null {
+  if (v.o_diem <= 0 && v.phuong_an_mo === 0) return null
+  const o = v.o_diem > 0 ? `còn ${fmt(v.o_diem)} ở điểm, ` : ''
+  const lenh = v.lenh.length ? ` trên lệnh ${v.lenh.slice(0, 3).join(', ')}` : ''
+  return `Chưa ngừng dùng được: ${o}${v.phuong_an_mo} phương án mở${lenh} — nhận hết, chuyển sang điểm khác hoặc rút về rồi mới ngừng.`
+}
+
+// ─── Kiểm một phiếu trước khi lưu (bản vẽ: "Bị chặn — lưu") ───────────────────────
+
+export type PhieuNhap = {
+  kind: LoaiPhieu
+  move_kind: KieuChuyen | null
+  supplier_id: string | null
+  to_supplier_id: string | null
+  entry_date: string
+  lines: { qty: number; defect_qty: number; signed_qty: number | null }[]
+}
+
+export type CauChan = { o: 'diem' | 'diem_den' | 'ngay' | 'dong'; cau: string }
+
+/** Câu chặn của một phiếu. Rỗng = lưu được. Vượt số chỉ CẢNH BÁO (B2-4), không ở đây. */
+export function chanPhieu(v: PhieuNhap, today: string): CauChan[] {
+  const out: CauChan[] = []
+  if (!v.supplier_id)
+    out.push({ o: 'diem', cau: v.kind === 'chuyen' ? 'Chọn điểm đi' : 'Chọn điểm' })
+  if (v.kind === 'chuyen') {
+    if (!v.to_supplier_id) out.push({ o: 'diem_den', cau: 'Chọn điểm đến' })
+    else if (v.to_supplier_id === v.supplier_id)
+      out.push({ o: 'diem_den', cau: 'Điểm đến trùng điểm đi' })
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.entry_date)) out.push({ o: 'ngay', cau: 'Nhập ngày' })
+  else if (v.entry_date > today)
+    out.push({
+      o: 'ngay',
+      cau: `Ngày ${v.entry_date.split('-').reverse().join('/')} sau hôm nay`,
+    })
+  const coSo = v.lines.some(
+    (l) => l.qty > 0 || l.defect_qty > 0 || (l.signed_qty ?? 0) > 0,
+  )
+  if (!coSo) out.push({ o: 'dong', cau: 'Chưa dòng nào có số' })
+  return out
+}
+
+/** Cảnh báo vượt (vàng, không chặn — B2-4). `con` = ở điểm hiện tại của phương án. */
+export function vuotODiem(con: number, rut: number): number {
+  return rut > con ? rut - Math.max(con, 0) : 0
+}
+
+/**
+ * Khoảng tự tạo cho phương án của điểm ĐẾN khi chuyển mà B chưa có phương án (B2-6,
+ * N16): làm xong → công đoạn ngay sau khoảng của A; nguyên trạng → cùng khoảng với A.
+ * A đã ở công đoạn cuối (không còn công đoạn sau) → null: phải khai phương án B tay.
+ */
+export function khoangNoiTiep(
+  stages: { code: string }[],
+  a: { stage_from: string; stage_to: string },
+  kieu: KieuChuyen,
+): { stage_from: string; stage_to: string } | null {
+  if (kieu === 'nguyen_trang') return { stage_from: a.stage_from, stage_to: a.stage_to }
+  const i = stages.findIndex((s) => s.code === a.stage_to)
+  const sau = i >= 0 ? stages[i + 1] : undefined
+  return sau ? { stage_from: sau.code, stage_to: sau.code } : null
+}

@@ -7,6 +7,7 @@ import { hasPermission, assertAction } from '@/modules/core/rbac/rbac.service'
 import { Conflict, NotFound } from '@/server/http'
 import { nextSupplierCode } from '@/lib/supplier-code'
 import { findSupplierDupes, normTaxNo } from '@/lib/supplier-dup'
+import { giaCongService } from '@/modules/dept/production/gia-cong.service'
 
 /**
  * Tên phòng CUNG ỨNG như trong public.departments. KHÔNG dùng cho authz nữa
@@ -97,6 +98,12 @@ export const suppliersService = {
     else if (patch.is_active !== undefined) {
       row.is_active = patch.is_active
       row.status = patch.is_active ? 'active' : 'suspended'
+    }
+    // Điểm gia công còn giữ hàng / còn phương án mở thì không ngừng được (B2-10, 18/12) —
+    // cùng câu chặn với màn Điểm gia công của Thống kê.
+    if (row.is_active === false && before.is_active !== false) {
+      const chan = await giaCongService.chanNgungDiem(id)
+      if (chan) throw Conflict(chan, 'OUTSOURCE_HOLDING')
     }
     // Có chấm điểm/hạng → ghi mốc đánh giá (M5).
     const scored =

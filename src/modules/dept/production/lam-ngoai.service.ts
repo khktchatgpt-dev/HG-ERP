@@ -1,4 +1,5 @@
 import { lamNgoaiRepo, type DiemGiaCong, type DonGiaCong } from './lam-ngoai.repo'
+import { giaCongRepo } from './gia-cong.repo'
 import { lsxLinesRepo } from './lsx-lines.repo'
 import { componentsRepo } from './components.repo'
 import { productionRepo } from './production.repo'
@@ -99,6 +100,11 @@ async function kiemDiemVaDon(lsxId: string, supplierId: string, poId: string | n
   }
 }
 
+/** Phương án đã có phiếu gia công (B2) thì không đổi điểm / khoảng, không xoá (Q10). */
+async function coPhieu(planId: string): Promise<boolean> {
+  return (await giaCongRepo.linesForPlans([planId])).length > 0
+}
+
 export const lamNgoaiService = {
   /**
    * Lệnh đi ngoài TRỌN trong tập (B1-6). `lines` truyền vào khi chỗ gọi đã có sẵn dòng
@@ -194,6 +200,14 @@ export const lamNgoaiService = {
       { ...ctx, plans: plans.filter((p) => p.id !== id) },
     )
     if (chan.length) throw BadRequest(chan.join(' · '))
+    const doiKhoan =
+      v.supplier_id !== cur.supplier_id ||
+      v.stage_from !== cur.stage_from ||
+      v.stage_to !== cur.stage_to
+    if (doiKhoan && (await coPhieu(id)))
+      throw Conflict(
+        'Đã có phiếu gia công cho phương án này — đổi điểm hoặc khoảng công đoạn thì ghi phiếu Chuyển điểm (nguyên trạng) rồi khai phương án mới. SL, hạn, đơn, ghi chú vẫn sửa được.',
+      )
     await kiemDiemVaDon(cur.production_order_id, v.supplier_id, v.po_id ?? null)
     await lamNgoaiRepo.update(id, {
       stage_from: v.stage_from,
@@ -208,13 +222,16 @@ export const lamNgoaiService = {
   },
 
   /**
-   * Bỏ phương án. B1 chưa có phiếu giao nên xoá hẳn; từ B2, phương án đã có phiếu
-   * thì phải "Rút về" (Q10) — chặn ở đây khi bảng phiếu gia công có mặt.
+   * Bỏ phương án: xoá hẳn khi chưa có phiếu gia công; đã có phiếu thì chặn (Q10).
    */
   async remove(user: User, id: string): Promise<void> {
     const cur = await lamNgoaiRepo.findById(id)
     if (!cur || cur.status !== 'open') throw NotFound('Phương án không tồn tại')
     await lenhMo(user, cur.production_order_id)
+    if (await coPhieu(id))
+      throw Conflict(
+        'Đã có phiếu gia công cho phương án này — không bỏ được. Nhận hết hoặc chuyển sang điểm khác trước.',
+      )
     await lamNgoaiRepo.remove(id)
   },
 
@@ -253,4 +270,31 @@ export const lamNgoaiService = {
     })
     return { id, reused: false }
   },
+}
+
+/**
+ * Kiểm một khoản MỚI do lượt ghi phiếu tự tạo phương án (Q2, B2): cùng luật khai tay
+ * (`chanPhuongAn`), bỏ câu "đã có phương án" vì chỗ gọi đã tìm phương án trùng trước.
+ */
+export async function kiemKhoanMoi(
+  lsxId: string,
+  k: {
+    product_code: string
+    cluster_name: string | null
+    stage_from: string
+    stage_to: string
+  },
+): Promise<string[]> {
+  const ctx = await boiCanh(lsxId)
+  return chanPhuongAn(
+    {
+      product_code: k.product_code,
+      cluster_names: k.cluster_name == null ? null : [k.cluster_name],
+      stage_from: k.stage_from,
+      stage_to: k.stage_to,
+      supplier_id: 'tu-tao',
+      qty: null,
+    },
+    { ...ctx, plans: [] },
+  )
 }

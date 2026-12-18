@@ -1,0 +1,293 @@
+import { describe, expect, it } from 'vitest'
+import {
+  chanNgungDiem,
+  chanPhieu,
+  datTheoCongDoan,
+  khoangNoiTiep,
+  oDiemTheoDiem,
+  soCua,
+  soTheoPhuongAn,
+  tinhTrang,
+  vuotODiem,
+  type DongPhieuSo,
+} from './gia-cong-so'
+
+const dong = (
+  p: Partial<DongPhieuSo> & Pick<DongPhieuSo, 'kind' | 'plan_id'>,
+): DongPhieuSo => ({
+  move_kind: null,
+  entry_date: '2026-12-10',
+  to_plan_id: null,
+  qty: 0,
+  defect_qty: 0,
+  signed_qty: null,
+  ...p,
+})
+
+describe('soTheoPhuongAn', () => {
+  it('giao − đạt − lỗi về = ở điểm (HT Tech cụm mê: 4.742 giao, 3.705 nhận)', () => {
+    const m = soTheoPhuongAn([
+      dong({ kind: 'giao', plan_id: 'a', qty: 3352, entry_date: '2026-10-01' }),
+      dong({ kind: 'giao', plan_id: 'a', qty: 1390, entry_date: '2026-11-01' }),
+      dong({
+        kind: 'nhan',
+        plan_id: 'a',
+        qty: 3701,
+        defect_qty: 4,
+        entry_date: '2026-12-13',
+      }),
+    ])
+    const s = soCua(m, 'a')
+    expect(s).toMatchObject({
+      giao: 4742,
+      dat: 3701,
+      loi_ve: 4,
+      o_diem: 1037,
+      so_phieu: 3,
+    })
+    expect(s.lan_nhan_cuoi).toBe('2026-12-13')
+    expect(s.lan_giao_cuoi).toBe('2026-11-01')
+  })
+
+  it('chuyển làm xong: đạt của A = số B ký (Q15), thiếu là của A; B nhận số ký', () => {
+    const m = soTheoPhuongAn([
+      dong({ kind: 'giao', plan_id: 'A', qty: 300 }),
+      dong({
+        kind: 'chuyen',
+        move_kind: 'lam_xong',
+        plan_id: 'A',
+        to_plan_id: 'B',
+        qty: 300,
+        signed_qty: 296,
+      }),
+    ])
+    expect(soCua(m, 'A')).toMatchObject({ dat: 296, thieu_chuyen: 4, o_diem: 0 })
+    expect(soCua(m, 'B')).toMatchObject({ giao: 296, dat: 0, o_diem: 296 })
+  })
+
+  it('chuyển nguyên trạng: A không có đạt, hàng sang B', () => {
+    const m = soTheoPhuongAn([
+      dong({ kind: 'giao', plan_id: 'A', qty: 100 }),
+      dong({
+        kind: 'chuyen',
+        move_kind: 'nguyen_trang',
+        plan_id: 'A',
+        to_plan_id: 'B',
+        qty: 60,
+        signed_qty: 60,
+      }),
+    ])
+    expect(soCua(m, 'A')).toMatchObject({ dat: 0, chuyen_di: 60, o_diem: 40 })
+    expect(soCua(m, 'B')).toMatchObject({ giao: 60, o_diem: 60 })
+  })
+
+  it('B ký nhiều hơn A báo → thiếu âm, ở điểm của A âm (lên tab Lệch)', () => {
+    const m = soTheoPhuongAn([
+      dong({ kind: 'giao', plan_id: 'A', qty: 10 }),
+      dong({
+        kind: 'chuyen',
+        move_kind: 'lam_xong',
+        plan_id: 'A',
+        to_plan_id: 'B',
+        qty: 10,
+        signed_qty: 12,
+      }),
+    ])
+    expect(soCua(m, 'A').o_diem).toBe(-2)
+  })
+
+  it('chuyển không ghi số ký thì coi như ký đủ', () => {
+    const m = soTheoPhuongAn([
+      dong({
+        kind: 'chuyen',
+        move_kind: 'lam_xong',
+        plan_id: 'A',
+        to_plan_id: 'B',
+        qty: 5,
+      }),
+    ])
+    expect(soCua(m, 'A')).toMatchObject({ dat: 5, thieu_chuyen: 0 })
+  })
+
+  it('phương án chưa có phiếu → số rỗng', () => {
+    expect(soCua(new Map(), 'x')).toMatchObject({ giao: 0, o_diem: 0, so_phieu: 0 })
+  })
+})
+
+describe('tinhTrang', () => {
+  const T = '2026-12-18'
+  const s = (lines: DongPhieuSo[], id = 'a') => soCua(soTheoPhuongAn(lines), id)
+  it('chưa phiếu = chưa giao', () => {
+    expect(tinhTrang(s([]), T)).toBe('chua_giao')
+  })
+  it('đủ khi ở điểm về 0', () => {
+    expect(
+      tinhTrang(
+        s([
+          dong({ kind: 'giao', plan_id: 'a', qty: 5 }),
+          dong({ kind: 'nhan', plan_id: 'a', qty: 5 }),
+        ]),
+        T,
+      ),
+    ).toBe('du')
+  })
+  it('nhận vượt giao = lệch (A.Tình nhận 31 chưa có giao)', () => {
+    expect(tinhTrang(s([dong({ kind: 'nhan', plan_id: 'a', qty: 31 })]), T)).toBe('lech')
+  })
+  it('lâu chưa nhận: mốc trước 04/12 (14 ngày); đúng 04/12 vẫn đang làm', () => {
+    const g = dong({ kind: 'giao', plan_id: 'a', qty: 9, entry_date: '2026-11-01' })
+    expect(
+      tinhTrang(
+        s([g, dong({ kind: 'nhan', plan_id: 'a', qty: 1, entry_date: '2026-12-03' })]),
+        T,
+      ),
+    ).toBe('lau')
+    expect(
+      tinhTrang(
+        s([g, dong({ kind: 'nhan', plan_id: 'a', qty: 1, entry_date: '2026-12-04' })]),
+        T,
+      ),
+    ).toBe('dang')
+  })
+  it('chưa nhận lần nào: tính từ lần giao cuối', () => {
+    expect(
+      tinhTrang(
+        s([dong({ kind: 'giao', plan_id: 'a', qty: 9, entry_date: '2026-12-17' })]),
+        T,
+      ),
+    ).toBe('dang')
+    expect(
+      tinhTrang(
+        s([dong({ kind: 'giao', plan_id: 'a', qty: 9, entry_date: '2026-11-17' })]),
+        T,
+      ),
+    ).toBe('lau')
+  })
+})
+
+describe('datTheoCongDoan', () => {
+  it('đạt cộng vào MỌI công đoạn của khoảng, khoá theo lệnh|mã|cụm|công đoạn', () => {
+    const plans = [
+      {
+        id: 'p',
+        production_order_id: 'L',
+        product_code: 'TB',
+        cluster_name: null,
+        stage_from: 'phoi',
+        stage_to: 'son',
+        supplier_id: 's',
+      },
+      {
+        id: 'q',
+        production_order_id: 'L',
+        product_code: 'CH',
+        cluster_name: 'Cụm mê',
+        stage_from: 'han',
+        stage_to: 'han',
+        supplier_id: 's',
+      },
+    ]
+    const so = soTheoPhuongAn([
+      dong({ kind: 'nhan', plan_id: 'p', qty: 10 }),
+      dong({ kind: 'nhan', plan_id: 'q', qty: 7 }),
+    ])
+    const ks: Record<string, string[]> = {
+      'phoi|son': ['phoi', 'han', 'son'],
+      'han|han': ['han'],
+    }
+    const k = (f: string, t: string) => ks[`${f}|${t}`] ?? []
+    const m = datTheoCongDoan(plans, so, k)
+    expect(m.get('L|TB||phoi')).toBe(10)
+    expect(m.get('L|TB||son')).toBe(10)
+    expect(m.get('L|CH|Cụm mê|han')).toBe(7)
+    expect(m.size).toBe(4)
+  })
+})
+
+describe('điểm: ở điểm + chặn ngừng dùng (B2-10)', () => {
+  it('cộng ở điểm dương theo điểm', () => {
+    const so = soTheoPhuongAn([
+      dong({ kind: 'giao', plan_id: 'a', qty: 10 }),
+      dong({ kind: 'giao', plan_id: 'b', qty: 5 }),
+      dong({ kind: 'nhan', plan_id: 'c', qty: 3 }),
+    ])
+    const m = oDiemTheoDiem(
+      [
+        { id: 'a', supplier_id: 'S' },
+        { id: 'b', supplier_id: 'S' },
+        { id: 'c', supplier_id: 'S' },
+      ],
+      so,
+    )
+    expect(m.get('S')).toBe(15)
+  })
+  it('còn hàng hoặc còn phương án mở thì chặn, nói lệnh', () => {
+    expect(chanNgungDiem({ o_diem: 0, phuong_an_mo: 0, lenh: [] })).toBeNull()
+    expect(
+      chanNgungDiem({ o_diem: 3791, phuong_an_mo: 12, lenh: ['02 ROSCO'] }),
+    ).toContain('còn 3.791 ở điểm, 12 phương án mở trên lệnh 02 ROSCO')
+    expect(chanNgungDiem({ o_diem: 0, phuong_an_mo: 1, lenh: [] })).toContain(
+      '1 phương án mở',
+    )
+  })
+})
+
+describe('chanPhieu', () => {
+  const T = '2026-12-18'
+  const base = {
+    kind: 'nhan' as const,
+    move_kind: null,
+    supplier_id: 's',
+    to_supplier_id: null,
+    entry_date: T,
+    lines: [{ qty: 1, defect_qty: 0, signed_qty: null }],
+  }
+  it('đủ thì không chặn', () => {
+    expect(chanPhieu(base, T)).toEqual([])
+  })
+  it('thiếu điểm, ngày tương lai, không dòng có số', () => {
+    const c = chanPhieu(
+      {
+        ...base,
+        supplier_id: null,
+        entry_date: '2026-12-31',
+        lines: [{ qty: 0, defect_qty: 0, signed_qty: null }],
+      },
+      T,
+    ).map((x) => x.cau)
+    expect(c).toEqual(['Chọn điểm', 'Ngày 31/12/2026 sau hôm nay', 'Chưa dòng nào có số'])
+  })
+  it('chuyển: điểm đến trùng điểm đi', () => {
+    expect(
+      chanPhieu(
+        { ...base, kind: 'chuyen', move_kind: 'lam_xong', to_supplier_id: 's' },
+        T,
+      )[0],
+    ).toEqual({ o: 'diem_den', cau: 'Điểm đến trùng điểm đi' })
+  })
+  it('chỉ có lỗi về vẫn là có số', () => {
+    expect(
+      chanPhieu({ ...base, lines: [{ qty: 0, defect_qty: 2, signed_qty: null }] }, T),
+    ).toEqual([])
+  })
+})
+
+describe('vuotODiem + khoangNoiTiep', () => {
+  it('vượt = phần rút quá ở điểm; ở điểm âm coi như 0', () => {
+    expect(vuotODiem(226, 240)).toBe(14)
+    expect(vuotODiem(226, 200)).toBe(0)
+    expect(vuotODiem(-5, 3)).toBe(3)
+  })
+  it('làm xong → công đoạn ngay sau; nguyên trạng → cùng khoảng; cuối chuỗi → null', () => {
+    const st = [{ code: 'phoi' }, { code: 'han' }, { code: 'dan' }]
+    const a = { stage_from: 'han', stage_to: 'han' }
+    expect(khoangNoiTiep(st, a, 'lam_xong')).toEqual({
+      stage_from: 'dan',
+      stage_to: 'dan',
+    })
+    expect(khoangNoiTiep(st, a, 'nguyen_trang')).toEqual(a)
+    expect(
+      khoangNoiTiep(st, { stage_from: 'dan', stage_to: 'dan' }, 'lam_xong'),
+    ).toBeNull()
+  })
+})

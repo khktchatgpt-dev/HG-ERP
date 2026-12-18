@@ -4952,6 +4952,123 @@ export type Database = {
           },
         ]
       }
+      production_outsource_doc_log: {
+        Row: {
+          actor_id: string | null
+          changes: Json
+          created_at: string
+          doc_id: string
+          id: string
+          reason: string | null
+        }
+        Insert: {
+          actor_id?: string | null
+          changes?: Json
+          created_at?: string
+          doc_id: string
+          id?: string
+          reason?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          changes?: Json
+          created_at?: string
+          doc_id?: string
+          id?: string
+          reason?: string | null
+        }
+        Relationships: []
+      }
+      production_outsource_docs: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          doc_no: string
+          entry_date: string
+          id: string
+          kind: string
+          move_kind: string | null
+          note: string | null
+          paper_no: string | null
+          partner_name: string | null
+          supplier_id: string
+          to_supplier_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          doc_no: string
+          entry_date: string
+          id?: string
+          kind: string
+          move_kind?: string | null
+          note?: string | null
+          paper_no?: string | null
+          partner_name?: string | null
+          supplier_id: string
+          to_supplier_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          doc_no?: string
+          entry_date?: string
+          id?: string
+          kind?: string
+          move_kind?: string | null
+          note?: string | null
+          paper_no?: string | null
+          partner_name?: string | null
+          supplier_id?: string
+          to_supplier_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      production_outsource_lines: {
+        Row: {
+          created_at: string
+          defect_qty: number
+          doc_id: string
+          id: string
+          note: string | null
+          plan_id: string
+          production_order_id: string
+          qty: number
+          signed_qty: number | null
+          to_plan_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          defect_qty?: number
+          doc_id: string
+          id?: string
+          note?: string | null
+          plan_id: string
+          production_order_id: string
+          qty?: number
+          signed_qty?: number | null
+          to_plan_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          defect_qty?: number
+          doc_id?: string
+          id?: string
+          note?: string | null
+          plan_id?: string
+          production_order_id?: string
+          qty?: number
+          signed_qty?: number | null
+          to_plan_id?: string | null
+        }
+        Relationships: []
+      }
       production_outsource_plans: {
         Row: {
           auto_created: boolean
