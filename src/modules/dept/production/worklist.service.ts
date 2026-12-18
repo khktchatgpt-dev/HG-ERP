@@ -1,4 +1,6 @@
 import { componentsRepo } from './components.repo'
+import { ghepGiaCongVaoTotals } from '@/lib/gia-cong-vao-so'
+import { giaCongCacLenh } from './gia-cong-cac-lenh'
 import { cumChuaKhai, khoaSpCum } from '@/lib/cum-khai'
 import { codesForStage, defectCodesRepo, type DefectCode } from './defect-codes.repo'
 import { fieldsForStage, stageFieldsRepo, type StageField } from './stage-fields.repo'
@@ -621,6 +623,7 @@ export async function loadEntrySheet(
     orderGroups,
     todayTargets,
     cutoff,
+    gcs,
   ] = await Promise.all([
     componentsRepo.listByLsxBulk(ids),
     lsxLinesRepo.listLinesBulk(ids),
@@ -635,6 +638,7 @@ export async function loadEntrySheet(
     lsxLinesRepo.listGroupsBulk(ids),
     targetsRepo.listByDate(vnTodayIso()),
     ngayApDungPgt(),
+    giaCongCacLenh(ids),
   ])
   const groupById = new Map(orderGroups.map((g) => [g.id, g]))
   // Phiếu giao tổ (0289): "đã giao" / "đã nhận" per (dòng × công đoạn).
@@ -652,7 +656,13 @@ export async function loadEntrySheet(
     entries: entries.filter((e) => countsAsOfficial(e.doc_status as EntryDocStatus)),
     counting,
   })
-  const pgt = transferTotals([...transferDocs, ...soDu.docs], [...transfers, ...soDu.lines])
+  const pgt = transferTotals(
+    [...transferDocs, ...soDu.docs],
+    [...transfers, ...soDu.lines],
+  )
+  // Phiếu gia công (B2 bước 3b): giao ra điểm = đã giao ở công đoạn trước khoảng, đạt
+  // về = đã nhận ở công đoạn sau khoảng — cùng hàm với Hồ sơ lệnh, Giao nhận.
+  for (const gc of gcs.values()) ghepGiaCongVaoTotals(pgt, gc)
 
   const plannedByLine = new Map<string, string[]>()
   for (const j of [...jobs].sort((a, b) => a.seq - b.seq)) {
@@ -806,6 +816,21 @@ export async function loadEntrySheet(
       todayQty.set(e.component_id, (todayQty.get(e.component_id) ?? 0) + Number(e.qty))
     }
   }
+
+  // Đạt của điểm gia công vào "Đã làm" (và "xong" để suy khả dụng công đoạn sau) — không
+  // vào "đã dùng" của tổ (Q7). Cùng số với Hồ sơ lệnh.
+  for (const gc of gcs.values())
+    for (const x of gc.dat) {
+      const k = `${x.component_id}|${x.stage}`
+      doneByCompStage.set(k, (doneByCompStage.get(k) ?? 0) + x.qty)
+      if (x.stage !== stage) continue
+      const t = tally.get(x.component_id) ?? {
+        confirmed: { qty: 0, defect: 0 },
+        pending: { qty: 0, defect: 0 },
+      }
+      t.confirmed.qty += x.qty
+      tally.set(x.component_id, t)
+    }
 
   /** 14 ngày liền, ngày không ai ghi vẫn có mặt với số 0 — dải không được co lại. */
   const daysOf = (componentId: string): EntrySheetDay[] =>

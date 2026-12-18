@@ -1,4 +1,6 @@
 import { productionRepo } from './production.repo'
+import { giaCongCacLenh } from './gia-cong-cac-lenh'
+import { GC_TEN } from '@/lib/so-cong-doan'
 import { entriesRepo } from './entries.repo'
 import { entryDocsRepo } from './entry-docs.repo'
 import { entryEditLogRepo } from './entry-edit-log.repo'
@@ -69,11 +71,12 @@ export const soCongDoanLenhService = {
     q: { thang?: string },
   ): Promise<SoCongDoanLenhPayload> {
     const today = vnTodayIso()
-    const [d, all, active, depts] = await Promise.all([
+    const [d, all, active, depts, gcs] = await Promise.all([
       lsxDossierService.get(user, lsxId),
       entriesRepo.listByLsxWithStatus(lsxId),
       productionRepo.listActive(),
       departmentsRepo.list(),
+      giaCongCacLenh([lsxId]),
     ])
     const chinh = all.filter((e) => !isDraftStatus(e.doc_status as SdgDocStatus))
     const ghiCuoi = chinh.reduce<string | null>(
@@ -132,6 +135,26 @@ export const soCongDoanLenhService = {
               }
             : null
         })(),
+      })
+    }
+
+    // Đạt của điểm gia công theo ngày phiếu (B2 bước 3b): cộng vào ô ngày, ngăn sửa bày
+    // một dòng "Gia công ngoài" chỉ xem — sửa ở phiếu gia công.
+    for (const x of gcs.get(lsxId)?.dat_ngay ?? []) {
+      if (x.ngay < ngay[0] || x.ngay > ngay[ngay.length - 1]) continue
+      const k = khoaO(x.component_id, x.stage)
+      const m = (o[k] ??= {})
+      m[x.ngay] = Math.round(((m[x.ngay] ?? 0) + x.qty) * 100) / 100
+      ;(dong[`${k}|${x.ngay}`] ??= []).push({
+        id: `gc:${k}|${x.ngay}`,
+        doc_id: null,
+        doc_no: null,
+        team: GC_TEN,
+        nguoi: null,
+        qty: x.qty,
+        defect: 0,
+        sua: false,
+        sua_cuoi: null,
       })
     }
 

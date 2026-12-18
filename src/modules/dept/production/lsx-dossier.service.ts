@@ -1,4 +1,5 @@
 import { entriesService } from './entries.service'
+import { ghepGiaCongVaoTotals } from '@/lib/gia-cong-vao-so'
 import { productionRepo } from './production.repo'
 import { componentsRepo } from './components.repo'
 import { lsxLinesRepo } from './lsx-lines.repo'
@@ -51,6 +52,10 @@ export type DossierCell = WipNumbers & {
   rework: number
   /** true = "đã nhận" là XẤP XỈ (xong công đoạn trước) vì chưa ai lập phiếu tới đây. */
   received_estimated: boolean
+  /** Hàng của ô này đang ở điểm gia công (phiếu giao − đạt − lỗi về…, B2 bước 3b). */
+  o_diem?: number
+  /** Phần trong "xong" do điểm gia công làm (phiếu nhận / chuyển "làm xong"). */
+  gc?: number
 }
 
 export type DossierRow = {
@@ -165,7 +170,16 @@ export const lsxDossierService = {
       entries,
       counting,
     })
-    const totals = transferTotals([...docs, ...soDu.docs], [...rawTransfers, ...soDu.lines])
+    const totals = transferTotals(
+      [...docs, ...soDu.docs],
+      [...rawTransfers, ...soDu.lines],
+    )
+    // Phiếu gia công là phiếu chuyển của xưởng (B2 bước 3b): giao ra điểm = đã giao ở
+    // công đoạn trước khoảng, đạt về = đã nhận ở công đoạn sau khoảng.
+    ghepGiaCongVaoTotals(totals, summary.gia_cong)
+    const oDiemAt = new Map(
+      summary.gia_cong.o_diem.map((x) => [totalKey(x.component_id, x.stage), x.qty]),
+    )
     const viewById = new Map(summary.components.map((v) => [v.id, v]))
     const syncedByLine = new Map(summary.synced_by_line.map((s) => [s.order_line_id, s]))
 
@@ -218,9 +232,14 @@ export const lsxDossierService = {
           shipped: t?.shipped ?? 0,
           // Đầu lộ trình của dòng gộp: "đã nhận" suy từ dòng con (headRecv).
           received: receivedOrFallback(t, prev ? prev.done : headRecv, theoPhieu),
-          used: s.done + s.defect + s.rework,
+          // Phần điểm gia công làm không qua tay tổ — không trừ vào khả dụng của tổ.
+          used: s.done - (s.gc ?? 0) + s.defect + s.rework,
           // Công đoạn kế đã ghi sổ = hàng đã đi dù không lập PGT (10/11/2026).
-          next_used: theoPhieu ? null : next ? next.done + next.defect + next.rework : tailNext,
+          next_used: theoPhieu
+            ? null
+            : next
+              ? next.done + next.defect + next.rework
+              : tailNext,
         })
         cells[s.stage] = {
           ...n,
@@ -230,6 +249,10 @@ export const lsxDossierService = {
             !theoPhieu &&
             !t?.has_inbound &&
             (prev != null || (i === 0 && headRecv != null)),
+          ...(oDiemAt.get(totalKey(v.id, s.stage))
+            ? { o_diem: oDiemAt.get(totalKey(v.id, s.stage)) }
+            : {}),
+          ...(s.gc ? { gc: s.gc } : {}),
         }
       })
       return {

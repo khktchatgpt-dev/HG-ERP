@@ -1,4 +1,6 @@
 import { entriesRepo } from './entries.repo'
+import { ghepGiaCongVaoTotals } from '@/lib/gia-cong-vao-so'
+import { giaCongCacLenh } from './gia-cong-cac-lenh'
 import { componentsRepo } from './components.repo'
 import { jobsRepo } from './jobs.repo'
 import { productionRepo } from './production.repo'
@@ -262,15 +264,17 @@ export const baoCaoService = {
 
     // ── 3 · Sửa lại còn treo (mọi kỳ, lệnh đang chạy) + 4 · Tồn công đoạn ──
     const activeIds = active.map((l) => l.id)
-    const [allEntries, comps, lines, rawTransfers, docs, jobs, cutoff] = await Promise.all([
-      entriesRepo.listByLsxWithStatusBulk(activeIds),
-      componentsRepo.listByLsxBulk(activeIds),
-      lsxLinesRepo.listLinesBulk(activeIds),
-      transfersRepo.listRawByLsxBulk(activeIds),
-      transferDocsRepo.listByLsxBulk(activeIds),
-      jobsRepo.listByLsxBulk(activeIds),
-      ngayApDungPgt(),
-    ])
+    const [allEntries, comps, lines, rawTransfers, docs, jobs, cutoff, gcs] =
+      await Promise.all([
+        entriesRepo.listByLsxWithStatusBulk(activeIds),
+        componentsRepo.listByLsxBulk(activeIds),
+        lsxLinesRepo.listLinesBulk(activeIds),
+        transfersRepo.listRawByLsxBulk(activeIds),
+        transferDocsRepo.listByLsxBulk(activeIds),
+        jobsRepo.listByLsxBulk(activeIds),
+        ngayApDungPgt(),
+        giaCongCacLenh(activeIds),
+      ])
     const compById = new Map(comps.map((c) => [c.id, c]))
     const lineCode = new Map(lines.map((l) => [l.id, l.product_code]))
     const lsxCode = new Map(active.map((l) => [l.id, l.code]))
@@ -345,6 +349,13 @@ export const baoCaoService = {
       if (!countsAsOfficial(e.doc_status as EntryDocStatus)) continue
       doneAt.set(k, (doneAt.get(k) ?? 0) + e.qty)
     }
+    // Đạt của điểm gia công vào "xong" (B2 bước 3b) — giao / nhận vào phiếu ở dưới.
+    for (const gc of gcs.values())
+      for (const x of gc.dat) {
+        if (!compById.has(x.component_id)) continue // dòng ảo (thành phẩm chưa ghi) — không có hàng tồn
+        const k = totalKey(x.component_id, x.stage)
+        doneAt.set(k, (doneAt.get(k) ?? 0) + x.qty)
+      }
     // Công đoạn KẾ của một dòng = công đoạn gần nhất SAU nó (theo danh mục) mà
     // dòng đó có sổ — không cần lộ trình đầy đủ, chỉ cần biết hàng đã sang đâu.
     const nextUsedOf = (compId: string, stage: string): number | null => {
@@ -369,7 +380,11 @@ export const baoCaoService = {
       entries: allEntries.filter((e) => countsAsOfficial(e.doc_status as EntryDocStatus)),
       counting: countingOf(stagesCat),
     })
-    const totals = transferTotals([...docs, ...soDu.docs], [...rawTransfers, ...soDu.lines])
+    const totals = transferTotals(
+      [...docs, ...soDu.docs],
+      [...rawTransfers, ...soDu.lines],
+    )
+    for (const gc of gcs.values()) ghepGiaCongVaoTotals(totals, gc)
     const docById = new Map(docs.map((d) => [d.id, d]))
     const choNhan = new Map<string, number>()
     for (const t of rawTransfers) {

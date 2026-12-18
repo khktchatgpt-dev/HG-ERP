@@ -1,8 +1,9 @@
-import { soTheoPhuongAn } from '@/lib/gia-cong-so'
+import { soCua, soTheoPhuongAn, xuongTheoPhuongAn } from '@/lib/gia-cong-so'
 import {
-  datVaoSo,
+  GC_RONG,
+  giaCongVaoO,
   type DongLenhSo,
-  type OSo,
+  type GiaCongVaoO,
   type ThanhPhanSo,
 } from '@/lib/gia-cong-vao-so'
 import { khoang, type StageRef } from '@/lib/lam-ngoai'
@@ -10,32 +11,42 @@ import { DEFAULT_ASSEMBLY_NAME } from '@/lib/default-assembly'
 import { giaCongRepo } from './gia-cong.repo'
 
 /**
- * Đạt của phiếu gia công (0324) quy về ô sổ (thành phần × công đoạn) của MỘT lệnh —
- * `entriesService.summary` cộng vào "đã làm" như sổ gia công cũ (0171), nên Hồ sơ lệnh
- * và Ghi sản lượng đọc cùng một số (B2 bước 3a). Đọc hỏng (bảng chưa có, mạng) → [] +
- * log: sổ tổ vẫn bày, chỉ thiếu phần gia công.
+ * Số phiếu gia công (0324) của MỘT lệnh quy về ô sổ (thành phần × công đoạn):
+ * đạt vào "đã làm" (3a), giao / nhận của xưởng vào bảng phiếu giao tổ + ở điểm (3b).
+ * Đọc hỏng (bảng chưa có, mạng) → rỗng + log: sổ tổ vẫn bày, chỉ thiếu phần gia công.
  */
-export async function datGiaCongCuaLenh(
+export async function giaCongCuaLenh(
   lsxId: string,
   ctx: { stages: StageRef[]; lines: DongLenhSo[]; comps: ThanhPhanSo[] },
-): Promise<OSo[]> {
+): Promise<GiaCongVaoO> {
   try {
     const plans = await giaCongRepo.plansOfLsx(lsxId)
-    if (!plans.length) return []
-    const so = soTheoPhuongAn(await giaCongRepo.linesForPlans(plans.map((p) => p.id)))
-    return datVaoSo(
-      plans.map((p) => ({
-        product_code: p.product_code,
-        cluster_name: p.cluster_name,
-        stages: khoang(ctx.stages, p.stage_from, p.stage_to),
-        dat: so.get(p.id)?.dat ?? 0,
-      })),
+    if (!plans.length) return GC_RONG
+    const lines = await giaCongRepo.linesForPlans(plans.map((p) => p.id))
+    const so = soTheoPhuongAn(lines)
+    const xuong = xuongTheoPhuongAn(lines)
+    return giaCongVaoO(
+      plans.map((p) => {
+        const s = soCua(so, p.id)
+        const x = xuong.get(p.id)
+        return {
+          product_code: p.product_code,
+          cluster_name: p.cluster_name,
+          stages: khoang(ctx.stages, p.stage_from, p.stage_to),
+          dat: s.dat,
+          giao_xuong: x?.giao_xuong ?? 0,
+          ve_xuong: x?.ve_xuong ?? 0,
+          o_diem: Math.max(0, s.o_diem),
+          dat_ngay: x?.dat_ngay ?? {},
+        }
+      }),
       ctx.lines,
       ctx.comps,
       DEFAULT_ASSEMBLY_NAME,
+      ctx.stages.map((s) => s.code),
     )
   } catch (e) {
-    console.error('datGiaCongCuaLenh', lsxId, e)
-    return []
+    console.error('giaCongCuaLenh', lsxId, e)
+    return GC_RONG
   }
 }

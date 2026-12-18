@@ -38,7 +38,8 @@ import { materializeFinishRow } from './finish-row.materialize'
 import { fieldsForStage, stageFieldsRepo, type StageField } from './stage-fields.repo'
 import { transfersRepo } from './transfers.repo'
 import { outsourceRepo } from './outsource.repo'
-import { datGiaCongCuaLenh } from './gia-cong-so-lenh'
+import { giaCongCuaLenh } from './gia-cong-so-lenh'
+import type { GiaCongVaoO } from '@/lib/gia-cong-vao-so'
 import { entryDocsRepo, type EntryDocJoined } from './entry-docs.repo'
 import { ncrRepo } from './ncr.repo'
 import { shiftIso, vnTodayIso } from '@/lib/local-date'
@@ -235,6 +236,62 @@ function cleanStageMeta(
     out[k] = typeof v === 'string' ? v.trim() : v
   }
   return Object.keys(out).length ? out : null
+}
+
+type LsxCtx = Awaited<ReturnType<typeof loadLsxContext>>
+
+function keHoachDem(ctx: LsxCtx): Map<string, CountingPlan> {
+  const m = new Map<string, CountingPlan>()
+  for (const l of ctx.orderLines)
+    m.set(
+      l.id,
+      resolveCountingPlan(
+        ctx.components.filter((c) => c.production_order_line_id === l.id),
+        ctx.routeByLine.get(l.id),
+        ctx.counting,
+      ),
+    )
+  return m
+}
+
+/** Đầu vào của lib/gia-cong-vao-so dựng từ ngữ cảnh lệnh — cùng lộ trình summary dùng. */
+function ctxGiaCong(ctx: LsxCtx, planByLine: Map<string, CountingPlan>) {
+  const { components, orderLines, totalByComponent, routeByLine, stagesCat, counting } =
+    ctx
+  const routeOf = (c: (typeof components)[number]) =>
+    finishRouteOverride(c, counting.finish) ??
+    planByLine.get(c.production_order_line_id)?.own_route.get(c.id) ??
+    componentRoute(routeByLine.get(c.production_order_line_id), c)
+  return {
+    stages: stagesCat.map((s) => ({ code: s.code, label: s.label })),
+    lines: orderLines.map((l) => {
+      const plan = planByLine.get(l.id)!
+      const lc = components.filter((c) => c.production_order_line_id === l.id)
+      const fin = lc.find((c) => isFinishRow(c, counting.finish))
+      return {
+        id: l.id,
+        product_code: l.product_code,
+        qty: l.qty,
+        virtual_stages: plan.virtual_stages,
+        absorbed: lc.filter((c) => plan.own_route.has(c.id)).map((c) => c.id),
+        finish: !lc.length
+          ? null
+          : fin
+            ? { id: fin.id, route: routeOf(fin) }
+            : { id: finishRowId(l.id), route: [...counting.finish] },
+      }
+    }),
+    comps: components.map((c) => ({
+      id: c.id,
+      line_id: c.production_order_line_id,
+      kind: c.kind,
+      name: c.name,
+      cluster: c.cluster,
+      total_needed: totalByComponent.get(c.id) ?? 0,
+      route: routeOf(c),
+      is_finish: isFinishRow(c, counting.finish),
+    })),
+  }
 }
 
 export const entriesService = {
@@ -701,6 +758,7 @@ export const entriesService = {
    * một payload cho màn hồ sơ lệnh/bảng tổng. Đọc: mọi NV đã đăng nhập.
    */
   async summary(_user: User, lsxId: string) {
+    const ctx = await loadLsxContext(lsxId)
     const {
       components,
       orderLines,
@@ -710,7 +768,7 @@ export const entriesService = {
       routeByLine,
       stagesCat: stages,
       counting,
-    } = await loadLsxContext(lsxId)
+    } = ctx
     const [entries, outsource] = await Promise.all([
       entriesRepo.listByLsx(lsxId),
       outsourceRepo.listByLsx(lsxId),
@@ -758,54 +816,12 @@ export const entriesService = {
     // KẾ HOẠCH ĐẾM per dòng SP (27/08 — lib/default-assembly): BOM phẳng thì
     // chi tiết dừng TRƯỚC hàn, từ hàn trở đi đếm bằng "cụm khung mặc nhiên"
     // theo BỘ. Lệnh có cụm thật (0088) → kế hoạch rỗng, mọi thứ như cũ.
-    const planByLine = new Map<string, CountingPlan>()
-    for (const l of orderLines) {
-      planByLine.set(
-        l.id,
-        resolveCountingPlan(
-          components.filter((c) => c.production_order_line_id === l.id),
-          routeByLine.get(l.id),
-          counting,
-        ),
-      )
-    }
+    const planByLine = keHoachDem(ctx)
 
     // PHIẾU GIA CÔNG (0324, B2 bước 3a): đạt quy về ô sổ theo khoảng của phương án —
     // cùng đường với sổ gia công cũ ở trên (cộng vào "đã làm" + đếm phần GC).
-    const routeOf = (c: (typeof components)[number]) =>
-      finishRouteOverride(c, counting.finish) ??
-      planByLine.get(c.production_order_line_id)?.own_route.get(c.id) ??
-      componentRoute(routeByLine.get(c.production_order_line_id), c)
-    const gcPhieu = await datGiaCongCuaLenh(lsxId, {
-      stages: stages.map((s) => ({ code: s.code, label: s.label })),
-      lines: orderLines.map((l) => {
-        const plan = planByLine.get(l.id)!
-        const lc = components.filter((c) => c.production_order_line_id === l.id)
-        const fin = lc.find((c) => isFinishRow(c, counting.finish))
-        return {
-          id: l.id,
-          product_code: l.product_code,
-          qty: l.qty,
-          virtual_stages: plan.virtual_stages,
-          absorbed: lc.filter((c) => plan.own_route.has(c.id)).map((c) => c.id),
-          finish: !lc.length
-            ? null
-            : fin
-              ? { id: fin.id, route: routeOf(fin) }
-              : { id: finishRowId(l.id), route: [...counting.finish] },
-        }
-      }),
-      comps: components.map((c) => ({
-        id: c.id,
-        line_id: c.production_order_line_id,
-        kind: c.kind,
-        name: c.name,
-        cluster: c.cluster,
-        total_needed: totalByComponent.get(c.id) ?? 0,
-        route: routeOf(c),
-        is_finish: isFinishRow(c, counting.finish),
-      })),
-    })
+    const giaCong = await giaCongCuaLenh(lsxId, ctxGiaCong(ctx, planByLine))
+    const gcPhieu = giaCong.dat
     for (const g of gcPhieu) {
       add(g.component_id, g.stage, g.qty, 0)
       const k = `${g.component_id}|${g.stage}`
@@ -1002,7 +1018,15 @@ export const entriesService = {
       /** Sổ gia công ngoài (0171) — sổ tổng cần ngày để tách theo tháng. */
       outsource,
       jobs,
+      /** Phiếu gia công (0324) quy về ô: giao / nhận của xưởng, ở điểm, đạt theo ngày. */
+      gia_cong: giaCong,
     }
+  },
+
+  /** Số phiếu gia công của một lệnh quy về ô — cho màn đọc sổ trực tiếp (3b). */
+  async giaCong(lsxId: string): Promise<GiaCongVaoO> {
+    const ctx = await loadLsxContext(lsxId)
+    return giaCongCuaLenh(lsxId, ctxGiaCong(ctx, keHoachDem(ctx)))
   },
 
   /**

@@ -1,4 +1,5 @@
 import { entriesRepo } from './entries.repo'
+import { giaCongCacLenh } from './gia-cong-cac-lenh'
 import { entryDocsRepo } from './entry-docs.repo'
 import { productionRepo } from './production.repo'
 import { lsxDossierService } from './lsx-dossier.service'
@@ -13,6 +14,8 @@ import {
   type ScdGhi,
   type ScdLenh,
   type ScdNguon,
+  GC_TEN,
+  GC_TO,
 } from '@/lib/so-cong-doan'
 
 /**
@@ -62,7 +65,25 @@ export const soCongDoanService = {
     const docIds = [
       ...new Set(entries.map((e) => e.doc_id).filter((x): x is string => !!x)),
     ]
-    const docs = await entryDocsRepo.listByIds(docIds)
+    const [docs, gcs] = await Promise.all([
+      entryDocsRepo.listByIds(docIds),
+      productionRepo
+        .listActive()
+        .then((xs) =>
+          giaCongCacLenh([
+            ...new Set([
+              ...xs.map((x) => x.id),
+              ...entries.map((e) => e.production_order_id),
+            ]),
+          ]),
+        ),
+    ])
+    // Đạt của điểm gia công trong tháng (B2 bước 3b) — vào ô ngày như một tổ "Gia công".
+    const gcThang = [...gcs.entries()].flatMap(([lsx_id, g]) =>
+      g.dat_ngay
+        .filter((x) => x.ngay >= ngay[0] && x.ngay <= ngay[ngay.length - 1])
+        .map((x) => ({ ...x, lsx_id })),
+    )
     const nhap = new Set(
       docs.filter((x) => isDraftStatus(x.status as SdgDocStatus)).map((x) => x.id),
     )
@@ -70,7 +91,10 @@ export const soCongDoanService = {
 
     // Dải tờ — số CHI TIẾT có ghi (đúng số hàng tờ đó bày ở chế độ mặc định).
     const ctTheoCd = new Map<string, Set<string>>()
-    for (const e of chinh) {
+    for (const e of [
+      ...chinh,
+      ...gcThang.map((x) => ({ ...x, production_order_id: x.lsx_id })),
+    ]) {
       const s = ctTheoCd.get(e.stage) ?? new Set<string>()
       s.add(`${e.production_order_id}|${e.component_id}`)
       ctTheoCd.set(e.stage, s)
@@ -102,7 +126,11 @@ export const soCongDoanService = {
     }
 
     const ghiCd = cd ? chinh.filter((e) => e.stage === cd) : []
-    const lsxIds = new Set(ghiCd.map((e) => e.production_order_id))
+    const gcCd = cd ? gcThang.filter((x) => x.stage === cd) : []
+    const lsxIds = new Set([
+      ...ghiCd.map((e) => e.production_order_id),
+      ...gcCd.map((x) => x.lsx_id),
+    ])
     if (ca) for (const o of await productionRepo.listActive()) lsxIds.add(o.id)
     const dossiers = await Promise.all(
       [...lsxIds].map((id) => lsxDossierService.get(user, id).catch(() => null)),
@@ -144,6 +172,21 @@ export const soCongDoanService = {
       qty: e.qty,
       team_id: e.team_department_id,
     }))
+    const maLenh = new Map(
+      dossiers.filter((x) => !!x).map((x) => [x!.lsx.id, x!.lsx.code]),
+    )
+    for (const x of gcCd)
+      ghi.push({
+        lsx_id: x.lsx_id,
+        lsx_code: maLenh.get(x.lsx_id) ?? '—',
+        component_id: x.component_id,
+        ten: '?',
+        cum: null,
+        thu_tu: 9999,
+        ngay: x.ngay,
+        qty: x.qty,
+        team_id: GC_TO,
+      })
 
     return {
       today,
@@ -154,9 +197,12 @@ export const soCongDoanService = {
       cd_label: stagesCat.find((s) => s.code === cd)?.label ?? null,
       ca,
       lenh: gomSoCongDoan(nguon, ghi, { ca }),
-      teams: Object.fromEntries(
-        depts.filter((x) => x.workspace_id === 'production').map((x) => [x.id, x.name]),
-      ),
+      teams: {
+        ...Object.fromEntries(
+          depts.filter((x) => x.workspace_id === 'production').map((x) => [x.id, x.name]),
+        ),
+        [GC_TO]: GC_TEN,
+      },
     }
   },
 }

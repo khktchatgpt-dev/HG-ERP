@@ -155,6 +155,17 @@ export const giaCongRepo = {
   },
 
   /** Mọi phương án của một lệnh (cả đã đóng) — đạt gia công vào sổ lệnh (B2 bước 3a). */
+  /** Lệnh (trong `ids`) có ít nhất một phương án làm ngoài — để chỉ tải số cho lệnh đó. */
+  async lsxCoPhuongAn(ids: string[]): Promise<string[]> {
+    if (!ids.length) return []
+    const { data, error } = await db()
+      .from('production_outsource_plans')
+      .select('production_order_id')
+      .in('production_order_id', ids)
+    if (error) throw error
+    return [...new Set((data ?? []).map((r) => r.production_order_id as string))]
+  },
+
   async plansOfLsx(lsxId: string): Promise<KhoanSo[]> {
     const { data, error } = await db()
       .from('production_outsource_plans')

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { datVaoSo, type DongLenhSo, type ThanhPhanSo } from './gia-cong-vao-so'
+import {
+  datVaoSo,
+  ghepGiaCongVaoTotals,
+  giaCongVaoO,
+  type DongLenhSo,
+  type PhuongAnXuong,
+  type ThanhPhanSo,
+} from './gia-cong-vao-so'
 
 const MN = 'Cụm khung (mặc nhiên)'
 const sum = (o: ReturnType<typeof datVaoSo>, id: string, stage: string) =>
@@ -147,5 +154,109 @@ describe('datVaoSo', () => {
         MN,
       ),
     ).toEqual([])
+  })
+})
+
+describe('giaCongVaoO — phiếu gia công là phiếu chuyển của xưởng (3b)', () => {
+  const catalog = ['phoi', 'han', 'nguoi', 'son', 'lap_rap', 'dong_goi']
+  const lines: DongLenhSo[] = [
+    {
+      id: 'L1',
+      product_code: 'SP1',
+      qty: 10,
+      virtual_stages: [],
+      absorbed: [],
+      finish: { id: 'F1', route: ['lap_rap', 'dong_goi'] },
+    },
+  ]
+  const comps: ThanhPhanSo[] = [
+    {
+      id: 'C1',
+      line_id: 'L1',
+      kind: 'assembly',
+      name: 'Cụm tựa',
+      cluster: 'Cụm tựa',
+      total_needed: 20,
+      route: ['han', 'nguoi', 'son'],
+      is_finish: false,
+    },
+    {
+      id: 'P1',
+      line_id: 'L1',
+      kind: 'part',
+      name: 'Ống',
+      cluster: 'Cụm tựa',
+      total_needed: 40,
+      route: ['phoi'],
+      is_finish: false,
+    },
+  ]
+  const pa = (stages: string[], x: Partial<PhuongAnXuong> = {}): PhuongAnXuong => ({
+    product_code: 'SP1',
+    cluster_name: 'Cụm tựa',
+    stages,
+    dat: 0,
+    giao_xuong: 0,
+    ve_xuong: 0,
+    o_diem: 0,
+    dat_ngay: {},
+    ...x,
+  })
+
+  it('cụm từ hàn: giao là chi tiết rời phôi, nhận về ở lắp ráp', () => {
+    const r = giaCongVaoO(
+      [pa(['han', 'nguoi', 'son'], { giao_xuong: 10, ve_xuong: 6, o_diem: 4 })],
+      lines,
+      comps,
+      'Cụm khung (mặc nhiên)',
+      catalog,
+    )
+    expect(r.ship).toEqual([{ component_id: 'P1', stage: 'phoi', qty: 20 }])
+    expect(r.o_diem).toEqual([{ component_id: 'P1', stage: 'phoi', qty: 8 }])
+    expect(r.recv).toEqual([{ component_id: 'C1', stage: 'lap_rap', qty: 6 }])
+  })
+
+  it('cụm từ nguội: cụm rời hàn, chi tiết không dính', () => {
+    const r = giaCongVaoO(
+      [pa(['nguoi'], { giao_xuong: 5, ve_xuong: 5 })],
+      lines,
+      comps,
+      'Cụm khung (mặc nhiên)',
+      catalog,
+    )
+    expect(r.ship).toEqual([{ component_id: 'C1', stage: 'han', qty: 5 }])
+    expect(r.recv).toEqual([{ component_id: 'C1', stage: 'son', qty: 5 }])
+  })
+
+  it('đạt theo ngày cộng lại bằng tổng đạt', () => {
+    const r = giaCongVaoO(
+      [
+        pa(['han'], {
+          dat: 7,
+          dat_ngay: { '2026-12-01': 3, '2026-12-05': 4 },
+        }),
+      ],
+      lines,
+      comps,
+      'Cụm khung (mặc nhiên)',
+      catalog,
+    )
+    expect(r.dat_ngay).toEqual([
+      { component_id: 'C1', stage: 'han', ngay: '2026-12-01', qty: 3 },
+      { component_id: 'C1', stage: 'han', ngay: '2026-12-05', qty: 4 },
+    ])
+    expect(r.dat).toEqual([{ component_id: 'C1', stage: 'han', qty: 7 }])
+    // Đạt ở hàn đi tiếp nguội ngay tại điểm → hàn không treo tồn.
+    expect(r.ship).toEqual([{ component_id: 'C1', stage: 'han', qty: 7 }])
+  })
+
+  it('ghép vào bảng phiếu giao tổ', () => {
+    const t: Parameters<typeof ghepGiaCongVaoTotals>[0] = new Map()
+    ghepGiaCongVaoTotals(t, {
+      ship: [{ component_id: 'P1', stage: 'phoi', qty: 20 }],
+      recv: [{ component_id: 'C1', stage: 'lap_rap', qty: 6 }],
+    })
+    expect(t.get('P1|phoi')?.shipped).toBe(20)
+    expect(t.get('C1|lap_rap')).toMatchObject({ received: 6, has_inbound: true })
   })
 })

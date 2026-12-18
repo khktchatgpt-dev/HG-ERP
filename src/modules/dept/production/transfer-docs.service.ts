@@ -1,4 +1,6 @@
 import { transferDocsRepo, type TransferDoc } from './transfer-docs.repo'
+import { ghepGiaCongVaoTotals, type GiaCongVaoO } from '@/lib/gia-cong-vao-so'
+import { giaCongCacLenh } from './gia-cong-cac-lenh'
 import { transfersRepo, type Transfer } from './transfers.repo'
 import { gopTon, type SpTon, type TonDong } from '@/lib/ton-btp'
 import { gopDauVao, type DauVaoNhom, type DauVaoNhomVao } from '@/lib/dau-vao-ghep'
@@ -401,7 +403,7 @@ async function loadSource(
   stage: string | null,
 ): Promise<{ rows: TransferSourceRow[]; ctx: NguonCtx }> {
   await loadLsx(lsxId)
-  const [components, lines, jobs, entries, docs, rawLines, stagesCat, cutoff] =
+  const [components, lines, jobs, entries, docs, rawLines, stagesCat, cutoff, gc] =
     await Promise.all([
       componentsRepo.listByLsx(lsxId),
       lsxLinesRepo.listLines(lsxId),
@@ -411,11 +413,13 @@ async function loadSource(
       transfersRepo.listRawByLsx(lsxId),
       productionRepo.listStages(),
       ngayApDungPgt(),
+      giaCongCacLenh([lsxId]),
     ])
   const ctx = dungNguon(
     { components, lines, jobs, entries, docs, rawLines },
     countingOf(stagesCat),
     cutoff,
+    gc.get(lsxId),
   )
   return { rows: stage ? tinhNguon(ctx, stage) : [], ctx }
 }
@@ -451,6 +455,8 @@ function dungNguon(
   v: NguonVao,
   counting: Counting,
   cutoff: string | null = null,
+  /** Phiếu gia công của lệnh (B2 bước 3b) — đạt vào "xong", giao / nhận vào phiếu. */
+  gc?: GiaCongVaoO,
 ): NguonCtx {
   const planned = new Map<string, string[]>()
   for (const j of [...v.jobs].sort((a, b) => a.seq - b.seq)) {
@@ -463,6 +469,10 @@ function dungNguon(
     if (!countsAsOfficial(e.doc_status as EntryDocStatus)) continue
     const k = `${e.stage}|${e.component_id}`
     done.set(k, (done.get(k) ?? 0) + Number(e.qty))
+  }
+  for (const x of gc?.dat ?? []) {
+    const k = `${x.stage}|${x.component_id}`
+    done.set(k, (done.get(k) ?? 0) + x.qty)
   }
   return {
     components: v.components,
@@ -483,7 +493,9 @@ function dungNguon(
         ),
         counting,
       })
-      return transferTotals([...v.docs, ...sd.docs], [...v.rawLines, ...sd.lines])
+      const t = transferTotals([...v.docs, ...sd.docs], [...v.rawLines, ...sd.lines])
+      if (gc) ghepGiaCongVaoTotals(t, gc)
+      return t
     })(),
   }
 }
@@ -534,7 +546,7 @@ async function tinhBulk(
       du_thieu: new Map(),
       chua_bang: [],
     }
-  const [components, lines, jobs, entries, docs, rawLines, stagesCat, cutoff] =
+  const [components, lines, jobs, entries, docs, rawLines, stagesCat, cutoff, gcs] =
     await Promise.all([
       componentsRepo.listByLsxBulk(ids),
       lsxLinesRepo.listLinesBulk(ids),
@@ -544,6 +556,7 @@ async function tinhBulk(
       transfersRepo.listRawByLsxBulk(ids),
       productionRepo.listStages(),
       ngay !== undefined ? ngay : ngayApDungPgt(),
+      giaCongCacLenh(ids),
     ])
   const counting = countingOf(stagesCat)
   const theo = <T extends { production_order_id: string }>(xs: T[]) => {
@@ -600,6 +613,7 @@ async function tinhBulk(
       },
       counting,
       cutoff,
+      gcs.get(lsx.id),
     )
     dauVao.push(
       ...dungDauVao({
@@ -1169,6 +1183,7 @@ export const transferDocsService = {
       depts,
       docs,
       cutoff,
+      gc,
     ] = await Promise.all([
       componentsRepo.listByLsx(lsxId),
       lsxLinesRepo.listLines(lsxId),
@@ -1180,6 +1195,7 @@ export const transferDocsService = {
       departmentsRepo.list(),
       transferDocsRepo.listForRange({ tu: '2000-01-01', den: '9999-12-31', lsxId }),
       ngayApDungPgt(),
+      giaCongCacLenh([lsxId]),
     ])
     // Số dư đầu (GĐ1·1) cộng như ở Chờ giao / Tồn BTP — trước 12/12/2026 trang này
     // bỏ `cutoff` nên "còn" = mọi hàng đã làm, lệch tab Chờ giao.
@@ -1188,6 +1204,7 @@ export const transferDocsService = {
       { components, lines, jobs, entries, docs: docsRaw, rawLines },
       counting,
       cutoff,
+      gc.get(lsxId),
     )
     const dtNguon: DtNguon[] = []
     const maxNgay = (xs: string[]) =>

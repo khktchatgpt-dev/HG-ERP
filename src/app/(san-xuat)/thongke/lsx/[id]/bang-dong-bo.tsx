@@ -404,7 +404,7 @@ function O({
         c.done === 0 && !du && 'empty',
       )}
       onClick={() => d.setPick({ line_id: l.order_line_id, row_id: r.id, stage })}
-      title={`${r.name} · ${d.stageLabel(stage)}: xong ${fmt(c.done)} / ${fmt(r.total_needed)} · đã giao ${fmt(c.shipped)} · tồn ${fmt(c.on_hand)} — bấm xem năm con số`}
+      title={`${r.name} · ${d.stageLabel(stage)}: xong ${fmt(c.done)} / ${fmt(r.total_needed)}${c.gc ? ` (gia công ${fmt(c.gc)})` : ''} · đã giao ${fmt(c.shipped)}${c.o_diem ? ` (ở điểm GC ${fmt(c.o_diem)})` : ''} · tồn ${fmt(c.on_hand)} — bấm xem năm con số`}
     >
       {c.done === 0 ? '·' : fmt(c.done)}
       {c.on_hand > 0 && r.tier !== 'part' && (
@@ -449,6 +449,7 @@ export function DaiNamSo({ d }: { d: HoSoLenhCtx }) {
       <span>
         <span className="k">Xong</span>
         <b>{fmt(c.done)}</b>
+        {c.gc ? <span className="mut"> (gia công {fmt(c.gc)})</span> : null}
       </span>
       <span>
         <span className="k">Đã giao đi</span>
@@ -471,6 +472,12 @@ export function DaiNamSo({ d }: { d: HoSoLenhCtx }) {
         <span className="k">Tồn tại {d.stageLabel(pick.stage).toLowerCase()}</span>
         <b>{fmt(c.on_hand)}</b>
       </span>
+      {c.o_diem ? (
+        <span title="Hàng giao ra điểm gia công chưa về — đã tính trong Đã giao đi">
+          <span className="k">Ở điểm GC</span>
+          <b>{fmt(c.o_diem)}</b>
+        </span>
+      ) : null}
       {next && nextCell && (
         <>
           <span>

@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef } from 'react'
 import { phieuNgayHref } from '@/lib/phieu-da-ghi'
 import Link from 'next/link'
-import type { ScdDong, ScdLenh } from '@/lib/so-cong-doan'
+import { GC_TO, type ScdDong, type ScdLenh } from '@/lib/so-cong-doan'
 import type { SoCongDoanPayload } from '@/modules/dept/production/so-cong-doan.service'
 import { cx, fmt } from '../../dinh-dang'
 
@@ -219,12 +219,15 @@ function HangCt({
         const v = d.ngay[iso]
         if (!v) return <td key={iso} className={lopNgay(iso)} />
         const to = d.to[iso]
-        const href = phieuNgayHref(iso, { to, cd: p.cd })
+        const href =
+          to === GC_TO
+            ? '/thongke/gia-cong?tab=phieu'
+            : phieuNgayHref(iso, { to, cd: p.cd })
         return (
           <td key={iso} className={cx(lopNgay(iso), 'cl')}>
             <Link
               href={href}
-              title={`${iso.slice(8)}/${iso.slice(5, 7)} · ${d.ten}: ${fmt(v)}${to ? ` · ${p.teams[to] ?? ''}` : ' · nhiều tổ'} — mở Phiếu đã ghi`}
+              title={`${iso.slice(8)}/${iso.slice(5, 7)} · ${d.ten}: ${fmt(v)}${to ? ` · ${p.teams[to] ?? ''}` : ' · nhiều tổ'} — mở ${to === GC_TO ? 'Sổ gia công' : 'Phiếu đã ghi'}`}
             >
               {fmt(v)}
             </Link>

@@ -240,3 +240,34 @@ export function khoangNoiTiep(
   const sau = i >= 0 ? stages[i + 1] : undefined
   return sau ? { stage_from: sau.code, stage_to: sau.code } : null
 }
+
+export type XuongPhuongAn = {
+  /** Σ giao từ xưởng (phiếu giao) — hàng chuyển từ điểm khác tới không tính. */
+  giao_xuong: number
+  /** Σ đạt nhận về xưởng (phiếu nhận). */
+  ve_xuong: number
+  /** Ngày → đạt (nhận + chuyển "làm xong, chuyển tiếp"). */
+  dat_ngay: Record<string, number>
+}
+
+/** Phần giao / nhận của XƯỞNG từng phương án (B2 bước 3b — tồn theo phiếu). */
+export function xuongTheoPhuongAn(lines: DongPhieuSo[]): Map<string, XuongPhuongAn> {
+  const out = new Map<string, XuongPhuongAn>()
+  const lay = (id: string) => {
+    let s = out.get(id)
+    if (!s) out.set(id, (s = { giao_xuong: 0, ve_xuong: 0, dat_ngay: {} }))
+    return s
+  }
+  const cong = (s: XuongPhuongAn, ngay: string, q: number) => {
+    if (q) s.dat_ngay[ngay] = (s.dat_ngay[ngay] ?? 0) + q
+  }
+  for (const l of lines) {
+    const a = lay(l.plan_id)
+    if (l.kind === 'giao') a.giao_xuong += l.qty
+    else if (l.kind === 'nhan') {
+      a.ve_xuong += l.qty
+      cong(a, l.entry_date, l.qty)
+    } else if (l.move_kind === 'lam_xong') cong(a, l.entry_date, l.signed_qty ?? l.qty)
+  }
+  return out
+}

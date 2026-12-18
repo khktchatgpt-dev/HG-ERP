@@ -63,6 +63,10 @@ export type ScdMa = {
 }
 export type ScdLenh = { lsx_id: string; lsx_code: string; ma: ScdMa[] }
 
+/** "Tổ" giả của đạt do điểm gia công làm (B2 bước 3b) — ô ngày mở Sổ gia công. */
+export const GC_TO = 'gia-cong'
+export const GC_TEN = 'Gia công ngoài'
+
 const vi = (a: string, b: string) => a.localeCompare(b, 'vi', { numeric: true })
 
 /**
