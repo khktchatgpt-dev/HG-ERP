@@ -404,6 +404,21 @@ export const giaCongRepo = {
     }))
   },
 
+  /** Phiếu ghi trong kỳ kèm dòng (tab "Phiếu đã ghi" của sổ gia công). */
+  async listDocsSince(tu: string): Promise<(PhieuDau & { lines: PhieuDong[] })[]> {
+    const { data, error } = await db()
+      .from('production_outsource_docs')
+      .select(`${DOC_COLS}, lines:production_outsource_lines(${LINE_COLS})`)
+      .gte('entry_date', tu)
+      .order('entry_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(1000)
+    if (error) throw error
+    return (
+      (data ?? []) as unknown as (DocRaw & { lines: Record<string, unknown>[] })[]
+    ).map((r) => ({ ...unwrapDoc(r), lines: (r.lines ?? []).map(unwrapLine) }))
+  },
+
   // ─── Điểm (Màn 5) ────────────────────────────────────────────────────────────
 
   async listDiemAll(): Promise<DiemDayDu[]> {

@@ -298,3 +298,8 @@ export async function kiemKhoanMoi(
     { ...ctx, plans: [] },
   )
 }
+
+/** Mã SP + cụm của một lệnh — ô "dòng ngoài phương án" ở màn Ghi phiếu gia công (B2). */
+export async function phamViLenh(lsxId: string): Promise<PhamVi[]> {
+  return (await boiCanh(lsxId)).phamVi
+}

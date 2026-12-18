@@ -5057,3 +5057,79 @@
   font-weight: 600;
   vertical-align: 1px;
 }
+
+/* ── 30 · Gia công ngoài (B2 bước 2, bản vẽ CqEaovg9…, 18/12/2026) ── */
+.sx.sx .sx-tb.sx-tb > tbody > tr.gc-g > td {
+  padding: 5px 8px;
+  background: var(--sx-raised);
+  border-top: 1px solid var(--sx-line);
+  font-size: 12.5px;
+  white-space: normal;
+}
+.sx.sx .gc-g-a {
+  float: right;
+  display: inline-flex;
+  gap: 12px;
+}
+.sx.sx .sx-tb.sx-tb > tbody > tr.d.gc-bad:nth-child(n) > td {
+  background: var(--sx-stop-wash);
+}
+.sx.sx .sx-tb.sx-tb > tbody > tr.d.gc-vuot:nth-child(n) > td {
+  background: var(--sx-warn-wash);
+}
+.sx.sx .sx-tb.sx-tb > tbody > tr.d.gc-bo:nth-child(n) > td {
+  color: var(--sx-ink3);
+  text-decoration: line-through;
+}
+.sx.sx .sx-tb td.b {
+  font-weight: 700;
+}
+.sx.sx .gc-vuot-t {
+  display: block;
+  font-size: 10.5px;
+  color: var(--sx-warn);
+  font-weight: 600;
+  text-align: right;
+}
+.sx.sx .sx-tb.sx-tb > tbody > tr.gc-sua > td,
+.sx.sx .sx-tb.sx-tb > tbody > tr.gc-moi > td {
+  background: var(--sx-raised);
+  white-space: normal;
+}
+.sx.sx .gc-chan {
+  padding: 2px 0 4px;
+  font-size: 12px;
+}
+.sx.sx .gc-moi-r {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font-size: 12.5px;
+}
+.sx.sx .gc-moi-r select {
+  height: 24px;
+  border: 1px solid var(--sx-line);
+  background: var(--sx-card);
+  font: inherit;
+  font-size: 12px;
+  max-width: 220px;
+}
+.sx.sx .gc-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sx.sx .gc-note .sx-cell {
+  flex: 1;
+}
+.sx.sx .gc-chip .tb3-seg {
+  margin-right: 4px;
+}
+@media print {
+  .sx.sx .tb3-ap,
+  .sx.sx .sx-cb {
+    display: none;
+  }
+}

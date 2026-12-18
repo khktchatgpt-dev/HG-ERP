@@ -5,7 +5,7 @@ import {
   type PhieuDau,
   type PhieuDong,
 } from './gia-cong.repo'
-import { kiemKhoanMoi } from './lam-ngoai.service'
+import { kiemKhoanMoi, phamViLenh } from './lam-ngoai.service'
 import { productionRepo } from './production.repo'
 import {
   chanNgungDiem,
@@ -20,6 +20,7 @@ import {
   type TinhTrang,
 } from '@/lib/gia-cong-so'
 import { todayVn } from '@/lib/date-vn'
+import type { PhamVi } from '@/lib/lam-ngoai'
 import type { User } from '@/modules/core/users/users.repo'
 import { canAction } from '@/modules/core/rbac/rbac.service'
 import { BadRequest, Conflict, Forbidden, NotFound } from '@/server/http'
@@ -107,7 +108,60 @@ async function lenhCuaKhoan(lsxId: string) {
   return lsx
 }
 
+export type PhieuTomTat = Omit<PhieuDau, 'created_at'> & {
+  so_dong: number
+  /** Giao / đạt / A báo giao cộng các dòng (cùng đơn vị của từng phương án — chỉ để bày). */
+  tong: number
+  loi_ve: number
+  lenh: string[]
+  noi_dung: string
+}
+
 export const giaCongService = {
+  /** Tab "Phiếu đã ghi": phiếu trong `ngay` ngày gần nhất (mặc định 92). */
+  async phieuGanDay(ngay = 92): Promise<PhieuTomTat[]> {
+    const d = new Date(`${todayVn()}T00:00:00Z`)
+    d.setUTCDate(d.getUTCDate() - ngay)
+    const docs = await giaCongRepo.listDocsSince(d.toISOString().slice(0, 10))
+    const plans = await giaCongRepo.plansByIds([
+      ...new Set(docs.flatMap((x) => x.lines.map((l) => l.plan_id))),
+    ])
+    const theoId = new Map(plans.map((p) => [p.id, p]))
+    return docs.map(({ lines, created_at: _c, ...dau }) => {
+      const ps = lines
+        .map((l) => theoId.get(l.plan_id))
+        .filter((p): p is (typeof plans)[number] => !!p)
+      const ten = [...new Set(ps.map(tenKhoan))]
+      return {
+        ...dau,
+        so_dong: lines.length,
+        tong: lines.reduce(
+          (a, l) => a + (dau.kind === 'chuyen' ? (l.signed_qty ?? l.qty) : l.qty),
+          0,
+        ),
+        loi_ve: lines.reduce((a, l) => a + l.defect_qty, 0),
+        lenh: [...new Set(ps.map((p) => p.lsx_code))],
+        noi_dung:
+          ten.slice(0, 3).join(', ') + (ten.length > 3 ? ` +${ten.length - 3}` : ''),
+      }
+    })
+  },
+
+  /** Badge menu "Gia công ngoài" = số khoản Lâu chưa nhận — CÙNG `tinhTrang` với tab. */
+  async demLau(): Promise<number> {
+    const plans = await giaCongRepo.listOpenPlans()
+    if (!plans.length) return 0
+    const so = soTheoPhuongAn(await giaCongRepo.linesForPlans(plans.map((p) => p.id)))
+    const today = todayVn()
+    return plans.filter((p) => tinhTrang(soCua(so, p.id), today) === 'lau').length
+  },
+
+  /** Mã SP + cụm của lệnh cho dòng "ngoài phương án" ở màn Ghi phiếu. */
+  async phamVi(user: User, lsxId: string): Promise<PhamVi[]> {
+    await canQuyen(user)
+    return phamViLenh(lsxId)
+  },
+
   /** Màn 1 — sổ gia công: mọi phương án mở kèm số và tình trạng. */
   async so(user: User): Promise<SoGiaCongPayload> {
     const [plans, quyen] = await Promise.all([giaCongRepo.listOpenPlans(), coQuyen(user)])

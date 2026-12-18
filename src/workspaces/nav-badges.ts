@@ -1,5 +1,6 @@
 import { canAction } from '@/modules/core/rbac/rbac.service'
 import { transferDiffsService } from '@/modules/dept/production/transfer-diffs.service'
+import { giaCongService } from '@/modules/dept/production/gia-cong.service'
 import { posRepo } from '@/modules/dept/supply/pos.repo'
 import { soPhieuRepo } from '@/modules/dept/warehouse/so-phieu.repo'
 import { deNghiRepo } from '@/modules/dept/warehouse/de-nghi.repo'
@@ -110,6 +111,9 @@ async function productionBadges(user: User): Promise<Record<string, number>> {
   // (B3, 12/12/2026). Lỗi đọc (0318 chưa áp) thì không có số, không vỡ menu.
   const mo = await transferDiffsService.demMo().catch(() => 0)
   if (mo > 0) out['/thongke/giao-nhan/chenh'] = mo
+  // "Gia công ngoài" = khoản lâu chưa nhận (B2, 18/12/2026) — cùng `tinhTrang` với tab.
+  const lau = await giaCongService.demLau().catch(() => 0)
+  if (lau > 0) out['/thongke/gia-cong'] = lau
   return out
 }
 

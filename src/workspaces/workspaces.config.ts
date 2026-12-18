@@ -896,6 +896,7 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
     route: '/thongke/ghi',
     altRoutes: [
       '/thongke/giao-nhan',
+      '/thongke/gia-cong',
       '/thongke/phieu',
       '/thongke/so-cong-doan',
       '/thongke/dan-so',
@@ -955,6 +956,14 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
             href: '/thongke/giao-nhan/chenh',
             label: 'Xử lý chênh',
             icon: 'triangle-alert',
+            capability: 'production.record',
+          },
+          // Gia công ngoài (B2, bản vẽ CqEaovg9…, duyệt 18/12/2026): sổ hàng đang ở điểm
+          // gia công + ghi phiếu giao / nhận / chuyển điểm + điểm gia công. Số = lâu chưa nhận.
+          {
+            href: '/thongke/gia-cong',
+            label: 'Gia công ngoài',
+            icon: 'truck',
             capability: 'production.record',
           },
         ],
