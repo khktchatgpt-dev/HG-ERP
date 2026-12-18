@@ -4,7 +4,10 @@ import { componentsRepo } from './components.repo'
 import { productionRepo } from './production.repo'
 import {
   chanPhuongAn,
+  lenhDiNgoaiTron,
   phamViTuLenh,
+  thamChieuDon,
+  type ThamChieuDon,
   type PhamVi,
   type PhuongAn,
   type StageRef,
@@ -97,6 +100,27 @@ async function kiemDiemVaDon(lsxId: string, supplierId: string, poId: string | n
 }
 
 export const lamNgoaiService = {
+  /**
+   * Lệnh đi ngoài TRỌN trong tập (B1-6). `lines` truyền vào khi chỗ gọi đã có sẵn dòng
+   * lệnh (đỡ một lượt đọc). Đọc hỏng thì coi như không lệnh nào — màn kế hoạch quay
+   * về đòi như cũ, không sập.
+   */
+  async lenhDiNgoaiTron(
+    lsxIds: string[],
+    lines?: { production_order_id: string; product_code: string | null; qty: number }[],
+  ): Promise<Set<string>> {
+    if (!lsxIds.length) return new Set()
+    try {
+      const plans = await lamNgoaiRepo.listOpen(lsxIds)
+      if (!plans.length) return new Set()
+      const ls = lines ?? (await lsxLinesRepo.listLinesBulk(lsxIds))
+      return lenhDiNgoaiTron(plans, ls)
+    } catch (e) {
+      console.error('lenhDiNgoaiTron', e)
+      return new Set()
+    }
+  },
+
   async forLsx(user: User, lsxId: string, lsxStatus: string): Promise<LamNgoaiPayload> {
     const [plans, diem, don, quyen, stages] = await Promise.all([
       lamNgoaiRepo.listOpen([lsxId]),
@@ -192,6 +216,16 @@ export const lamNgoaiService = {
     if (!cur || cur.status !== 'open') throw NotFound('Phương án không tồn tại')
     await lenhMo(user, cur.production_order_id)
     await lamNgoaiRepo.remove(id)
+  },
+
+  /** Dòng tham chiếu phương án trên trang đơn gia công (Màn 4). Hỏng thì trống. */
+  async theoDon(poId: string): Promise<ThamChieuDon[]> {
+    try {
+      return thamChieuDon(await lamNgoaiRepo.listByPo(poId))
+    } catch (e) {
+      console.error('lam-ngoai theoDon', e)
+      return []
+    }
   },
 
   /** Thêm điểm gia công tại chỗ: trùng tên thì dùng lại NCC đó (gắn nhãn), không tạo đôi. */

@@ -1,5 +1,5 @@
 import type { OverviewRow, PulseUnit } from '@/modules/dept/production/jobs.service'
-import { isUnshaped, needsRoute, type ShapingRow } from './shaping-status'
+import { chuaGiaoTo, isUnshaped, needsRoute, type ShapingRow } from './shaping-status'
 import { isStale } from './lsx-holder'
 
 /**
@@ -14,11 +14,11 @@ import { isStale } from './lsx-holder'
 export type Row = Pick<
   OverviewRow,
   'lsx' | 'component_count' | 'jobs_total' | 'jobs_no_end' | 'qty_done' | 'holder'
->
+> & { di_ngoai_tron?: boolean }
 export type Shaping = Pick<
   ShapingRow,
   'lsx' | 'component_count' | 'cluster_unrouted' | 'lines_missing_bom'
->
+> & { di_ngoai_tron?: boolean }
 
 export type Buoc = {
   so: number
@@ -111,7 +111,7 @@ export function duongDiCuaLenh(
   const chuaNap = unshaped.filter((r) => r.lines_missing_bom === 0)
   const canRoute = shaping.filter(needsRoute)
   const phang = shaping.filter((r) => !needsRoute(r) && !isUnshaped(r))
-  const noPlan = rows.filter((r) => r.jobs_total === 0)
+  const noPlan = rows.filter(chuaGiaoTo)
   const coToKhongHan = rows.filter((r) => r.jobs_total > 0 && r.jobs_no_end > 0)
   const coSo = rows.filter((r) => r.qty_done > 0)
 
@@ -214,7 +214,7 @@ export function viecKeHoach(rows: Row[], shaping: Shaping[], today: string): Vie
   const sh = new Map(shaping.map((s) => [s.lsx.id, s]))
   const out: Viec[] = []
   const coBang = rows.filter((r) => r.component_count > 0)
-  const chuaGiao = coBang.filter((r) => r.jobs_total === 0).sort(byShip)
+  const chuaGiao = coBang.filter(chuaGiaoTo).sort(byShip)
 
   // 1 · Lệnh đã trễ hạn xuất mà chưa có kế hoạch — mỗi lệnh một dòng.
   for (const r of chuaGiao.filter((r) => r.lsx.late === 'overdue')) {

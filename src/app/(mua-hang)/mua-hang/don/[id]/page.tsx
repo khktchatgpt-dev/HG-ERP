@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { lamNgoaiService } from '@/modules/dept/production/lam-ngoai.service'
 import { projectsService } from '@/modules/dept/supply/projects.service'
 import { authService } from '@/modules/core/auth/auth.service'
 import { canAction } from '@/modules/core/rbac/rbac.service'
@@ -101,6 +102,9 @@ export default async function Page({
   const { po, lines, status_lines, extra_lsx, warehouse_docs } = detail
   // Ảnh phiếu giao NCC (B4/B5, 06/12/2026) — chạy song song, hỏng thì bỏ trống.
   const anhP = supplyRepo.anhPhieuGiao(po.id).catch(() => [])
+  // Phương án làm ngoài trỏ tới đơn này (gia công B1) — chỉ đơn mẫu Gia công.
+  const paP =
+    po.template === 'outsourcing' ? lamNgoaiService.theoDon(po.id) : Promise.resolve([])
 
   const [
     [supplyStaff, canManageAny, canApprove, canRecordCost, canInvoice, canIssue, { rows: suppliers }, lsxs, company, tpl, lastTemplates, taxes, users, shops], // prettier-ignore
@@ -226,6 +230,7 @@ export default async function Page({
       extraLsx={extra_lsx}
       warehouseDocs={warehouse_docs}
       anhPhieuGiao={await anhP}
+      phuongAn={await paP}
       stock={stock}
       position={position}
       supplier={supplier ? { name: supplier.name, code: supplier.code ?? null, tax_no: supplier.tax_no ?? null, phone: supplier.phone ?? null } : null} // prettier-ignore

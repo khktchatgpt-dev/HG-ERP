@@ -222,3 +222,112 @@ export function gomTheoMa(
     }))
     .filter((g) => g.plans.length > 0)
 }
+
+/**
+ * Tra điểm làm ngoài của một Ô (mã × cụm × công đoạn) cho tab Tiến độ (Màn 4): ô nằm
+ * trong khoảng công đoạn của phương án cả SP, hoặc của phương án đúng cụm đó. `cluster`
+ * null = dòng mã hàng (chỉ phương án cả SP). Trả tên điểm, không trùng.
+ */
+export function traDiemNgoai(
+  plans: Pick<
+    PhuongAn,
+    'product_code' | 'cluster_name' | 'stage_from' | 'stage_to' | 'supplier_name'
+  >[],
+  stages: StageRef[],
+): (productCode: string, cluster: string | null, stage: string) => string[] {
+  const m = new Map<string, Set<string>>()
+  for (const p of plans) {
+    for (const st of khoang(stages, p.stage_from, p.stage_to)) {
+      const k = `${p.product_code}\u0000${p.cluster_name ?? ''}\u0000${st}`
+      const s = m.get(k) ?? new Set<string>()
+      s.add(tenDiemGon(p.supplier_name))
+      m.set(k, s)
+    }
+  }
+  return (code, cluster, stage) => {
+    const out = new Set(m.get(`${code}\u0000\u0000${stage}`) ?? [])
+    if (cluster)
+      for (const x of m.get(`${code}\u0000${cluster}\u0000${stage}`) ?? []) out.add(x)
+    return [...out]
+  }
+}
+
+/**
+ * Tên gọn của điểm cho ô hẹp: bỏ phần pháp nhân đứng đầu ("CÔNG TY TNHH SẢN XUẤT VÀ
+ * XUẤT KHẨU DRAGON" → "DRAGON"). NCC không có tên ngắn thì ô Tiến độ chỉ còn chữ
+ * "Công ty…" — đo 18/12: 3/5 điểm gia công không có tên ngắn. Tên đầy đủ vẫn ở tooltip.
+ */
+export function tenDiemGon(ten: string): string {
+  const BO =
+    /^(CÔNG TY|CTY|TNHH|CỔ PHẦN|CP|MTV|MỘT THÀNH VIÊN|SẢN XUẤT|SX|THƯƠNG MẠI|TM|DỊCH VỤ|DV|XUẤT NHẬP KHẨU|XUẤT KHẨU|NHẬP KHẨU|VÀ|&|-)\s+/iu
+  let t = ten.trim()
+  for (let i = 0; i < 12; i++) {
+    const n = t.replace(BO, '')
+    if (n === t) break
+    t = n
+  }
+  return t || ten.trim()
+}
+
+/** Nhãn ngắn trong ô: một điểm thì tên, nhiều thì "n điểm". */
+export const nhanDiem = (ten: string[]): string =>
+  ten.length === 1 ? ten[0] : `${ten.length} điểm`
+
+/**
+ * Lệnh đi ngoài TRỌN (B1-6): mọi mã SP của lệnh đều đi ngoài cả SP đủ số. Các màn kế
+ * hoạch (Vào việc, Lệnh SX "Chưa định hình / Chưa giao tổ", Giao tổ & hạn) thôi đòi
+ * bảng chi tiết và giao tổ cho lệnh này. Đi ngoài một phần thì vẫn đòi phần còn lại.
+ */
+export function lenhDiNgoaiTron(
+  plans: (Pick<PhuongAn, 'product_code' | 'cluster_name' | 'qty'> & {
+    production_order_id: string
+  })[],
+  lines: { production_order_id: string; product_code: string | null; qty: number }[],
+): Set<string> {
+  const can = new Map<string, Map<string, number>>()
+  for (const l of lines) {
+    const code = (l.product_code ?? '').trim()
+    const m = can.get(l.production_order_id) ?? new Map<string, number>()
+    m.set(code, (m.get(code) ?? 0) + (Number(l.qty) || 0))
+    can.set(l.production_order_id, m)
+  }
+  const out = new Set<string>()
+  for (const [lsx, m] of can) {
+    const ps = plans.filter((p) => p.production_order_id === lsx)
+    if (!ps.length || m.has('')) continue
+    const tron = maDiNgoaiTron(ps, m)
+    if ([...m.keys()].every((k) => tron.has(k))) out.add(lsx)
+  }
+  return out
+}
+
+/** Dòng tham chiếu trên trang đơn gia công (Màn 4): mỗi lệnh một dòng "mã, mã · phạm vi". */
+export type ThamChieuDon = { lsx_id: string; lsx_code: string; text: string }
+
+export function thamChieuDon(
+  rows: {
+    production_order_id: string
+    lsx_code: string
+    product_code: string
+    cluster_name: string | null
+  }[],
+): ThamChieuDon[] {
+  const by = new Map<string, typeof rows>()
+  for (const r of rows)
+    by.set(r.production_order_id, [...(by.get(r.production_order_id) ?? []), r])
+  return [...by.values()].map((rs) => {
+    const ma = [...new Set(rs.map((r) => r.product_code))]
+    const cum = [
+      ...new Set(rs.map((r) => r.cluster_name).filter((c): c is string => !!c)),
+    ]
+    const caSp = rs.some((r) => r.cluster_name == null)
+    const phamVi = [caSp ? 'cả SP' : null, cum.length ? `${cum.length} cụm` : null]
+      .filter(Boolean)
+      .join(' + ')
+    return {
+      lsx_id: rs[0].production_order_id,
+      lsx_code: rs[0].lsx_code,
+      text: `${ma.slice(0, 4).join(', ')}${ma.length > 4 ? ` +${ma.length - 4}` : ''} · ${phamVi}`,
+    }
+  })
+}

@@ -1,6 +1,7 @@
 import '@/events/register' // handler báo lệch kết cấu (bus không tự nạp handler)
 import { emit } from '@/events/bus'
 import { componentsRepo, type ComponentInput, type ComponentRow } from './components.repo'
+import { lamNgoaiService } from './lam-ngoai.service'
 import { entriesRepo } from './entries.repo'
 import { transfersRepo } from './transfers.repo'
 import { jobsRepo } from './jobs.repo'
@@ -255,6 +256,7 @@ export const componentsService = {
       if (!linesWithRows.has(l.id)) bump(linesNoRows, l.production_order_id)
     const jobN = new Map<string, number>()
     for (const j of jobs) bump(jobN, j.production_order_id)
+    const ngoaiTron = await lamNgoaiService.lenhDiNgoaiTron(ids, lines)
     return active.map((l) => ({
       lsx: {
         id: l.id,
@@ -270,6 +272,7 @@ export const componentsService = {
       lines_without_rows: linesNoRows.get(l.id) ?? 0,
       lines_missing_bom: missingBomN.get(l.id) ?? 0,
       jobs_total: jobN.get(l.id) ?? 0,
+      di_ngoai_tron: ngoaiTron.has(l.id),
     }))
   },
 

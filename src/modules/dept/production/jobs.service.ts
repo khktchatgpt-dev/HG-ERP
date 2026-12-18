@@ -1,4 +1,5 @@
 import { jobsRepo, type Job } from './jobs.repo'
+import { lamNgoaiService } from './lam-ngoai.service'
 import { resolveHolder, type Holder } from '@/lib/lsx-holder'
 import { lsxLinesRepo } from './lsx-lines.repo'
 import { withProductImage } from './lsx-lines.service'
@@ -145,6 +146,8 @@ export type OverviewRow = {
    * 14/14 lệnh chưa định hình trong khi 7 lệnh đã có 875 dòng (đo 18/09/2026).
    */
   component_count: number
+  /** Mọi mã đi ngoài cả SP đủ số (gia công B1-6) — không đòi bảng chi tiết / giao tổ. */
+  di_ngoai_tron: boolean
   /**
    * Ai đang giữ lệnh + đã bao lâu (lib/lsx-holder).
    *
@@ -385,7 +388,8 @@ export const jobsService = {
         j,
         p: assessJobProgress(
           j,
-          plannedByLine.get(`${j.production_order_id}|${j.production_order_line_id}`) ?? [],
+          plannedByLine.get(`${j.production_order_id}|${j.production_order_line_id}`) ??
+            [],
           components,
           doneBeforeToday,
           counting,
@@ -548,11 +552,12 @@ export const jobsService = {
       entriesRepo.listByDate(today),
       targetsRepo.listByDate(today),
     ])
-    const [shortages, transfers] = await Promise.all([
+    const [shortages, transfers, ngoaiTron] = await Promise.all([
       productionRepo.materialShortagesByLsx(
         active.filter((l) => !l.materials_received_at).map((l) => l.id),
       ),
       transfersRepo.listRawByLsxBulk(active.map((l) => l.id)),
+      lamNgoaiService.lenhDiNgoaiTron(active.map((l) => l.id)),
     ])
     const labelOf = (c: string) => stages.find((s) => s.code === c)?.label ?? c
 
@@ -685,13 +690,15 @@ export const jobsService = {
         })),
         jobs_total: js.length,
         component_count: componentCount.get(lsx.id) ?? 0,
+        di_ngoai_tron: ngoaiTron.has(lsx.id),
         holder: resolveHolder(lsx, nowTs),
         jobs_done: js.filter((j) => j.status === 'done').length,
         plan_overdue: js.filter(
           (j) => j.status !== 'done' && j.planned_end && j.planned_end < today,
         ).length,
         jobs_no_end: js.filter((j) => j.status !== 'done' && !j.planned_end).length,
-        jobs_no_team: js.filter((j) => j.status !== 'done' && !j.team_department_id).length,
+        jobs_no_team: js.filter((j) => j.status !== 'done' && !j.team_department_id)
+          .length,
         plan_stages: planStagesOf(js, stages),
         materials: lsx.materials_received_at
           ? null

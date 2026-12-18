@@ -165,6 +165,8 @@ export function DauDon({ d }: { d: DonCtx }) {
                 ['Lệnh', <span key="l" className="num">{po?.lsx_code ?? lsx?.code ?? 'ngoài LSX'}</span>], // prettier-ignore
                 ['Hạn giao', header.expectedAt ? <span key="h" className={`num ${header.expectedAt < today ? 'k-t-stop' : ''}`}>{dmy(header.expectedAt)}</span> : <span key="h" className="k-t-warn">chưa có</span>], // prettier-ignore
                 ['Mẫu', meta.label],
+                // Gia công B1 (Màn 4): đơn gia công nói nó làm cho phương án nào của lệnh.
+                ...(p.phuongAn?.length ? [['Phương án', <span key="pa" className="block max-w-[360px] truncate">{p.phuongAn.map((x) => (x.lsx_code === po?.lsx_code ? x.text : `${x.lsx_code} · ${x.text}`)).join(' | ')}</span>] as [string, React.ReactNode]] : []), // prettier-ignore
               ]
         }
       >
@@ -222,6 +224,20 @@ export function DauDon({ d }: { d: DonCtx }) {
                   <Field label="Lệnh sản xuất">
                     <span className="num">{po?.lsx_code ?? 'Ngoài LSX'}</span>
                   </Field>
+                  {/* Gia công B1 (Màn 4): phương án làm ngoài trỏ tới đơn này. */}
+                  {!!p.phuongAn?.length && (
+                    <Field label="Phương án">
+                      {p.phuongAn.map((x) => (
+                        <a
+                          key={x.lsx_id}
+                          href={`/thongke/lsx/${x.lsx_id}?tab=lam_ngoai`}
+                          className="block hover:underline"
+                        >
+                          <span className="num">{x.lsx_code}</span> · {x.text}
+                        </a>
+                      ))}
+                    </Field>
+                  )}
                   <Field label="Người phụ trách">
                     {po?.assignee_name ?? 'chưa giao ai'}
                   </Field>

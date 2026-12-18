@@ -36,6 +36,8 @@ export type NccRow = {
   status: string
   is_active: boolean
   can_order: boolean
+  /** Điểm gia công ngoài (0322, gia công B1) — Thống kê khai phương án làm ngoài với nó. */
+  is_outsource: boolean
   po_count: number
   open_po_count: number
   last_po: string | null
@@ -65,6 +67,7 @@ const CHIPS: { id: string; label: string; test: (r: NccRow) => boolean }[] = [
   { id: 'never', label: 'Chưa từng đặt', test: (r) => r.po_count === 0 },
   { id: 'stopped', label: 'Ngừng giao dịch', test: ngung },
   { id: 'locked', label: 'Đang khoá đặt hàng', test: (r) => !r.can_order },
+  { id: 'gia_cong', label: 'Gia công', test: (r) => r.is_outsource },
 ]
 
 function ngay(iso: string | null): string {
@@ -117,6 +120,7 @@ function cotNcc({
           {r.code && (
             <span className="num text-k-label text-[var(--ink-3)]">{r.code}</span>
           )}
+          {r.is_outsource && <Tag>Gia công</Tag>}
           {ngung(r) && <Tag tone="warn">Ngừng</Tag>}
           {!r.can_order && <Tag tone="stop">Khoá đặt</Tag>}
         </span>

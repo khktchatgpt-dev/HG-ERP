@@ -3,8 +3,13 @@ import {
   chanPhuongAn,
   gomTheoMa,
   khoang,
+  lenhDiNgoaiTron,
   maDiNgoaiTron,
+  nhanDiem,
   phamViTuLenh,
+  tenDiemGon,
+  thamChieuDon,
+  traDiemNgoai,
   xuongLam,
   type PhuongAn,
 } from './lam-ngoai'
@@ -161,5 +166,83 @@ describe('xuongLam + maDiNgoaiTron + gomTheoMa', () => {
   it('gom theo mã, bỏ mã không có phương án', () => {
     const g = gomTheoMa(phamVi, [pa({ product_code: 'BT-HG01', cluster_name: null })])
     expect(g.map((x) => x.pv.product_code)).toEqual(['BT-HG01'])
+  })
+})
+
+describe('traDiemNgoai', () => {
+  it('cả SP phủ mọi cụm; cụm chỉ phủ đúng cụm; ngoài khoảng thì rỗng', () => {
+    const tra = traDiemNgoai(
+      [
+        pa({
+          product_code: 'BT-HG01',
+          cluster_name: null,
+          stage_from: 'phoi',
+          stage_to: 'son',
+          supplier_name: 'Dragon',
+        }),
+        pa({ supplier_name: 'HT Tech' }),
+        pa({ supplier_name: 'A.Thạch' }),
+      ],
+      stages,
+    )
+    expect(tra('BT-HG01', null, 'han')).toEqual(['Dragon'])
+    expect(tra('BT-HG01', 'Cụm bất kỳ', 'son')).toEqual(['Dragon'])
+    expect(tra('BT-HG01', null, 'dong_goi')).toEqual([])
+    expect(tra('2722875', null, 'han')).toEqual([])
+    expect(tra('2722875', 'Cụm mê ngồi', 'han')).toEqual(['HT Tech', 'A.Thạch'])
+    expect(nhanDiem(tra('2722875', 'Cụm mê ngồi', 'han'))).toBe('2 điểm')
+  })
+})
+
+describe('lenhDiNgoaiTron', () => {
+  it('chỉ lệnh có MỌI mã đi ngoài cả SP đủ số', () => {
+    const lines = [
+      { production_order_id: 'A', product_code: 'BT-HG01', qty: 352 },
+      { production_order_id: 'A', product_code: 'BT-HG02', qty: 1548 },
+      { production_order_id: 'B', product_code: 'X', qty: 10 },
+      { production_order_id: 'B', product_code: 'Y', qty: 10 },
+    ]
+    const plans = [
+      { production_order_id: 'A', product_code: 'BT-HG01', cluster_name: null, qty: 352 },
+      {
+        production_order_id: 'A',
+        product_code: 'BT-HG02',
+        cluster_name: null,
+        qty: 1548,
+      },
+      { production_order_id: 'B', product_code: 'X', cluster_name: null, qty: 10 },
+    ]
+    expect([...lenhDiNgoaiTron(plans, lines)]).toEqual(['A'])
+  })
+})
+
+describe('thamChieuDon', () => {
+  it('gom theo lệnh, nói mã + phạm vi', () => {
+    const r = thamChieuDon([
+      {
+        production_order_id: 'A',
+        lsx_code: '01/26-27 - BLACKIN',
+        product_code: 'BT-HG01',
+        cluster_name: null,
+      },
+      {
+        production_order_id: 'A',
+        lsx_code: '01/26-27 - BLACKIN',
+        product_code: 'BT-HG02',
+        cluster_name: null,
+      },
+    ])
+    expect(r).toEqual([
+      { lsx_id: 'A', lsx_code: '01/26-27 - BLACKIN', text: 'BT-HG01, BT-HG02 · cả SP' },
+    ])
+  })
+})
+
+describe('tenDiemGon', () => {
+  it('bỏ phần pháp nhân đứng đầu', () => {
+    expect(tenDiemGon('CÔNG TY TNHH SẢN XUẤT VÀ XUẤT KHẨU DRAGON')).toBe('DRAGON')
+    expect(tenDiemGon('CÔNG TY TNHH SẢN XUẤT THƯƠNG MẠI PHƯƠNG VY')).toBe('PHƯƠNG VY')
+    expect(tenDiemGon('Gia công TTP')).toBe('Gia công TTP')
+    expect(tenDiemGon('NAM GIANG')).toBe('NAM GIANG')
   })
 })

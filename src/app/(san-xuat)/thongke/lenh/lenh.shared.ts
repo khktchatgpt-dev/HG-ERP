@@ -1,4 +1,5 @@
 import type { OverviewRow } from '@/modules/dept/production/jobs.service'
+import { chuaGiaoTo, isUnshaped } from '@/lib/shaping-status'
 
 /**
  * LỆNH SẢN XUẤT (khuôn C, bản vẽ 1 06/11/2026 duyệt,
@@ -65,7 +66,7 @@ export function snagOf(r: OverviewRow, canRecord: boolean): Snag {
       goLabel: 'Hồ sơ lệnh',
     }
   }
-  if (r.component_count === 0) {
+  if (isUnshaped(r)) {
     return {
       text: 'chưa có bảng chi tiết (chờ Kỹ thuật)',
       tone: 'warn',
@@ -73,7 +74,7 @@ export function snagOf(r: OverviewRow, canRecord: boolean): Snag {
       goLabel: 'Lộ trình công đoạn',
     }
   }
-  if (r.jobs_total === 0) {
+  if (chuaGiaoTo(r)) {
     return { text: 'chưa giao tổ & hạn', tone: 'warn', go: 'giao-to', goLabel: 'Giao tổ' }
   }
   if (r.plan_overdue > 0) {

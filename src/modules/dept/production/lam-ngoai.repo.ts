@@ -187,6 +187,25 @@ export const lamNgoaiRepo = {
     return data.id
   },
 
+  /** Phương án MỞ gắn một đơn gia công — dòng tham chiếu trên trang đơn (Màn 4). */
+  async listByPo(poId: string) {
+    const { data, error } = await db()
+      .from('production_outsource_plans')
+      .select(
+        'production_order_id, product_code, cluster_name, lsx:production_orders(code)',
+      )
+      .eq('po_id', poId)
+      .eq('status', 'open')
+      .order('created_at')
+    if (error) throw error
+    return (data ?? []).map((r) => ({
+      production_order_id: r.production_order_id,
+      product_code: r.product_code,
+      cluster_name: r.cluster_name,
+      lsx_code: first(r.lsx as One<{ code: string }>)?.code ?? '?',
+    }))
+  },
+
   /** Đơn mẫu Gia công của lệnh (B1-7), trừ đơn đã huỷ. */
   async listDonCuaLenh(lsxId: string): Promise<DonGiaCong[]> {
     const { data, error } = await db()

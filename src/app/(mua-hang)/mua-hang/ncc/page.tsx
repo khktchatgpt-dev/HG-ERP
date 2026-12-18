@@ -7,7 +7,10 @@ import {
   parseScope,
 } from '@/lib/supply-scope'
 import { authService } from '@/modules/core/auth/auth.service'
-import { listSupplyBuyers, suppliersService } from '@/modules/dept/supply/suppliers.service'
+import {
+  listSupplyBuyers,
+  suppliersService,
+} from '@/modules/dept/supply/suppliers.service'
 import { posRepo } from '@/modules/dept/supply/pos.repo'
 import { NccScreen } from './NccScreen'
 
@@ -130,6 +133,7 @@ export default async function Page({
       status: s.status,
       is_active: s.is_active,
       can_order: s.can_order,
+      is_outsource: !!s.is_outsource,
       po_count: st?.count ?? 0,
       open_po_count: st?.open ?? 0,
       last_po: st?.last_code ?? null,

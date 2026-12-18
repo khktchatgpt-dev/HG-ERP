@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { chuaGiaoTo } from '@/lib/shaping-status'
 import { useMemo, useState } from 'react'
 import {
   ApNhom,
@@ -66,7 +67,7 @@ export function GiaoToDanhSachScreen({
   const cot = useMemo(() => cotDai(shown, stages), [shown, stages])
   const tongBo = shown.reduce((a, r) => a + r.sets_needed, 0)
   // Cùng vị từ với ô bước 4 ở Vào việc (`duongDiCuaLenh`: jobs_total === 0).
-  const chuaDu = rows.filter((r) => r.jobs_total === 0).length
+  const chuaDu = rows.filter(chuaGiaoTo).length
   const batDau = lenhBatDau(rows)
   const chipLabel = CHIPS.find((c) => c.id === chip)?.label ?? ''
 

@@ -1,8 +1,17 @@
 'use client'
 
 import { Fragment } from 'react'
+import { nhanDiem } from '@/lib/lam-ngoai'
 import { laHangMua, pctText, tenCum, tenNgan, tienDo } from '@/lib/ho-so-lenh'
-import { cx, daysLeft, dmy, fmt, type Line, type Row, type Stage } from './ho-so-lenh.shared'
+import {
+  cx,
+  daysLeft,
+  dmy,
+  fmt,
+  type Line,
+  type Row,
+  type Stage,
+} from './ho-so-lenh.shared'
 import type { HoSoLenhCtx } from './useHoSoLenh'
 
 /**
@@ -130,7 +139,9 @@ export function BangDongBo({ d }: { d: HoSoLenhCtx }) {
                   </tr>
                 )}
                 {!gap &&
-                  dot.lines.map((l) => <DongSp key={l.order_line_id} d={d} l={l} stages={stages} />)}
+                  dot.lines.map((l) => (
+                    <DongSp key={l.order_line_id} d={d} l={l} stages={stages} />
+                  ))}
               </Fragment>
             )
           })}
@@ -158,12 +169,17 @@ function OPct({
   d,
   v,
   stage,
+  ngoai = [],
 }: {
   d: HoSoLenhCtx
   v: { done: number; need: number } | null
   stage: string
+  /** Điểm làm ngoài ở ô này (Màn 4 gia công) — ô chưa có số thì ghi tên điểm. */
+  ngoai?: string[]
 }) {
   const colsel = d.congDoanChon === stage && 'colsel'
+  if (ngoai.length && (v == null || v.done === 0))
+    return <ONgoai ten={ngoai} colsel={colsel} />
   if (v == null)
     return (
       <td className={cx('out', colsel)} title="ngoài lộ trình">
@@ -180,12 +196,21 @@ function OPct({
   return (
     <td
       className={cx('r num pb', full && 'ok', colsel)}
-      title={`${fmt(v.done)} / ${fmt(v.need)}`}
+      title={`${fmt(v.done)} / ${fmt(v.need)}${ngoai.length ? ` · làm ngoài: ${ngoai.join(', ')}` : ''}`}
     >
       {pctText(v.done, v.need)}
       <i>
         <s style={{ width: `${Math.min(100, Math.round((v.done / v.need) * 100))}%` }} />
       </i>
+    </td>
+  )
+}
+
+/** Ô đi ngoài chưa có số: tên điểm (nhiều điểm → "n điểm"), chữ xanh nhạt, không bấm. */
+function ONgoai({ ten, colsel }: { ten: string[]; colsel: string | false }) {
+  return (
+    <td className={cx('ngoai', colsel)} title={`Làm ngoài: ${ten.join(', ')}`}>
+      {nhanDiem(ten)}
     </td>
   )
 }
@@ -214,19 +239,48 @@ function DongSp({ d, l, stages }: { d: HoSoLenhCtx; l: Line; stages: Stage[] }) 
             <span className="tg" aria-hidden="true" />
           )}
           <span className="ma">{l.product_code}</span>{' '}
+          {d.diemCuaMa(l.product_code).length > 0 && (
+            <span
+              className="tag-ngoai"
+              title={`Làm ngoài: ${d.diemCuaMa(l.product_code).join(', ')}`}
+            >
+              ngoài
+            </span>
+          )}{' '}
           <span className="mut">{l.product_name}</span>
         </td>
         <td className="r num">{fmt(l.qty)}</td>
-        {stages.map((s) =>
-          l.has_components ? (
-            <OPct key={s.code} d={d} v={tienDo(l.rows, s.code)} stage={s.code} />
+        {stages.map((s) => {
+          const ngoai = d.diemNgoai(l.product_code, null, s.code)
+          return l.has_components ? (
+            <OPct
+              key={s.code}
+              d={d}
+              v={tienDo(l.rows, s.code)}
+              stage={s.code}
+              ngoai={ngoai}
+            />
+          ) : ngoai.length ? (
+            <ONgoai
+              key={s.code}
+              ten={ngoai}
+              colsel={d.congDoanChon === s.code && 'colsel'}
+            />
           ) : (
             <td key={s.code} className="out" />
-          ),
-        )}
+          )
+        })}
         <td className="r num">
           {l.has_components ? (
             `${fmt(l.synced_sets)} / ${fmt(l.qty)}`
+          ) : d.diNgoaiTron.has(l.product_code) ? (
+            // Nhãn "ngoài" cạnh mã đã nói đi ngoài — ô hẹp chỉ còn tên điểm.
+            <span
+              className="mut"
+              title={`Làm ngoài cả SP: ${d.diemCuaMa(l.product_code).join(', ')}`}
+            >
+              {nhanDiem(d.diemCuaMa(l.product_code))}
+            </span>
           ) : (
             <span className="warn">chưa định hình</span>
           )}
@@ -262,6 +316,10 @@ function DongCum({
     r.tier === 'cluster' ? l.rows.filter((x) => x.parent_id === r.id && conBay(x)) : []
   const open = d.bung.has(r.id)
   const isKid = r.parent_id != null
+  const cum =
+    r.tier === 'cluster'
+      ? r.name
+      : (l.rows.find((x) => x.id === r.parent_id)?.name ?? null)
   return (
     <tr className={isKid ? 'l3' : 'l2'}>
       <td
@@ -288,14 +346,21 @@ function DongCum({
         </span>
       </td>
       <td className="r num">{fmt(r.total_needed)}</td>
-      {stages.map((s) =>
-        r.cells[s.code] ? (
-          <O key={s.code} d={d} l={l} r={r} stage={s.code} />
+      {stages.map((s) => {
+        const ngoai = d.diemNgoai(l.product_code, cum, s.code)
+        return r.cells[s.code] ? (
+          <O key={s.code} d={d} l={l} r={r} stage={s.code} ngoai={ngoai} />
         ) : (
           // Cụm không đếm ở công đoạn này (vd phôi) → % của các chi tiết của nó.
-          <OPct key={s.code} d={d} v={kids.length ? tienDo(kids, s.code) : null} stage={s.code} />
-        ),
-      )}
+          <OPct
+            key={s.code}
+            d={d}
+            v={kids.length ? tienDo(kids, s.code) : null}
+            stage={s.code}
+            ngoai={ngoai}
+          />
+        )
+      })}
       <td className="r num">
         {r.tier === 'part' ? (
           <span className="mut">
@@ -310,20 +375,42 @@ function DongCum({
 }
 
 /** Ô SỐ (cụm / chi tiết) — bấm ra năm con số; "·" khi chưa làm. */
-function O({ d, l, r, stage }: { d: HoSoLenhCtx; l: Line; r: Row; stage: string }) {
+function O({
+  d,
+  l,
+  r,
+  stage,
+  ngoai = [],
+}: {
+  d: HoSoLenhCtx
+  l: Line
+  r: Row
+  stage: string
+  ngoai?: string[]
+}) {
   const c = r.cells[stage]
   const colsel = d.congDoanChon === stage
+  if (ngoai.length && c.done === 0)
+    return <ONgoai ten={ngoai} colsel={colsel && 'colsel'} />
   const sel = d.pick?.row_id === r.id && d.pick.stage === stage
   const du = r.total_needed > 0 && c.done >= r.total_needed
   return (
     <td
-      className={cx('r num cell', sel && 'sel', colsel && 'colsel', du && 'ok', c.done === 0 && !du && 'empty')}
+      className={cx(
+        'r num cell',
+        sel && 'sel',
+        colsel && 'colsel',
+        du && 'ok',
+        c.done === 0 && !du && 'empty',
+      )}
       onClick={() => d.setPick({ line_id: l.order_line_id, row_id: r.id, stage })}
       title={`${r.name} · ${d.stageLabel(stage)}: xong ${fmt(c.done)} / ${fmt(r.total_needed)} · đã giao ${fmt(c.shipped)} · tồn ${fmt(c.on_hand)} — bấm xem năm con số`}
     >
       {c.done === 0 ? '·' : fmt(c.done)}
       {c.on_hand > 0 && r.tier !== 'part' && (
-        <span className={cx('pill', c.shipped > 0 ? 'w' : 'm')}>tồn {fmt(c.on_hand)}</span>
+        <span className={cx('pill', c.shipped > 0 ? 'w' : 'm')}>
+          tồn {fmt(c.on_hand)}
+        </span>
       )}
     </td>
   )

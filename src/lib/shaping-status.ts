@@ -22,11 +22,23 @@ export type ShapingRow = {
   /** Dòng SP KHÔNG lấy được bảng từ Kỹ thuật: chưa gắn SP hoặc hồ sơ chưa có định mức. */
   lines_missing_bom: number
   jobs_total: number
+  /** Mọi mã của lệnh đi ngoài cả SP đủ số (gia công B1-6) — không đòi bảng chi tiết / giao tổ. */
+  di_ngoai_tron?: boolean
 }
 
 /** Lệnh chưa có chi tiết nào — không có gì để ghi sổ. Cùng luật với chip "Chưa định hình" ở Lệnh SX. */
-export function isUnshaped(r: Pick<ShapingRow, 'component_count'>): boolean {
-  return r.component_count === 0
+export function isUnshaped(
+  r: Pick<ShapingRow, 'component_count'> & { di_ngoai_tron?: boolean },
+): boolean {
+  return r.component_count === 0 && !r.di_ngoai_tron
+}
+
+/**
+ * Lệnh còn chờ GIAO TỔ & HẠN: chưa việc nào, trừ lệnh đi ngoài trọn (gia công B1-6).
+ * Vào việc, Lệnh SX "Chưa giao tổ & hạn" và danh sách Giao tổ & hạn đếm bằng hàm này.
+ */
+export function chuaGiaoTo(r: { jobs_total: number; di_ngoai_tron?: boolean }): boolean {
+  return r.jobs_total === 0 && !r.di_ngoai_tron
 }
 
 /**

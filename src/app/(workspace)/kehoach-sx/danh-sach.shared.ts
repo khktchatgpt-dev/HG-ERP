@@ -1,5 +1,5 @@
 import type { OverviewRow, PlanStage } from '@/modules/dept/production/jobs.service'
-import type { ShapingRow } from '@/lib/shaping-status'
+import { chuaGiaoTo, isUnshaped, type ShapingRow } from '@/lib/shaping-status'
 import { maGon, mocHan } from '@/lib/vao-viec-sx'
 import { shortStageLabel } from '@/lib/stage-config'
 
@@ -43,6 +43,8 @@ export type DsRow = {
   /** Công đoạn lệnh ĐI QUA (từ bảng chi tiết), thứ tự danh mục. */
   stages: string[]
   plan_stages: PlanStage[]
+  /** Lệnh đi ngoài trọn (gia công B1-6) — không đòi bảng chi tiết / giao tổ. */
+  di_ngoai_tron?: boolean
 }
 
 /** Ghép một hàng từ hai nguồn; thiếu nguồn định hình thì coi như chưa biết dòng. */
@@ -66,6 +68,7 @@ export function toDsRow(r: OverviewRow, s: ShapingRow | undefined): DsRow {
     plan_overdue: r.plan_overdue,
     stages: r.chips.filter((c) => c.total > 0).map((c) => c.stage),
     plan_stages: r.plan_stages,
+    di_ngoai_tron: r.di_ngoai_tron,
   }
 }
 
@@ -78,10 +81,12 @@ export function toDsRow(r: OverviewRow, s: ShapingRow | undefined): DsRow {
 export type TrangThai = 'cho_kt' | 'chua_giao' | 'do' | 'du'
 
 export function trangThai(
-  r: Pick<DsRow, 'component_count' | 'jobs_total' | 'jobs_no_end' | 'jobs_no_team'>,
+  r: Pick<DsRow, 'component_count' | 'jobs_total' | 'jobs_no_end' | 'jobs_no_team'> & {
+    di_ngoai_tron?: boolean
+  },
 ): TrangThai {
-  if (r.component_count === 0) return 'cho_kt'
-  if (r.jobs_total === 0) return 'chua_giao'
+  if (isUnshaped(r)) return 'cho_kt'
+  if (chuaGiaoTo(r)) return 'chua_giao'
   if (r.jobs_no_end > 0 || r.jobs_no_team > 0) return 'do'
   return 'du'
 }

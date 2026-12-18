@@ -5037,3 +5037,23 @@
   margin-left: auto;
   color: var(--sx-stop);
 }
+/* Tiến độ (Màn 4): ô công đoạn đi ngoài chưa có số → tên điểm, nền xanh nhạt, chữ nhỏ.
+   Không nền đặc (không bấm được); nhãn "ngoài" cạnh mã hàng là chữ viền mảnh. */
+.sx.sx .sx-tb.sx-td > tbody > tr > td.ngoai {
+  background: var(--sx-act-wash);
+  color: var(--sx-act);
+  font-size: 11px;
+  text-align: center;
+  text-overflow: ellipsis;
+  cursor: default;
+}
+.sx.sx .tag-ngoai {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid #a9bbe6;
+  color: var(--sx-act);
+  font-size: 10.5px;
+  line-height: 15px;
+  font-weight: 600;
+  vertical-align: 1px;
+}

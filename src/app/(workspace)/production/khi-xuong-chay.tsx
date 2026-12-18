@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { isUnshaped } from '@/lib/shaping-status'
 import { STALE_DAYS, isStale } from '@/lib/lsx-holder'
 import { datHomNayText, pulseChinh } from '@/lib/vao-viec-sx'
 import type {
@@ -60,7 +61,7 @@ export function KhiXuongChay({
 }) {
   const late = rows.filter((r) => r.lsx.late === 'overdue')
   const short = rows.filter((r) => (r.materials?.missing_count ?? 0) > 0)
-  const noshape = rows.filter((r) => r.component_count === 0)
+  const noshape = rows.filter(isUnshaped)
   const stale = rows.filter((r) => isStale(r.holder))
   const bottleneck = workload.filter((w) => w.bottleneck_stages.length > 0)
   const spotlight = [...rows]

@@ -6,6 +6,7 @@ import { api, apiErrorText } from '@/lib/api'
 import { lsxStatusLabel } from '@/lib/lsx-status'
 import { crewProblem, parseCrew } from '@/lib/gio-cong'
 import { gomTheoDot, khopTim } from '@/lib/ho-so-lenh'
+import { maDiNgoaiTron, phamViTuLenh, tenDiemGon, traDiemNgoai } from '@/lib/lam-ngoai'
 import type { LamNgoaiPayload } from '@/modules/dept/production/lam-ngoai.service'
 import { daysLeft, type Payload, type Pick, type TabKey } from './ho-so-lenh.shared'
 
@@ -135,8 +136,27 @@ export function useHoSoLenh(p: HoSoLenhProps) {
     .map((g) => g.ship_date)
     .filter((x): x is string => !!x)
     .sort()
+  // Màn 4 gia công B1: ô công đoạn đi ngoài ghi tên điểm; mã đi ngoài trọn SP thôi
+  // đòi "chưa định hình". Cùng luật lib/lam-ngoai với tab Làm ngoài.
+  const { diemNgoai, diNgoaiTron } = useMemo(() => {
+    const plans = p.lamNgoai?.plans ?? []
+    const can = new Map(phamViTuLenh(data.lines).map((x) => [x.product_code, x.qty]))
+    return {
+      diemNgoai: traDiemNgoai(plans, p.lamNgoai?.stages ?? data.stages),
+      diNgoaiTron: maDiNgoaiTron(plans, can),
+    }
+  }, [p.lamNgoai, data.lines, data.stages])
+  /** Tên điểm của mọi phương án đụng mã này (cả SP lẫn cụm). */
+  const diemCuaMa = (code: string) => [
+    ...new Set(
+      (p.lamNgoai?.plans ?? [])
+        .filter((x) => x.product_code === code)
+        .map((x) => tenDiemGon(x.supplier_name)),
+    ),
+  ]
   const unshapedLines = data.lines
-    .filter((l) => !l.has_components)
+    // Mã đi ngoài trọn SP không cần bảng chi tiết (gia công B1-6).
+    .filter((l) => !l.has_components && !diNgoaiTron.has(l.product_code ?? ''))
     .map((l) => ({
       ...l,
       dot: data.groups.find((g) => g.id === l.group_id)?.title ?? null,
@@ -376,6 +396,9 @@ export function useHoSoLenh(p: HoSoLenhProps) {
     jobDirty,
     luuJob,
     stageLabel,
+    diemNgoai,
+    diNgoaiTron,
+    diemCuaMa,
     teamName,
     jobOf,
   } as const

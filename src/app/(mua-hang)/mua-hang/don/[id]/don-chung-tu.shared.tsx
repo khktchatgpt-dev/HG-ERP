@@ -186,6 +186,8 @@ export type Props = {
   }[]
   /** Ảnh phiếu giao NCC Kho đính lúc nhận (B4) — tên tệp mở đầu mã phiếu nhập. */
   anhPhieuGiao?: { id: string; filename: string }[]
+  /** Phương án làm ngoài gắn đơn gia công này (gia công B1, Màn 4) — chỉ đơn mẫu Gia công. */
+  phuongAn?: { lsx_id: string; lsx_code: string; text: string }[]
   stock: Record<string, number>
   position: { index: number; total: number } | null
   /** Mục menu mở sẵn — từ `?muc=` của đường dẫn. Sai / trống = Tổng quan. */
