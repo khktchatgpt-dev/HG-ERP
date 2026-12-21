@@ -6,10 +6,7 @@ import { soPhieuRepo } from '@/modules/dept/warehouse/so-phieu.repo'
 import { deNghiRepo } from '@/modules/dept/warehouse/de-nghi.repo'
 import { choToiDuyet } from '@/lib/de-nghi-duyet'
 import { productionRepo } from '@/modules/dept/production/production.repo'
-import {
-  componentsService,
-  needsRoute,
-} from '@/modules/dept/production/components.service'
+import { componentsService } from '@/modules/dept/production/components.service'
 import { transferDocsRepo } from '@/modules/dept/production/transfer-docs.repo'
 import { departmentsRepo } from '@/modules/core/departments/departments.repo'
 import { choNhan } from '@/lib/pgt-tabs'
@@ -85,16 +82,14 @@ export async function viecBadges(user: User): Promise<Record<string, NavBadge>> 
 
 /**
  * Khu Sản xuất (04/11/2026, menu xếp theo đường đi của lệnh):
- *   "Lộ trình công đoạn" = lệnh đang chạy còn cụm chưa khai lộ trình — đúng hàm trang
- *   `/thongke/lo-trinh` dùng (`componentsService.shapingOverview` + `needsRoute`);
  *   "Giao nhận" = phiếu giao tổ chờ TỔ CỦA NGƯỜI XEM nhận — cùng vị từ `choNhan`
  *   của tab "Chờ tôi nhận". Người không thuộc tổ xưởng thì không có số.
+ *   "Lộ trình công đoạn" KHÔNG còn số (21/12/2026, bản vẽ 9H2dqyyo… Q8): cụm chưa
+ *   khai vẫn chạy theo mặc định nhóm vật tư, nên đó không phải việc còn treo.
  */
 async function productionBadges(user: User): Promise<Record<string, number>> {
   const out: Record<string, number> = {}
   const rows = await componentsService.shapingOverview()
-  const chuaLoTrinh = rows.filter(needsRoute).length
-  if (chuaLoTrinh > 0) out['/thongke/lo-trinh'] = chuaLoTrinh
 
   if (user.department_id) {
     const depts = await departmentsRepo.list()

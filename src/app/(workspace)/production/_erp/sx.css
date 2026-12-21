@@ -5404,3 +5404,160 @@
   right: 0;
   width: 320px;
 }
+
+/* ── LỘ TRÌNH THEO SẢN PHẨM — lưới mã × công đoạn (bản vẽ 9H2dqyyo…, duyệt Q1–Q9
+   21/12/2026). Một hàng một mã, một ô một công đoạn: có · một phần · không. Cột
+   chặng thành phẩm khoá xám (mọi mã qua). Ô vừa đổi viền xanh TỪNG Ô. ── */
+.sx.sx .sx-lt {
+  min-width: calc(124px + 200px + 64px + var(--lt-n, 13) * 46px);
+}
+.sx.sx .sx-lt.sx-tb > thead > tr > th.s {
+  padding: 4px 2px;
+  text-align: center;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11.5px;
+  line-height: 1.15;
+  white-space: normal;
+  border-left: 1px solid #3a4a66;
+}
+.sx.sx .sx-lt.sx-tb > thead > tr > th.s.f {
+  background: #3a4a66;
+}
+.sx.sx .sx-lt.sx-tb > tbody > tr > th {
+  height: 28px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--sx-hair);
+  background: var(--sx-card);
+  text-align: left;
+  font-family: var(--sx-mono);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sx.sx .sx-lt.sx-tb > tbody > tr > td {
+  height: 28px;
+  padding: 0 8px;
+}
+.sx.sx .sx-lt.sx-tb > tbody > tr:nth-child(even) > td,
+.sx.sx .sx-lt.sx-tb > tbody > tr:nth-child(even) > th {
+  background: var(--sx-zebra);
+}
+.sx.sx .sx-lt.sx-tb > tbody > tr > td.s {
+  padding: 0;
+  text-align: center;
+  border-left: 1px solid #eef1f5;
+}
+.sx.sx .sx-lt.sx-tb > tbody > tr > td.s.f,
+.sx.sx .sx-lt.sx-tb > tbody > tr > td.s.na {
+  background: var(--sx-raised);
+}
+.sx.sx .sx-lt.sx-tb > tbody > tr > td.s.chg {
+  background: var(--sx-act-wash);
+  box-shadow: inset 0 0 0 2px var(--sx-act);
+}
+.sx.sx .sx-lt.sx-tb > tfoot > tr > td.s {
+  padding: 6px 2px;
+  text-align: center;
+  font-family: var(--sx-mono);
+}
+.sx.sx .sx-lt .nm {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.sx.sx .sx-lt .nm > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sx.sx .sx-lt .nm > a {
+  flex: none;
+  font-size: 12px;
+  color: var(--sx-warn);
+  font-weight: 600;
+}
+/* Ô đánh dấu: hộp 14px — đặc xanh = có, vuông nhỏ = một phần, trắng = không, xám = khoá. */
+.sx.sx .lt-ck {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.sx.sx .lt-ck[aria-disabled='true'],
+.sx.sx span.lt-ck {
+  cursor: default;
+}
+.sx.sx .lt-ck .b {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--sx-ink3);
+  background: var(--sx-card);
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.sx.sx .lt-ck .b svg {
+  visibility: hidden;
+}
+.sx.sx .lt-ck.co .b {
+  background: var(--sx-act);
+  border-color: var(--sx-act);
+}
+.sx.sx .lt-ck.co .b svg {
+  visibility: visible;
+}
+.sx.sx .lt-ck.mp .b::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: var(--sx-act);
+}
+.sx.sx .lt-ck.mp .b svg {
+  display: none;
+}
+.sx.sx .lt-ck.lk .b {
+  background: #c6ccd6;
+  border-color: #c6ccd6;
+  color: var(--sx-ink2);
+}
+.sx.sx .lt-ck.lk .b svg {
+  visibility: visible;
+}
+.sx.sx button.lt-ck:hover .b {
+  border-color: var(--sx-act);
+}
+.sx.sx .lt-ck:focus-visible {
+  outline: 2px solid var(--sx-act);
+  outline-offset: -2px;
+}
+.sx.sx .sx-hc .lt-tim {
+  margin-left: auto;
+}
+.sx.sx .sx-hc .lt-nav {
+  width: 26px;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  color: var(--sx-ink);
+}
+.sx.sx .sx-hc .lt-nav[aria-disabled='true'] {
+  color: var(--sx-empty);
+  cursor: default;
+}
+.sx.sx .sx-sb .lt-doi {
+  color: var(--sx-warn);
+  font-weight: 600;
+}
+.sx.sx .sx-sb .lt-luu {
+  color: var(--sx-done);
+}

@@ -825,29 +825,29 @@ thêm cho "đặt hạn cho n việc". Mô tả XUỐNG DÒNG, không cắt (`.s
 **Menu khu Sản xuất xếp theo ĐƯỜNG ĐI CỦA LỆNH (04/11/2026)**: bốn nhóm đánh số
 "1 · Lệnh → 2 · Kế hoạch chuẩn bị → 3 · Thống kê ghi sổ → 4 · Xem" (từ 10/11 nhóm 3
 rời sang khu Thống kê, còn ba nhóm), tên nhóm nói
-luôn ai làm; "Công cụ & cấu hình" gập sẵn (`gap`). Mục mới **Lộ trình công đoạn**
-(`/thongke/lo-trinh`, bản vẽ 4 `QMcpzoEfCob2J55PKbZdTZ`, chủ dự án 04/11 sau
-ba vòng: "gộp một phần" → "khó nhìn, không khung cuộn trái phải" → "chọn lệnh
-rồi chọn SP, hiện thông tin và số lượng phải làm"): KHÔNG cột trái, KHÔNG khung
-cuộn con. Không `?lsx=` → bảng danh sách khuôn C (`bang-lenh.tsx`, chip lọc đếm
-bằng cùng vị từ); `?lsx=&sp=` → thanh chọn hai bậc **Lệnh → Sản phẩm** (mỗi ô
-‹ ›, thiếu `sp` thì mở SP đầu tiên còn cụm chưa khai), **dải thông tin SP**
-(`.sx-fact`: tên, phải làm, hạn, cụm, chi tiết, định mức, lộ trình hiệu lực;
-"đã đồng bộ" lấy từ `lsxDossierService.get`), ma trận chỉ của SP đó trọn chiều
-ngang (260+50+40+12×56 = 1.022px), chi tiết RỜI theo nhóm gập một dòng ("mở
-từng dòng" khi ghi đè), dòng Thành phẩm bỏ, nút "áp cho n SP khác" chép lộ
-trình cụm sang cụm cùng tên (`apChoCumCungTen`). Ký hiệu ✓ đậm / ✓ mờ / ô
-trống, ô vừa đổi viền xanh TỪNG Ô. Đổi SP là việc client (`spLoc` +
-`history.replaceState`, KHÔNG router → không tải lại server); bản nháp giữ cả
-lệnh, thanh đáy đếm "n cụm đổi ở m SP". `LoTrinhGopScreen` dùng lại
-`useDinhHinh` + `lo-trinh-lenh`; loader chung `dinh-hinh/load.ts`. "Chờ Kỹ
+luôn ai làm; "Công cụ & cấu hình" gập sẵn (`gap`) — từ 21/12 KHÔNG gập, mục đổi tên
+"Cấu hình công đoạn". Mục **Lộ trình công đoạn** (`/thongke/lo-trinh`, ở cả khu Sản
+xuất lẫn nhóm "1 · Ghi" của khu Thống kê) **dựng lại 21/12/2026** (chủ dự án: "chỉ cần
+hiện các công đoạn, tên và mã SP — có thì đánh dấu có, không thì không"; bản vẽ
+`9H2dqyyoyk7jCZF21G48Ut`, duyệt Q1–Q9). Thay ma trận cụm / chi tiết theo từng SP của
+bản 04/11 (`QMcpzo…`, đã gỡ cùng `LoTrinhGopScreen` · `bang-lenh` · `lo-trinh-lenh`):
+mở thẳng MỘT lệnh (`?lsx=`, không có thì lệnh có hạn xuất sớm nhất; ô chọn + ‹ ›), lưới
+**một dòng một MÃ SP** (gộp mọi đợt) × cột công đoạn theo thứ tự cấu hình
+(`LoTrinhSpScreen · useLoTrinhSp · luoi-sp`, CSS `.sx-lt`). Cụm / chi tiết KHÔNG bày:
+bậc đếm là cấu hình của công đoạn, `lib/lo-trinh-sp` (thuần, có test) dịch ô ↔ lộ trình
+từng dòng bảng chi tiết — `trangThaiO` (co · mot_phan = ô vuông nhỏ · khong · khoa =
+cột thành phẩm xám · khong_ap) và `bamO` (công đoạn đếm cụm → dòng cụm, BOM phẳng →
+chi tiết khung rời; đếm chi tiết → nhóm theo `AP_CHO_MAC_DINH`; bỏ tick giữ dòng đã có
+sổ / dòng sẽ rỗng lộ trình; tick lại về đúng lộ trình gốc thì trả bộ ba gốc). Lưu đi
+CÙNG đường định hình (`useDinhHinh.save` → PUT components, `sync_profile_routes`).
+"Công đoạn mới" ở Action Pane: có `production.stage.configure` thì sang Cấu hình công
+đoạn, không thì khoá mềm + câu nhắc ai thêm. Menu Lộ trình KHÔNG còn số đỏ (Q8 — cụm
+chưa khai vẫn chạy theo mặc định nhóm vật tư). "Chờ Kỹ
 thuật" đọc `productsWithParts` (hồ sơ CÓ dòng định mức) hoặc bom_status done —
 đọc mỗi bom_status thì SP có 55 dòng vẫn bị gọi là chờ Kỹ thuật. Lệnh cũ có định mức mà
 chưa có bảng thì TỰ NẠP khi mở (cùng `autoShapeFromBom`). Màn
 `/thongke/lsx/[id]/dinh-hinh` nay chỉ còn lưới "Bảng chi tiết (BOM Kỹ thuật)"
-cho thống kê; tab Lộ trình ở hồ sơ SP CHỈ ĐỌC (`chiDoc`). Badge sidebar đếm
-bằng CHÍNH `shapingOverview` + `needsRoute` (`lib/shaping-status`, thuần để
-client dùng). **BẪY Next memoize fetch**: "đọc → ghi → đọc lại" cùng một URL
+cho thống kê; tab Lộ trình ở hồ sơ SP CHỈ ĐỌC (`chiDoc`). **BẪY Next memoize fetch**: "đọc → ghi → đọc lại" cùng một URL
 GET trong MỘT lượt render server trả bản cũ — `autoShapeFromBom` kiểm "đã có
 bảng" bằng đếm `head` (`componentsRepo.existsForLsx`), không bằng `listByLsx`. **Bảng chi tiết tự
 nạp lúc duyệt lệnh** (`lsx.service.approve` → `componentsService.autoShapeFromBom`,

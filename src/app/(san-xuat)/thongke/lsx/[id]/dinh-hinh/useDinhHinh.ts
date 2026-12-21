@@ -62,12 +62,12 @@ export function useDinhHinh(p: DinhHinhProps) {
   // Khoá dòng lúc mở màn đánh theo VỊ TRÍ (12/12/2026): `newKey` là bộ đếm toàn cục,
   // máy chủ đếm dồn qua mọi lượt tải nên id ô (`dh-r46-cluster`) lệch với trình duyệt
   // (`dh-r1-cluster`) → lỗi hydrate, "Tới dòng" và con trỏ dòng mới không tìm thấy ô.
-  const [rows, setRows] = useState<Draft[]>(() =>
+  const dungBang = () =>
     xepTheoCum((gop ? gop.rows : p.initialRows).map(toDraft)).map((r, i) => ({
       ...r,
       key: `k${i}`,
-    })),
-  )
+    }))
+  const [rows, setRows] = useState<Draft[]>(dungBang)
   // `tab` chỉ còn màn gộp Lộ trình công đoạn dùng ngầm (ma trận); màn Bảng chi
   // tiết không có tab nữa (04/11/2026) — giữ để `goFirst` đưa về lưới.
   const [tab, setTab] = useState<TabKey>('chi_tiet')
@@ -495,6 +495,26 @@ export function useDinhHinh(p: DinhHinhProps) {
     setDirty(true)
   }
   /**
+   * Ghi nhiều dòng một lượt, đúng các trường truyền vào — lưới Lộ trình theo SP
+   * (21/12/2026, lib/lo-trinh-sp.bamO) trả cả ba trường lộ trình cho từng dòng, kể cả
+   * trả dòng về nguyên trạng lúc mở (stages null + mốc cũ) mà `setStagesMany` không làm.
+   */
+  const patchMany = (m: ReadonlyMap<string, Partial<Draft>>) => {
+    if (!m.size) return
+    setRows((rs) => rs.map((r) => (m.has(r.key) ? { ...r, ...m.get(r.key) } : r)))
+    setDirty(true)
+    setLoi(null)
+  }
+  /** Bỏ mọi thay đổi chưa lưu — dựng lại bảng từ bản đang có trên lệnh. */
+  const boThayDoi = () => {
+    setRows(dungBang())
+    setDirty(false)
+    setLoi(null)
+    setBoVua(null)
+    setCumMoi(new Set())
+    setChon(new Set())
+  }
+  /**
    * Chi tiết CÙNG TÊN + NHÓM ở các đợt khác cùng mã hàng (Q4): GIGA BN0231HG-AL có
    * 5 đợt, mỗi đợt một SP trên màn Lộ trình — không có cặp này thì bật May 5 lần.
    * Trả [nguồn, đích] + số đợt nhận.
@@ -705,8 +725,9 @@ export function useDinhHinh(p: DinhHinhProps) {
     }
   }
 
+  /** Trả kết quả máy chủ khi lưu được (lưới Lộ trình theo SP tự nói câu "đã lưu"), không thì null. */
   const save = async () => {
-    if (ban || luuWhy) return
+    if (ban || luuWhy) return null
     setBusy(true)
     setLoi(null)
     // Số chi tiết / CỤM của chi tiết trong cụm (dùng khi ghi sổ cụm trừ chi
@@ -824,8 +845,10 @@ export function useDinhHinh(p: DinhHinhProps) {
       // Đã khởi tạo xong thì bỏ tick — không thì nút Lưu sáng mãi dù không còn gì để ghi.
       setSeedProfile(false)
       startTaiLai(() => router.refresh())
+      return res
     } catch (e) {
       setLoi(apiErrorText(e, 'Không lưu được bảng'))
+      return null
     } finally {
       setBusy(false)
     }
@@ -978,6 +1001,8 @@ export function useDinhHinh(p: DinhHinhProps) {
     lineThem,
     setStages,
     setStagesMany,
+    patchMany,
+    boThayDoi,
     capDotKhac,
     apChoDotCungMa,
     anhEmCum,
