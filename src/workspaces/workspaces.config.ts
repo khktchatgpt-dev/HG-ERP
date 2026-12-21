@@ -781,7 +781,7 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
     label: 'Sản xuất',
     short: 'Điều hành SX',
     route: '/production',
-    altRoutes: ['/thongke', '/kehoach-sx'],
+    altRoutes: ['/thongke', '/kehoach-sx', '/thiet-lap'],
     accent: 'red',
     logoText: 'SX',
     ready: true,
@@ -828,12 +828,6 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
         heading: '2 · Kế hoạch chuẩn bị',
         items: [
           {
-            href: '/thongke/lo-trinh',
-            label: 'Lộ trình công đoạn',
-            icon: 'shapes',
-            capability: 'production.shaping',
-          },
-          {
             href: '/kehoach-sx',
             label: 'Giao tổ & hạn',
             icon: 'calendar-range',
@@ -860,23 +854,37 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           { href: '/thongke/bao-cao', label: 'Báo cáo', icon: 'chart-column' },
         ],
       },
+      // THIẾT LẬP (22/12/2026, bản vẽ EQefhMcfPqMFK5B7L6AdUe, duyệt Q1–Q6): định nghĩa
+      // công đoạn → gán công đoạn cho sản phẩm. Cùng tên, cùng chỗ (cuối menu, trước
+      // Công cụ) ở cả khu Sản xuất lẫn Thống kê — như Dynamics "Setup", Odoo
+      // "Configuration". Trang dùng chung `/thiet-lap/*`, sidebar giữ khu người xem
+      // đang đứng (`TRANG_CHUNG_SX`).
+      {
+        heading: 'Thiết lập',
+        items: [
+          {
+            href: '/thiet-lap/cong-doan',
+            label: 'Công đoạn',
+            icon: 'settings',
+            capability: 'production.configure',
+          },
+          {
+            href: '/thiet-lap/lo-trinh',
+            label: 'Lộ trình theo SP',
+            icon: 'shapes',
+            capability: 'production.shaping',
+          },
+        ],
+      },
       {
         // Không nằm trên đường đi của lệnh. Từng GẬP SẴN (04/11) — 21/12/2026 mở ra:
         // chủ dự án tìm chỗ thêm công đoạn "Dán giấy" mà không thấy, vì mục cấu hình
         // nằm trong nhóm gập và chỉ tên "Công đoạn".
-        heading: 'Công cụ & cấu hình',
+        heading: 'Công cụ',
         items: [
           { href: '/cat-phoi', label: 'Quy cắt phôi', icon: 'scissors' },
           // Khu (may-moc) — Tổ Cơ Điện nhận báo hỏng, ghi bảo trì (0270).
           { href: '/may-moc', label: 'Máy móc & bảo trì', icon: 'wrench' },
-          // B1 (03/11/2026): một màn cho bốn thứ đang nằm ở bốn bảng — bậc
-          // đếm, tổ, ô riêng, mã lỗi. Chỉ quản đốc/manager/admin thấy.
-          {
-            href: '/production/cau-hinh/cong-doan',
-            label: 'Cấu hình công đoạn',
-            icon: 'settings',
-            capability: 'production.configure',
-          },
         ],
       },
     ],
@@ -923,16 +931,6 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
             label: 'Phiếu đã ghi',
             icon: 'file-text',
             capability: 'production.record',
-          },
-          // 21/12/2026 (chủ dự án hỏi "thống kê thêm công đoạn cho SP ở đâu", vd dán
-          // giấy hàng GIGA): thống kê tự khai lộ trình cụm từ 27/11 nhưng menu khu này
-          // không có lối vào — chỉ có nút trên màn Lệnh SX. Trang dùng chung, sidebar
-          // giữ khu Thống kê (`TRANG_CHUNG_SX`); số đỏ = lệnh chưa khai lộ trình.
-          {
-            href: '/thongke/lo-trinh',
-            label: 'Lộ trình công đoạn',
-            icon: 'shapes',
-            capability: 'production.shaping',
           },
         ],
       },
@@ -1017,6 +1015,28 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           { href: '/thongke/bao-cao', label: 'Báo cáo', icon: 'chart-column' },
         ],
       },
+      // THIẾT LẬP (22/12/2026, bản vẽ EQefhMcfPqMFK5B7L6AdUe, duyệt Q1–Q6): định nghĩa
+      // công đoạn → gán công đoạn cho sản phẩm. Cùng tên, cùng chỗ (cuối menu, trước
+      // Công cụ) ở cả khu Sản xuất lẫn Thống kê — như Dynamics "Setup", Odoo
+      // "Configuration". Trang dùng chung `/thiet-lap/*`, sidebar giữ khu người xem
+      // đang đứng (`TRANG_CHUNG_SX`).
+      {
+        heading: 'Thiết lập',
+        items: [
+          {
+            href: '/thiet-lap/cong-doan',
+            label: 'Công đoạn',
+            icon: 'settings',
+            capability: 'production.configure',
+          },
+          {
+            href: '/thiet-lap/lo-trinh',
+            label: 'Lộ trình theo SP',
+            icon: 'shapes',
+            capability: 'production.shaping',
+          },
+        ],
+      },
       {
         heading: 'Công cụ',
         gap: true,
@@ -1030,15 +1050,6 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           },
           { href: '/cat-phoi', label: 'Quy cắt phôi', icon: 'scissors' },
           { href: '/may-moc', label: 'Máy móc & bảo trì', icon: 'wrench' },
-          // 21/12/2026 (Q1 bản vẽ dựng lại Cấu hình công đoạn): thống kê thêm công đoạn,
-          // gán tổ, ô trên phiếu, mã lỗi. Trang dùng chung với khu Sản xuất — sidebar giữ
-          // khu Thống kê (`TRANG_CHUNG_SX` + layout `production` chọn theo khu đang đứng).
-          {
-            href: '/production/cau-hinh/cong-doan',
-            label: 'Cấu hình công đoạn',
-            icon: 'settings',
-            capability: 'production.configure',
-          },
         ],
       },
     ],

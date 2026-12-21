@@ -1,5 +1,5 @@
 /**
- * LỘ TRÌNH THEO SẢN PHẨM — lưới mã SP × công đoạn ở `/thongke/lo-trinh` (bản vẽ
+ * LỘ TRÌNH THEO SẢN PHẨM — lưới mã SP × công đoạn ở `/thiet-lap/lo-trinh` (bản vẽ
  * 21/12/2026 https://claude.ai/artifact/9H2dqyyoyk7jCZF21G48Ut, duyệt Q1–Q9).
  *
  * Chủ dự án 21/12: "chỉ cần hiện các công đoạn, tên SP và mã SP nào có những công

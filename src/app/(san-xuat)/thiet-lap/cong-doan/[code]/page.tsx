@@ -3,8 +3,9 @@ import { authService } from '@/modules/core/auth/auth.service'
 import { canAction } from '@/modules/core/rbac/rbac.service'
 import { stageConfigService } from '@/modules/dept/production/stage-config.service'
 import { CongDoanCtScreen } from './CongDoanCtScreen'
+import { crumbThietLap } from '../../khu'
 
-export const metadata = { title: 'Sản xuất · Cấu hình một công đoạn' }
+export const metadata = { title: 'Thiết lập · Một công đoạn' }
 export const dynamic = 'force-dynamic'
 
 /**
@@ -29,9 +30,10 @@ export default async function CongDoanCtPage({
     authService.requirePageUser(),
   ])
   if (!(await canAction(user, 'production.stage.configure'))) redirect('/production')
-  const [data, dongSo] = await Promise.all([
+  const [data, dongSo, crumb] = await Promise.all([
     stageConfigService.get(user),
     stageConfigService.lineCount(user, code),
+    crumbThietLap(user),
   ])
   if (!data.stages.some((s) => s.code === code)) notFound()
   return (
@@ -41,6 +43,7 @@ export default async function CongDoanCtPage({
       code={code}
       dongSo={dongSo}
       moi={sp.moi === '1'}
+      crumb={crumb}
     />
   )
 }

@@ -15,12 +15,9 @@ import { WORKSPACES, type WorkspaceConfig } from '@/workspaces/workspaces.config
  * Kế hoạch & Cung ứng để giám sát tiến độ (SX-P5).
  * Ghi (tiến độ/sản lượng) vẫn do service guard.
  *
- * 21/12/2026: `/production/cau-hinh` là trang DÙNG CHUNG với khu Thống kê (thống kê
- * sửa được cấu hình công đoạn, Q1) — ở trang đó sidebar theo khu người xem đang đứng,
- * như layout `(san-xuat)`. Mọi trang khác của `/production` vẫn LUÔN là khu Sản xuất:
- * layout biết trang đang mở nhờ header proxy gắn (`HEADER_DUONG_DAN`), nên không bày
- * nhầm menu Thống kê ở lượt dựng đầu khi cookie cũ còn là `thongke`. Chuyển trang bên
- * trong layout (cấu hình → Vào việc) thì layout không dựng lại — `DongBoKhu` làm mới.
+ * 22/12/2026: cấu hình công đoạn dời sang `/thiet-lap/cong-doan` (nhóm route `(san-xuat)`).
+ * Cơ chế chọn khu theo trang dùng chung (`HEADER_DUONG_DAN` + `laTrangChungSx`) giữ lại
+ * cho trang dùng chung nào sau này nằm dưới `/production`.
  */
 const GIA_DINH = (ws: WorkspaceConfig) => ws.id === 'production' || ws.id === 'thongke'
 

@@ -18,7 +18,7 @@ import { useDinhHinh } from './useDinhHinh'
  * (https://claude.ai/artifact/DUtMtTWekhhBUUzh54XM9L). Khuôn F: lưới là nhân
  * vật chính; một nút Lưu (ghép theo dòng từ 30/11/2026 — lib/ghep-bang-chi-tiet); thanh chốt đáy nói đúng dòng nào hỏng
  * và bấm tới. 04/11/2026: tab Lộ trình theo cụm RỜI sang màn gộp
- * `/thongke/lo-trinh?lsx=` (việc của Kế hoạch) — màn này là của thống kê, chỉ
+ * `/thiet-lap/lo-trinh?lsx=` (việc của Kế hoạch) — màn này là của thống kê, chỉ
  * còn lưới chi tiết (định mức Kỹ thuật chụp sang lệnh, tự nạp lúc duyệt).
  *
  * Khoá khi lệnh đã có phiếu sản lượng: ô không gõ, không thêm / xoá dòng, thanh
@@ -84,7 +84,7 @@ export function DinhHinhScreen(props: DinhHinhProps) {
                 )}
               </ApNhom>
               <ApNhom>
-                <ApNut href={`/thongke/lo-trinh?lsx=${p.lsx.id}`}>
+                <ApNut href={`/thiet-lap/lo-trinh?lsx=${p.lsx.id}`}>
                   Khai lộ trình công đoạn
                 </ApNut>
                 <ApNut href={`/thongke/lsx/${p.lsx.id}`}>Hồ sơ lệnh</ApNut>

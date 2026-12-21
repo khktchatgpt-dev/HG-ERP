@@ -35,7 +35,7 @@ export type LoTrinhProps = {
   routeSource: { source: string; at: string } | null
   /**
    * 04/11/2026: tab này CHỈ ĐỌC — một chỗ sửa duy nhất là màn Lộ trình công
-   * đoạn của lệnh (`/thongke/lo-trinh`), hồ sơ SP nhận theo. Câu này hiện ở đầu
+   * đoạn của lệnh (`/thiet-lap/lo-trinh`), hồ sơ SP nhận theo. Câu này hiện ở đầu
    * màn và là lý do nút Lưu khoá.
    */
   chiDoc?: string

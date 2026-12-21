@@ -119,7 +119,7 @@ describe('viecKeHoach — ≤ 5 dòng, lệnh trễ trước, gom cùng hạn', 
     expect(v[1]).toMatchObject({
       tone: 'stop',
       lenh: 'JAWOLL 01',
-      href: '/thongke/lo-trinh?lsx=j',
+      href: '/thiet-lap/lo-trinh?lsx=j',
       nut: 'Lộ trình công đoạn ›',
     })
     expect(v[1].viec).toContain('Khai lộ trình 3 cụm')
@@ -154,7 +154,7 @@ describe('viecQuanDoc', () => {
     expect(v.map((x) => x.href)).toEqual([
       '/kehoach-sx',
       '/thongke/lenh?view=late',
-      '/production/cau-hinh/cong-doan',
+      '/thiet-lap/cong-doan',
       '/thongke/lenh?view=stale',
     ])
     expect(v[1].moc).toBe('trễ 31đ · trễ 22đ')

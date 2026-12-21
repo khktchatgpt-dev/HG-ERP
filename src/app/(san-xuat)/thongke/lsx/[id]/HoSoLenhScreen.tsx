@@ -112,7 +112,7 @@ export function HoSoLenhScreen(props: HoSoLenhProps) {
                     ⋯
                   </summary>
                   <div className="sx-menu" role="menu">
-                    <Link role="menuitem" href={`/thongke/lo-trinh?lsx=${lsx.id}`}>
+                    <Link role="menuitem" href={`/thiet-lap/lo-trinh?lsx=${lsx.id}`}>
                       Lộ trình công đoạn
                     </Link>
                     {p.canRecord && (

@@ -214,7 +214,7 @@ export function viecKeTiep(
       return {
         tone: r.late === 'overdue' ? 'stop' : 'warn',
         text: `${fmt(r.cluster_unrouted)} cụm chưa khai lộ trình`,
-        link: { label: 'khai lộ trình ›', href: `/thongke/lo-trinh?lsx=${r.id}` },
+        link: { label: 'khai lộ trình ›', href: `/thiet-lap/lo-trinh?lsx=${r.id}` },
         nut: giaoTo,
       }
     }

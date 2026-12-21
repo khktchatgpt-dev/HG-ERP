@@ -3,8 +3,9 @@ import { authService } from '@/modules/core/auth/auth.service'
 import { canAction } from '@/modules/core/rbac/rbac.service'
 import { stageConfigService } from '@/modules/dept/production/stage-config.service'
 import { CongDoanScreen } from './CongDoanScreen'
+import { crumbThietLap } from '../khu'
 
-export const metadata = { title: 'Sản xuất · Cấu hình công đoạn' }
+export const metadata = { title: 'Thiết lập · Công đoạn' }
 export const dynamic = 'force-dynamic'
 
 /**
@@ -21,6 +22,9 @@ export const dynamic = 'force-dynamic'
 export default async function CongDoanPage() {
   const user = await authService.requirePageUser()
   if (!(await canAction(user, 'production.stage.configure'))) redirect('/production')
-  const data = await stageConfigService.get(user)
-  return <CongDoanScreen data={data} />
+  const [data, crumb] = await Promise.all([
+    stageConfigService.get(user),
+    crumbThietLap(user),
+  ])
+  return <CongDoanScreen data={data} crumb={crumb} />
 }

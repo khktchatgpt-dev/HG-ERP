@@ -5,10 +5,11 @@ import {
   isUnshaped,
 } from '@/modules/dept/production/components.service'
 import { canEditComponents } from '@/modules/dept/production/perms'
-import { loadDinhHinhProps } from '../lsx/[id]/dinh-hinh/load'
+import { loadDinhHinhProps } from '@/app/(san-xuat)/thongke/lsx/[id]/dinh-hinh/load'
 import { LoTrinhSpScreen } from './LoTrinhSpScreen'
+import { crumbThietLap } from '../khu'
 
-export const metadata = { title: 'Sản xuất · Lộ trình công đoạn' }
+export const metadata = { title: 'Thiết lập · Lộ trình theo sản phẩm' }
 export const dynamic = 'force-dynamic'
 
 /**
@@ -26,10 +27,11 @@ export default async function LoTrinhPage({
 }) {
   const user = await authService.requirePageUser()
   const q = await searchParams
-  const [all, canEdit, canConfigure] = await Promise.all([
+  const [all, canEdit, canConfigure, crumb] = await Promise.all([
     componentsService.shapingOverview(),
     canEditComponents(user),
     canAction(user, 'production.stage.configure'),
+    crumbThietLap(user),
   ])
   const rows = [...all].sort(
     (a, b) =>
@@ -50,6 +52,7 @@ export default async function LoTrinhPage({
         lenh={null}
         autoNap={null}
         canConfigure={canConfigure}
+        crumb={crumb}
       />
     )
 
@@ -69,6 +72,7 @@ export default async function LoTrinhPage({
       lenh={lenh}
       autoNap={autoNap}
       canConfigure={canConfigure}
+      crumb={crumb}
     />
   )
 }

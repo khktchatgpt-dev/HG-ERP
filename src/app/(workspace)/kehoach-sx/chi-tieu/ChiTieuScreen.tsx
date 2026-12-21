@@ -100,7 +100,7 @@ export function ChiTieuScreen({ week, canEdit }: { week: Week; canEdit: boolean 
               <span>
                 {fmt(week.stages_without_team.length)} công đoạn chưa có tổ:{' '}
                 <b>{week.stages_without_team.join(' · ')}</b> —{' '}
-                <Link href="/production/cau-hinh/cong-doan" className="lnk">
+                <Link href="/thiet-lap/cong-doan" className="lnk">
                   Cấu hình công đoạn ›
                 </Link>
               </span>
@@ -113,7 +113,7 @@ export function ChiTieuScreen({ week, canEdit }: { week: Week; canEdit: boolean 
             tieuDe="Chưa tổ nào gắn công đoạn"
             lyDo="Chỉ tiêu ghi theo (tổ × công đoạn của tổ). Gắn công đoạn cho từng tổ xong là hàng tự hiện."
             tiep={
-              <Link href="/production/cau-hinh/cong-doan" className="sx-btn">
+              <Link href="/thiet-lap/cong-doan" className="sx-btn">
                 Cấu hình công đoạn
               </Link>
             }

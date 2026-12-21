@@ -146,7 +146,7 @@ describe('việc kế tiếp', () => {
     expect(viecKeTiep(jawoll, TODAY, lab)).toMatchObject({
       tone: 'stop',
       text: '3 cụm chưa khai lộ trình',
-      link: { href: '/thongke/lo-trinh?lsx=j' },
+      link: { href: '/thiet-lap/lo-trinh?lsx=j' },
       nut: { label: 'Giao tổ ›', href: '/kehoach-sx/j' },
     })
     expect(viecKeTiep(mx08, TODAY, lab).text).toBe(

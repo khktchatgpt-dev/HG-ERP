@@ -19,7 +19,7 @@ import type { DinhHinhProps } from './dinh-hinh.shared'
 /**
  * Tải trọn dữ liệu một lệnh cho hook `useDinhHinh` — dùng chung cho màn Bảng
  * chi tiết (`/thongke/lsx/[id]/dinh-hinh`) và màn gộp Lộ trình công đoạn
- * (`/thongke/lo-trinh?lsx=`, 04/11/2026). Tải song song mọi thứ không phụ
+ * (`/thiet-lap/lo-trinh?lsx=`, 04/11/2026). Tải song song mọi thứ không phụ
  * thuộc nhau. Trả `null` khi lệnh không tồn tại; lệnh không có dòng SP thì
  * `orderLines` rỗng — màn tự nói.
  */

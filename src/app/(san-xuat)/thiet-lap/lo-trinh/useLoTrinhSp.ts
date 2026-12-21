@@ -12,8 +12,8 @@ import {
   type LoTrinhDong,
 } from '@/lib/lo-trinh-sp'
 import type { StageConfig } from '@/lib/stage-config'
-import type { DinhHinhProps } from '../lsx/[id]/dinh-hinh/dinh-hinh.shared'
-import { useDinhHinh } from '../lsx/[id]/dinh-hinh/useDinhHinh'
+import type { DinhHinhProps } from '@/app/(san-xuat)/thongke/lsx/[id]/dinh-hinh/dinh-hinh.shared'
+import { useDinhHinh } from '@/app/(san-xuat)/thongke/lsx/[id]/dinh-hinh/useDinhHinh'
 
 /** Bỏ dấu + chữ thường — ô Tìm gõ "dan giay" vẫn ra "Dán giấy". */
 const bo = (s: string) =>

@@ -1,18 +1,18 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { api, apiErrorText } from '@/lib/api'
 import type { StageConfigPayload } from '@/modules/dept/production/stage-config.service'
 import { doiCho, lyDoThuTu, theoThuTu, type MucThuTu } from '@/lib/thu-tu-cong-doan'
 import { trongTab, type CongDoanCtx, type TabCd } from './cong-doan.shared'
 
 export const hrefCongDoan = (code: string) =>
-  `/production/cau-hinh/cong-doan/${encodeURIComponent(code)}`
+  `/thiet-lap/cong-doan/${encodeURIComponent(code)}`
 
 /** Trang Thêm công đoạn (B3, Q6); `sau` = mở từ dòng đang chọn — đứng sau, đếm như nó. */
 export const hrefThem = (sau?: string | null) =>
-  `/production/cau-hinh/cong-doan/moi${sau ? `?sau=${encodeURIComponent(sau)}` : ''}`
+  `/thiet-lap/cong-doan/moi${sau ? `?sau=${encodeURIComponent(sau)}` : ''}`
 
 /**
  * Trạng thái + xử lý của DANH SÁCH công đoạn (B2 bản vẽ dựng lại 21/12/2026, Q3).
@@ -21,7 +21,7 @@ export const hrefThem = (sau?: string | null) =>
  * trang riêng (`moi/`, B3).
  */
 export function useCongDoan(initial: StageConfigPayload): CongDoanCtx {
-  const router = useRouter()
+  const router = useRouterBao()
   const [data, setData] = useState(initial)
   const [tab, setTabRaw] = useState<TabCd>('dang')
   const [code, setCode] = useState<string | null>(

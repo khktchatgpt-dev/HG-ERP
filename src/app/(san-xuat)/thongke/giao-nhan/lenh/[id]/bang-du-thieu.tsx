@@ -66,7 +66,7 @@ export function BangDuThieu({
               : `Kỹ thuật chưa nạp định mức cho ${p.lsx.sp} mã. Khi có bảng, ô đủ / thiếu tự hiện.`}
           </p>
           {!p.lsx.closed && (
-            <Link className="lnk" href={`/thongke/lo-trinh?lsx=${p.lsx.id}`}>
+            <Link className="lnk" href={`/thiet-lap/lo-trinh?lsx=${p.lsx.id}`}>
               Mở Lộ trình công đoạn của lệnh ›
             </Link>
           )}

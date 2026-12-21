@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { CORE_MODES, COUNT_LEVELS } from '@/lib/stage-config'
 
 /**
- * CẤU HÌNH CÔNG ĐOẠN (B1, 0287) — zod cho màn `/production/cau-hinh/cong-doan`.
+ * CẤU HÌNH CÔNG ĐOẠN (B1, 0287) — zod cho màn `/thiet-lap/cong-doan`.
  *
  * Một PATCH mang các PHẦN tuỳ chọn của một công đoạn; phần nào gửi thì thay
  * trọn phần đó (ô riêng / mã lỗi gửi là DANH SÁCH ĐẦY ĐỦ của công đoạn: thiếu

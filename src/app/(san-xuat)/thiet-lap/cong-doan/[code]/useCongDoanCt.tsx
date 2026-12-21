@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { api, apiErrorText } from '@/lib/api'
 import type { StageConfigPayload } from '@/modules/dept/production/stage-config.service'
 import {
@@ -36,7 +36,7 @@ export type Phan = 'chung' | 'to' | 'o' | 'loi'
  * bằng `lyDoThuTu`, cùng hàm máy chủ chặn lần cuối.
  */
 export function useCongDoanCt(initial: StageConfigPayload, code: string) {
-  const router = useRouter()
+  const router = useRouterBao()
   const [data, setData] = useState(initial)
   const stage = data.stages.find((s) => s.code === code)!
   const goc = useMemo(() => fromView(stage), [stage])

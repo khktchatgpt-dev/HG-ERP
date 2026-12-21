@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import { api, apiErrorText } from '@/lib/api'
 import type { StageConfigPayload } from '@/modules/dept/production/stage-config.service'
 import type { MucThuTu } from '@/lib/thu-tu-cong-doan'
@@ -24,7 +24,7 @@ import {
  * đoạn đó (`?moi=1`) để gán tổ, ô trên phiếu, mã lỗi.
  */
 export function useThem(data: StageConfigPayload, sauBanDau: string | null) {
-  const router = useRouter()
+  const router = useRouterBao()
   const dangDung = useMemo(() => data.stages.filter((s) => s.is_active), [data])
   const goc = dangDung.find((s) => s.code === sauBanDau) ?? dangDung.at(-1) ?? null
 

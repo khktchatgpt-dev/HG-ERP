@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 /**
  * BẢNG CHI TIẾT của lệnh (định mức Kỹ thuật chụp sang lệnh, 0096): tự nạp lúc
  * duyệt lệnh; thống kê sửa ngoại lệ ở đây. 04/11/2026: LỘ TRÌNH công đoạn rời
- * sang màn gộp `/thongke/lo-trinh?lsx=` (việc của Kế hoạch) — màn này chỉ còn
+ * sang màn gộp `/thiet-lap/lo-trinh?lsx=` (việc của Kế hoạch) — màn này chỉ còn
  * lưới chi tiết, có link sang đó. Bản vẽ gộp:
  * https://claude.ai/artifact/A4U5vgYDeUwYrnDUkzfCq1
  */

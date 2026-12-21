@@ -11,7 +11,7 @@ import {
   SxKhung,
   ThanhTT,
 } from '@/app/(workspace)/production/_erp/khung'
-import type { DinhHinhProps } from '../lsx/[id]/dinh-hinh/dinh-hinh.shared'
+import type { DinhHinhProps } from '@/app/(san-xuat)/thongke/lsx/[id]/dinh-hinh/dinh-hinh.shared'
 import { LuoiSp } from './luoi-sp'
 import { useLoTrinhSp } from './useLoTrinhSp'
 
@@ -31,6 +31,8 @@ export type LoTrinhSpProps = {
   autoNap: { added: number; missing: string[] } | null
   /** Người xem thêm được công đoạn (`production.stage.configure`) — Q6. */
   canConfigure: boolean
+  /** "Thống kê › Thiết lập" / "Sản xuất › Thiết lập" — theo khu đang đứng. */
+  crumb: string
 }
 
 const ddmm = (iso: string | null) =>
@@ -46,9 +48,13 @@ const ddmm = (iso: string | null) =>
 export function LoTrinhSpScreen(props: LoTrinhSpProps) {
   if (!props.lenh)
     return (
-      <SxKhung bare label="Lộ trình công đoạn">
+      <SxKhung bare label="Lộ trình theo sản phẩm">
         <div className="sx-body">
-          <DauTrang title="Lộ trình công đoạn" ctx="SP nào đi qua công đoạn nào" />
+          <DauTrang
+            crumb={props.crumb}
+            title="Lộ trình theo sản phẩm"
+            ctx="SP nào đi qua công đoạn nào"
+          />
           <Rong
             tieuDe="Không có lệnh nào đang chạy"
             lyDo="Chỉ lệnh đã duyệt hoặc đang chạy mới cần khai lộ trình."
@@ -69,6 +75,7 @@ function MotLenh({
   lenh,
   autoNap,
   canConfigure,
+  crumb,
 }: LoTrinhSpProps & { lenh: DinhHinhProps }) {
   const router = useRouterBao()
   const v = useLoTrinhSp(lenh)
@@ -79,21 +86,22 @@ function MotLenh({
   const di = (id: string | undefined) => {
     if (!id) return
     if (nDoi > 0 && !window.confirm(`Bỏ ${nDoi} ô chưa lưu và mở lệnh khác?`)) return
-    router.push(`/thongke/lo-trinh?lsx=${id}`)
+    router.push(`/thiet-lap/lo-trinh?lsx=${id}`)
   }
   const trong = v.hangs.every((h) => h.chuaBang)
 
   return (
-    <SxKhung bare label={`Lộ trình công đoạn ${p.lsx.code}`}>
+    <SxKhung bare label={`Lộ trình theo sản phẩm ${p.lsx.code}`}>
       <div className="sx-body">
         <DauTrang
-          title="Lộ trình công đoạn"
+          crumb={crumb}
+          title="Lộ trình theo sản phẩm"
           ctx="SP nào đi qua công đoạn nào"
           actions={
             <>
               <ApNhom>
                 {canConfigure ? (
-                  <ApNut href="/production/cau-hinh/cong-doan">+ Công đoạn mới</ApNut>
+                  <ApNut href="/thiet-lap/cong-doan">+ Công đoạn mới</ApNut>
                 ) : (
                   <button
                     type="button"

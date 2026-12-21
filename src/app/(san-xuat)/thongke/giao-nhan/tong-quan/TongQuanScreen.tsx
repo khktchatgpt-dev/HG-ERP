@@ -246,7 +246,7 @@ export function TongQuanScreen({ p }: { p: LuanChuyenPayload }) {
             <p className="mut" style={{ padding: '8px 14px', margin: 0 }}>
               {p.chua_bang.length} lệnh chưa có bảng chi tiết (
               {p.chua_bang.map((l) => l.code).join(', ')}) — chưa tính được giao nhận.{' '}
-              <Link className="lnk" href="/thongke/lo-trinh">
+              <Link className="lnk" href="/thiet-lap/lo-trinh">
                 Mở Lộ trình công đoạn ›
               </Link>
             </p>

@@ -137,7 +137,7 @@ export function TheoLenhScreen({ p, tabDau }: { p: TheoLenhPayload; tabDau: Tab 
                     <td>{l.customer_name}</td>
                     <td className="r num">{l.n_ma}</td>
                     <td>
-                      <Link className="lnk" href={`/thongke/lo-trinh?lsx=${l.id}`}>
+                      <Link className="lnk" href={`/thiet-lap/lo-trinh?lsx=${l.id}`}>
                         Mở Lộ trình công đoạn ›
                       </Link>
                     </td>

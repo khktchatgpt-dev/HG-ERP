@@ -155,7 +155,7 @@ export function NangSuatScreen({
         {p.co_so && !p.co_dm && (
           <div className="sx-note ok">
             Chưa công đoạn nào đặt ĐM năng suất — cột % ĐM tắt
-            <Link className="lnk" href="/production/cau-hinh/cong-doan">
+            <Link className="lnk" href="/thiet-lap/cong-doan">
               Đặt ở Cấu hình công đoạn
             </Link>
           </div>

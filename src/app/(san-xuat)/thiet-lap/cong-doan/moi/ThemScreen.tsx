@@ -5,7 +5,13 @@ import { useEffect, useRef } from 'react'
 import type { StageConfigPayload } from '@/modules/dept/production/stage-config.service'
 import { AP_CHO_NHOM, COUNT_LEVELS, type CountLevel } from '@/lib/stage-config'
 import { partGroupLabel } from '@/lib/part-groups'
-import { ApNhomNhan, ApNut, LuiVe, SxKhung, ThanhTT } from '../../../_erp/khung'
+import {
+  ApNhomNhan,
+  ApNut,
+  LuiVe,
+  SxKhung,
+  ThanhTT,
+} from '@/app/(workspace)/production/_erp/khung'
 import { DEM_TEN } from '../cong-doan.shared'
 import { lyDoMa, oMacDinh } from './them.shared'
 import { useThem } from './useThem'
@@ -13,7 +19,7 @@ import { useThem } from './useThem'
 const cx = (...xs: (string | false | null | undefined | 0)[]) =>
   xs.filter(Boolean).join(' ')
 
-const DS = '/production/cau-hinh/cong-doan'
+const DS = '/thiet-lap/cong-doan'
 
 /**
  * THÊM CÔNG ĐOẠN — khung "Thêm" bản vẽ dựng lại Cấu hình công đoạn 21/12/2026
@@ -26,9 +32,11 @@ const DS = '/production/cau-hinh/cong-doan'
 export function ThemScreen({
   data,
   sau,
+  crumb,
 }: {
   data: StageConfigPayload
   sau: string | null
+  crumb: string
 }) {
   const d = useThem(data, sau)
   const { t } = d
@@ -43,11 +51,11 @@ export function ThemScreen({
     d.chuaWhy ?? (d.thuTuWhy ? 'Chỗ đứng chưa được — xem câu đỏ dưới ô' : null)
 
   return (
-    <SxKhung label="Thêm công đoạn">
+    <SxKhung bare label="Thêm công đoạn">
       <div className="tb3-ph">
         <div className="t">
           <span className="crumb">
-            Sản xuất › Cấu hình ›{' '}
+            {crumb} ›{' '}
             <Link href={DS} className="lnk">
               Công đoạn
             </Link>

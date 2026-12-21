@@ -73,7 +73,7 @@ export function GiaoToScreen(props: GiaoToProps) {
           actions={
             <ApNhom>
               <ApNut href={`/thongke/lsx/${lsx.id}`}>Hồ sơ lệnh</ApNut>
-              <ApNut href={`/thongke/lo-trinh?lsx=${lsx.id}`}>Lộ trình công đoạn</ApNut>
+              <ApNut href={`/thiet-lap/lo-trinh?lsx=${lsx.id}`}>Lộ trình công đoạn</ApNut>
             </ApNhom>
           }
         />

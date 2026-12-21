@@ -46,7 +46,7 @@ function goHref(go: SnagGo, id: string): string {
       // Khu Sản xuất chưa có màn vật tư theo lệnh (xem lenh.shared `SnagGo`).
       return `/thongke/lsx/${id}`
     case 'lo-trinh':
-      return `/thongke/lo-trinh?lsx=${id}`
+      return `/thiet-lap/lo-trinh?lsx=${id}`
     case 'giao-to':
       return `/kehoach-sx?lsx=${id}`
     case 'ghi-so':
@@ -109,7 +109,7 @@ export function LenhScreen({
             <>
               <ApNhom>
                 <ApNut href="/production">Vào việc</ApNut>
-                <ApNut href="/thongke/lo-trinh">Lộ trình công đoạn</ApNut>
+                <ApNut href="/thiet-lap/lo-trinh">Lộ trình công đoạn</ApNut>
                 <ApNut href="/kehoach-sx">Giao tổ &amp; hạn</ApNut>
               </ApNhom>
               {canRecord && (

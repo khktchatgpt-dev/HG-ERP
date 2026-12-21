@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouterBao } from '@/lib/tai-trang'
 import type { KeyboardEvent } from 'react'
 import type {
   StageConfigPayload,
@@ -9,7 +9,13 @@ import type {
 } from '@/modules/dept/production/stage-config.service'
 import { apChoCua } from '@/lib/stage-config'
 import { partGroupLabel } from '@/lib/part-groups'
-import { ApNhomNhan, ApNut, SxKhung, TabNgang, ThanhTT } from '../../_erp/khung'
+import {
+  ApNhomNhan,
+  ApNut,
+  SxKhung,
+  TabNgang,
+  ThanhTT,
+} from '@/app/(workspace)/production/_erp/khung'
 import { hrefCongDoan, hrefThem, useCongDoan } from './useCongDoan'
 import { DEM_TEN, TABS, TAB_LABEL, demOPhieu, trongTab } from './cong-doan.shared'
 
@@ -28,9 +34,16 @@ const so = (n: number) => n.toLocaleString('vi-VN')
  * Thứ tự ở đây = thứ tự cột ở Lộ trình và Ghi sản lượng: ↑ ↓ trên Action Pane nhích
  * dòng đang chọn, luật ở `lib/thu-tu-cong-doan` (máy chủ kiểm lại bằng cùng hàm).
  */
-export function CongDoanScreen({ data }: { data: StageConfigPayload }) {
+export function CongDoanScreen({
+  data,
+  crumb,
+}: {
+  data: StageConfigPayload
+  /** "Thống kê › Thiết lập" / "Sản xuất › Thiết lập" — theo khu đang đứng. */
+  crumb: string
+}) {
   const d = useCongDoan(data)
-  const router = useRouter()
+  const router = useRouterBao()
   const { stages, chon, busy, loi, thongBao, tab } = d
   const teamName = new Map(d.data.teams.map((t) => [t.id, t.name]))
   const { counting } = d.data
@@ -95,10 +108,10 @@ export function CongDoanScreen({ data }: { data: StageConfigPayload }) {
   }
 
   return (
-    <SxKhung label="Cấu hình công đoạn">
+    <SxKhung bare label="Công đoạn">
       <div className="tb3-ph">
         <div className="t">
-          <span className="crumb">Sản xuất › Cấu hình</span>
+          <span className="crumb">{crumb}</span>
           <h1>
             Công đoạn{' '}
             <span className="mut" style={{ fontWeight: 400, fontSize: 13 }}>
@@ -125,7 +138,7 @@ export function CongDoanScreen({ data }: { data: StageConfigPayload }) {
             {nutNhich(1)}
           </ApNhomNhan>
           <ApNhomNhan lb="Xem">
-            <ApNut href="/thongke/lo-trinh">Lộ trình theo SP ›</ApNut>
+            <ApNut href="/thiet-lap/lo-trinh">Lộ trình theo SP ›</ApNut>
           </ApNhomNhan>
         </div>
       </div>

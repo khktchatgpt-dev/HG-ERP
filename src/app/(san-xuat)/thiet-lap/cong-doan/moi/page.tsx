@@ -3,8 +3,9 @@ import { authService } from '@/modules/core/auth/auth.service'
 import { canAction } from '@/modules/core/rbac/rbac.service'
 import { stageConfigService } from '@/modules/dept/production/stage-config.service'
 import { ThemScreen } from './ThemScreen'
+import { crumbThietLap } from '../../khu'
 
-export const metadata = { title: 'Sản xuất · Thêm công đoạn' }
+export const metadata = { title: 'Thiết lập · Thêm công đoạn' }
 export const dynamic = 'force-dynamic'
 
 /**
@@ -19,6 +20,9 @@ export default async function ThemCongDoanPage({
 }) {
   const [user, sp] = await Promise.all([authService.requirePageUser(), searchParams])
   if (!(await canAction(user, 'production.stage.configure'))) redirect('/production')
-  const data = await stageConfigService.get(user)
-  return <ThemScreen data={data} sau={sp.sau ?? null} />
+  const [data, crumb] = await Promise.all([
+    stageConfigService.get(user),
+    crumbThietLap(user),
+  ])
+  return <ThemScreen data={data} sau={sp.sau ?? null} crumb={crumb} />
 }

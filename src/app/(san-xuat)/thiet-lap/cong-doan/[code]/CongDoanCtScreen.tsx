@@ -3,7 +3,13 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { StageConfigPayload } from '@/modules/dept/production/stage-config.service'
-import { ApNhomNhan, ApNut, LuiVe, SxKhung, ThanhTT } from '../../../_erp/khung'
+import {
+  ApNhomNhan,
+  ApNut,
+  LuiVe,
+  SxKhung,
+  ThanhTT,
+} from '@/app/(workspace)/production/_erp/khung'
 import { DEM_TEN, demOPhieu } from '../cong-doan.shared'
 import { hrefCongDoan } from '../useCongDoan'
 import { FactBox } from './fact-box'
@@ -27,11 +33,13 @@ export function CongDoanCtScreen({
   code,
   dongSo,
   moi,
+  crumb,
 }: {
   data: StageConfigPayload
   code: string
   dongSo: number
   moi: boolean
+  crumb: string
 }) {
   const d = useCongDoanCt(data, code)
   const { stage, nhap, doi, busy, loi, thongBao } = d
@@ -54,16 +62,16 @@ export function CongDoanCtScreen({
   )
 
   return (
-    <SxKhung label={`Cấu hình công đoạn ${stage.label}`}>
+    <SxKhung bare label={`Công đoạn ${stage.label}`}>
       <div className="tb3-ph">
         <div className="t">
           <span className="crumb">
-            Sản xuất › Cấu hình ›{' '}
-            <Link href="/production/cau-hinh/cong-doan" className="lnk">
+            {crumb} ›{' '}
+            <Link href="/thiet-lap/cong-doan" className="lnk">
               Công đoạn
             </Link>
           </span>
-          <LuiVe href="/production/cau-hinh/cong-doan">Công đoạn</LuiVe>
+          <LuiVe href="/thiet-lap/cong-doan">Công đoạn</LuiVe>
           <h1>
             {stage.label}
             <span className="cd-ma">{stage.code}</span>

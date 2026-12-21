@@ -43,16 +43,18 @@ describe('khu đang đứng (giữ sidebar cho trang dùng chung)', () => {
     expect(khuGhiCookie('/finance', 'finance')).toBeNull()
   })
 
-  it('cấu hình công đoạn (21/12/2026): thống kê mở từ khu mình thì giữ khu Thống kê', () => {
-    expect(khuGhiCookie('/production/cau-hinh/cong-doan', 'thongke')).toBeNull()
-    expect(khuGhiCookie('/production/cau-hinh/cong-doan', 'production')).toBeNull()
+  it('nhóm Thiết lập (22/12/2026): thống kê mở từ khu mình thì giữ khu Thống kê', () => {
+    expect(khuGhiCookie('/thiet-lap/cong-doan', 'thongke')).toBeNull()
+    expect(khuGhiCookie('/thiet-lap/cong-doan', 'production')).toBeNull()
     // Trang khác của /production vẫn kéo về khu Sản xuất.
     expect(khuGhiCookie('/production', 'thongke')).toBe('production')
-    expect(khuGhiCookie('/production/cau-hinh/cong-doan', 'warehouse')).toBe('production')
+    expect(khuGhiCookie('/thiet-lap/cong-doan', 'warehouse')).toBe('production')
     // Layout /production chỉ theo khu đang đứng ở trang dùng chung.
-    expect(laTrangChungSx('/production/cau-hinh/cong-doan')).toBe(true)
+    expect(laTrangChungSx('/thiet-lap/cong-doan')).toBe(true)
+    expect(laTrangChungSx('/thiet-lap/lo-trinh')).toBe(true)
+    expect(khuGhiCookie('/thiet-lap/lo-trinh', 'thongke')).toBeNull()
     expect(laTrangChungSx('/production')).toBe(false)
-    expect(laTrangChungSx('/production/cau-hinhx')).toBe(false)
+    expect(laTrangChungSx('/thiet-lapx')).toBe(false)
     expect(laTrangChungSx('')).toBe(false)
   })
 })

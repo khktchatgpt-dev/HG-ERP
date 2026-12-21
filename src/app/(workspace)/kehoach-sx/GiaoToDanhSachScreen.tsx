@@ -87,7 +87,7 @@ export function GiaoToDanhSachScreen({
             <ApNhom>
               <ApNut href="/thongke/lenh">Lệnh sản xuất</ApNut>
               <ApNut href="/kehoach-sx/chi-tieu">Chỉ tiêu ngày</ApNut>
-              <ApNut href="/thongke/lo-trinh">Lộ trình công đoạn</ApNut>
+              <ApNut href="/thiet-lap/lo-trinh">Lộ trình công đoạn</ApNut>
             </ApNhom>
           }
         />

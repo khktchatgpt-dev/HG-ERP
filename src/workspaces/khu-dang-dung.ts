@@ -63,13 +63,12 @@ export const GIA_DINH_SX: ReadonlySet<WorkspaceId> = new Set([
 const TRANG_CHUNG_SX = [
   '/thongke/lenh',
   '/thongke/lsx',
-  '/thongke/lo-trinh',
   '/thongke/bao-cao',
   // 12/11/2026: Năng suất — cùng chỗ đứng với Báo cáo trong cả hai khu.
   '/thongke/nang-suat',
-  // 21/12/2026: thống kê sửa được cấu hình công đoạn (Q1) — mở từ khu Thống kê thì
-  // không bị kéo sang sidebar Sản xuất.
-  '/production/cau-hinh',
+  // 22/12/2026: nhóm menu "Thiết lập" (Công đoạn · Lộ trình theo sản phẩm) ở cả khu
+  // Sản xuất lẫn Thống kê — mở từ khu nào thì giữ menu khu đó.
+  '/thiet-lap',
 ]
 
 /** Trang dùng chung của gia đình SX — sidebar giữ khu người xem đang đứng. */

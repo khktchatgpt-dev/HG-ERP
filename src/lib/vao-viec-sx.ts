@@ -155,7 +155,7 @@ export function duongDiCuaLenh(
               .map((r) => maGon(r.lsx.code))
               .join(', ')}${canRoute.length > 2 ? ` +${canRoute.length - 2}` : ''} · `
           : '') + `${fmt(phang.length)} lệnh phẳng không cần`,
-      href: '/thongke/lo-trinh',
+      href: '/thiet-lap/lo-trinh',
       nut: 'Lộ trình công đoạn ›',
     },
     {
@@ -229,7 +229,7 @@ export function viecKeHoach(rows: Row[], shaping: Shaping[], today: string): Vie
       lenh: maGon(r.lsx.code),
       moc: moc.text,
       mocTone: moc.tone,
-      href: canRoute ? `/thongke/lo-trinh?lsx=${r.lsx.id}` : `/kehoach-sx/${r.lsx.id}`,
+      href: canRoute ? `/thiet-lap/lo-trinh?lsx=${r.lsx.id}` : `/kehoach-sx/${r.lsx.id}`,
       nut: canRoute ? 'Lộ trình công đoạn ›' : 'Giao tổ & hạn ›',
     })
   }
@@ -286,7 +286,7 @@ export function viecKeHoach(rows: Row[], shaping: Shaping[], today: string): Vie
       lenh: chuaNap.map((s) => maGon(s.lsx.code)).join(' · '),
       moc: moc.text,
       mocTone: moc.tone,
-      href: '/thongke/lo-trinh',
+      href: '/thiet-lap/lo-trinh',
       nut: 'Lộ trình công đoạn ›',
     })
   }
@@ -341,7 +341,7 @@ export function viecQuanDoc(
       lenh: 'Cấu hình công đoạn',
       moc: '—',
       mocTone: null,
-      href: '/production/cau-hinh/cong-doan',
+      href: '/thiet-lap/cong-doan',
       nut: 'Công đoạn ›',
     })
   }

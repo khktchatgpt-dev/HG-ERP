@@ -110,7 +110,7 @@ export function LoTrinhScreen(p: LoTrinhProps) {
       {p.chiDoc && (
         <div className="lt-note" role="note">
           <b>Chỉ đọc.</b> {p.chiDoc}{' '}
-          <a href="/thongke/lo-trinh" className="lnk">
+          <a href="/thiet-lap/lo-trinh" className="lnk">
             Mở Lộ trình công đoạn
           </a>
         </div>
