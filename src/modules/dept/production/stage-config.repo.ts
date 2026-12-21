@@ -50,6 +50,32 @@ export type DefectCodeRow = {
 const numOrNull = (v: unknown) => (v == null ? null : Number(v))
 
 export const stageConfigRepo = {
+  /**
+   * Lộ trình khai ở hồ sơ SP (cụm, 0288) + mã / tên SP có khai — nguồn của "Sản phẩm
+   * đi qua" (lib/sp-di-qua). ~110 cụm 12/2026; một lượt đọc.
+   */
+  async clusterRoutes(): Promise<{
+    cums: { product_id: string; stages: string[] | null }[]
+    sp: { id: string; code: string; name: string; customer_name: string | null }[]
+  }> {
+    const { data, error } = await db()
+      .from('technical_product_clusters')
+      .select('product_id, stages')
+      .range(0, 9999)
+    if (error) throw error
+    const cums = (data ?? []) as { product_id: string; stages: string[] | null }[]
+    const ids = [
+      ...new Set(cums.filter((c) => c.stages?.length).map((c) => c.product_id)),
+    ]
+    if (!ids.length) return { cums, sp: [] }
+    const { data: ps, error: e2 } = await db()
+      .from('technical_products')
+      .select('id, code, name, customer_name')
+      .in('id', ids)
+    if (e2) throw e2
+    return { cums, sp: ps ?? [] }
+  },
+
   /** Mọi công đoạn, kể cả đã ngừng dùng (màn cấu hình cần thấy để bật lại). */
   async listStagesAll(): Promise<StageRow[]> {
     const { data } = await db()

@@ -5564,9 +5564,10 @@
 /* ── Cấu hình công đoạn · dựng lại B2 21/12/2026 (bản vẽ BYe1dvDsa2fqu72nBHnyNW, Q3–Q7) ──
    Danh sách (.cd-ds) · trang một công đoạn: phần gập (.cd-ft) · lưới ô trên phiếu
    (.cd-op) · FactBox (.cd-fb). Ô vừa đổi: nền act-wash (.chg) — nhạt, KHÔNG nền đặc. */
-/* Dưới ~1.040px khung thì cuộn ngang, không cắt chữ từng ô (như Lệnh SX) */
+/* Dưới ~760px khung thì cuộn ngang, không cắt chữ từng ô (như Lệnh SX). 22/12/2026:
+   1040 → 760 vì lưới nay đứng cạnh FactBox 290px (1280 trừ sidebar còn ~780). */
 .sx.sx .sx-tb.sx-tb.cd-ds {
-  min-width: 1040px;
+  min-width: 760px;
 }
 .sx.sx .sx-tb.cd-ds > tbody > tr > th,
 .sx.sx .sx-tb.cd-op > tbody > tr > th {

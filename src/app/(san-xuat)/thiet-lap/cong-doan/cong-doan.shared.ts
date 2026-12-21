@@ -59,6 +59,12 @@ export const TAB_LABEL: Record<TabCd, string> = {
   ngung: 'Ngừng dùng',
 }
 
+/** Khớp ô lọc: tên hoặc mã, không phân biệt hoa thường / dấu cách thừa. */
+export function khopTim(s: { label: string; code: string }, q: string): boolean {
+  const k = q.trim().toLowerCase()
+  return !k || s.label.toLowerCase().includes(k) || s.code.toLowerCase().includes(k)
+}
+
 export function trongTab(
   s: Pick<StageConfigView, 'is_active' | 'team_ids' | 'doc_count'>,
   tab: TabCd,
@@ -83,6 +89,9 @@ export type CongDoanCtx = {
   loi: string | null
   /** Thông báo tại chỗ sau khi ghi (không toast). */
   thongBao: string | null
+  /** Ô lọc theo tên / mã công đoạn (trong khung nhìn đang chọn). */
+  tim: string
+  setTim: (q: string) => void
   /** Vì sao không nhích công đoạn lên (-1) / xuống (1) được; null = nhích được. */
   lyDoNhich: (code: string, huong: -1 | 1) => string | null
   /** Nút ↑ ↓ — ghi thứ tự mới ngay. */

@@ -51,6 +51,7 @@ vi.mock('./stage-config.repo', () => ({
     listTeams: vi.fn(async () => []),
     listFieldsAll: vi.fn(async () => []),
     listDefectCodesAll: vi.fn(async () => []),
+    clusterRoutes: vi.fn(async () => ({ cums: [], sp: [] })),
     docCountByStage: vi.fn(async () => repo.docs),
     docStatsByStage: vi.fn(async () =>
       Object.fromEntries(

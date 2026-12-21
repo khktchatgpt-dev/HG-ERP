@@ -30,6 +30,7 @@ export function useCongDoan(initial: StageConfigPayload): CongDoanCtx {
   const [busy, setBusy] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
   const [thongBao, setThongBao] = useState<string | null>(null)
+  const [tim, setTim] = useState('')
 
   const chon = useMemo(
     () => data.stages.find((s) => s.code === code) ?? null,
@@ -132,6 +133,8 @@ export function useCongDoan(initial: StageConfigPayload): CongDoanCtx {
     busy,
     loi,
     thongBao,
+    tim,
+    setTim,
     lyDoNhich,
     nhich,
   }

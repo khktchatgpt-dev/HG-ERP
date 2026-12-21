@@ -8,6 +8,7 @@ import {
   type Counting,
   type StageMeta,
 } from '@/lib/stage-config'
+import { spDiQuaTheoCongDoan, type SpDiQua } from '@/lib/sp-di-qua'
 import { chenSau, lyDoThuTu, theoThuTu, type MucThuTu } from '@/lib/thu-tu-cong-doan'
 import {
   stageConfigRepo,
@@ -57,6 +58,11 @@ export type StageConfigPayload = {
   shared_defect_codes: DefectCodeRow[]
   /** Mốc đếm suy ra từ cấu hình — để màn bày "ghép ở Hàn · thành phẩm lắp ráp → hoàn thiện". */
   counting: Counting
+  /**
+   * Công đoạn → SP có cụm KHAI đi qua nó ở hồ sơ SP (lib/sp-di-qua). Cụm chưa khai suy
+   * theo nhóm vật tư nên không có ở đây.
+   */
+  di_qua: Record<string, SpDiQua[]>
 }
 
 function buildPayload(
@@ -65,6 +71,7 @@ function buildPayload(
   fields: StageFieldRow[],
   codes: DefectCodeRow[],
   docStats: Record<string, { n: number; last: string | null }>,
+  routes: Awaited<ReturnType<typeof stageConfigRepo.clusterRoutes>>,
 ): StageConfigPayload {
   const active = stages.filter((s) => s.is_active)
   return {
@@ -84,20 +91,22 @@ function buildPayload(
     teams,
     shared_defect_codes: codes.filter((d) => d.stage_code === null && d.is_active),
     counting: countingOf(active),
+    di_qua: spDiQuaTheoCongDoan(routes.cums, new Map(routes.sp.map((p) => [p.id, p]))),
   }
 }
 
 export const stageConfigService = {
   async get(user: User): Promise<StageConfigPayload> {
     await assertAction(user, 'production.stage.configure')
-    const [stages, teams, fields, codes, docStats] = await Promise.all([
+    const [stages, teams, fields, codes, docStats, routes] = await Promise.all([
       stageConfigRepo.listStagesAll(),
       stageConfigRepo.listTeams(),
       stageConfigRepo.listFieldsAll(),
       stageConfigRepo.listDefectCodesAll(),
       stageConfigRepo.docStatsByStage(),
+      stageConfigRepo.clusterRoutes(),
     ])
-    return buildPayload(stages, teams, fields, codes, docStats)
+    return buildPayload(stages, teams, fields, codes, docStats, routes)
   },
 
   /** Số dòng sổ của một công đoạn — khối "Đang dùng" ở trang công đoạn. */
