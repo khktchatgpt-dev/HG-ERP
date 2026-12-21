@@ -201,6 +201,8 @@ export type GiaCongVaoO = {
   recv: OSo[]
   /** Hàng đang ở điểm, bày trên ô công đoạn liền trước khoảng. */
   o_diem: OSo[]
+  /** Ngày → phiếu PGC đem đạt về (lối "sửa ở PGC-… ›" của ngăn Sổ công đoạn). */
+  phieu_dat_ngay?: Record<string, string[]>
 }
 
 export const GC_RONG: GiaCongVaoO = {

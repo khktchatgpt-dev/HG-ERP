@@ -1,5 +1,6 @@
 'use client'
 
+import { ChonDiem } from '@/app/(san-xuat)/thongke/gia-cong/chon-diem'
 import { useState } from 'react'
 import { api, apiErrorText } from '@/lib/api'
 import { isoToVn, maskVnDate, vnToIso } from '@/lib/date-vn'
@@ -280,15 +281,14 @@ export function LamNgoaiForm({
       </div>
       <label>
         <span>Điểm</span>
-        <select value={diem} onChange={(e) => setDiem(e.target.value)}>
-          <option value="">— chọn điểm gia công —</option>
-          {ln.diem.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.label}
-              {x.short_name && x.short_name !== x.name ? ` · ${x.name}` : ''}
-            </option>
-          ))}
-        </select>
+        <ChonDiem
+          label="Điểm gia công"
+          value={diem}
+          onChange={setDiem}
+          diem={ln.diem}
+          uuTien={[...new Set(ln.plans.map((x) => x.supplier_id))]}
+          rong="— chọn điểm gia công —"
+        />
       </label>
       <button type="button" className="lnk them" onClick={() => setMoDiem(true)}>
         + Thêm điểm mới

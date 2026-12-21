@@ -1,4 +1,9 @@
-import { soCua, soTheoPhuongAn, xuongTheoPhuongAn } from '@/lib/gia-cong-so'
+import {
+  phieuDatTheoNgay,
+  soCua,
+  soTheoPhuongAn,
+  xuongTheoPhuongAn,
+} from '@/lib/gia-cong-so'
 import {
   GC_RONG,
   giaCongVaoO,
@@ -25,7 +30,7 @@ export async function giaCongCuaLenh(
     const lines = await giaCongRepo.linesForPlans(plans.map((p) => p.id))
     const so = soTheoPhuongAn(lines)
     const xuong = xuongTheoPhuongAn(lines)
-    return giaCongVaoO(
+    const vao = giaCongVaoO(
       plans.map((p) => {
         const s = soCua(so, p.id)
         const x = xuong.get(p.id)
@@ -45,6 +50,10 @@ export async function giaCongCuaLenh(
       DEFAULT_ASSEMBLY_NAME,
       ctx.stages.map((s) => s.code),
     )
+    return {
+      ...vao,
+      phieu_dat_ngay: phieuDatTheoNgay(lines, new Set(plans.map((p) => p.id))),
+    }
   } catch (e) {
     console.error('giaCongCuaLenh', lsxId, e)
     return GC_RONG

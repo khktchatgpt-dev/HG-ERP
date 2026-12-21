@@ -9,6 +9,7 @@ import {
   TabNgang,
   ThanhTT,
 } from '@/app/(workspace)/production/_erp/khung'
+import { tenDiemGon } from '@/lib/lam-ngoai'
 import { BangSo } from './bang-so'
 import { BangPhieuGc } from './bang-phieu-gc'
 import { BangDiem } from './bang-diem'
@@ -47,7 +48,9 @@ export function GiaCongScreen({
   const dsDiem = useMemo(() => {
     const m = new Map<string, string>()
     for (const r of data.rows) m.set(r.supplier_id, r.supplier_name)
-    return [...m].sort((a, b) => a[1].localeCompare(b[1], 'vi'))
+    return [...m]
+      .map(([id, ten]) => [id, tenDiemGon(ten)] as const)
+      .sort((a, b) => a[1].localeCompare(b[1], 'vi'))
   }, [data.rows])
   const dsLenh = useMemo(
     () => [...new Set(data.rows.map((r) => r.lsx_code))].sort(),

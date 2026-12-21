@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   conSauPhieu,
+  ngayODiem,
   rutKhoiDiem,
   chanNgungDiem,
   chanPhieu,
@@ -136,17 +137,23 @@ describe('tinhTrang', () => {
   it('nhận vượt giao = lệch (A.Tình nhận 31 chưa có giao)', () => {
     expect(tinhTrang(s([dong({ kind: 'nhan', plan_id: 'a', qty: 31 })]), T)).toBe('lech')
   })
-  it('lâu chưa nhận: mốc trước 04/12 (14 ngày); đúng 04/12 vẫn đang làm', () => {
+  it('lâu tính từ lượt giao sớm nhất CÒN ở điểm (U-2), không từ lần nhận cuối', () => {
     const g = dong({ kind: 'giao', plan_id: 'a', qty: 9, entry_date: '2026-11-01' })
-    expect(
-      tinhTrang(
-        s([g, dong({ kind: 'nhan', plan_id: 'a', qty: 1, entry_date: '2026-12-03' })]),
-        T,
-      ),
-    ).toBe('lau')
+    // Nhận lai rai 1 cái hôm 04/12: lô 01/11 vẫn còn 8 ở điểm → vẫn lâu.
     expect(
       tinhTrang(
         s([g, dong({ kind: 'nhan', plan_id: 'a', qty: 1, entry_date: '2026-12-04' })]),
+        T,
+      ),
+    ).toBe('lau')
+    // Lô 01/11 đã về hết, còn lô 10/12 → đang làm.
+    expect(
+      tinhTrang(
+        s([
+          g,
+          dong({ kind: 'giao', plan_id: 'a', qty: 5, entry_date: '2026-12-10' }),
+          dong({ kind: 'nhan', plan_id: 'a', qty: 9, entry_date: '2026-12-12' }),
+        ]),
         T,
       ),
     ).toBe('dang')
@@ -316,5 +323,54 @@ describe('rutKhoiDiem + conSauPhieu (cột Còn sau phiếu)', () => {
   it('vượt thì ra số âm; gõ sai thì null', () => {
     expect(conSauPhieu('nhan', 3, x(5))).toBe(-2)
     expect(conSauPhieu('nhan', 3, x(Number.NaN))).toBeNull()
+  })
+})
+
+describe('o_diem_tu + ngayODiem (cột "Ở điểm từ", U-2)', () => {
+  const g = (ngay: string, qty: number) =>
+    dong({ kind: 'giao', plan_id: 'a', qty, entry_date: ngay })
+  it('vào trước ra trước: hàng rời điểm trừ từ lượt giao cũ nhất', () => {
+    const x = soCua(
+      soTheoPhuongAn([
+        g('2026-12-10', 5),
+        g('2026-12-01', 50),
+        dong({
+          kind: 'nhan',
+          plan_id: 'a',
+          qty: 30,
+          defect_qty: 2,
+          entry_date: '2026-12-15',
+        }),
+      ]),
+      'a',
+    )
+    expect(x.o_diem).toBe(23)
+    expect(x.o_diem_tu).toBe('2026-12-01')
+    expect(ngayODiem(x, '2026-12-21')).toBe(20)
+  })
+  it('lô cũ về hết thì mốc sang lô sau; về hết cả thì null', () => {
+    const lo = [g('2026-12-01', 50), g('2026-12-10', 5)]
+    const nhan = (qty: number) =>
+      dong({ kind: 'nhan', plan_id: 'a', qty, entry_date: '2026-12-15' })
+    expect(soCua(soTheoPhuongAn([...lo, nhan(50)]), 'a').o_diem_tu).toBe('2026-12-10')
+    const het = soCua(soTheoPhuongAn([...lo, nhan(55)]), 'a')
+    expect(het.o_diem_tu).toBeNull()
+    expect(ngayODiem(het, '2026-12-21')).toBeNull()
+  })
+  it('hàng chuyển tới điểm B tính là lượt vào của B', () => {
+    const m = soTheoPhuongAn([
+      g('2026-12-01', 10),
+      dong({
+        kind: 'chuyen',
+        move_kind: 'nguyen_trang',
+        plan_id: 'a',
+        to_plan_id: 'b',
+        qty: 4,
+        signed_qty: 4,
+        entry_date: '2026-12-18',
+      }),
+    ])
+    expect(soCua(m, 'b').o_diem_tu).toBe('2026-12-18')
+    expect(soCua(m, 'a').o_diem_tu).toBe('2026-12-01')
   })
 })

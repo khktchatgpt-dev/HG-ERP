@@ -30,6 +30,11 @@ export type SclDong = {
   defect: number
   /** Người dùng này sửa được (người ghi, hoặc quản đốc / admin). */
   sua: boolean
+  /**
+   * Dòng "Gia công ngoài": các phiếu PGC đem đạt về trong ngày (cả lệnh, không tách
+   * theo chi tiết — số đạt được rót xuống chi tiết bằng công thức). Sửa ở phiếu đó.
+   */
+  gc_phieu?: string[]
   /** Lần sửa số gần nhất (nhật ký 0308) — ngăn bày "đã sửa a → b · ai · lý do". */
   sua_cuoi: {
     qty_before: number
@@ -155,6 +160,7 @@ export const soCongDoanLenhService = {
         defect: 0,
         sua: false,
         sua_cuoi: null,
+        gc_phieu: gcs.get(lsxId)?.phieu_dat_ngay?.[x.ngay] ?? [],
       })
     }
 

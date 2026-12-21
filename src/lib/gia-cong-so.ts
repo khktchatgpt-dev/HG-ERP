@@ -27,6 +27,8 @@ export type DongPhieuSo = {
   qty: number
   defect_qty: number
   signed_qty: number | null
+  /** Số phiếu PGC — chỉ để dẫn lối (ngăn Sổ công đoạn "sửa ở PGC-… ›"), không vào số. */
+  doc_no?: string
 }
 
 export type SoPhuongAn = {
@@ -40,6 +42,12 @@ export type SoPhuongAn = {
   lan_nhan_cuoi: string | null
   /** Ngày giao / nhận chuyển tới gần nhất (hàng VÀO điểm). */
   lan_giao_cuoi: string | null
+  /**
+   * "Ở điểm từ" (gia công UX vòng 1, U-2): ngày của lượt hàng VÀO sớm nhất còn nằm ở
+   * điểm, tính kiểu vào trước ra trước — hàng rời điểm trừ dần từ lượt giao cũ nhất.
+   * null khi không còn gì ở điểm.
+   */
+  o_diem_tu: string | null
   so_phieu: number
 }
 
@@ -52,6 +60,7 @@ const rong = (): SoPhuongAn => ({
   o_diem: 0,
   lan_nhan_cuoi: null,
   lan_giao_cuoi: null,
+  o_diem_tu: null,
   so_phieu: 0,
 })
 
@@ -60,6 +69,13 @@ const muon = (a: string | null, b: string) => (a == null || b > a ? b : a)
 /** Số của từng phương án từ mọi dòng phiếu (thứ tự không quan trọng). */
 export function soTheoPhuongAn(lines: DongPhieuSo[]): Map<string, SoPhuongAn> {
   const out = new Map<string, SoPhuongAn>()
+  /** Lượt hàng VÀO điểm của từng phương án (giao, nhận chuyển tới) — cho o_diem_tu. */
+  const vao = new Map<string, { ngay: string; qty: number }[]>()
+  const ghiVao = (id: string, ngay: string, qty: number) => {
+    const a = vao.get(id) ?? []
+    a.push({ ngay, qty })
+    vao.set(id, a)
+  }
   const lay = (id: string) => {
     let s = out.get(id)
     if (!s) out.set(id, (s = rong()))
@@ -71,6 +87,7 @@ export function soTheoPhuongAn(lines: DongPhieuSo[]): Map<string, SoPhuongAn> {
     if (l.kind === 'giao') {
       a.giao += l.qty
       a.lan_giao_cuoi = muon(a.lan_giao_cuoi, l.entry_date)
+      ghiVao(l.plan_id, l.entry_date, l.qty)
     } else if (l.kind === 'nhan') {
       a.dat += l.qty
       a.loi_ve += l.defect_qty
@@ -86,11 +103,25 @@ export function soTheoPhuongAn(lines: DongPhieuSo[]): Map<string, SoPhuongAn> {
         b.so_phieu += 1
         b.giao += ky
         b.lan_giao_cuoi = muon(b.lan_giao_cuoi, l.entry_date)
+        ghiVao(l.to_plan_id, l.entry_date, ky)
       }
     }
   }
-  for (const s of out.values())
+  for (const [id, s] of out) {
     s.o_diem = s.giao - s.dat - s.loi_ve - s.chuyen_di - s.thieu_chuyen
+    if (s.o_diem <= 0) continue
+    // Vào trước ra trước: phần đã rời điểm trừ dần từ lượt vào cũ nhất.
+    let roi = s.giao - s.o_diem
+    for (const v of [...(vao.get(id) ?? [])].sort((x, y) =>
+      x.ngay.localeCompare(y.ngay),
+    )) {
+      if (roi < v.qty) {
+        s.o_diem_tu = v.ngay
+        break
+      }
+      roi -= v.qty
+    }
+  }
   return out
 }
 
@@ -108,17 +139,28 @@ function truNgay(iso: string, n: number): string {
   return d.toISOString().slice(0, 10)
 }
 
+/** Số ngày hàng đã nằm ở điểm (từ `o_diem_tu` tới hôm nay); null khi không còn hàng. */
+export function ngayODiem(
+  s: Pick<SoPhuongAn, 'o_diem_tu'>,
+  today: string,
+): number | null {
+  if (!s.o_diem_tu) return null
+  const a = Date.parse(`${s.o_diem_tu}T00:00:00Z`)
+  const b = Date.parse(`${today}T00:00:00Z`)
+  return Math.max(0, Math.round((b - a) / 86_400_000))
+}
+
 /**
  * Tình trạng của một khoản — MỘT hàm cho tab, badge menu và chữ trên dòng.
- * "Lâu" = còn hàng ở điểm mà mốc gần nhất (lần nhận cuối, chưa nhận thì lần giao cuối)
- * đã qua NGAY_LAU ngày. Lệch = ở điểm âm (nhận / ký vượt giao).
+ * "Lâu" = còn hàng ở điểm mà lượt hàng vào sớm nhất CÒN NẰM Ở ĐIỂM (`o_diem_tu`) đã quá
+ * NGAY_LAU ngày (U-2, 21/12/2026 — trước đó tính từ lần nhận cuối, nên điểm trả lai rai
+ * vài cái là lô cũ không bao giờ lên tab). Lệch = ở điểm âm (nhận / ký vượt giao).
  */
 export function tinhTrang(s: SoPhuongAn, today: string): TinhTrang {
   if (s.o_diem < 0) return 'lech'
   if (s.so_phieu === 0 || (s.giao === 0 && s.o_diem === 0)) return 'chua_giao'
   if (s.o_diem === 0) return 'du'
-  const moc = s.lan_nhan_cuoi ?? s.lan_giao_cuoi
-  if (moc != null && moc < truNgay(today, NGAY_LAU)) return 'lau'
+  if (s.o_diem_tu != null && s.o_diem_tu < truNgay(today, NGAY_LAU)) return 'lau'
   return 'dang'
 }
 
@@ -291,5 +333,26 @@ export function xuongTheoPhuongAn(lines: DongPhieuSo[]): Map<string, XuongPhuong
       cong(a, l.entry_date, l.qty)
     } else if (l.move_kind === 'lam_xong') cong(a, l.entry_date, l.signed_qty ?? l.qty)
   }
+  return out
+}
+
+/**
+ * Ngày → các phiếu PGC đem ĐẠT về cho các phương án `planIds` (phiếu nhận, phiếu chuyển
+ * "làm xong"). Cùng luật với `xuongTheoPhuongAn.dat_ngay` — ngăn sửa Sổ công đoạn trỏ
+ * người dùng tới đúng phiếu phải sửa.
+ */
+export function phieuDatTheoNgay(
+  lines: DongPhieuSo[],
+  planIds: Set<string>,
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  for (const l of lines) {
+    if (!l.doc_no || !planIds.has(l.plan_id)) continue
+    const dat = l.kind === 'nhan' || (l.kind === 'chuyen' && l.move_kind === 'lam_xong')
+    if (!dat) continue
+    const a = (out[l.entry_date] ??= [])
+    if (!a.includes(l.doc_no)) a.push(l.doc_no)
+  }
+  for (const a of Object.values(out)) a.sort()
   return out
 }

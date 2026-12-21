@@ -1,5 +1,6 @@
 'use client'
 
+import { ChonDiem } from '@/app/(san-xuat)/thongke/gia-cong/chon-diem'
 import { ONgay } from '@/app/(workspace)/production/_erp/o-ngay'
 import { SxKhung, ApNhomNhan, ApNut } from '@/app/(workspace)/production/_erp/khung'
 import type { LoaiPhieu } from '@/lib/gia-cong-so'
@@ -31,6 +32,10 @@ export function GhiPhieuScreen(props: GhiPhieuProps) {
   const { p } = d
   const chuyen = d.loai === 'chuyen'
   const tenA = d.tenGon(d.diem) ?? 'điểm đi'
+  /** Điểm đang giữ hàng lên đầu ô chọn (cùng số "Đang ở" của sổ). */
+  const giuHang = [
+    ...new Set(p.rows.filter((r) => r.so.o_diem > 0).map((r) => r.supplier_id)),
+  ]
   const tenB = d.tenGon(d.diemDen) ?? 'điểm đến'
 
   return (
@@ -63,21 +68,16 @@ export function GhiPhieuScreen(props: GhiPhieuProps) {
           </div>
           <label className="c">
             {chuyen ? 'Điểm đi' : 'Điểm'}
-            <select
+            <ChonDiem
               id="gc-diem"
+              label={chuyen ? 'Điểm đi' : 'Điểm'}
               value={d.diem}
-              onChange={(e) => d.setDiem(e.target.value)}
-              className={cx(!d.diem && 'warn')}
-              style={{ maxWidth: 260 }}
-              title={p.diem.find((x) => x.id === d.diem)?.label}
-            >
-              <option value="">— chọn —</option>
-              {p.diem.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.label}
-                </option>
-              ))}
-            </select>
+              onChange={d.setDiem}
+              diem={p.diem}
+              uuTien={giuHang}
+              tenUuTien="Đang giữ hàng"
+              warn
+            />
           </label>
           {d.diem && (
             <span className="c gc-dang">
@@ -90,21 +90,15 @@ export function GhiPhieuScreen(props: GhiPhieuProps) {
             <>
               <label className="c">
                 Điểm đến
-                <select
+                <ChonDiem
                   id="gc-diem_den"
+                  label="Điểm đến"
                   value={d.diemDen}
-                  onChange={(e) => d.setDiemDen(e.target.value)}
-                  className={cx(!d.diemDen && 'warn')}
-                >
-                  <option value="">— chọn —</option>
-                  {p.diem
-                    .filter((x) => x.id !== d.diem)
-                    .map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.label}
-                      </option>
-                    ))}
-                </select>
+                  onChange={d.setDiemDen}
+                  diem={p.diem}
+                  boQua={d.diem}
+                  warn
+                />
               </label>
               <div className="tb3-seg" role="group" aria-label="Kiểu chuyển">
                 <button

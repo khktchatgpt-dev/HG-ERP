@@ -3,7 +3,9 @@
 import { Fragment, useState } from 'react'
 import { api, apiErrorText } from '@/lib/api'
 import { useRouterBao } from '@/lib/tai-trang'
+import { tenDiemGon } from '@/lib/lam-ngoai'
 import { cx, dm, fmt, type DiemPayload, type SoPayload } from './gia-cong.shared'
+import { TenDiem } from './ten-diem'
 
 type Form = {
   short_name: string
@@ -32,6 +34,8 @@ const nul = (s: string) => (s.trim() ? s.trim() : null)
  * Màn 5 · Điểm gia công (B2-7/B2-10): Thống kê tự thêm, sửa, ngừng dùng. Ngừng
  * bị chặn khi điểm còn hàng / phương án mở — câu chặn bày TẠI CHỖ, cùng hàm máy
  * chủ dùng (`chanNgungDiem`). MST / ngân hàng vẫn ở danh mục NCC của Cung ứng.
+ * UX vòng 1 U3: Tên gọi + Công ty gộp một cột (tên gọn đậm + nhãn, tên đầy đủ dòng
+ * dưới); điểm đang giữ hàng lên đầu, rồi điểm có phương án mở, rồi theo tên.
  */
 export function BangDiem({ data }: { data: SoPayload }) {
   const router = useRouterBao()
@@ -40,7 +44,14 @@ export function BangDiem({ data }: { data: SoPayload }) {
   const [f, setF] = useState<Form>(RONG)
   const [loi, setLoi] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const ds = data.diem.filter((d) => d.is_active === (xem === 'dung'))
+  const ds = data.diem
+    .filter((d) => d.is_active === (xem === 'dung'))
+    .sort(
+      (a, b) =>
+        b.o_diem - a.o_diem ||
+        b.phuong_an_mo - a.phuong_an_mo ||
+        tenDiemGon(a.label).localeCompare(tenDiemGon(b.label), 'vi'),
+    )
   const nDung = data.diem.filter((d) => d.is_active).length
 
   const mo = (id: string | 'moi') => {
@@ -114,7 +125,7 @@ export function BangDiem({ data }: { data: SoPayload }) {
   )
   const hangSua = (d: DiemPayload | null) => (
     <tr className="gc-sua">
-      <td colSpan={8}>
+      <td colSpan={7}>
         <div className="sx-hc" style={{ borderBottom: 0, padding: '4px 0' }}>
           {o('short_name', 'Tên gọi', 130)}
           {o('company_name', 'Công ty', 220)}
@@ -177,19 +188,17 @@ export function BangDiem({ data }: { data: SoPayload }) {
       <div className="sx-grid">
         <table className="sx-tb" style={{ minWidth: 960 }}>
           <colgroup>
-            <col style={{ width: 200 }} />
             <col />
             <col style={{ width: 170 }} />
             <col style={{ width: 120 }} />
-            <col style={{ width: 104 }} />
+            <col style={{ width: 124 }} />
             <col style={{ width: 84 }} />
             <col style={{ width: 84 }} />
             <col style={{ width: 70 }} />
           </colgroup>
           <thead>
             <tr>
-              <th>Tên gọi</th>
-              <th>Công ty</th>
+              <th>Điểm</th>
               <th>Liên hệ</th>
               <th>Lệnh đang làm</th>
               <th className="r">Phương án mở</th>
@@ -202,7 +211,7 @@ export function BangDiem({ data }: { data: SoPayload }) {
             {sua === 'moi' && hangSua(null)}
             {ds.length === 0 && (
               <tr>
-                <td colSpan={8} className="mut o-rong">
+                <td colSpan={7} className="mut o-rong">
                   {xem === 'dung' ? (
                     <>
                       <b>Chưa có điểm gia công nào.</b> Bấm &ldquo;＋ Thêm điểm&rdquo;.
@@ -216,10 +225,12 @@ export function BangDiem({ data }: { data: SoPayload }) {
             {ds.map((d) => (
               <Fragment key={d.id}>
                 <tr className={cx('d', sua === d.id && 'on')}>
-                  <td>
-                    <b>{d.label}</b>
+                  <td title={d.note ?? undefined}>
+                    <TenDiem ten={d.label} du={d.name} dam />
+                    {tenDiemGon(d.label) !== d.name && (
+                      <span className="gc-du">{d.name}</span>
+                    )}
                   </td>
-                  <td title={d.note ?? undefined}>{d.name}</td>
                   <td>
                     {[d.contact_name, d.contact_phone].filter(Boolean).join(' · ') || (
                       <span className="empty">—</span>
@@ -229,10 +240,10 @@ export function BangDiem({ data }: { data: SoPayload }) {
                     {d.lenh.join(', ') || <span className="empty">—</span>}
                   </td>
                   <td className="r num">
-                    {d.phuong_an_mo || <span className="empty">0</span>}
+                    {d.phuong_an_mo || <span className="mut">0</span>}
                   </td>
                   <td className="r num b">
-                    {d.o_diem ? fmt(d.o_diem) : <span className="empty">0</span>}
+                    {d.o_diem ? fmt(d.o_diem) : <span className="mut">0</span>}
                   </td>
                   <td className="num">
                     {dm(d.lan_nhan_cuoi) || <span className="empty">—</span>}
@@ -251,7 +262,7 @@ export function BangDiem({ data }: { data: SoPayload }) {
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={8}>
+              <td colSpan={7}>
                 {ds.length} điểm{' '}
                 <span className="mut">
                   · điểm còn hàng hoặc phương án mở thì chưa ngừng dùng được

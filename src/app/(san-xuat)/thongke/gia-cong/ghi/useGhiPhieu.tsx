@@ -49,7 +49,7 @@ const O_RONG: O = { qty: '', defect: '', signed: '', note: '' }
 export type GhiPhieuProps = {
   today: string
   rows: DongSo[]
-  diem: { id: string; label: string }[]
+  diem: { id: string; label: string; name: string }[]
   stages: StageLite[]
   lenh: { id: string; code: string }[]
   loaiDau: LoaiPhieu

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  laCaNhan,
   traDaiNgoai,
   chanPhuongAn,
   gomTheoMa,
@@ -296,5 +297,14 @@ describe('traDaiNgoai', () => {
       { stages: ['lap_rap'], diem: [{ ten: 'DRAGON', o_diem: 12 }] },
     ])
     expect(dai('XX', 'C1')).toEqual([])
+  })
+})
+
+describe('laCaNhan', () => {
+  it('"Cá nhân — …" là cá nhân, còn lại công ty', () => {
+    expect(laCaNhan('Cá nhân — Anh Cảnh')).toBe(true)
+    expect(laCaNhan('cá nhân - Viên')).toBe(true)
+    expect(laCaNhan('CÔNG TY TNHH SẢN XUẤT DRAGON')).toBe(false)
+    expect(laCaNhan('NAM GIANG')).toBe(false)
   })
 })

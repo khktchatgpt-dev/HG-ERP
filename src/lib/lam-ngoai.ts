@@ -333,6 +333,12 @@ export function tenDiemGon(ten: string): string {
   return t || ten.trim()
 }
 
+/**
+ * Điểm là cá nhân hay công ty (UX vòng 1, U-3 — nhãn nhỏ cạnh tên gọn). Danh mục NCC
+ * đặt tên điểm cá nhân dạng "Cá nhân — Anh Cảnh"; còn lại coi là công ty.
+ */
+export const laCaNhan = (ten: string): boolean => /^cá nhân\b/iu.test(ten.trim())
+
 /** Nhãn ngắn trong ô: một điểm thì tên, nhiều thì "n điểm". */
 export const nhanDiem = (ten: string[]): string =>
   ten.length === 1 ? ten[0] : `${ten.length} điểm`

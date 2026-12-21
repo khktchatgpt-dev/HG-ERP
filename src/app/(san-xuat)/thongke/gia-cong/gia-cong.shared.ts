@@ -88,8 +88,8 @@ export function chuTinhTrang(r: DongSo): { txt: string; tone: string } {
     case 'lau':
       return {
         txt: r.so.lan_nhan_cuoi
-          ? `chưa nhận từ ${dm(r.so.lan_nhan_cuoi)}`
-          : 'chưa nhận lần nào',
+          ? `lâu chưa nhận · nhận cuối ${dm(r.so.lan_nhan_cuoi)}`
+          : 'lâu chưa nhận · chưa nhận lần nào',
         tone: 'warn',
       }
     default:

@@ -105,6 +105,8 @@ export function NganSua({
     }
   }
 
+  /** Ô chỉ có đạt của điểm gia công: không có gì sửa tại đây. */
+  const chiGc = ds.length > 0 && ds.every((x) => x.gc_phieu)
   const tong = ds.reduce((a, x) => a + (parseSo(nhap[x.id]?.qty ?? '') ?? 0), 0)
   return (
     <aside className="sx-ngan" aria-label={`Dòng sổ ${o.ten} ngày ${dmy}`}>
@@ -144,6 +146,45 @@ export function NganSua({
                 {ds.map((x) => {
                   const sua = x.sua && !p.closed
                   const sc = x.sua_cuoi
+                  // Dòng "Gia công ngoài" (UX vòng 1 U3): số là chữ thường, không ô gõ
+                  // khoá — sửa ở phiếu gia công, bày lối thẳng tới phiếu đó.
+                  if (x.gc_phieu)
+                    return (
+                      <Fragment key={x.id}>
+                        <tr className="d">
+                          <td>
+                            <span className="mut">PGC</span>
+                          </td>
+                          <td style={{ whiteSpace: 'normal' }}>{x.team}</td>
+                          <td className="r num">{fmt(x.qty)}</td>
+                          <td className="r num mut">—</td>
+                        </tr>
+                        <tr className="sc">
+                          <td colSpan={4}>
+                            {x.gc_phieu.length ? (
+                              x.gc_phieu.map((no, i) => (
+                                <Fragment key={no}>
+                                  {i > 0 && ' · '}
+                                  <Link
+                                    className="lnk"
+                                    href={`/thongke/gia-cong/phieu/${encodeURIComponent(no)}`}
+                                  >
+                                    sửa ở {no} ›
+                                  </Link>
+                                </Fragment>
+                              ))
+                            ) : (
+                              <Link className="lnk" href="/thongke/gia-cong?tab=phieu">
+                                sửa ở phiếu gia công ›
+                              </Link>
+                            )}
+                            {x.gc_phieu.length > 1 && (
+                              <span className="mut"> — đạt của cả lệnh trong ngày</span>
+                            )}
+                          </td>
+                        </tr>
+                      </Fragment>
+                    )
                   return (
                     <Fragment key={x.id}>
                       <tr className="d">
@@ -230,26 +271,36 @@ export function NganSua({
               </label>
             )}
 
-            <div className="act">
-              <button
-                type="button"
-                className={why ? 'sx-btn k' : 'sx-btn p'}
-                aria-disabled={!!why || busy}
-                onClick={luu}
-              >
-                {busy ? 'Đang lưu…' : 'Lưu sửa'}
-              </button>
-              <Link className="lnk" href={phieuNgayHref(o.ngay, { cd: o.stage })}>
-                Mở phiếu ngày này ›
-              </Link>
-            </div>
-            {why && doi.length > 0 && <p className="sx-why">{why}</p>}
-            {loi && <p className="sx-why stop">{loi}</p>}
-            {xong && <p className="ok">{xong}</p>}
-            <p className="mut" style={{ fontSize: 11 }}>
-              Sửa đi qua đúng “Lưu thay đổi” của trang phiếu: cùng quyền; số cũ + lý do
-              vào nhật ký sửa sổ; phiếu đã có biên bản lỗi thì biên bản báo “sổ đã đổi”.
-            </p>
+            {chiGc ? (
+              <p className="mut" style={{ fontSize: 11 }}>
+                Đạt do điểm gia công làm — số nằm ở phiếu gia công, sửa ở đó; ô này tự
+                theo.
+              </p>
+            ) : (
+              <>
+                <div className="act">
+                  <button
+                    type="button"
+                    className={why ? 'sx-btn k' : 'sx-btn p'}
+                    aria-disabled={!!why || busy}
+                    onClick={luu}
+                  >
+                    {busy ? 'Đang lưu…' : 'Lưu sửa'}
+                  </button>
+                  <Link className="lnk" href={phieuNgayHref(o.ngay, { cd: o.stage })}>
+                    Mở phiếu ngày này ›
+                  </Link>
+                </div>
+                {why && doi.length > 0 && <p className="sx-why">{why}</p>}
+                {loi && <p className="sx-why stop">{loi}</p>}
+                {xong && <p className="ok">{xong}</p>}
+                <p className="mut" style={{ fontSize: 11 }}>
+                  Sửa đi qua đúng “Lưu thay đổi” của trang phiếu: cùng quyền; số cũ + lý
+                  do vào nhật ký sửa sổ; phiếu đã có biên bản lỗi thì biên bản báo “sổ đã
+                  đổi”.
+                </p>
+              </>
+            )}
           </>
         )}
       </div>

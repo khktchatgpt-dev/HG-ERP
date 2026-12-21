@@ -37,7 +37,9 @@ export default async function GhiPhieuPage({
       key={`${loai}|${diemDau}`}
       today={so.today}
       rows={so.rows}
-      diem={diem.filter((d) => d.is_active).map((d) => ({ id: d.id, label: d.label }))}
+      diem={diem
+        .filter((d) => d.is_active)
+        .map((d) => ({ id: d.id, label: d.label, name: d.name }))}
       stages={stages.map((s) => ({ code: s.code, label: s.label }))}
       lenh={lenh.map((l) => ({ id: l.id, code: l.code }))}
       loaiDau={loai}
