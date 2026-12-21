@@ -13,6 +13,7 @@ import { tenDiemGon } from '@/lib/lam-ngoai'
 import { BangSo } from './bang-so'
 import { BangPhieuGc } from './bang-phieu-gc'
 import { BangDiem } from './bang-diem'
+import { XuatThang } from './xuat-thang'
 import {
   TAB_SO,
   fmt,
@@ -97,8 +98,8 @@ export function GiaCongScreen({
               </span>
             </h1>
           </div>
-          {data.can_edit && (
-            <div className="tb3-ap" role="toolbar" aria-label="Thao tác">
+          <div className="tb3-ap" role="toolbar" aria-label="Thao tác">
+            {data.can_edit && (
               <ApNhomNhan lb="Ghi phiếu">
                 <ApNut href={ghiHref('giao')}>Giao đi</ApNut>
                 <ApNut href={ghiHref('chuyen')}>Chuyển điểm</ApNut>
@@ -106,8 +107,13 @@ export function GiaCongScreen({
                   Ghi nhận về
                 </ApNut>
               </ApNhomNhan>
-            </div>
-          )}
+            )}
+            <XuatThang
+              today={data.today}
+              diem={data.diem}
+              ghiHref={data.can_edit ? ghiHref('giao') : null}
+            />
+          </div>
         </div>
 
         <TabNgang

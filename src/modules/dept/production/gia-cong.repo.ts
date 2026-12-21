@@ -247,7 +247,7 @@ export const giaCongRepo = {
       let q = db()
         .from('production_outsource_lines')
         .select(
-          'plan_id, to_plan_id, qty, defect_qty, returned_qty, signed_qty, doc:production_outsource_docs!inner(doc_no, kind, move_kind, entry_date)',
+          'plan_id, to_plan_id, qty, defect_qty, returned_qty, return_reason, signed_qty, doc:production_outsource_docs!inner(doc_no, kind, move_kind, entry_date)',
         )
         .order('id')
         .range(from, from + TRANG - 1)
@@ -278,6 +278,7 @@ export const giaCongRepo = {
           returned_qty: n(r.returned_qty),
           signed_qty: r.signed_qty == null ? null : Number(r.signed_qty),
           doc_no: d.doc_no,
+          return_reason: (r.return_reason as string | null) ?? null,
         })
       }
       if (!data || data.length < TRANG) return out

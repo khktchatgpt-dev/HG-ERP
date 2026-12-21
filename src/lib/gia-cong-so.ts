@@ -33,6 +33,8 @@ export type DongPhieuSo = {
   signed_qty: number | null
   /** Số phiếu PGC — chỉ để dẫn lối (ngăn Sổ công đoạn "sửa ở PGC-… ›"), không vào số. */
   doc_no?: string
+  /** Lý do trả nguyên — chỉ để viết ghi chú báo cáo tháng (B4), không vào số. */
+  return_reason?: string | null
 }
 
 export type SoPhuongAn = {

@@ -85,3 +85,14 @@ export const diemSuaSchema = z.object({
 export type DiemSuaInput = z.infer<typeof diemSuaSchema>
 
 export const diemTrangThaiSchema = z.object({ active: z.boolean() })
+
+/** Báo cáo tháng (B4): `?thang=YYYY-MM[&diem=uuid][&dem=1]`. */
+export const giaCongThangQuerySchema = z.object({
+  thang: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Tháng dạng YYYY-MM'),
+  diem: z
+    .string()
+    .uuid()
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  dem: z.enum(['1']).optional(),
+})

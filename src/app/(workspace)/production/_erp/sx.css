@@ -5404,3 +5404,58 @@
   right: 0;
   width: 320px;
 }
+
+/* ── Gia công: hộp "Excel tháng…" (B4, bản vẽ FwvnF3ERcwu8R19AUf71qZ) ──────── */
+.sx.sx .gc-xt {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  width: 480px;
+  padding: 0;
+  border: 1px solid var(--sx-line);
+  background: var(--sx-card);
+  color: var(--sx-ink);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 18%);
+}
+.sx.sx .gc-xt::backdrop {
+  background: rgb(18 22 31 / 28%);
+}
+.sx.sx .gc-xt .t {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--sx-line);
+  font-weight: 600;
+}
+.sx.sx .gc-xt .f {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 8px 10px;
+  align-items: center;
+  padding: 10px 12px;
+}
+.sx.sx .gc-xt .nh {
+  color: var(--sx-ink3);
+}
+.sx.sx .gc-xt .thang {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.sx.sx .gc-xt .thang b {
+  min-width: 64px;
+  text-align: center;
+}
+.sx.sx .gc-xt .why {
+  padding: 6px 12px;
+  border-top: 1px solid var(--sx-line);
+  background: var(--sx-stop-wash);
+  color: var(--sx-stop);
+}
+.sx.sx .gc-xt .ft {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--sx-line);
+  background: var(--sx-raised);
+}
