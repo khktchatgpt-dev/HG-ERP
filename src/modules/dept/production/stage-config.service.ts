@@ -46,6 +46,8 @@ export type StageConfigView = {
   defect_codes: DefectCodeRow[]
   /** Số phiếu PBS đã ghi ở công đoạn — đổi cách đếm khi > 0 là chạm sổ cũ. */
   doc_count: number
+  /** Ngày (entry_date) của phiếu ghi cuối, null khi chưa có phiếu. */
+  doc_last: string | null
 }
 
 export type StageConfigPayload = {
@@ -62,7 +64,7 @@ function buildPayload(
   teams: TeamRow[],
   fields: StageFieldRow[],
   codes: DefectCodeRow[],
-  docCounts: Record<string, number>,
+  docStats: Record<string, { n: number; last: string | null }>,
 ): StageConfigPayload {
   const active = stages.filter((s) => s.is_active)
   return {
@@ -76,7 +78,8 @@ function buildPayload(
       team_ids: teams.filter((t) => t.stage_code === s.code).map((t) => t.id),
       fields: fields.filter((f) => f.stage_code === s.code && f.is_active),
       defect_codes: codes.filter((d) => d.stage_code === s.code && d.is_active),
-      doc_count: docCounts[s.code] ?? 0,
+      doc_count: docStats[s.code]?.n ?? 0,
+      doc_last: docStats[s.code]?.last ?? null,
     })),
     teams,
     shared_defect_codes: codes.filter((d) => d.stage_code === null && d.is_active),
@@ -87,14 +90,20 @@ function buildPayload(
 export const stageConfigService = {
   async get(user: User): Promise<StageConfigPayload> {
     await assertAction(user, 'production.stage.configure')
-    const [stages, teams, fields, codes, docCounts] = await Promise.all([
+    const [stages, teams, fields, codes, docStats] = await Promise.all([
       stageConfigRepo.listStagesAll(),
       stageConfigRepo.listTeams(),
       stageConfigRepo.listFieldsAll(),
       stageConfigRepo.listDefectCodesAll(),
-      stageConfigRepo.docCountByStage(),
+      stageConfigRepo.docStatsByStage(),
     ])
-    return buildPayload(stages, teams, fields, codes, docCounts)
+    return buildPayload(stages, teams, fields, codes, docStats)
+  },
+
+  /** Số dòng sổ của một công đoạn — khối "Đang dùng" ở trang công đoạn. */
+  async lineCount(user: User, code: string): Promise<number> {
+    await assertAction(user, 'production.stage.configure')
+    return stageConfigRepo.lineCountOfStage(code)
   },
 
   /**
@@ -139,6 +148,19 @@ export const stageConfigService = {
           patch.meta.count_level,
         )
       if (khoa) throw BadRequest(khoa)
+    }
+    // Đổi "Đếm bằng" ở CHỖ ĐANG ĐỨNG cũng phải giữ luật thứ tự (B2 21/12/2026) —
+    // Mài đổi sang đếm bộ thì Sơn (cụm) đứng sau chặng thành phẩm. Cùng hàm màn dùng.
+    const cu = parseStageMeta(code, stage.meta)
+    if (patch.meta && patch.meta.count_level !== cu.count_level) {
+      const truoc = stages.map(mucCua)
+      const sau = truoc.map((s) =>
+        s.code === code
+          ? { ...s, meta: { ...s.meta, count_level: patch.meta!.count_level } }
+          : s,
+      )
+      const why = lyDoThuTu(truoc, sau)
+      if (why) throw BadRequest(why)
     }
 
     await stageConfigRepo.updateStage(code, {

@@ -1,7 +1,7 @@
 import type { EntrySheet } from '@/modules/dept/production/worklist.service'
 import type { CrewInput } from '@/lib/gio-cong'
 import { docSo, laSoSai } from '@/lib/so-o-luoi'
-import { CORE_FIELD_LABEL } from '@/lib/stage-config'
+import { CORE_FIELD_LABEL, type StageMeta } from '@/lib/stage-config'
 
 /**
  * Kiểu + hằng + kho nháp dùng chung giữa `useGhi` · `luoi-ghi` · `GhiScreen`.
@@ -55,7 +55,20 @@ export function rongNhan(label: string): number {
   return Math.ceil(w) + 16
 }
 
-export function buildEditCols(sheet: Sheet, more: boolean): EditCol[] {
+/**
+ * Đầu vào của `buildEditCols` — chỉ phần cấu hình công đoạn của phiếu. Trang Cấu hình
+ * công đoạn (B2 21/12/2026) dựng bản xem trước "Thống kê thấy khi ghi …" bằng CHÍNH
+ * hàm này từ bản nháp, để xem trước và lưới ghi không bao giờ lệch nhau.
+ */
+export type CotNguon = {
+  stage_cfg: { core: StageMeta['core'] }
+  stage_fields: readonly Pick<
+    Sheet['stage_fields'][number],
+    'field_key' | 'label' | 'kind' | 'options' | 'required'
+  >[]
+}
+
+export function buildEditCols(sheet: CotNguon, more: boolean): EditCol[] {
   const core = sheet.stage_cfg.core
   const cols: EditCol[] = [
     // Bản 5: số đạt tối đa 5–6 chữ số ("1.114") — 62 đủ, nhường chỗ nhóm định mức.

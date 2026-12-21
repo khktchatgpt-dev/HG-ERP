@@ -31,17 +31,24 @@ const SON = {
   meta: { count_level: 'cluster' },
 }
 const MAI = { ...SON, id: 's4', code: 'mai', label: 'Mài', sort_order: 4 }
+// Hàn đứng trước: công đoạn ghép (đếm cụm đầu tiên) — đổi Mài không làm lệch mốc ghép.
+const HAN = { ...SON, id: 's2', code: 'han', label: 'Hàn', sort_order: 2 }
 
 vi.mock('./stage-config.repo', () => ({
   stageConfigRepo: {
-    findStage: vi.fn(async (code: string) =>
-      code === 'son' ? SON : code === 'mai' ? MAI : null,
+    findStage: vi.fn(
+      async (code: string) => ({ son: SON, mai: MAI, han: HAN })[code] ?? null,
     ),
-    listStagesAll: vi.fn(async () => [MAI, SON]),
+    listStagesAll: vi.fn(async () => [HAN, MAI, SON]),
     listTeams: vi.fn(async () => []),
     listFieldsAll: vi.fn(async () => []),
     listDefectCodesAll: vi.fn(async () => []),
     docCountByStage: vi.fn(async () => repo.docs),
+    docStatsByStage: vi.fn(async () =>
+      Object.fromEntries(
+        Object.entries(repo.docs).map(([k, n]) => [k, { n, last: '2026-12-19' }]),
+      ),
+    ),
     updateStage: repo.updateStage,
     setTeams: vi.fn(),
     replaceFields: vi.fn(),
@@ -105,5 +112,24 @@ describe('stageConfigService.update — Q2 khoá "Đếm bằng" khi đã có ph
   it('công đoạn chưa có phiếu (Mài) thì đổi được', async () => {
     await stageConfigService.update(thongKe, 'mai', { meta: meta('part') })
     expect(repo.updateStage).toHaveBeenCalledOnce()
+  })
+})
+
+describe('stageConfigService.update — đổi "Đếm bằng" phải giữ luật thứ tự (B2 21/12/2026)', () => {
+  it('Mài (chưa có phiếu) sang đếm bộ khi Sơn đếm cụm đứng sau: chặn, kể cả quản trị', async () => {
+    for (const u of [thongKe, quanTri]) {
+      await expect(
+        stageConfigService.update(u, 'mai', { meta: meta('unit') }),
+      ).rejects.toThrow(/chặng thành phẩm/)
+    }
+    expect(repo.updateStage).not.toHaveBeenCalled()
+  })
+
+  it('payload trả về mang ngày ghi cuối cho trang công đoạn', async () => {
+    const p = await stageConfigService.update(thongKe, 'son', { label: 'Sơn' })
+    const son = p.stages.find((x) => x.code === 'son')!
+    expect(son.doc_count).toBe(127)
+    expect(son.doc_last).toBe('2026-12-19')
+    expect(p.stages.find((x) => x.code === 'mai')!.doc_last).toBeNull()
   })
 })

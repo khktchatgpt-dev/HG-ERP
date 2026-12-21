@@ -2,15 +2,14 @@
 
 import { useEffect, useRef } from 'react'
 import { COUNT_LEVELS, type CountLevel } from '@/lib/stage-config'
-import type { CongDoanCtx } from './cong-doan.shared'
-
-const DEM: Record<CountLevel, string> = { part: 'Chi tiết', cluster: 'Cụm', unit: 'Bộ' }
+import { DEM_TEN as DEM, type CongDoanCtx } from './cong-doan.shared'
 
 /**
  * THANH THÊM CÔNG ĐOẠN — khung 3 bản vẽ Lộ trình 21/12/2026: một dải ngay dưới đầu
- * trang (tên · mã · đếm bằng · đứng sau), không chiếm bảng cấu hình bên phải. Mở ra
- * đã điền sẵn "đứng sau" = công đoạn đang chọn và đếm như nó. Câu chặn nằm cạnh nút
- * Thêm, gồm cả luật thứ tự (`themWhy` — cùng hàm máy chủ kiểm).
+ * trang danh sách (tên · mã · đếm bằng · đứng sau). Mở ra đã điền sẵn "đứng sau" =
+ * công đoạn đang chọn và đếm như nó; mã tự sinh từ tên (Q7). Câu chặn nằm cạnh nút
+ * Thêm, gồm cả luật thứ tự (`themWhy` — cùng hàm máy chủ kiểm). Thêm xong sang trang
+ * công đoạn mới. B3 (Q6) thay dải này bằng trang Thêm riêng.
  */
 export function ThemCongDoan({ d }: { d: CongDoanCtx }) {
   const t = d.them!

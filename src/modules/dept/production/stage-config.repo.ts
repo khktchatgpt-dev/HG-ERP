@@ -261,16 +261,36 @@ export const stageConfigRepo = {
 
   /** Số phiếu PBS theo công đoạn — để màn nói đổi cấu hình có chạm sổ cũ không. */
   async docCountByStage(): Promise<Record<string, number>> {
-    const out: Record<string, number> = {}
+    const stats = await this.docStatsByStage()
+    return Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, v.n]))
+  },
+
+  /** Số phiếu + ngày ghi cuối theo công đoạn (một lượt quét, ~1.100 phiếu 12/2026). */
+  async docStatsByStage(): Promise<Record<string, { n: number; last: string | null }>> {
+    const out: Record<string, { n: number; last: string | null }> = {}
     for (let from = 0; ; from += 1000) {
       const { data } = await db()
         .from('production_entry_docs')
-        .select('stage')
+        .select('stage, entry_date')
+        .order('id')
         .range(from, from + 999)
-      const rows = (data ?? []) as { stage: string }[]
-      for (const r of rows) out[r.stage] = (out[r.stage] ?? 0) + 1
+      const rows = (data ?? []) as { stage: string; entry_date: string }[]
+      for (const r of rows) {
+        const o = (out[r.stage] ??= { n: 0, last: null })
+        o.n++
+        if (!o.last || r.entry_date > o.last) o.last = r.entry_date
+      }
       if (rows.length < 1000) break
     }
     return out
+  },
+
+  /** Số dòng sổ (production_entries) của một công đoạn — FactBox trang công đoạn. */
+  async lineCountOfStage(code: string): Promise<number> {
+    const { count } = await db()
+      .from('production_entries')
+      .select('id', { count: 'exact', head: true })
+      .eq('stage', code)
+    return count ?? 0
   },
 }

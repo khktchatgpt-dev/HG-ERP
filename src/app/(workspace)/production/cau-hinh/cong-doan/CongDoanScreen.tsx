@@ -1,133 +1,148 @@
 'use client'
 
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import type { KeyboardEvent } from 'react'
-import type { StageConfigPayload } from '@/modules/dept/production/stage-config.service'
-import { COUNT_LEVEL_LABEL, apChoCua } from '@/lib/stage-config'
+import type {
+  StageConfigPayload,
+  StageConfigView,
+} from '@/modules/dept/production/stage-config.service'
+import { apChoCua } from '@/lib/stage-config'
 import { partGroupLabel } from '@/lib/part-groups'
-import { ApNhom, ApNut, DauTrang, SxKhung, ThanhTT } from '../../_erp/khung'
-import { useCongDoan } from './useCongDoan'
-import { BangCauHinh } from './bang-cau-hinh'
+import { ApNhomNhan, ApNut, SxKhung, TabNgang, ThanhTT } from '../../_erp/khung'
+import { hrefCongDoan, useCongDoan } from './useCongDoan'
 import { ThemCongDoan } from './them-cong-doan'
+import { DEM_TEN, TABS, TAB_LABEL, demOPhieu, trongTab } from './cong-doan.shared'
 
 /** Ghép lớp — không template string có khoảng trắng đầu (hook format lột mất, bẫy 03/11). */
 const cx = (...xs: (string | false | null | undefined | 0)[]) =>
   xs.filter(Boolean).join(' ')
+const so = (n: number) => n.toLocaleString('vi-VN')
 
 /**
- * CẤU HÌNH CÔNG ĐOẠN — màn C1 của bản vẽ 03/11/2026 (không kit).
+ * CẤU HÌNH CÔNG ĐOẠN · DANH SÁCH — B2 bản vẽ dựng lại 21/12/2026
+ * (https://claude.ai/artifact/BYe1dvDsa2fqu72nBHnyNW, khung 1, duyệt Q1–Q7).
  *
- * Trái: lưới công đoạn (thứ tự ↑ ↓ · mã · tên · đếm bằng · áp cho · tổ · số ô
- * riêng · số mã lỗi · ghi chú suy ra). Phải: bảng cấu hình của công đoạn đang chọn.
- * Lưu ở Action Pane góc phải; bị chặn thì nói vì sao ngay cạnh nút.
- *
- * Bước 2 bản vẽ Lộ trình 21/12/2026 (khung 3, Q4–Q5): thứ tự ở đây = thứ tự cột ở
- * Lộ trình và Ghi sản lượng, nên đổi được bằng ↑ ↓ (ghi ngay) và chọn chỗ đứng khi
- * thêm; luật thứ tự ở `lib/thu-tu-cong-doan` — máy chủ kiểm lại bằng cùng hàm.
+ * "Công đoạn nào đang thiếu gì?" — một bảng đọc, mỗi công đoạn một hàng: đếm bằng ·
+ * mốc đếm · áp cho · tổ · số ô trên phiếu · mã lỗi · phiếu đã ghi. Sửa ở TRANG
+ * RIÊNG từng công đoạn (Q3 — bỏ khung sửa 400px bên phải); mã ẩn khỏi bảng (Q7).
+ * Thứ tự ở đây = thứ tự cột ở Lộ trình và Ghi sản lượng: ↑ ↓ trên Action Pane nhích
+ * dòng đang chọn, luật ở `lib/thu-tu-cong-doan` (máy chủ kiểm lại bằng cùng hàm).
  */
 export function CongDoanScreen({ data }: { data: StageConfigPayload }) {
   const d = useCongDoan(data)
-  const { stages, chon, nhap, dirty, busy, loi, thongBao, them } = d
+  const router = useRouter()
+  const { stages, chon, busy, loi, thongBao, them, tab } = d
   const teamName = new Map(d.data.teams.map((t) => [t.id, t.name]))
   const { counting } = d.data
-  const labelOf = (c: string) => stages.find((s) => s.code === c)?.label ?? c
 
-  const active = stages.filter((s) => s.is_active)
-  const coTo = active.filter((s) => s.team_ids.length > 0)
-  const chuaTo = active.filter((s) => s.team_ids.length === 0)
-  const soORieng = active.reduce((n, s) => n + s.fields.length, 0)
-  const soMaLoi = active.reduce((n, s) => n + s.defect_codes.length, 0)
+  const dangDung = stages.filter((s) => s.is_active)
+  const viTri = new Map(dangDung.map((s, i) => [s.code, i + 1]))
+  const hang = stages.filter((s) => trongTab(s, tab))
+  const coTo = hang.filter((s) => s.team_ids.length > 0).length
+  const tongLoi = hang.reduce((n, s) => n + s.defect_codes.length, 0)
+  const tongPhieu = hang.reduce((n, s) => n + s.doc_count, 0)
+  const chungLoi = d.data.shared_defect_codes.length
 
-  const luuWhy = !nhap
-    ? 'Chọn một công đoạn'
-    : !dirty
-      ? 'Chưa đổi gì'
-      : nhap.label.trim() === ''
-        ? 'Tên công đoạn đang trống'
-        : nhap.fields.some((f) => !f.field_key || !f.label)
-          ? 'Có ô riêng chưa có khoá hoặc tên'
-          : nhap.defect_codes.some((x) => !x.code || !x.label)
-            ? 'Có mã lỗi chưa có mã hoặc tên'
-            : null
+  /** Mốc đếm — suy từ cấu hình (`countingOf`), không khai tay. */
+  const mocDem = (code: string) =>
+    code === counting.join
+      ? 'Ghép chi tiết → cụm'
+      : counting.finish[0] === code
+        ? 'Bắt đầu đếm bộ'
+        : ''
+
+  /** Áp cho: đếm chi tiết → nhóm vật tư; cụm / bộ → phạm vi do bậc đếm quyết (chữ xám). */
+  const apCho = (s: StageConfigView): { txt: string; mo: boolean } => {
+    if (s.meta.count_level === 'unit') return { txt: 'cả SP', mo: true }
+    if (s.meta.count_level === 'cluster') return { txt: 'mọi cụm', mo: true }
+    const g = apChoCua(s)
+    return g.length
+      ? { txt: g.map((x) => partGroupLabel(x)).join(', '), mo: false }
+      : { txt: 'chi tiết đang gia công', mo: true }
+  }
 
   const onRowKey = (e: KeyboardEvent<HTMLTableRowElement>, code: string) => {
-    if (e.key === 'Enter' || e.key === ' ') {
+    if (e.target !== e.currentTarget) return
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      router.push(hrefCongDoan(code))
+    } else if (e.key === ' ') {
       e.preventDefault()
       d.chonCongDoan(code)
     }
   }
 
-  /** Ghi chú suy từ mốc đếm — [chữ ngắn trong ô 100px, câu đủ ở title]. */
-  const ghiChu = (code: string): [string, string] => {
-    if (code === counting.join)
-      return ['ghép: ct → cụm', 'công đoạn ghép — đổi đơn vị: chi tiết → cụm']
-    if (counting.finish[0] === code)
-      return ['đầu thành phẩm', 'bắt đầu chặng thành phẩm — đếm theo bộ']
-    if (counting.finish.includes(code)) return ['thành phẩm', 'chặng thành phẩm']
-    return ['', '']
-  }
-
-  /** Cột Áp cho (Q4): đếm chi tiết → nhóm vật tư; cụm / bộ → phạm vi theo bậc đếm. */
-  const apCho = (s: (typeof stages)[number]): { txt: string; mo: boolean } => {
-    if (!s.is_active) return { txt: '—', mo: true }
-    if (s.meta.count_level === 'unit') return { txt: 'cả SP', mo: true }
-    if (s.meta.count_level === 'cluster') return { txt: 'mọi cụm của SP', mo: true }
-    const g = apChoCua(s)
-    return g.length
-      ? { txt: g.map((x) => partGroupLabel(x)).join(' · '), mo: false }
-      : { txt: 'chi tiết đang gia công', mo: true }
-  }
-
-  /** Nút ↑ ↓ (Q5). Bị chặn thì khoá mềm: title nói vì sao, bấm thì câu đỏ trên đầu bảng. */
-  const nutNhich = (code: string, label: string, huong: -1 | 1) => {
-    const why = d.lyDoNhich(code, huong)
+  /** ↑ ↓ của dòng đang chọn. Bị chặn: mờ, tooltip nói vì sao, bấm thì câu đỏ dưới đầu trang. */
+  const nutNhich = (huong: -1 | 1) => {
+    const why = !chon
+      ? 'Chọn một dòng'
+      : !chon.is_active
+        ? 'Công đoạn ngừng dùng không xếp chỗ'
+        : d.lyDoNhich(chon.code, huong)
     return (
       <button
         type="button"
-        className="cd-mv"
-        aria-label={`Đưa ${label} ${huong < 0 ? 'lên' : 'xuống'}`}
+        className="sx-btn"
         aria-disabled={!!why || busy || undefined}
-        title={why ?? `Đưa ${label} ${huong < 0 ? 'lên' : 'xuống'} một bậc`}
-        onClick={(e) => {
-          e.stopPropagation()
-          void d.nhich(code, huong)
+        title={why ?? `Đưa ${chon?.label} ${huong < 0 ? 'lên' : 'xuống'} một bậc`}
+        onClick={() => {
+          if (chon?.is_active) void d.nhich(chon.code, huong)
         }}
-        onKeyDown={(e) => e.stopPropagation()}
       >
-        {huong < 0 ? '↑' : '↓'}
+        {huong < 0 ? '↑ Lên' : '↓ Xuống'}
       </button>
     )
   }
 
   return (
     <SxKhung label="Cấu hình công đoạn">
-      <DauTrang
-        crumb="Cấu hình"
-        title="Công đoạn"
-        ctx={
-          <>
-            danh mục dùng chung mọi SP · <b>{active.length}</b> mã
-          </>
-        }
-        actions={
-          <>
-            <ApNhom>
-              <ApNut onClick={d.moThem} why={them ? 'Đang thêm' : null}>
-                ＋ Thêm công đoạn
-              </ApNut>
-            </ApNhom>
-            <ApNhom>
-              {dirty && <ApNut onClick={d.huy}>Huỷ</ApNut>}
-              <ApNut primary onClick={d.luu} why={luuWhy} busy={busy}>
-                Lưu {nhap ? nhap.label : ''}
-              </ApNut>
-            </ApNhom>
-          </>
-        }
+      <div className="tb3-ph">
+        <div className="t">
+          <span className="crumb">Sản xuất › Cấu hình</span>
+          <h1>
+            Công đoạn{' '}
+            <span className="mut" style={{ fontWeight: 400, fontSize: 13 }}>
+              · dùng chung mọi sản phẩm
+            </span>
+          </h1>
+        </div>
+        <div className="tb3-ap" role="toolbar" aria-label="Thao tác">
+          <ApNhomNhan lb="Công đoạn">
+            <ApNut primary onClick={d.moThem} why={them ? 'Đang thêm' : null}>
+              ＋ Thêm công đoạn
+            </ApNut>
+            {chon ? (
+              <ApNut href={hrefCongDoan(chon.code)}>Mở {chon.label}</ApNut>
+            ) : (
+              <span className="sx-btn" aria-disabled="true">
+                Mở
+              </span>
+            )}
+          </ApNhomNhan>
+          <ApNhomNhan lb="Thứ tự">
+            {nutNhich(-1)}
+            {nutNhich(1)}
+          </ApNhomNhan>
+          <ApNhomNhan lb="Xem">
+            <ApNut href="/thongke/lo-trinh">Lộ trình theo SP ›</ApNut>
+          </ApNhomNhan>
+        </div>
+      </div>
+      <TabNgang
+        label="Lọc công đoạn"
+        tabs={TABS.map((t) => ({
+          key: t,
+          label: TAB_LABEL[t],
+          n: stages.filter((s) => trongTab(s, t)).length,
+          on: tab === t,
+          onClick: () => d.setTab(t),
+        }))}
       />
       {them && <ThemCongDoan d={d} />}
       {loi && (
         <div className="sx-note stop" role="alert">
-          <b>Chưa lưu được:</b> {loi}
+          <b>Chưa được:</b> {loi}
         </div>
       )}
       {!loi && thongBao && (
@@ -135,131 +150,127 @@ export function CongDoanScreen({ data }: { data: StageConfigPayload }) {
           {thongBao}
         </div>
       )}
-      <div className="sx-two">
-        <div className="sx-grid">
-          <table className="sx-tb" aria-label="Danh mục công đoạn">
-            <colgroup>
-              {/* Đo 21/12 ở 1280 (lưới 828px): nội dung dài nhất mỗi cột + đệm 16. */}
-              <col style={{ width: 64 }} />
-              <col style={{ width: 94 }} />
-              <col style={{ width: 108 }} />
-              <col style={{ width: 62 }} />
-              <col style={{ width: 146 }} />
-              <col style={{ width: 128 }} />
-              <col style={{ width: 66 }} />
-              <col style={{ width: 60 }} />
-              <col />
-            </colgroup>
-            <thead>
+      <div className="sx-grid">
+        <table className="sx-tb cd-ds" aria-label="Danh mục công đoạn">
+          <colgroup>
+            <col style={{ width: '4%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '9%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '19%' }} />
+            <col style={{ width: '7%' }} />
+            <col style={{ width: '7%' }} />
+            <col style={{ width: '11%' }} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col" className="r">
+                #
+              </th>
+              <th scope="col">Công đoạn</th>
+              <th scope="col">Đếm bằng</th>
+              <th scope="col">Mốc đếm</th>
+              <th scope="col" title="Tick ở Lộ trình công đoạn thì gắn vào đâu">
+                Áp cho
+              </th>
+              <th scope="col">Tổ phụ trách</th>
+              <th scope="col" className="r" title="Gồm SL đạt">
+                Ô phiếu
+              </th>
+              <th scope="col" className="r" title="Chưa gồm mã dùng chung">
+                Mã lỗi
+              </th>
+              <th scope="col" className="r">
+                Phiếu đã ghi
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {hang.length === 0 && (
               <tr>
-                <th>Thứ tự</th>
-                <th>Mã</th>
-                <th>Tên</th>
-                <th title="Đếm bằng">Đếm</th>
-                <th title="Tick ở Lộ trình công đoạn thì gắn vào đâu">Áp cho</th>
-                <th>Tổ phụ trách</th>
-                <th className="r">Ô riêng</th>
-                <th className="r">Mã lỗi</th>
-                <th>Ghi chú</th>
+                <td colSpan={9} className="cd-rong">
+                  {tab === 'ngung'
+                    ? 'Không có công đoạn nào ngừng dùng. Ngừng dùng ở trang từng công đoạn (Khác › Ngừng dùng…) — chỉ được khi chưa ghi phiếu nào.'
+                    : tab === 'chua_to'
+                      ? 'Công đoạn nào cũng đã có tổ phụ trách.'
+                      : tab === 'chua_phieu'
+                        ? 'Công đoạn nào cũng đã có phiếu ghi sổ.'
+                        : 'Chưa có công đoạn nào — bấm ＋ Thêm công đoạn.'}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {stages.map((s) => {
-                const on = s.code === chon?.code
-                const tos = s.team_ids.map((id) => teamName.get(id) ?? '?')
-                const ap = apCho(s)
-                const [ghiNgan, ghiDu] = s.is_active
-                  ? ghiChu(s.code)
-                  : ['ngừng dùng', 'đã ngừng dùng']
-                return (
-                  <tr
-                    key={s.code}
-                    className={cx('d', on && 'on', !s.is_active && 'off')}
-                    tabIndex={0}
-                    aria-selected={on}
-                    onClick={() => d.chonCongDoan(s.code)}
-                    onKeyDown={(e) => onRowKey(e, s.code)}
+            )}
+            {hang.map((s) => {
+              const on = s.code === chon?.code
+              const tos = s.team_ids.map((id) => teamName.get(id) ?? '?')
+              const ap = apCho(s)
+              const o = demOPhieu(s.meta.core, s.fields)
+              return (
+                <tr
+                  key={s.code}
+                  className={cx('d', on && 'on', !s.is_active && 'off')}
+                  tabIndex={0}
+                  aria-selected={on}
+                  onClick={() => d.chonCongDoan(s.code)}
+                  onKeyDown={(e) => onRowKey(e, s.code)}
+                >
+                  <td className="r num mut">{viTri.get(s.code) ?? '—'}</td>
+                  <th scope="row">
+                    <Link
+                      href={hrefCongDoan(s.code)}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {s.label}
+                    </Link>
+                  </th>
+                  <td>{DEM_TEN[s.meta.count_level]}</td>
+                  <td>
+                    {s.is_active ? (
+                      mocDem(s.code)
+                    ) : (
+                      <span className="mut">ngừng dùng</span>
+                    )}
+                  </td>
+                  <td className={ap.mo ? 'mut' : undefined} title={ap.txt}>
+                    {ap.txt}
+                  </td>
+                  <td
+                    className={s.is_active && !tos.length ? 'warn' : undefined}
+                    title={tos.join(', ')}
                   >
-                    <td className="cd-tt">
-                      {s.is_active && (
-                        <>
-                          {nutNhich(s.code, s.label, -1)}
-                          {nutNhich(s.code, s.label, 1)}
-                        </>
-                      )}
-                    </td>
-                    <td className="ma">{s.code}</td>
-                    <td title={s.label}>{s.label}</td>
-                    <td>{COUNT_LEVEL_LABEL[s.meta.count_level].replace(' (cái)', '')}</td>
-                    <td className={ap.mo ? 'mut' : undefined} title={ap.txt}>
-                      {ap.txt}
-                    </td>
-                    <td
-                      className={s.is_active && tos.length === 0 ? 'warn' : undefined}
-                      style={{ whiteSpace: 'normal', lineHeight: 1.25 }}
-                      title={tos.join(' · ')}
-                    >
-                      {tos.length
-                        ? tos.join(' · ')
-                        : s.is_active
-                          ? 'chưa tổ nào nhận'
-                          : '—'}
-                    </td>
-                    <td className={cx('r num', !s.fields.length && 'empty')}>
-                      {s.fields.length}
-                    </td>
-                    <td className={cx('r num', !s.defect_codes.length && 'empty')}>
-                      {s.defect_codes.length}
-                    </td>
-                    <td
-                      className="mut"
-                      style={{ whiteSpace: 'normal', lineHeight: 1.25 }}
-                      title={ghiDu}
-                    >
-                      {ghiNgan}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={5}>
-                  {active.length} công đoạn · {coTo.length} có tổ · thứ tự ở đây = thứ tự
-                  cột ở Lộ trình và Ghi sản lượng
-                </td>
-                <td className={chuaTo.length ? 'warn' : undefined}>
-                  {chuaTo.length ? `${chuaTo.length} chưa tổ nào nhận` : 'tổ đủ'}
-                </td>
-                <td className="r num">{soORieng}</td>
-                <td className="r num">{soMaLoi}</td>
-                <td className="mut">
-                  +{d.data.shared_defect_codes.length} mã lỗi dùng chung
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-        <div>
-          <BangCauHinh d={d} />
-        </div>
+                    {tos.length ? tos.join(', ') : 'chưa có tổ'}
+                  </td>
+                  <td className="r num">{o.hien}</td>
+                  <td className={cx('r num', !s.defect_codes.length && 'empty')}>
+                    {s.defect_codes.length}
+                  </td>
+                  <td className={cx('r num', !s.doc_count && 'empty')}>
+                    {so(s.doc_count)}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td />
+              <td>{hang.length} công đoạn</td>
+              <td />
+              <td />
+              <td />
+              <td className={coTo < hang.length && tab !== 'ngung' ? 'warn' : undefined}>
+                {coTo} có tổ
+              </td>
+              <td />
+              <td className="r num">{so(tongLoi)}</td>
+              <td className="r num">{so(tongPhieu)}</td>
+            </tr>
+          </tfoot>
+        </table>
       </div>
       <ThanhTT
-        left={
-          <>
-            Ghép ở <b>{counting.join ? labelOf(counting.join) : '—'}</b> · thành phẩm:{' '}
-            <b>
-              {counting.finish.length ? counting.finish.map(labelOf).join(' → ') : '—'}
-            </b>
-          </>
-        }
-        right={
-          dirty ? (
-            <span className="warn">Đang sửa {nhap?.label} — chưa lưu</span>
-          ) : (
-            'Danh mục dùng chung mọi SP'
-          )
-        }
+        left="Thứ tự ở đây = thứ tự cột ở Lộ trình và Ghi sản lượng"
+        right={`Mã lỗi: chưa gồm ${chungLoi} mã dùng chung · Ô phiếu: gồm SL đạt`}
       />
     </SxKhung>
   )
