@@ -861,9 +861,10 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
         ],
       },
       {
-        // Gập sẵn: không nằm trên đường đi của lệnh, mở khi cần.
+        // Không nằm trên đường đi của lệnh. Từng GẬP SẴN (04/11) — 21/12/2026 mở ra:
+        // chủ dự án tìm chỗ thêm công đoạn "Dán giấy" mà không thấy, vì mục cấu hình
+        // nằm trong nhóm gập và chỉ tên "Công đoạn".
         heading: 'Công cụ & cấu hình',
-        gap: true,
         items: [
           { href: '/cat-phoi', label: 'Quy cắt phôi', icon: 'scissors' },
           // Khu (may-moc) — Tổ Cơ Điện nhận báo hỏng, ghi bảo trì (0270).
@@ -872,7 +873,7 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           // đếm, tổ, ô riêng, mã lỗi. Chỉ quản đốc/manager/admin thấy.
           {
             href: '/production/cau-hinh/cong-doan',
-            label: 'Công đoạn',
+            label: 'Cấu hình công đoạn',
             icon: 'settings',
             capability: 'production.configure',
           },
@@ -922,6 +923,16 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
             label: 'Phiếu đã ghi',
             icon: 'file-text',
             capability: 'production.record',
+          },
+          // 21/12/2026 (chủ dự án hỏi "thống kê thêm công đoạn cho SP ở đâu", vd dán
+          // giấy hàng GIGA): thống kê tự khai lộ trình cụm từ 27/11 nhưng menu khu này
+          // không có lối vào — chỉ có nút trên màn Lệnh SX. Trang dùng chung, sidebar
+          // giữ khu Thống kê (`TRANG_CHUNG_SX`); số đỏ = lệnh chưa khai lộ trình.
+          {
+            href: '/thongke/lo-trinh',
+            label: 'Lộ trình công đoạn',
+            icon: 'shapes',
+            capability: 'production.shaping',
           },
         ],
       },
