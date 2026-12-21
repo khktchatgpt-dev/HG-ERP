@@ -53,6 +53,44 @@ export type StageMeta = {
    * "% ĐM" và màu dưới định mức tắt, phần còn lại vẫn chạy.
    */
   dm_ns: number | null
+  /**
+   * ÁP CHO (Q4 bản vẽ Lộ trình 21/12/2026) — công đoạn ĐẾM CHI TIẾT gắn vào chi tiết
+   * thuộc những nhóm vật tư nào (`group_code`) khi màn Lộ trình tick một mã. Thiếu
+   * khoá = theo `AP_CHO_MAC_DINH`. Công đoạn đếm cụm / bộ không đọc khoá này.
+   */
+  ap_cho?: string[] | null
+}
+
+/**
+ * Áp cho mặc định — đúng cách xưởng làm trước khi có cột "Áp cho": Phôi cho khung,
+ * Gỗ cho gỗ / tấm / polywood, May cho nệm / vải. Công đoạn không có ở đây và chưa
+ * khai thì màn Lộ trình gắn vào chi tiết đang qua một công đoạn đếm chi tiết khác.
+ */
+export const AP_CHO_MAC_DINH: Readonly<Record<string, readonly string[]>> = {
+  phoi: ['FRAME'],
+  moc: ['WOOD', 'PANEL', 'POLYWOOD'],
+  may: ['CUSHION', 'FABRIC'],
+}
+
+/**
+ * Nhóm vật tư chọn được ở cột "Áp cho" — nhóm GIA CÔNG trong xưởng. Hàng mua về lắp
+ * thẳng (ngũ kim, bao bì, tem, sơn, dây kéo) không đi công đoạn nào nên không bày.
+ */
+export const AP_CHO_NHOM: readonly string[] = [
+  'FRAME',
+  'WOOD',
+  'PANEL',
+  'POLYWOOD',
+  'CUSHION',
+  'FABRIC',
+  'RATTAN',
+  'DAY_DAN',
+  'OTHER',
+]
+
+/** Nhóm vật tư công đoạn (đếm chi tiết) áp cho — đã khai, hoặc mặc định theo mã. */
+export function apChoCua(s: { code: string; meta: StageMeta }): readonly string[] {
+  return s.meta.ap_cho ?? AP_CHO_MAC_DINH[s.code] ?? []
 }
 
 export type StageConfig = {
@@ -115,6 +153,17 @@ export function parseStageMeta(code: string, raw: unknown): StageMeta {
       if (isMode(v)) core[f] = v
     }
   }
+  // ap_cho chỉ có mặt khi đã khai (mảng) — thiếu khoá thì để `apChoCua` rơi về mặc định.
+  const apCho = Array.isArray(r.ap_cho)
+    ? [
+        ...new Set(
+          r.ap_cho
+            .filter((x): x is string => typeof x === 'string')
+            .map((x) => x.trim().toUpperCase())
+            .filter(Boolean),
+        ),
+      ]
+    : null
   return {
     count_level: isLevel(r.count_level) ? r.count_level : d.count_level,
     core,
@@ -126,6 +175,7 @@ export function parseStageMeta(code: string, raw: unknown): StageMeta {
       typeof r.dm_ns === 'number' && Number.isFinite(r.dm_ns) && r.dm_ns > 0
         ? r.dm_ns
         : null,
+    ...(apCho ? { ap_cho: apCho } : {}),
   }
 }
 

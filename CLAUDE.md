@@ -621,6 +621,18 @@ trực tiếp ở mã mới. Màn sửa: `/production/cau-hinh/cong-doan` (khôn
 `src/app/(workspace)/production/_erp/`, quyền `production.stage.configure`).
 Thiết kế đầy đủ: `docs/san-xuat-cau-hinh-thiet-ke.md`.
 
+**Thứ tự + "Áp cho" (21/12/2026, bước 2 bản vẽ `9H2dqyyoyk7jCZF21G48Ut`, Q4–Q5)**:
+thứ tự danh mục (`sort_order`) = thứ tự cột ở Lộ trình, Ghi sản lượng, Báo cáo VÀ là
+thứ `countingOf` đọc, nên đổi được nhưng có luật: `lib/thu-tu-cong-doan.lyDoThuTu`
+(thuần, có test) chặn (1) công đoạn đếm chi tiết / cụm đứng sau công đoạn đếm bộ đầu
+tiên, (2) công đoạn GHÉP đổi — muốn đổi ghép thì đổi "Đếm bằng", không đổi chỗ. Nút
+↑ ↓ ghi NGAY (`PUT …/cong-doan/thu-tu` {codes: đủ mọi mã}, thiếu / thừa mã là 409 "tải
+lại"); "Thêm công đoạn" là dải dưới đầu trang (`them-cong-doan.tsx`) có Đếm bằng +
+Đứng sau (mặc định = công đoạn đang chọn), POST mang `after`, máy chủ kiểm cùng luật
+rồi đánh số lại. "Áp cho" của công đoạn đếm chi tiết = `meta.ap_cho` (mảng group_code;
+thiếu khoá → `AP_CHO_MAC_DINH`, mảng rỗng = đã khai không nhóm nào), đọc qua
+`apChoCua` — Lộ trình công đoạn dùng nó để biết tick gắn vào dòng nào. Không migration.
+
 **Lộ trình hai tầng (B2 + 03/11/2026)**: Kỹ thuật khai MẶC ĐỊNH theo cụm ở tab
 Lộ trình hồ sơ SP; kế hoạch sửa RIÊNG LỆNH ở tab "Lộ trình theo cụm" của màn
 Định hình (`/thongke/lsx/[id]/dinh-hinh`, dựng lại KHÔNG kit 03/11 theo bản vẽ
@@ -837,7 +849,7 @@ mở thẳng MỘT lệnh (`?lsx=`, không có thì lệnh có hạn xuất sớ
 bậc đếm là cấu hình của công đoạn, `lib/lo-trinh-sp` (thuần, có test) dịch ô ↔ lộ trình
 từng dòng bảng chi tiết — `trangThaiO` (co · mot_phan = ô vuông nhỏ · khong · khoa =
 cột thành phẩm xám · khong_ap) và `bamO` (công đoạn đếm cụm → dòng cụm, BOM phẳng →
-chi tiết khung rời; đếm chi tiết → nhóm theo `AP_CHO_MAC_DINH`; bỏ tick giữ dòng đã có
+chi tiết khung rời; đếm chi tiết → nhóm "Áp cho" của công đoạn (`apChoCua`); bỏ tick giữ dòng đã có
 sổ / dòng sẽ rỗng lộ trình; tick lại về đúng lộ trình gốc thì trả bộ ba gốc). Lưu đi
 CÙNG đường định hình (`useDinhHinh.save` → PUT components, `sync_profile_routes`).
 "Công đoạn mới" ở Action Pane: có `production.stage.configure` thì sang Cấu hình công

@@ -7,6 +7,7 @@ import {
   type Counting,
   type StageMeta,
 } from '@/lib/stage-config'
+import { chenSau, lyDoThuTu, theoThuTu, type MucThuTu } from '@/lib/thu-tu-cong-doan'
 import {
   stageConfigRepo,
   type DefectCodeRow,
@@ -143,18 +144,74 @@ export const stageConfigService = {
     return this.get(user)
   },
 
-  /** Thêm công đoạn mới vào cuối danh mục, meta mặc định đếm chi tiết. */
+  /**
+   * Thêm công đoạn mới, đứng ngay sau `after` (Q5 bản vẽ Lộ trình 21/12; không có
+   * thì cuối danh mục). Kiểm thứ tự mới bằng CÙNG luật màn dùng (`lyDoThuTu`) TRƯỚC
+   * khi ghi: thêm một công đoạn đếm cụm lên trước Hàn là đổi công đoạn ghép.
+   */
   async create(user: User, input: StageCreateInput): Promise<StageConfigPayload> {
     await assertAction(user, 'production.stage.configure')
     const stages = await stageConfigRepo.listStagesAll()
-    const sort = Math.max(0, ...stages.map((s) => s.sort_order)) + 1
+    if (stages.some((s) => s.code === input.code))
+      throw Conflict(`Mã công đoạn "${input.code}" đã có`, 'CODE_TAKEN')
+    const after = input.after || null
+    if (after && !stages.some((s) => s.code === after && s.is_active))
+      throw BadRequest('Công đoạn "đứng sau" không có trong danh mục đang dùng')
+
+    const meta = input.meta
+      ? parseStageMeta(input.code, input.meta)
+      : defaultStageMeta(input.code)
+    const truoc = stages.map(mucCua)
+    const moi: MucThuTu = { code: input.code, label: input.label, is_active: true, meta }
+    const codes = chenSau(
+      stages.map((s) => s.code),
+      input.code,
+      after,
+    )
+    const why = lyDoThuTu(truoc, theoThuTu([...truoc, moi], codes))
+    if (why) throw BadRequest(why)
+
     const created = await stageConfigRepo.createStage({
       code: input.code,
       label: input.label,
-      sort_order: sort,
-      meta: input.meta ?? defaultStageMeta(input.code),
+      sort_order: Math.max(0, ...stages.map((s) => s.sort_order)) + 1,
+      meta,
     })
     if (!created) throw Conflict(`Mã công đoạn "${input.code}" đã có`, 'CODE_TAKEN')
+    try {
+      await stageConfigRepo.setOrder(codes, [...stages, created])
+    } catch (e) {
+      console.error('[cau-hinh] xếp chỗ công đoạn mới lỗi', input.code, e)
+      throw BadRequest(
+        `Đã thêm "${input.label}" nhưng chưa xếp được chỗ — đang đứng cuối danh mục, dùng nút ↑ để đưa lên`,
+      )
+    }
     return this.get(user)
   },
+
+  /**
+   * Đổi thứ tự cả danh mục (nút ↑ ↓). `codes` phải đủ đúng các mã đang có — thiếu /
+   * thừa là màn đang cầm danh mục cũ (người khác vừa thêm), bắt tải lại thay vì đoán.
+   */
+  async reorder(user: User, codes: string[]): Promise<StageConfigPayload> {
+    await assertAction(user, 'production.stage.configure')
+    const stages = await stageConfigRepo.listStagesAll()
+    const co = new Set(stages.map((s) => s.code))
+    if (codes.length !== stages.length || codes.some((c) => !co.has(c)))
+      throw Conflict('Danh mục công đoạn vừa đổi ở máy khác — tải lại trang rồi xếp lại')
+    const truoc = stages.map(mucCua)
+    const why = lyDoThuTu(truoc, theoThuTu(truoc, codes))
+    if (why) throw BadRequest(why)
+    await stageConfigRepo.setOrder(codes, stages)
+    return this.get(user)
+  },
+}
+
+function mucCua(s: StageRow): MucThuTu {
+  return {
+    code: s.code,
+    label: s.label,
+    is_active: s.is_active,
+    meta: parseStageMeta(s.code, s.meta),
+  }
 }

@@ -1,6 +1,8 @@
 'use client'
 
 import {
+  AP_CHO_MAC_DINH,
+  AP_CHO_NHOM,
   CORE_FIELDS,
   CORE_FIELD_LABEL,
   COUNT_LEVELS,
@@ -8,16 +10,65 @@ import {
   countingOf,
   type CoreMode,
 } from '@/lib/stage-config'
+import { partGroupLabel } from '@/lib/part-groups'
 import type { CongDoanCtx } from './cong-doan.shared'
 
 /**
- * BẢNG CẤU HÌNH của công đoạn đang chọn (cột phải màn C1). Năm khối: đếm bằng ·
- * tổ phụ trách · ô lõi · ô riêng · mã lỗi; cuối là ngừng dùng / dùng lại.
+ * ÁP CHO (Q4 bản vẽ Lộ trình 21/12/2026) — màn Lộ trình tick công đoạn cho một mã
+ * thì gắn vào dòng nào của bảng chi tiết. Chỉ công đoạn ĐẾM CHI TIẾT chọn nhóm vật
+ * tư; đếm cụm / bộ thì phạm vi đã do bậc đếm quyết, chỉ nói ra.
+ */
+function ApChoBlk({ d }: { d: CongDoanCtx }) {
+  const nhap = d.nhap!
+  const lv = nhap.meta.count_level
+  const dangDung = nhap.meta.ap_cho ?? AP_CHO_MAC_DINH[nhap.code] ?? []
+  return (
+    <div className="sx-blk">
+      <h3>
+        Áp cho
+        <span className="hint">tick ở Lộ trình công đoạn thì gắn vào đâu</span>
+      </h3>
+      {lv === 'part' ? (
+        <>
+          <div className="sx-row">
+            {AP_CHO_NHOM.map((g) => (
+              <label key={g} className="sx-ck">
+                <input
+                  type="checkbox"
+                  checked={dangDung.includes(g)}
+                  onChange={() => d.toggleApCho(g)}
+                />
+                {partGroupLabel(g)}
+              </label>
+            ))}
+          </div>
+          <div className="sx-fine" style={{ padding: '4px 0 0', border: 0 }}>
+            Chi tiết thuộc nhóm đã chọn
+            {nhap.meta.ap_cho == null && AP_CHO_MAC_DINH[nhap.code]
+              ? ' (đang theo mặc định)'
+              : ''}
+            . Không chọn nhóm nào = chi tiết đang qua một công đoạn đếm chi tiết khác.
+          </div>
+        </>
+      ) : (
+        <div className="sx-row mut">
+          {lv === 'cluster'
+            ? 'Mọi cụm của SP — SP không chia cụm thì các chi tiết khung.'
+            : 'Cả SP — mọi mã đều qua, ô ở Lộ trình khoá.'}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * BẢNG CẤU HÌNH của công đoạn đang chọn (cột phải màn C1). Sáu khối: đếm bằng ·
+ * áp cho · tổ phụ trách · ô lõi · ô riêng · mã lỗi; cuối là ngừng dùng / dùng lại.
+ * Thêm công đoạn là dải riêng dưới đầu trang (`them-cong-doan.tsx`).
  * Nhận `d` từ hook, không giữ state riêng.
  */
 export function BangCauHinh({ d }: { d: CongDoanCtx }) {
-  const { chon, nhap, them } = d
-  if (them) return <ThemCongDoanForm d={d} />
+  const { chon, nhap } = d
   if (!chon || !nhap) {
     return (
       <div className="sx-rong">
@@ -140,6 +191,8 @@ export function BangCauHinh({ d }: { d: CongDoanCtx }) {
           )}
         </div>
       </div>
+
+      <ApChoBlk d={d} />
 
       <div className="sx-blk">
         <h3>
@@ -425,84 +478,6 @@ export function BangCauHinh({ d }: { d: CongDoanCtx }) {
             Dùng lại công đoạn này
           </button>
         )}
-      </div>
-    </>
-  )
-}
-
-function ThemCongDoanForm({ d }: { d: CongDoanCtx }) {
-  const t = d.them!
-  const trung = d.stages.some((s) => s.code === t.code)
-  const why =
-    t.label.trim() === ''
-      ? 'Nhập tên công đoạn'
-      : t.code === ''
-        ? 'Mã trống'
-        : !/^[a-z0-9_]+$/.test(t.code)
-          ? 'Mã chỉ gồm chữ thường, số, gạch dưới'
-          : trung
-            ? `Mã "${t.code}" đã có`
-            : null
-  return (
-    <>
-      <div className="sx-mh">
-        <b>Thêm công đoạn</b>
-        <span>vào cuối danh mục</span>
-      </div>
-      <div className="sx-blk">
-        <h3>Tên</h3>
-        <input
-          id="cd-them-ten"
-          className="sx-in"
-          style={{ width: '100%' }}
-          value={t.label}
-          placeholder="Kiểm tra chất lượng"
-          aria-label="Tên công đoạn mới"
-          onChange={(e) => d.doiThem({ label: e.target.value })}
-        />
-      </div>
-      <div className="sx-blk">
-        <h3>
-          Mã<span className="hint">bất biến sau khi dùng — sổ tham chiếu bằng mã</span>
-        </h3>
-        <input
-          id="cd-them-ma"
-          className="sx-in ma"
-          style={{ width: '100%' }}
-          value={t.code}
-          placeholder="kiem_tra"
-          aria-label="Mã công đoạn mới"
-          aria-invalid={trung || undefined}
-          onChange={(e) => d.doiThem({ code: e.target.value })}
-        />
-      </div>
-      <div className="sx-blk">
-        <div className="sx-row">
-          {why ? (
-            <>
-              <span className="sx-btn p" aria-disabled="true" role="button" tabIndex={0}>
-                Thêm
-              </span>
-              <span className="sx-why">{why}</span>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="sx-btn p"
-              onClick={d.taoCongDoan}
-              aria-busy={d.busy || undefined}
-            >
-              {d.busy ? 'Đang thêm…' : 'Thêm'}
-            </button>
-          )}
-          <button type="button" className="sx-btn" onClick={d.dongThem}>
-            Huỷ
-          </button>
-        </div>
-        <div className="sx-fine" style={{ padding: '6px 0 0', border: 0 }}>
-          Công đoạn mới đếm theo <b>chi tiết</b>, chưa tổ nào nhận — khai ngay sau khi
-          thêm.
-        </div>
       </div>
     </>
   )

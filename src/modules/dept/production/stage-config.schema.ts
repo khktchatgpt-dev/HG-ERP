@@ -31,6 +31,21 @@ export const stageMetaSchema = z.object({
     .max(100000)
     .nullable()
     .optional(),
+  /**
+   * Nhóm vật tư (group_code) công đoạn đếm chi tiết áp cho — cột "Áp cho" (Q4 bản vẽ
+   * Lộ trình 21/12). null / thiếu = mặc định theo mã (`AP_CHO_MAC_DINH`).
+   */
+  ap_cho: z
+    .array(
+      z
+        .string()
+        .trim()
+        .toUpperCase()
+        .regex(/^[A-Z0-9_]{1,30}$/, 'Mã nhóm vật tư không hợp lệ'),
+    )
+    .max(20)
+    .nullable()
+    .optional(),
 })
 export type StageMetaInput = z.infer<typeof stageMetaSchema>
 
@@ -99,5 +114,18 @@ export const stageCreateSchema = z.object({
   code: codeField('Mã công đoạn chỉ gồm chữ thường, số, gạch dưới (vd: qc)'),
   label: z.string().trim().min(1, 'Nhập tên công đoạn').max(100),
   meta: stageMetaSchema.optional(),
+  /** Đứng ngay sau công đoạn này (Q5); null / thiếu = cuối danh mục. */
+  after: z.string().trim().max(50).nullable().optional(),
 })
 export type StageCreateInput = z.infer<typeof stageCreateSchema>
+
+/** Thứ tự MỚI của cả danh mục — mọi mã, kể cả công đoạn đã ngừng dùng (nút ↑ ↓). */
+export const stageOrderSchema = z
+  .object({
+    codes: z.array(z.string().trim().min(1).max(50)).min(1).max(100),
+  })
+  .refine((p) => new Set(p.codes).size === p.codes.length, {
+    message: 'Mã công đoạn bị trùng',
+    path: ['codes'],
+  })
+export type StageOrderInput = z.infer<typeof stageOrderSchema>

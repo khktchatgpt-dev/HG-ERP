@@ -113,6 +113,26 @@ describe('dichCua — dòng nhận công đoạn khi cả mã được tick', ()
     expect(d.map((r) => r.cluster)).toEqual(['CỤM TỰA', 'CỤM MÊ'])
     expect(d.every((r) => r.kind === 'part')).toBe(true)
   })
+
+  it('"Áp cho" khai ở Cấu hình công đoạn thắng mặc định (Q4)', () => {
+    // May khai thêm Vải + Mây/đan; công đoạn mới khai Tấm.
+    const khai = resolveStageConfigs([
+      ...cfg.map((s) =>
+        s.code === 'may'
+          ? { ...s, meta: { ...s.meta, ap_cho: ['cushion', 'RATTAN'] } }
+          : s,
+      ),
+      {
+        code: 'dan_veneer',
+        label: 'Dán veneer',
+        meta: { count_level: 'part', ap_cho: ['PANEL'] },
+      },
+    ])
+    const rs = [...ghe(), dong({ group_code: 'RATTAN' }), dong({ group_code: 'PANEL' })]
+    const may = khai.find((s) => s.code === 'may')!
+    expect(dichCua(may, rs, khai).map((r) => r.group_code)).toEqual(['CUSHION', 'RATTAN'])
+    expect(dichCua(khai.at(-1)!, rs, khai).map((r) => r.group_code)).toEqual(['PANEL'])
+  })
 })
 
 describe('bamO — bấm ô áp cho cả mã (Q2)', () => {
@@ -139,17 +159,33 @@ describe('bamO — bấm ô áp cho cả mã (Q2)', () => {
     const sau2 = ap(sau1, r2.doi)
     expect(sau2[0]).toEqual(goc[0])
     expect(sau2[0].stages).toBeNull()
-    expect(oDoi(
-      [{ ma: 'X', ten: '', sl: 1, unit: 'cái', lineIds: ['L1'], chuaBang: false, coDinhMuc: true }],
-      cfg,
-      goc,
-      sau2,
-    ).o.size).toBe(0)
+    expect(
+      oDoi(
+        [
+          {
+            ma: 'X',
+            ten: '',
+            sl: 1,
+            unit: 'cái',
+            lineIds: ['L1'],
+            chuaBang: false,
+            coDinhMuc: true,
+          },
+        ],
+        cfg,
+        goc,
+        sau2,
+      ).o.size,
+    ).toBe(0)
   })
 
   it('ô một phần: chỉ thêm vào cụm còn thiếu', () => {
     const rs = ghe()
-    rs[0] = { ...rs[0], stages: ['han', 'nguoi', 'son', 'dan_giay'], final_stage: 'dan_giay' }
+    rs[0] = {
+      ...rs[0],
+      stages: ['han', 'nguoi', 'son', 'dan_giay'],
+      final_stage: 'dan_giay',
+    }
     const { doi } = bamO(st('dan_giay'), rs, cfg)
     expect([...doi.keys()]).toEqual([rs[2].key])
   })
@@ -188,17 +224,40 @@ describe('bamO — bấm ô áp cho cả mã (Q2)', () => {
 
 describe('gomTheoMa + oDoi — một hàng một mã (Q1)', () => {
   const lines = [
-    { id: 'A1', product_code: 'BN0232', product_name: 'Ghế', qty: 20, unit: 'cái', has_profile: true },
-    { id: 'A2', product_code: 'BN0232', product_name: 'Ghế', qty: 26, unit: 'cái', has_profile: true },
-    { id: 'B1', product_code: 'TB0299', product_name: 'Bàn', qty: 108, unit: 'cái', has_profile: false },
+    {
+      id: 'A1',
+      product_code: 'BN0232',
+      product_name: 'Ghế',
+      qty: 20,
+      unit: 'cái',
+      has_profile: true,
+    },
+    {
+      id: 'A2',
+      product_code: 'BN0232',
+      product_name: 'Ghế',
+      qty: 26,
+      unit: 'cái',
+      has_profile: true,
+    },
+    {
+      id: 'B1',
+      product_code: 'TB0299',
+      product_name: 'Bàn',
+      qty: 108,
+      unit: 'cái',
+      has_profile: false,
+    },
   ]
 
   it('gộp mọi đợt của mã, cộng SL, đánh dấu mã chưa có bảng', () => {
     const h = gomTheoMa(lines, [{ production_order_line_id: 'A2' }])
-    expect(h.map((x) => [x.ma, x.sl, x.lineIds.length, x.chuaBang, x.coDinhMuc])).toEqual([
-      ['BN0232', 46, 2, false, true],
-      ['TB0299', 108, 1, true, false],
-    ])
+    expect(h.map((x) => [x.ma, x.sl, x.lineIds.length, x.chuaBang, x.coDinhMuc])).toEqual(
+      [
+        ['BN0232', 46, 2, false, true],
+        ['TB0299', 108, 1, true, false],
+      ],
+    )
   })
 
   it('tick một mã nhiều đợt: cụm của MỌI đợt nhận; đếm một ô ở một mã', () => {

@@ -17,7 +17,7 @@
  * Chặng thành phẩm (đếm BỘ) mọi mã đều qua — ô khoá (Q3).
  */
 import { componentRoute } from './stage-route'
-import { countLevelOf, type StageConfig } from './stage-config'
+import { apChoCua, countLevelOf, type StageConfig } from './stage-config'
 
 /** Phần một dòng bảng chi tiết mà lưới cần — `Draft` của màn định hình khớp kiểu này. */
 export type DongLt = {
@@ -38,15 +38,10 @@ export type LoTrinhDong = Pick<DongLt, 'stages' | 'first_stage' | 'final_stage'>
 
 /**
  * ÁP CHO (Q4): công đoạn đếm chi tiết gắn vào chi tiết thuộc nhóm vật tư nào khi
- * một mã được tick. Bước sau đọc từ Cấu hình công đoạn; công đoạn không có trong
- * bảng thì gắn vào chi tiết đang có công đoạn đếm chi tiết (chi tiết gia công).
+ * một mã được tick — đọc từ cột "Áp cho" của Cấu hình công đoạn (`meta.ap_cho`),
+ * chưa khai thì `AP_CHO_MAC_DINH`. Không nhóm nào thì gắn vào chi tiết đang có công
+ * đoạn đếm chi tiết (chi tiết gia công).
  */
-export const AP_CHO_MAC_DINH: Readonly<Record<string, readonly string[]>> = {
-  phoi: ['FRAME'],
-  moc: ['WOOD', 'PANEL', 'POLYWOOD'],
-  may: ['CUSHION', 'FABRIC'],
-}
-
 const nhom = (r: Pick<DongLt, 'group_code'>) => (r.group_code ?? '').trim().toUpperCase()
 
 /** Lộ trình hiệu lực của một dòng — cùng `componentRoute` sổ sản lượng dùng. */
@@ -72,7 +67,6 @@ export function dichCua<T extends DongLt>(
   s: StageConfig,
   rows: readonly T[],
   cfg: StageConfig[],
-  apCho: Readonly<Record<string, readonly string[]>> = AP_CHO_MAC_DINH,
 ): T[] {
   const lv = s.meta.count_level
   if (lv === 'unit') return []
@@ -81,7 +75,7 @@ export function dichCua<T extends DongLt>(
       muc === 'part' ? countLevelOf(cfg, c) === 'part' : countLevelOf(cfg, c) !== 'part',
     )
   if (lv === 'part') {
-    const nhoms = apCho[s.code]
+    const nhoms = apChoCua(s)
     if (nhoms && nhoms.length)
       return rows.filter((r) => r.kind === 'part' && nhoms.includes(nhom(r)))
     return rows.filter((r) => r.kind === 'part' && co(r, 'part'))
@@ -110,11 +104,10 @@ export function trangThaiO(
   s: StageConfig,
   rows: readonly DongLt[],
   cfg: StageConfig[],
-  apCho?: Readonly<Record<string, readonly string[]>>,
 ): TrangThaiO {
   if (s.meta.count_level === 'unit') return 'khoa'
   const qua = rows.filter((r) => tuyenCua(r).includes(s.code)).length
-  const dich = dichCua(s, rows, cfg, apCho)
+  const dich = dichCua(s, rows, cfg)
   if (dich.length === 0) return qua > 0 ? 'co' : 'khong_ap'
   if (dich.every((r) => tuyenCua(r).includes(s.code))) return 'co'
   return qua > 0 ? 'mot_phan' : 'khong'
@@ -145,12 +138,11 @@ export function bamO<T extends DongLt>(
   opts: {
     goc?: (r: T) => LoTrinhDong | undefined
     coSo?: (r: T, stage: string) => boolean
-    apCho?: Readonly<Record<string, readonly string[]>>
   } = {},
 ): KetQuaBam {
   const doi = new Map<string, LoTrinhDong>()
   const giu: KetQuaBam['giu'] = []
-  const tt = trangThaiO(s, rows, cfg, opts.apCho)
+  const tt = trangThaiO(s, rows, cfg)
   if (tt === 'khoa' || tt === 'khong_ap') return { doi, giu }
   const thuTu = new Map(cfg.map((c, i) => [c.code, i]))
   const xep = (xs: string[]) =>
@@ -170,7 +162,11 @@ export function bamO<T extends DongLt>(
         giu.push({ key: r.key, ly_do: 'cuoi_cung' })
         return
       }
-      doi.set(r.key, { stages: null, first_stage: r.first_stage, final_stage: r.final_stage })
+      doi.set(r.key, {
+        stages: null,
+        first_stage: r.first_stage,
+        final_stage: r.final_stage,
+      })
       return
     }
     doi.set(r.key, { stages: moi, first_stage: moi[0], final_stage: moi[moi.length - 1] })
@@ -191,7 +187,7 @@ export function bamO<T extends DongLt>(
     }
     return { doi, giu }
   }
-  for (const r of dichCua(s, rows, cfg, opts.apCho)) {
+  for (const r of dichCua(s, rows, cfg)) {
     const t = tuyenCua(r)
     if (t.includes(s.code)) continue
     dat(r, xep([...t, s.code]))
@@ -255,7 +251,6 @@ export function oDoi(
   cfg: StageConfig[],
   truoc: readonly DongLt[],
   sau: readonly DongLt[],
-  apCho?: Readonly<Record<string, readonly string[]>>,
 ): { o: Set<string>; ma: number } {
   const theoLine = (xs: readonly DongLt[]) => {
     const m = new Map<string, DongLt[]>()
@@ -271,7 +266,7 @@ export function oDoi(
     const ra = h.lineIds.flatMap((id) => a.get(id) ?? [])
     const rb = h.lineIds.flatMap((id) => b.get(id) ?? [])
     for (const s of cfg) {
-      if (trangThaiO(s, ra, cfg, apCho) !== trangThaiO(s, rb, cfg, apCho)) {
+      if (trangThaiO(s, ra, cfg) !== trangThaiO(s, rb, cfg)) {
         o.add(`${h.ma}|${s.code}`)
         ma.add(h.ma)
       }

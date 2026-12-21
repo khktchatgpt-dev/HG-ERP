@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_COUNTING,
   DEFAULT_FINISH_STAGES,
+  apChoCua,
   countLevelOf,
   countingOf,
   defaultStageMeta,
@@ -53,6 +54,38 @@ describe('parseStageMeta — rơi về mặc định theo mã', () => {
     const a = defaultStageMeta('han')
     a.core.kg = 'off'
     expect(defaultStageMeta('han').core.kg).toBe('on')
+  })
+
+  it('ap_cho: chỉ có khi đã khai — chữ hoa, bỏ trùng, bỏ ô rỗng / sai kiểu', () => {
+    expect('ap_cho' in parseStageMeta('may', {})).toBe(false)
+    expect('ap_cho' in parseStageMeta('may', { ap_cho: 'CUSHION' })).toBe(false)
+    expect(
+      parseStageMeta('may', { ap_cho: [' cushion', 'CUSHION', '', 3, 'fabric'] }).ap_cho,
+    ).toEqual(['CUSHION', 'FABRIC'])
+    // Mảng rỗng là "đã khai: không nhóm nào" — khác thiếu khoá.
+    expect(parseStageMeta('may', { ap_cho: [] }).ap_cho).toEqual([])
+  })
+})
+
+describe('apChoCua — nhóm vật tư công đoạn đếm chi tiết áp cho', () => {
+  it('chưa khai → mặc định theo mã; mã lạ → không nhóm nào', () => {
+    expect(apChoCua({ code: 'phoi', meta: parseStageMeta('phoi', {}) })).toEqual([
+      'FRAME',
+    ])
+    expect(apChoCua({ code: 'moc', meta: parseStageMeta('moc', null) })).toEqual([
+      'WOOD',
+      'PANEL',
+      'POLYWOOD',
+    ])
+    expect(apChoCua({ code: 'qc', meta: parseStageMeta('qc', {}) })).toEqual([])
+  })
+  it('đã khai thì dùng đúng thứ đã khai, kể cả rỗng', () => {
+    expect(
+      apChoCua({ code: 'may', meta: parseStageMeta('may', { ap_cho: ['RATTAN'] }) }),
+    ).toEqual(['RATTAN'])
+    expect(
+      apChoCua({ code: 'phoi', meta: parseStageMeta('phoi', { ap_cho: [] }) }),
+    ).toEqual([])
   })
 })
 
@@ -136,8 +169,14 @@ describe('splitClusterRoute — tách lộ trình cụm theo bậc đếm (0288)
     const cfg2 = resolveStageConfigs(
       CAT.map((s) => (s.code === 'dan' ? { ...s, meta: { count_level: 'cluster' } } : s)),
     )
-    expect(splitClusterRoute(['phoi', 'dan'], cfg2)).toEqual({ part: ['phoi'], cluster: ['dan'] })
-    expect(splitClusterRoute(['phoi', 'dan'], cfg)).toEqual({ part: ['phoi', 'dan'], cluster: [] })
+    expect(splitClusterRoute(['phoi', 'dan'], cfg2)).toEqual({
+      part: ['phoi'],
+      cluster: ['dan'],
+    })
+    expect(splitClusterRoute(['phoi', 'dan'], cfg)).toEqual({
+      part: ['phoi', 'dan'],
+      cluster: [],
+    })
   })
   it('rỗng → hai mảng rỗng', () => {
     expect(splitClusterRoute([], cfg)).toEqual({ part: [], cluster: [] })

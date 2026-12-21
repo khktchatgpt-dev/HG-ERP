@@ -5561,3 +5561,51 @@
 .sx.sx .sx-sb .lt-luu {
   color: var(--sx-done);
 }
+/* ── Cấu hình công đoạn · bước 2 bản vẽ Lộ trình 21/12/2026 (Q4–Q5) ──
+   Cột Thứ tự (↑ ↓ ghi ngay) + thanh Thêm công đoạn dưới đầu trang. */
+.sx.sx .sx-tb.sx-tb > tbody > tr > td.cd-tt {
+  padding: 2px 6px;
+  text-overflow: clip;
+}
+.sx.sx .cd-mv {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 20px;
+  margin-right: 3px;
+  padding: 0;
+  border: 1px solid var(--sx-line);
+  background: var(--sx-card);
+  color: var(--sx-ink);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sx.sx .cd-mv:hover {
+  border-color: var(--sx-act);
+  color: var(--sx-act);
+}
+.sx.sx .cd-mv[aria-disabled='true'] {
+  color: var(--sx-empty);
+  border-color: var(--sx-hair);
+  cursor: default;
+}
+.sx.sx .cd-mv:focus-visible {
+  outline: 2px solid var(--sx-act);
+  outline-offset: 1px;
+}
+.sx.sx .sx-hc.cd-them {
+  background: var(--sx-act-wash);
+}
+.sx.sx .sx-hc.cd-them .c input.ma {
+  font-family: var(--sx-mono);
+  font-weight: 500;
+}
+.sx.sx .sx-hc .cd-them-nut {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}

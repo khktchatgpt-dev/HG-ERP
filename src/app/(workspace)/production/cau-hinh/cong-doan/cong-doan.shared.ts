@@ -2,7 +2,7 @@ import type {
   StageConfigPayload,
   StageConfigView,
 } from '@/modules/dept/production/stage-config.service'
-import type { StageMeta } from '@/lib/stage-config'
+import type { CountLevel, StageMeta } from '@/lib/stage-config'
 
 /**
  * Kiểu dùng chung giữa `CongDoanScreen` · `useCongDoan` · `bang-cau-hinh`.
@@ -34,7 +34,13 @@ export type BanNhap = {
   defect_codes: MaLoi[]
 }
 
-export type ThemCongDoan = { code: string; label: string }
+export type ThemCongDoan = {
+  code: string
+  label: string
+  count_level: CountLevel
+  /** Đứng ngay sau công đoạn này (Q5); null = cuối danh mục. */
+  after: string | null
+}
 
 export type CongDoanCtx = {
   data: StageConfigPayload
@@ -67,7 +73,15 @@ export type CongDoanCtx = {
   dongThem: () => void
   doiThem: (patch: Partial<ThemCongDoan>) => void
   taoCongDoan: () => Promise<void>
+  /** Vì sao thứ tự khi thêm công đoạn (bản nháp `them`) không dùng được; null = được. */
+  themWhy: string | null
   ngungDung: (active: boolean) => Promise<void>
+  /** Bật / tắt một nhóm vật tư ở "Áp cho" của công đoạn đang sửa (Q4). */
+  toggleApCho: (group: string) => void
+  /** Vì sao không nhích công đoạn lên (-1) / xuống (1) được; null = nhích được. */
+  lyDoNhich: (code: string, huong: -1 | 1) => string | null
+  /** Nút ↑ ↓ — ghi thứ tự mới ngay (Q5). */
+  nhich: (code: string, huong: -1 | 1) => Promise<void>
 }
 
 export function fromView(v: StageConfigView): BanNhap {
@@ -79,6 +93,7 @@ export function fromView(v: StageConfigView): BanNhap {
       core: { ...v.meta.core },
       input_from: v.meta.input_from,
       dm_ns: v.meta.dm_ns,
+      ap_cho: v.meta.ap_cho ?? null,
     },
     team_ids: [...v.team_ids],
     fields: v.fields.map((f) => ({

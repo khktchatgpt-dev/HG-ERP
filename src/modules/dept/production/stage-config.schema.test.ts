@@ -3,6 +3,7 @@ import {
   stageConfigPatchSchema,
   stageCreateSchema,
   stageFieldInputSchema,
+  stageOrderSchema,
 } from './stage-config.schema'
 
 const META = {
@@ -26,6 +27,17 @@ describe('stageConfigPatchSchema', () => {
         meta: { ...META, core: { ...META.core, kg: 'yes' } },
       }).success,
     ).toBe(false)
+  })
+
+  it('ap_cho: mã nhóm viết hoa lại; ký tự lạ bị chặn; null được', () => {
+    const r = stageConfigPatchSchema.safeParse({ meta: { ...META, ap_cho: [' cushion'] } })
+    expect(r.success && r.data.meta?.ap_cho).toEqual(['CUSHION'])
+    expect(
+      stageConfigPatchSchema.safeParse({ meta: { ...META, ap_cho: ['Nệm'] } }).success,
+    ).toBe(false)
+    expect(stageConfigPatchSchema.safeParse({ meta: { ...META, ap_cho: null } }).success).toBe(
+      true,
+    )
   })
 
   it('ô riêng: khoá trùng bị chặn; kiểu chọn phải có lựa chọn; min > max chặn', () => {
@@ -96,5 +108,21 @@ describe('stageCreateSchema', () => {
       false,
     )
     expect(stageCreateSchema.safeParse({ code: 'qc', label: '  ' }).success).toBe(false)
+  })
+
+  it('"đứng sau" tuỳ chọn, null = cuối danh mục', () => {
+    const r = stageCreateSchema.safeParse({ code: 'dan_giay', label: 'Dán giấy', after: 'son' })
+    expect(r.success && r.data.after).toBe('son')
+    expect(
+      stageCreateSchema.safeParse({ code: 'qc', label: 'Kiểm tra', after: null }).success,
+    ).toBe(true)
+  })
+})
+
+describe('stageOrderSchema', () => {
+  it('danh sách mã không rỗng, không trùng', () => {
+    expect(stageOrderSchema.safeParse({ codes: ['phoi', 'han'] }).success).toBe(true)
+    expect(stageOrderSchema.safeParse({ codes: [] }).success).toBe(false)
+    expect(stageOrderSchema.safeParse({ codes: ['han', 'han'] }).success).toBe(false)
   })
 })

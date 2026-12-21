@@ -112,6 +112,28 @@ export const stageConfigRepo = {
     return data as StageRow
   },
 
+  /**
+   * Ghi thứ tự mới (nút ↑ ↓ / "Đứng sau"): công đoạn thứ i nhận sort_order i + 1 —
+   * đúng quy ước 1…12 đang có. Chỉ ghi dòng đổi chỗ (một lần ↑ là hai dòng).
+   */
+  async setOrder(codes: readonly string[], current: readonly StageRow[]): Promise<void> {
+    const now = new Map(current.map((s) => [s.code, s.sort_order]))
+    const doi = codes
+      .map((code, i) => ({ code, sort_order: i + 1 }))
+      .filter((x) => now.get(x.code) !== x.sort_order)
+    const res = await Promise.all(
+      doi.map((x) =>
+        db()
+          .from('catalog_items')
+          .update({ sort_order: x.sort_order })
+          .eq('type', 'production_stage')
+          .eq('code', x.code),
+      ),
+    )
+    const loi = res.find((r) => r.error)?.error
+    if (loi) throw new Error(loi.message)
+  },
+
   /** Tổ xưởng = phòng ban thuộc workspace production. */
   async listTeams(): Promise<TeamRow[]> {
     const { data } = await db()

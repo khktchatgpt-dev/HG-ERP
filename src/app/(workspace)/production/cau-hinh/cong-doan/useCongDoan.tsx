@@ -4,7 +4,20 @@ import { useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api, apiErrorText } from '@/lib/api'
 import type { StageConfigPayload } from '@/modules/dept/production/stage-config.service'
-import type { StageMeta } from '@/lib/stage-config'
+import {
+  AP_CHO_MAC_DINH,
+  AP_CHO_NHOM,
+  COUNT_LEVEL_LABEL,
+  defaultStageMeta,
+  type StageMeta,
+} from '@/lib/stage-config'
+import {
+  chenSau,
+  doiCho,
+  lyDoThuTu,
+  theoThuTu,
+  type MucThuTu,
+} from '@/lib/thu-tu-cong-doan'
 import {
   fromView,
   toKey,
@@ -247,9 +260,18 @@ export function useCongDoan(initial: StageConfigPayload): CongDoanCtx {
       setLoi(`Đang sửa "${nhap?.label}" chưa lưu — Lưu hoặc Huỷ trước khi thêm công đoạn`)
       return
     }
-    setThem({ code: '', label: '' })
+    // Đứng sau công đoạn đang chọn, đếm như nó — chọn Sơn rồi bấm Thêm là ra Dán giấy
+    // đếm cụm đứng ngay sau Sơn, không phải chỉnh gì thêm.
+    const goc = chon?.is_active ? chon : data.stages.filter((s) => s.is_active).at(-1)
+    setThem({
+      code: '',
+      label: '',
+      count_level: goc?.meta.count_level ?? 'part',
+      after: goc?.code ?? null,
+    })
     setLoi(null)
-  }, [dirty, nhap])
+    setThongBao(null)
+  }, [dirty, nhap, chon, data])
 
   const dongThem = useCallback(() => setThem(null), [])
 
@@ -264,8 +286,40 @@ export function useCongDoan(initial: StageConfigPayload): CongDoanCtx {
     })
   }, [])
 
+  /** Danh mục theo thứ tự hiện tại — đầu vào của luật thứ tự (lib/thu-tu-cong-doan). */
+  const dsThuTu = useMemo<MucThuTu[]>(
+    () =>
+      data.stages.map((s) => ({
+        code: s.code,
+        label: s.label,
+        is_active: s.is_active,
+        meta: s.meta,
+      })),
+    [data],
+  )
+  const labelOf = useCallback(
+    (c: string | null) => data.stages.find((s) => s.code === c)?.label ?? c ?? '',
+    [data],
+  )
+
+  const themWhy = useMemo(() => {
+    if (!them) return null
+    const moi: MucThuTu = {
+      code: them.code || '__moi',
+      label: them.label.trim() || 'Công đoạn mới',
+      is_active: true,
+      meta: { ...defaultStageMeta(them.code), count_level: them.count_level },
+    }
+    const codes = chenSau(
+      dsThuTu.map((s) => s.code),
+      moi.code,
+      them.after,
+    )
+    return lyDoThuTu(dsThuTu, theoThuTu([...dsThuTu, moi], codes))
+  }, [them, dsThuTu])
+
   const taoCongDoan = useCallback(async () => {
-    if (!them) return
+    if (!them || themWhy) return
     setBusy(true)
     setLoi(null)
     try {
@@ -273,20 +327,90 @@ export function useCongDoan(initial: StageConfigPayload): CongDoanCtx {
         '/api/dept/production/cau-hinh/cong-doan',
         {
           method: 'POST',
-          body: { code: them.code, label: them.label },
+          body: {
+            code: them.code,
+            label: them.label,
+            after: them.after,
+            meta: { ...defaultStageMeta(them.code), count_level: them.count_level },
+          },
         },
       )
       apDung(payload, them.code)
       setThem(null)
       setThongBao(
-        `Đã thêm công đoạn "${them.label}" — khai đếm bằng gì và tổ phụ trách rồi Lưu`,
+        `Đã thêm "${them.label}" — đếm bằng ${COUNT_LEVEL_LABEL[them.count_level]}, ${
+          them.after ? `đứng ngay sau ${labelOf(them.after)}` : 'đứng cuối danh mục'
+        }. Cột mới đã hiện ở Lộ trình công đoạn.`,
       )
     } catch (e) {
       setLoi(apiErrorText(e, 'Thêm không được, thử lại'))
     } finally {
       setBusy(false)
     }
-  }, [them, apDung])
+  }, [them, themWhy, apDung, labelOf])
+
+  const lyDoNhich = useCallback(
+    (code: string, huong: -1 | 1): string | null => {
+      const codes = doiCho(dsThuTu, code, huong)
+      if (!codes) return huong < 0 ? 'Đã ở đầu danh mục' : 'Đã ở cuối danh mục'
+      return lyDoThuTu(dsThuTu, theoThuTu(dsThuTu, codes))
+    },
+    [dsThuTu],
+  )
+
+  const nhich = useCallback(
+    async (code: string, huong: -1 | 1) => {
+      if (busy) return
+      if (dirty) {
+        setLoi(`Đang sửa "${nhap?.label}" chưa lưu — Lưu hoặc Huỷ trước khi đổi thứ tự`)
+        return
+      }
+      const codes = doiCho(dsThuTu, code, huong)
+      if (!codes) return
+      const why = lyDoThuTu(dsThuTu, theoThuTu(dsThuTu, codes))
+      const ten = labelOf(code)
+      if (why) {
+        setThongBao(null)
+        setLoi(`Không đưa "${ten}" ${huong < 0 ? 'lên' : 'xuống'} được: ${why}`)
+        return
+      }
+      // Công đoạn vừa đổi chỗ với nó (nay đứng ở chỗ cũ của nó) — để câu báo nói rõ "lên trên Sơn".
+      const ke = codes[dsThuTu.findIndex((s) => s.code === code)]
+      setBusy(true)
+      setLoi(null)
+      try {
+        const payload = await api<StageConfigPayload>(
+          '/api/dept/production/cau-hinh/cong-doan/thu-tu',
+          { method: 'PUT', body: { codes } },
+        )
+        apDung(payload, code)
+        setThongBao(
+          `Đã đưa "${ten}" ${huong < 0 ? 'lên trên' : 'xuống dưới'} "${labelOf(ke)}" — Lộ trình và Ghi sản lượng bày theo thứ tự mới`,
+        )
+      } catch (e) {
+        setLoi(apiErrorText(e, 'Đổi thứ tự không được, thử lại'))
+      } finally {
+        setBusy(false)
+      }
+    },
+    [busy, dirty, nhap, dsThuTu, labelOf, apDung],
+  )
+
+  const toggleApCho = useCallback((g: string) => {
+    setNhap((n) => {
+      if (!n) return n
+      const macDinh = AP_CHO_MAC_DINH[n.code] ?? []
+      const cur = n.meta.ap_cho ?? [...macDinh]
+      const next = (cur.includes(g) ? cur.filter((x) => x !== g) : [...cur, g]).sort(
+        (a, b) => AP_CHO_NHOM.indexOf(a) - AP_CHO_NHOM.indexOf(b),
+      )
+      // Trùng mặc định thì về null — bật rồi tắt không thành "đã đổi".
+      const giongMacDinh =
+        next.length === macDinh.length && next.every((x) => macDinh.includes(x))
+      return { ...n, meta: { ...n.meta, ap_cho: giongMacDinh ? null : next } }
+    })
+    setLoi(null)
+  }, [])
 
   const ngungDung = useCallback(
     async (active: boolean) => {
@@ -338,6 +462,10 @@ export function useCongDoan(initial: StageConfigPayload): CongDoanCtx {
     dongThem,
     doiThem,
     taoCongDoan,
+    themWhy,
     ngungDung,
+    toggleApCho,
+    lyDoNhich,
+    nhich,
   } as const
 }
