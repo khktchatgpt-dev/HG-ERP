@@ -78,6 +78,10 @@ const vaiMa = (ds: string[], toi = 6) =>
     ? ds.join(' · ')
     : `${ds.slice(0, toi).join(' · ')} · +${ds.length - toi}`
 
+/** Số dòng nhiều hơn số mã cha (một lệnh hai SP…) thì nói số cha, kẻo đọc như thiếu. */
+const dem = (x: { n: number; ma: string[] }, cha: string) =>
+  x.ma.length < x.n ? `${x.ma.length} ${cha} · ${vaiMa(x.ma)}` : vaiMa(x.ma)
+
 /** Dòng bảng "Sẽ chuyển sang" — chỉ thứ khác 0. */
 function dongChuyen(c: GopChuyen, giu: string): [string, number, string][] {
   const k = c.khac
@@ -93,8 +97,8 @@ function dongChuyen(c: GopChuyen, giu: string): [string, number, string][] {
     ['Đơn mua', c.don_mua.n, vaiMa(c.don_mua.ma)],
     ['Phiếu kho', c.so_kho.n, c.so_kho.ma.slice(0, 3).map((x) => `${x.ma} · ${x.chieu === 'in' ? 'nhập' : 'xuất'} ${so(x.sl)} · ${dm(x.ngay)}`).join('; ') + (c.so_kho.n > 3 ? ` · +${c.so_kho.n - 3}` : '')], // prettier-ignore
     ['Đợt kiểm kho', c.dot_kiem.n, c.dot_kiem.ma.map((x) => `${x.ma} (${TT_DOT[x.tt] ?? x.tt}${x.cong ? ` · cộng vào dòng của ${giu}` : ''})`).join('; ')], // prettier-ignore
-    ['Định mức hồ sơ SP', c.dinh_muc_sp.n, vaiMa(c.dinh_muc_sp.ma)],
-    ['BOM chụp của lệnh', c.bom_lenh.n, vaiMa(c.bom_lenh.ma)],
+    ['Định mức hồ sơ SP', c.dinh_muc_sp.n, dem(c.dinh_muc_sp, 'SP')],
+    ['BOM chụp của lệnh', c.bom_lenh.n, dem(c.bom_lenh, 'lệnh')],
     ['Khác', khac.reduce((s, [n]) => s + n, 0), khac.map(([n, t]) => `${so(n)} ${t}`).join(' · ')], // prettier-ignore
   ]
   return ds.filter(([, n]) => n > 0)
@@ -158,7 +162,7 @@ export function GopMaHop({
       : ten === ''
         ? 'Gõ tên sau gộp'
         : null
-  const nhanNut = bo.length === 1 ? `Gộp ${bo[0].code} vào ${keep?.code ?? '…'}` : `Gộp ${bo.length} mã vào ${keep?.code ?? '…'}` // prettier-ignore
+  const nhanNut = !xem ? `Gộp ${ds.length} mã…` : bo.length === 1 ? `Gộp ${bo[0].code} vào ${keep?.code ?? '…'}` : `Gộp ${bo.length} mã vào ${keep?.code ?? '…'}` // prettier-ignore
 
   async function gop() {
     if (chan || busy || !xem || !keep) return
@@ -227,14 +231,14 @@ export function GopMaHop({
             <thead>
               <tr>
                 <th style={{ width: 44 }}>Giữ</th>
-                <th style={{ width: 150 }}>Mã</th>
+                <th style={{ width: 140 }}>Mã</th>
                 <th>Tên vật tư</th>
                 <th style={{ width: 52 }}>ĐVT</th>
-                <th className="r" style={{ width: 78 }}>Tồn</th>
-                <th className="r" style={{ width: 64 }} title="Dòng đơn mua">Đơn mua</th>
-                <th className="r" style={{ width: 64 }} title="Dòng nhập / xuất + dòng kiểm kê">Sổ kho</th>
-                <th className="r" style={{ width: 76 }} title="Dòng định mức hồ sơ SP ghi mã">Định mức SP</th>
-                <th className="r" style={{ width: 68 }} title="Dòng BOM chụp của lệnh ghi mã">BOM lệnh</th>
+                <th className="r" style={{ width: 70 }}>Tồn</th>
+                <th className="r" style={{ width: 80 }} title="Dòng đơn mua">Đơn mua</th>
+                <th className="r" style={{ width: 72 }} title="Dòng nhập / xuất + dòng kiểm kê">Sổ kho</th>
+                <th className="r" style={{ width: 106 }} title="Dòng định mức hồ sơ SP ghi mã">Định mức SP</th>
+                <th className="r" style={{ width: 88 }} title="Dòng BOM chụp của lệnh ghi mã">BOM lệnh</th>
               </tr>
             </thead>
             <tbody>
@@ -243,7 +247,7 @@ export function GopMaHop({
                 const on = m.id === (giu ?? xem.keep)
                 const o = (n: number) => <td className={n ? 'r kh-num' : 'r kh-num kh-mut'}>{so(n)}</td> // prettier-ignore
                 return (
-                  <tr key={m.id} className={on ? 'd f mo' : 'd f'} title={vi ? `Không giữ được: ${vi}` : undefined}>
+                  <tr key={m.id} className={on ? 'd f on' : 'd f'} title={vi ? `Không giữ được: ${vi}` : undefined}>
                     <td>
                       <input type="radio" name="gop-giu" checked={on} disabled={(!!vi && !on) || busy} onChange={() => setGiu(m.id)} aria-label={`Giữ ${m.code}`} />
                     </td>
@@ -300,7 +304,7 @@ export function GopMaHop({
           </fieldset>
           {xem.ten_don && (
             <div className="kh-hau" style={{ borderLeftColor: 'var(--kh-act)', background: 'var(--kh-act-wash)' }}>
-              Đơn mua in tên của danh mục (dòng đơn không ghi tên riêng). Chọn tên khác tên hiện tại của {keep?.code} thì đơn của mã đó, như {xem.ten_don.don}, in lại ra tên mới.
+              Đơn mua in tên của danh mục (dòng đơn không ghi tên riêng) — sau gộp, đơn của các mã này in tên sau gộp. {xem.ten_don.don} ({xem.ten_don.ma}) đang in “{xem.ten_don.ten}”{ten && ten !== xem.ten_don.ten ? <>, sẽ in ra “<b>{ten}</b>”</> : ', giữ nguyên'}.
             </div>
           )}
 
@@ -325,7 +329,7 @@ export function GopMaHop({
               <thead>
                 <tr>
                   <th style={{ width: 170 }}>Thứ</th>
-                  <th className="r" style={{ width: 72 }}>Số dòng</th>
+                  <th className="r" style={{ width: 86 }}>Số dòng</th>
                   <th>Ở đâu</th>
                 </tr>
               </thead>

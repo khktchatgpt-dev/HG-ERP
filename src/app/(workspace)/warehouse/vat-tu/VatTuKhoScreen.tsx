@@ -129,6 +129,10 @@ export function VatTuKhoScreen({
   const [busy, setBusy] = useState<string | null>(null)
   const [chon, setChon] = useState<Set<string>>(new Set())
   const [bao, setBao] = useState<Bao | null>(null)
+  // Câu "vì sao chưa gộp" (tone warn) nói về các mã ĐANG tích — đổi tích là câu cũ sai, bỏ đi.
+  const [chonBao, setChonBao] = useState(chon)
+  // prettier-ignore
+  if (chonBao !== chon) { setChonBao(chon); if (bao?.tone === 'warn') setBao(null) }
   /** ĐVT lạ đang chờ xác nhận (K4). */
   const [dvtLa, setDvtLa] = useState<{ r: VatTuRow; unit: string } | null>(null)
   /** Tăng khi bỏ ĐVT lạ — dựng lại ô ĐVT để chữ gõ dở trở về đơn vị cũ. */

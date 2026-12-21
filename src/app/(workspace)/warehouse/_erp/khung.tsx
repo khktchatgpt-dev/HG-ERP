@@ -76,7 +76,11 @@ export function DauTrang({
     <div className="kh-ph">
       <span className="crumb">{crumb} ›</span>
       <h1>{title}</h1>
-      {ctx && <span className="ctx">{ctx}</span>}
+      {ctx && (
+        <span className="ctx" title={typeof ctx === 'string' ? ctx : undefined}>
+          {ctx}
+        </span>
+      )}
       {actions && (
         <div className="kh-ap" role="toolbar" aria-label="Thao tác">
           {actions}
