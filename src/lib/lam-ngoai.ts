@@ -252,6 +252,69 @@ export function traDiemNgoai(
   }
 }
 
+/** Một đoạn công đoạn liền nhau cùng một tập phương án ngoài — vẽ thành MỘT dải gộp ô. */
+export type DoanNgoai = {
+  /** Mã công đoạn trong đoạn, theo thứ tự lộ trình chung. */
+  stages: string[]
+  /** Điểm (tên gọn) + số đang ở điểm, gộp các phương án cùng điểm. */
+  diem: { ten: string; o_diem: number }[]
+}
+
+/**
+ * Dải ô Tiến độ (UX vòng 1, U-5): với một dòng (mã, cụm) — cụm null là dòng mã — trả các
+ * đoạn công đoạn liền nhau có cùng tập phương án đi ngoài. Dòng mã chỉ tính phương án cả
+ * SP; dòng cụm tính cả SP + đúng cụm (cùng luật traDiemNgoai). `oDiem` = số ở điểm theo
+ * phương án (lib/gia-cong-so), thiếu thì 0; chỉ cộng khi đơn vị của phương án trùng dòng.
+ */
+export function traDaiNgoai(
+  plans: Pick<
+    PhuongAn,
+    'id' | 'product_code' | 'cluster_name' | 'stage_from' | 'stage_to' | 'supplier_name'
+  >[],
+  oDiem: Record<string, { o_diem: number } | undefined>,
+  stages: StageRef[],
+): (productCode: string, cluster: string | null) => DoanNgoai[] {
+  const pham = new Map(plans.map((p) => [p.id, khoang(stages, p.stage_from, p.stage_to)]))
+  return (code, cluster) => {
+    const ps = plans.filter(
+      (p) =>
+        p.product_code === code &&
+        (p.cluster_name == null || (cluster != null && p.cluster_name === cluster)),
+    )
+    const out: DoanNgoai[] = []
+    let khoaTruoc = ''
+    for (const st of stages) {
+      const co = ps.filter((p) => pham.get(p.id)?.includes(st.code))
+      const khoa = co.map((p) => p.id).join(',')
+      if (!khoa) {
+        khoaTruoc = ''
+        continue
+      }
+      if (khoa === khoaTruoc) {
+        out[out.length - 1].stages.push(st.code)
+        continue
+      }
+      khoaTruoc = khoa
+      const diem = new Map<string, number>()
+      for (const p of co) {
+        const t = tenDiemGon(p.supplier_name)
+        // Số ở điểm của phương án cả SP đếm theo BỘ — trên dòng cụm chỉ ghi tên, không ghi
+        // số (12 bộ ≠ 12 cụm khi cụm 4/SP).
+        const cungDonVi = (p.cluster_name ?? null) === cluster
+        diem.set(
+          t,
+          (diem.get(t) ?? 0) + (cungDonVi ? Math.max(0, oDiem[p.id]?.o_diem ?? 0) : 0),
+        )
+      }
+      out.push({
+        stages: [st.code],
+        diem: [...diem].map(([ten, o_diem]) => ({ ten, o_diem })),
+      })
+    }
+    return out
+  }
+}
+
 /**
  * Tên gọn của điểm cho ô hẹp: bỏ phần pháp nhân đứng đầu ("CÔNG TY TNHH SẢN XUẤT VÀ
  * XUẤT KHẨU DRAGON" → "DRAGON"). NCC không có tên ngắn thì ô Tiến độ chỉ còn chữ
@@ -260,7 +323,8 @@ export function traDiemNgoai(
 export function tenDiemGon(ten: string): string {
   const BO =
     /^(CÔNG TY|CTY|TNHH|CỔ PHẦN|CP|MTV|MỘT THÀNH VIÊN|SẢN XUẤT|SX|THƯƠNG MẠI|TM|DỊCH VỤ|DV|XUẤT NHẬP KHẨU|XUẤT KHẨU|NHẬP KHẨU|VÀ|&|-)\s+/iu
-  let t = ten.trim()
+  // "Cá nhân — Anh Cảnh" → "Anh Cảnh" (UX vòng 1, U-3): nhãn cá nhân bày riêng nơi cần.
+  let t = ten.trim().replace(/^cá nhân\s*[—–-]\s*/iu, '')
   for (let i = 0; i < 12; i++) {
     const n = t.replace(BO, '')
     if (n === t) break

@@ -1,7 +1,7 @@
 'use client'
 
-import { Fragment } from 'react'
-import { nhanDiem } from '@/lib/lam-ngoai'
+import { Fragment, type ReactNode } from 'react'
+import { nhanDiem, type DoanNgoai } from '@/lib/lam-ngoai'
 import { laHangMua, pctText, tenCum, tenNgan, tienDo } from '@/lib/ho-so-lenh'
 import {
   cx,
@@ -215,6 +215,89 @@ function ONgoai({ ten, colsel }: { ten: string[]; colsel: string | false }) {
   )
 }
 
+/**
+ * Ô công đoạn của một dòng, có DẢI NGOÀI (UX vòng 1, U-5 — bản vẽ X4XzD4mFanXSSnZUo61DKR).
+ * Trong một đoạn đi ngoài (`traDaiNgoai`): mọi ô cùng một chữ số (hoặc trống) → MỘT ô gộp
+ * cả đoạn "13 Anh Cảnh · 5 Viên · đạt 30". Ô khác số nhau (xưởng cũng làm một phần, hay
+ * phôi đếm % chi tiết còn hàn đếm cụm) thì giữ từng ô có số như cũ, chỉ gộp các ô TRỐNG
+ * liền nhau thành dải tên điểm — không lặp tên điểm từng ô, không gộp mất số của tổ.
+ */
+function CacO({
+  d,
+  stages,
+  dai,
+  nhan,
+  cell,
+  onBand,
+}: {
+  d: HoSoLenhCtx
+  stages: Stage[]
+  dai: DoanNgoai[]
+  /** Chữ số của ô ở công đoạn này; null = chưa có gì / không có ô. */
+  nhan: (stage: string) => string | null
+  cell: (s: Stage) => ReactNode
+  /** Bấm dải → chọn ô đầu dải (dòng có ô số). */
+  onBand?: (stage: string) => void
+}) {
+  const doanCua = (code: string) => dai.findIndex((x) => x.stages.includes(code))
+  const dai1 = (doan: DoanNgoai, cot: Stage[], dat: string | null) => {
+    const st0 = cot[0].code
+    return (
+      <td
+        key={st0}
+        colSpan={cot.length}
+        className={cx(
+          'ngoai dai',
+          cot.some((x) => d.congDoanChon === x.code) && 'colsel',
+          onBand && 'cell',
+        )}
+        title={`Làm ngoài · ${cot.map((x) => d.stageLabel(x.code)).join(' → ')}: ${doan.diem
+          .map((x) => `${x.ten}${x.o_diem ? ` đang giữ ${fmt(x.o_diem)}` : ''}`)
+          .join(', ')}${dat ? ` · đạt ${dat}` : ''}`}
+        onClick={onBand ? () => onBand(st0) : undefined}
+      >
+        {doan.diem.map((x, n) => (
+          <Fragment key={x.ten}>
+            {n > 0 && ' · '}
+            {x.o_diem > 0 && <b>{fmt(x.o_diem)}</b>} {x.ten}
+          </Fragment>
+        ))}
+        {dat && <span className="mut"> · đạt {dat}</span>}
+      </td>
+    )
+  }
+  const out: ReactNode[] = []
+  for (let i = 0; i < stages.length;) {
+    const k = doanCua(stages[i].code)
+    let j = i + 1
+    if (k >= 0) while (j < stages.length && doanCua(stages[j].code) === k) j++
+    const nhom = stages.slice(i, j)
+    i = j
+    if (k < 0) {
+      out.push(cell(nhom[0]))
+      continue
+    }
+    const so = nhom.map((x) => nhan(x.code))
+    const khac = new Set(so.filter((x): x is string => x != null))
+    if (khac.size <= 1) {
+      out.push(dai1(dai[k], nhom, [...khac][0] ?? null))
+      continue
+    }
+    for (let a = 0; a < nhom.length;) {
+      if (so[a] != null) {
+        out.push(cell(nhom[a]))
+        a++
+        continue
+      }
+      let b = a + 1
+      while (b < nhom.length && so[b] == null) b++
+      out.push(dai1(dai[k], nhom.slice(a, b), null))
+      a = b
+    }
+  }
+  return <>{out}</>
+}
+
 /** Dòng con hiển thị được: bỏ hàng mua (Q2) và dòng thành phẩm (Q5). */
 const conBay = (r: Row) => r.tier !== 'finish' && !laHangMua(r)
 
@@ -250,26 +333,35 @@ function DongSp({ d, l, stages }: { d: HoSoLenhCtx; l: Line; stages: Stage[] }) 
           <span className="mut">{l.product_name}</span>
         </td>
         <td className="r num">{fmt(l.qty)}</td>
-        {stages.map((s) => {
-          const ngoai = d.diemNgoai(l.product_code, null, s.code)
-          return l.has_components ? (
-            <OPct
-              key={s.code}
-              d={d}
-              v={tienDo(l.rows, s.code)}
-              stage={s.code}
-              ngoai={ngoai}
-            />
-          ) : ngoai.length ? (
-            <ONgoai
-              key={s.code}
-              ten={ngoai}
-              colsel={d.congDoanChon === s.code && 'colsel'}
-            />
-          ) : (
-            <td key={s.code} className="out" />
-          )
-        })}
+        <CacO
+          d={d}
+          stages={stages}
+          dai={d.daiNgoai(l.product_code, null)}
+          nhan={(st) => {
+            const v = l.has_components ? tienDo(l.rows, st) : null
+            return v && v.done > 0 ? pctText(v.done, v.need) : null
+          }}
+          cell={(s) => {
+            const ngoai = d.diemNgoai(l.product_code, null, s.code)
+            return l.has_components ? (
+              <OPct
+                key={s.code}
+                d={d}
+                v={tienDo(l.rows, s.code)}
+                stage={s.code}
+                ngoai={ngoai}
+              />
+            ) : ngoai.length ? (
+              <ONgoai
+                key={s.code}
+                ten={ngoai}
+                colsel={d.congDoanChon === s.code && 'colsel'}
+              />
+            ) : (
+              <td key={s.code} className="out" />
+            )
+          }}
+        />
         <td className="r num">
           {l.has_components ? (
             `${fmt(l.synced_sets)} / ${fmt(l.qty)}`
@@ -346,21 +438,34 @@ function DongCum({
         </span>
       </td>
       <td className="r num">{fmt(r.total_needed)}</td>
-      {stages.map((s) => {
-        const ngoai = d.diemNgoai(l.product_code, cum, s.code)
-        return r.cells[s.code] ? (
-          <O key={s.code} d={d} l={l} r={r} stage={s.code} ngoai={ngoai} />
-        ) : (
-          // Cụm không đếm ở công đoạn này (vd phôi) → % của các chi tiết của nó.
-          <OPct
-            key={s.code}
-            d={d}
-            v={kids.length ? tienDo(kids, s.code) : null}
-            stage={s.code}
-            ngoai={ngoai}
-          />
-        )
-      })}
+      <CacO
+        d={d}
+        stages={stages}
+        dai={d.daiNgoai(l.product_code, cum)}
+        nhan={(st) => {
+          if (r.cells[st]) return r.cells[st].done > 0 ? fmt(r.cells[st].done) : null
+          const v = kids.length ? tienDo(kids, st) : null
+          return v && v.done > 0 ? pctText(v.done, v.need) : null
+        }}
+        onBand={(st) =>
+          r.cells[st] && d.setPick({ line_id: l.order_line_id, row_id: r.id, stage: st })
+        }
+        cell={(s) => {
+          const ngoai = d.diemNgoai(l.product_code, cum, s.code)
+          return r.cells[s.code] ? (
+            <O key={s.code} d={d} l={l} r={r} stage={s.code} ngoai={ngoai} />
+          ) : (
+            // Cụm không đếm ở công đoạn này (vd phôi) → % của các chi tiết của nó.
+            <OPct
+              key={s.code}
+              d={d}
+              v={kids.length ? tienDo(kids, s.code) : null}
+              stage={s.code}
+              ngoai={ngoai}
+            />
+          )
+        }}
+      />
       <td className="r num">
         {r.tier === 'part' ? (
           <span className="mut">

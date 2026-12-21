@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  traDaiNgoai,
   chanPhuongAn,
   gomTheoMa,
   khoang,
@@ -239,10 +240,61 @@ describe('thamChieuDon', () => {
 })
 
 describe('tenDiemGon', () => {
+  it('bỏ tiền tố "Cá nhân —"', () => {
+    expect(tenDiemGon('Cá nhân — Anh Cảnh')).toBe('Anh Cảnh')
+    expect(tenDiemGon('Cá nhân - Viên')).toBe('Viên')
+  })
   it('bỏ phần pháp nhân đứng đầu', () => {
     expect(tenDiemGon('CÔNG TY TNHH SẢN XUẤT VÀ XUẤT KHẨU DRAGON')).toBe('DRAGON')
     expect(tenDiemGon('CÔNG TY TNHH SẢN XUẤT THƯƠNG MẠI PHƯƠNG VY')).toBe('PHƯƠNG VY')
     expect(tenDiemGon('Gia công TTP')).toBe('Gia công TTP')
     expect(tenDiemGon('NAM GIANG')).toBe('NAM GIANG')
+  })
+})
+
+describe('traDaiNgoai', () => {
+  const st = ['phoi', 'han', 'nguoi', 'son', 'lap_rap'].map((code) => ({
+    code,
+    label: code,
+  }))
+  const pa = (
+    id: string,
+    cluster_name: string | null,
+    stage_from: string,
+    stage_to: string,
+    supplier_name: string,
+  ) => ({ id, product_code: 'CH1', cluster_name, stage_from, stage_to, supplier_name })
+  const plans = [
+    pa('a', 'C1', 'han', 'nguoi', 'Cá nhân — Anh Cảnh'),
+    pa('b', 'C1', 'han', 'nguoi', 'Cá nhân — Viên'),
+    pa('c', 'C2', 'son', 'son', 'CÔNG TY TNHH NAM GIANG'),
+    pa('d', null, 'lap_rap', 'lap_rap', 'CÔNG TY TNHH SẢN XUẤT DRAGON'),
+  ]
+  const so = { a: { o_diem: 13 }, b: { o_diem: 5 }, c: { o_diem: -2 }, d: { o_diem: 12 } }
+  const dai = traDaiNgoai(plans, so, st)
+
+  it('gộp khoảng liền nhau cùng tập phương án thành một đoạn, cộng ở điểm theo điểm', () => {
+    expect(dai('CH1', 'C1')).toEqual([
+      {
+        stages: ['han', 'nguoi'],
+        diem: [
+          { ten: 'Anh Cảnh', o_diem: 13 },
+          { ten: 'Viên', o_diem: 5 },
+        ],
+      },
+      { stages: ['lap_rap'], diem: [{ ten: 'DRAGON', o_diem: 0 }] },
+    ])
+  })
+  it('ở điểm âm (lệch) không cộng vào dải', () => {
+    expect(dai('CH1', 'C2')[0]).toEqual({
+      stages: ['son'],
+      diem: [{ ten: 'NAM GIANG', o_diem: 0 }],
+    })
+  })
+  it('dòng mã chỉ tính phương án cả SP; số cả SP không ghi lên dòng cụm', () => {
+    expect(dai('CH1', null)).toEqual([
+      { stages: ['lap_rap'], diem: [{ ten: 'DRAGON', o_diem: 12 }] },
+    ])
+    expect(dai('XX', 'C1')).toEqual([])
   })
 })

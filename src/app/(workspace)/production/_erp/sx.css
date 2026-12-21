@@ -5047,6 +5047,22 @@
   text-overflow: ellipsis;
   cursor: default;
 }
+/* Dải ngoài gộp ô (gia công UX vòng 1, U-5): số đang ở điểm đậm đứng TRƯỚC tên để ô hẹp
+   cắt mất tên chứ không mất số. */
+.sx.sx .sx-tb.sx-td > tbody > tr > td.ngoai.dai {
+  text-align: left;
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  max-width: 0;
+}
+.sx.sx .sx-tb.sx-td > tbody > tr > td.ngoai.dai b {
+  font-family: var(--sx-mono);
+  font-variant-numeric: tabular-nums;
+}
+.sx.sx .sx-tb.sx-td > tbody > tr > td.ngoai.dai.cell {
+  cursor: pointer;
+}
 .sx.sx .tag-ngoai {
   display: inline-block;
   padding: 0 4px;

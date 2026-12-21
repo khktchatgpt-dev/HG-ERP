@@ -7,10 +7,11 @@ import {
   gomTheoMa,
   khoang,
   phamViTuLenh,
+  tenDiemGon,
   xuongLam,
   type PhuongAn,
 } from '@/lib/lam-ngoai'
-import { cx, dmy, fmt } from './ho-so-lenh.shared'
+import { cx, fmt } from './ho-so-lenh.shared'
 import { LamNgoaiForm, type Moc } from './lam-ngoai-form'
 import type { HoSoLenhCtx } from './useHoSoLenh'
 
@@ -18,9 +19,10 @@ import type { HoSoLenhCtx } from './useHoSoLenh'
  * TAB "LÀM NGOÀI" của Hồ sơ lệnh (gia công ngoài B1, 17/12/2026 — bản vẽ
  * https://claude.ai/artifact/XjhnTj3ksfKYmBZrchjSDa, duyệt B1-1…B1-7). Trả lời:
  * "SP / cụm nào của lệnh này làm ngoài, ở điểm nào, từ công đoạn nào tới công đoạn nào?"
- * Phương án gom theo MÃ (gộp đợt — B1-3); sau mỗi phạm vi là dòng "Xưởng làm" = phần
- * tổ trong xưởng còn phải làm. Đã giao · Đã nhận · Ở điểm đọc phiếu gia công (B2 bước 3a,
- * cùng lib/gia-cong-so với Sổ gia công).
+ * Phương án gom theo MÃ (gộp đợt — B1-3). UX vòng 1 (21/12, bản vẽ X4XzD4mFanXSSnZUo61DKR,
+ * duyệt U-1): "Cần" và "Xưởng làm" là ô gộp dọc trên các phương án cùng cụm (bỏ dòng
+ * "xưởng làm phần còn lại"); năm số Giao · Đạt về · Lỗi về · Chuyển đi · Ở điểm cộng ra
+ * được, đọc phiếu gia công (cùng lib/gia-cong-so với Sổ gia công). Khoảng là chữ, không ô.
  */
 export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
   const { data, p } = d
@@ -72,30 +74,41 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
       <div className="sx-grid">
         <table className="sx-tb sx-lnt" style={{ minWidth: 1180 }}>
           <colgroup>
-            <col style={{ width: 210 }} />
-            <col style={{ width: 200 }} />
-            <col style={{ width: 140 }} />
+            <col style={{ width: 176 }} />
+            <col style={{ width: 172 }} />
+            <col style={{ width: 136 }} />
+            <col style={{ width: 56 }} />
+            <col style={{ width: 96 }} />
+            <col style={{ width: 58 }} />
+            <col style={{ width: 62 }} />
+            <col style={{ width: 60 }} />
+            <col style={{ width: 82 }} />
+            <col style={{ width: 64 }} />
             <col style={{ width: 76 }} />
             <col style={{ width: 84 }} />
-            <col style={{ width: 76 }} />
-            <col style={{ width: 76 }} />
-            <col style={{ width: 76 }} />
-            <col style={{ width: 82 }} />
-            <col style={{ width: 96 }} />
             <col />
           </colgroup>
           <thead>
             <tr>
-              <th>Mã · SP / cụm</th>
-              <th>Khoảng công đoạn</th>
+              <th>Mã · cụm</th>
+              <th>Khoảng</th>
               <th>Điểm</th>
               <th className="r">Cần</th>
-              <th className="r">Làm ngoài</th>
-              <th className="r">Đã giao</th>
-              <th className="r">Đã nhận</th>
+              <th
+                className="r"
+                title="Phần tổ trong xưởng còn làm = cần − khoán / đã giao ngoài"
+              >
+                Xưởng làm
+              </th>
+              <th className="r">Giao</th>
+              <th className="r">Đạt về</th>
+              <th className="r">Lỗi về</th>
+              <th className="r" title="Chuyển sang điểm khác (gồm cả thiếu khi chuyển)">
+                Chuyển đi
+              </th>
               <th className="r">Ở điểm</th>
-              <th>Hạn điểm</th>
-              <th>Đơn gia công</th>
+              <th>Hạn</th>
+              <th>Đơn GC</th>
               <th>Ghi chú</th>
             </tr>
           </thead>
@@ -105,7 +118,7 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
               return (
                 <Fragment key={pv.product_code}>
                   <tr className="grp">
-                    <td colSpan={11}>
+                    <td colSpan={13}>
                       <span className="ma">{pv.product_code}</span>
                       <span className="mut" style={{ fontWeight: 400 }}>
                         {' '}
@@ -126,91 +139,95 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
                       xuongLam(pv, cluster, ln.plans) ??
                       (can != null && giaoNgoai > 0 ? Math.max(0, can - giaoNgoai) : null)
                     const qpu = pv.clusters.find((c) => c.name === cluster)?.qty_per_unit
-                    return (
-                      <Fragment key={cluster ?? ''}>
-                        {dong.map((x, i) => (
-                          <tr
-                            key={x.id}
-                            className={cx(
-                              'd',
-                              moc?.kieu === 'sua' && moc.pa.id === x.id && 'sel',
-                            )}
-                            tabIndex={ln.can_edit ? 0 : undefined}
-                            onClick={() => moSua(x)}
-                            onKeyDown={(e) => e.key === 'Enter' && moSua(x)}
-                          >
-                            <td>
-                              {cluster ?? 'Cả SP'}
-                              {qpu != null && <span className="mut"> ×{fmt(qpu)}</span>}
-                              {x.auto_created && <span className="mut"> · tự tạo</span>}
-                              {ln.nhan_tu[x.id] && (
-                                <span className="mut">
-                                  {' '}
-                                  · nhận từ {ln.nhan_tu[x.id].join(', ')}
-                                </span>
-                              )}
-                            </td>
-                            <td>
-                              <span className="sx-lnk">
-                                {khoang(stages, x.stage_from, x.stage_to).map((c) => (
-                                  <i key={c}>{nhanCd(c)}</i>
-                                ))}
+                    return dong.map((x, i) => {
+                      const so = ln.so[x.id]
+                      const tu = ln.nhan_tu[x.id]
+                      const cd = khoang(stages, x.stage_from, x.stage_to)
+                      return (
+                        <tr
+                          key={x.id}
+                          className={cx(
+                            'd',
+                            moc?.kieu === 'sua' && moc.pa.id === x.id && 'sel',
+                          )}
+                          tabIndex={ln.can_edit ? 0 : undefined}
+                          onClick={() => moSua(x)}
+                          onKeyDown={(e) => e.key === 'Enter' && moSua(x)}
+                        >
+                          <td>
+                            {tu ? (
+                              <span className="mut">
+                                ↳ nhận từ {tu.map(tenDiemGon).join(', ')}
                               </span>
-                            </td>
-                            <td>{x.supplier_name}</td>
-                            <td className="r num">
-                              {i === 0 && can != null ? fmt(can) : ''}
-                            </td>
-                            <td className="r num">
-                              {x.qty != null ? (
-                                fmt(x.qty)
-                              ) : (
-                                <span className="mut">thực tế</span>
-                              )}
-                            </td>
-                            <SoO n={ln.so[x.id]?.giao} />
-                            <SoO
-                              n={ln.so[x.id]?.dat}
-                              title={
-                                ln.so[x.id]?.loi_ve
-                                  ? `+ ${fmt(ln.so[x.id].loi_ve)} lỗi về`
-                                  : undefined
-                              }
-                            />
-                            <SoO n={ln.so[x.id]?.o_diem} b />
-                            <td className="num">
-                              {x.due_date ? (
-                                dmy(x.due_date)
-                              ) : (
-                                <span className="empty">—</span>
-                              )}
-                            </td>
-                            <td className="num">
-                              {x.po_code ?? <span className="empty">—</span>}
-                            </td>
-                            <td className="mut" title={x.note ?? undefined}>
-                              {x.note}
-                            </td>
-                          </tr>
-                        ))}
-                        <tr className="xl">
-                          <td colSpan={3}>
-                            <span className="mut">
-                              {cluster ?? 'Cả SP'} — xưởng làm phần còn lại
-                            </span>
+                            ) : (
+                              <>
+                                {cluster ?? 'Cả SP'}
+                                {qpu != null && qpu !== 1 && (
+                                  <span className="mut"> ×{fmt(qpu)}</span>
+                                )}
+                              </>
+                            )}
                           </td>
-                          <td></td>
-                          <td className="r num">{xuong != null ? fmt(xuong) : ''}</td>
-                          <td colSpan={6} className="mut">
-                            {xuong == null
-                              ? 'theo số thực giao — chưa có phiếu giao'
-                              : giaoNgoai > 0 && dong.some((x) => x.qty == null)
-                                ? 'cần − đã giao ngoài'
-                                : ''}
+                          <td title={cd.map(nhanCd).join(' → ')}>
+                            {nhanCd(x.stage_from)}
+                            {x.stage_to !== x.stage_from && <> → {nhanCd(x.stage_to)}</>}
+                            {cd.length > 2 && (
+                              <span className="mut"> · {cd.length} cđ</span>
+                            )}
+                          </td>
+                          <td title={x.supplier_name}>{tenDiemGon(x.supplier_name)}</td>
+                          {i === 0 && (
+                            <>
+                              <td className="r num" rowSpan={dong.length}>
+                                {can != null ? fmt(can) : ''}
+                              </td>
+                              <td
+                                className="r num"
+                                rowSpan={dong.length}
+                                title={
+                                  xuong == null
+                                    ? 'Chưa có phiếu giao — xưởng làm theo số thực giao'
+                                    : 'Cần − khoán / đã giao ngoài'
+                                }
+                              >
+                                {xuong != null ? (
+                                  xuong ? (
+                                    fmt(xuong)
+                                  ) : (
+                                    <span className="mut">0</span>
+                                  )
+                                ) : (
+                                  <span className="empty">?</span>
+                                )}
+                              </td>
+                            </>
+                          )}
+                          <SoO
+                            n={so?.giao}
+                            title={
+                              x.qty != null ? `Khoán ${fmt(x.qty)}` : 'Khoán theo thực tế'
+                            }
+                          />
+                          <SoO n={so?.dat} />
+                          <SoO n={so?.loi_ve} />
+                          <SoO n={so?.chuyen_di} />
+                          <SoO n={so?.o_diem} b o />
+                          <td className="num">
+                            {x.due_date ? (
+                              ngayNgan(x.due_date, data.today)
+                            ) : (
+                              <span className="empty">—</span>
+                            )}
+                          </td>
+                          <td className="num" title={x.po_code ?? undefined}>
+                            {x.po_code ?? <span className="empty">—</span>}
+                          </td>
+                          <td className="mut" title={x.note ?? undefined}>
+                            {x.note}
                           </td>
                         </tr>
-                      </Fragment>
-                    )
+                      )
+                    })
                   })}
                 </Fragment>
               )
@@ -218,11 +235,12 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={11}>
+              <td colSpan={13}>
                 {fmt(ln.plans.length)} phương án · {fmt(diemDung.length)} điểm
                 <span className="mut" style={{ fontWeight: 400 }}>
                   {' '}
-                  · “Cần” của cụm = SL SP × số cụm/SP, không cộng dọc giữa các cụm
+                  · Ở điểm = Giao − Đạt về − Lỗi về − Chuyển đi · “Cần” của cụm = SL SP ×
+                  số cụm/SP, không cộng dọc giữa các cụm
                 </span>
               </td>
             </tr>
@@ -286,11 +304,36 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
   )
 }
 
-/** Ô số của phiếu gia công: 0 / chưa có phiếu thì gạch nhạt, âm (lệch) tô đỏ. */
-function SoO({ n, b, title }: { n?: number; b?: boolean; title?: string }) {
+/**
+ * Ô số của phiếu gia công. Chưa có phiếu → gạch nhạt; 0 → "0" chữ phụ (không nhạt hơn
+ * số khác — bản vẽ UX vòng 1); âm (lệch) tô đỏ. `o` = cột Ở điểm: 0 là đã về hết.
+ */
+function SoO({
+  n,
+  b,
+  o,
+  title,
+}: {
+  n?: number
+  b?: boolean
+  o?: boolean
+  title?: string
+}) {
   return (
     <td className={cx('r num', b && 'b', n != null && n < 0 && 'stop')} title={title}>
-      {n ? fmt(n) : <span className="empty">—</span>}
+      {n == null ? (
+        <span className="empty">—</span>
+      ) : n === 0 ? (
+        <span className={o ? 'ok' : 'mut'}>0</span>
+      ) : (
+        fmt(n)
+      )}
     </td>
   )
+}
+
+/** "28/12" trong năm nay, "15/01/27" khác năm — cột hẹp không cắt chữ. */
+function ngayNgan(iso: string, today: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-')
+  return y === today.slice(0, 4) ? `${d}/${m}` : `${d}/${m}/${y.slice(2)}`
 }
