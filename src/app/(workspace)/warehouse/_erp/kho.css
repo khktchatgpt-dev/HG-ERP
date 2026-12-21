@@ -120,6 +120,15 @@
 .kh.kh .kh-ph .ctx {
   font-size: 12px;
   color: var(--kh-ink3);
+  /* Chữ ngữ cảnh NHƯỜNG chỗ cho Action Pane: co lại + "…" thay vì đẩy nút xuống
+     dòng thứ hai. Tích mã là đổi nhãn / thêm nút ("Sửa BUL0058", "Gộp 2 mã…") →
+     trước đây cả bảng nhảy xuống 28px ngay dưới con trỏ (đo 21/12/2026, 1280px).
+     `flex-basis: 0` để lúc ngắt dòng không tính bề rộng chữ này. */
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .kh.kh .kh-ph .ctx b {
   font-family: var(--kh-mono);

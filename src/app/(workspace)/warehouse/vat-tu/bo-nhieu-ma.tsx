@@ -3,12 +3,13 @@
 import { useEffect, useState } from 'react'
 import { api, apiErrorText } from '@/lib/api'
 import { usageText, usageTotal, type MaterialUsage } from '@/lib/material-usage'
+import { chanNgungDung, lyDoNgungLoi, type ChanNgung } from '@/lib/ngung-dung-ma'
 import { HopThoai } from '../_erp/o-nhap'
 
 type Ma = { id: string; code: string; name: string; is_active: boolean }
 
 /** Kết quả đếm chỗ dùng của một mã: số đếm, hoặc câu lỗi khi đếm hỏng. */
-type Dem = { usage: MaterialUsage } | { loi: string }
+type Dem = { usage: MaterialUsage; chan: string[] } | { loi: string }
 
 /**
  * NGỪNG DÙNG / XOÁ NHIỀU MÃ MỘT LƯỢT (15/12/2026 — Kho: "xoá chỉ xoá được 1 vật tư").
@@ -16,7 +17,9 @@ type Dem = { usage: MaterialUsage } | { loi: string }
  * Cùng luật với hộp một mã (`bo-ma.tsx`), chạy trên từng mã đã tích:
  *   · Đếm chỗ dùng bằng `GET …/usage` từng mã (≤ 50 mã/trang, 5 lượt song song).
  *   · Chưa dùng ở đâu → XOÁ HẲN (`DELETE`).
- *   · Đã dùng → NGỪNG DÙNG với MỘT lý do chung (≥ 3 ký tự). Mã đã ngừng sẵn thì bỏ qua.
+ *   · Đã dùng → NGỪNG DÙNG với MỘT lý do chung (`lyDoNgungLoi`). Mã đã ngừng sẵn thì bỏ qua.
+ *   · Còn trên đơn mua đang chạy / còn tồn (18/12/2026) → GIỮ, không ngừng dùng —
+ *     cùng câu chặn `chanNgungDung` máy chủ dùng.
  * Làm lần lượt từng mã; mã nào hỏng thì ghi lại, các mã khác vẫn làm. Không có
  * API hàng loạt mới — service vẫn kiểm quyền + chặn xoá trên từng mã như cũ.
  */
@@ -42,10 +45,10 @@ export function BoNhieuMaHop({
     const chay = async () => {
       for (let m = hang.shift(); m; m = hang.shift()) {
         const id = m.id
-        const kq: Dem = await api<{ usage: MaterialUsage }>(
+        const kq: Dem = await api<{ usage: MaterialUsage; chan: ChanNgung }>(
           `/api/dept/warehouse/materials/${id}/usage`,
         )
-          .then((r) => ({ usage: r.usage }))
+          .then((r) => ({ usage: r.usage, chan: chanNgungDung(r.chan) }))
           .catch((e) => ({ loi: apiErrorText(e) }))
         if (!live) return
         setDem((d) => new Map(d).set(id, kq))
@@ -66,17 +69,23 @@ export function BoNhieuMaHop({
     const u = usageOf(m.id)
     return u != null && usageTotal(u) === 0
   })
+  const chanOf = (id: string) => {
+    const d = dem.get(id)
+    return d && 'chan' in d ? d.chan : []
+  }
   const phaiNgung = ds.filter((m) => {
     const u = usageOf(m.id)
-    return u != null && usageTotal(u) > 0 && m.is_active
+    return u != null && usageTotal(u) > 0 && m.is_active && chanOf(m.id).length === 0
   })
   const boQua = ds.filter((m) => {
     const d = dem.get(m.id)
     if (!d) return false
     if ('loi' in d) return true
-    return usageTotal(d.usage) > 0 && !m.is_active
+    return usageTotal(d.usage) > 0 && (!m.is_active || d.chan.length > 0)
   })
-  const thieuLyDo = phaiNgung.length > 0 && lyDo.trim().length < 3
+  const giu = boQua.filter((m) => chanOf(m.id).length > 0)
+  const loiLyDo = lyDoNgungLoi(lyDo)
+  const thieuLyDo = phaiNgung.length > 0 && loiLyDo != null
   const soViec = xoaDuoc.length + phaiNgung.length
 
   async function lam() {
@@ -141,7 +150,7 @@ export function BoNhieuMaHop({
             {loi.length > 0 ? (
               <span className="kh-stop" role="alert">Không làm được mã nào — {loi.join('; ')}</span>
             ) : thieuLyDo && daThu ? (
-              <span className="kh-stop">Ghi lý do ngừng dùng (ít nhất 3 ký tự)</span>
+              <span className="kh-stop">{loiLyDo}</span>
             ) : xong && soViec === 0 ? (
               <span className="kh-mut">Không còn mã nào để xoá hay ngừng dùng</span>
             ) : null}
@@ -182,6 +191,8 @@ export function BoNhieuMaHop({
                     ? <b>Xoá hẳn</b>
                     : !m.is_active
                       ? <span className="kh-mut">bỏ qua — đã ngừng dùng</span>
+                      : d.chan.length > 0
+                        ? <span className="kh-stop" title={d.chan.join(' ')}>giữ — {(d.chan[0][0].toLowerCase() + d.chan[0].slice(1)).split(/\. /)[0]}</span>
                       : <span title={usageText(d.usage)}>Ngừng dùng <span className="kh-mut">· {usageText(d.usage)}</span></span> // prettier-ignore
               return (
                 <tr key={m.id} className="d">
@@ -194,6 +205,13 @@ export function BoNhieuMaHop({
           </tbody>
         </table>
       </div>
+      {xong && giu.length > 0 && (
+        <div className="kh-hau" style={{ borderLeftColor: 'var(--kh-warn)', background: 'var(--kh-warn-wash)' }}>
+          <b>{giu.length} mã giữ lại</b> — còn trên đơn mua chưa nhận xong hoặc còn tồn: ngừng
+          dùng là Kho không nhận được hàng. Nhận xong / huỷ dòng / đổi sang mã giữ lại, xuất
+          hoặc chuyển tồn trước. Rê chuột lên dòng để xem đơn nào.
+        </div>
+      )}
       {xong && xoaDuoc.length > 0 && (
         <div className="kh-hau" style={{ borderLeftColor: 'var(--kh-act)', background: 'var(--kh-act-wash)' }}>
           <b>{xoaDuoc.length} mã chưa dùng ở đâu</b> — xoá hẳn khỏi danh mục. <b>Không hoàn tác.</b>{' '}

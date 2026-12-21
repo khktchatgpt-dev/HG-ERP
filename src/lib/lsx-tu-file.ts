@@ -673,6 +673,11 @@ export type TuFilePreview = {
   products: PreviewProduct[]
   /** B3: mã gốc → SP mà lệnh trước đã gắn cho dòng `gốc.xxx` (đúng một hồ sơ của khách). */
   learned: Record<string, string>
+  /**
+   * C2 (0320): id hồ sơ → mã phần (HOA) → tên cụm mang mã đó. Chi tiết `gốc.P1` không
+   * có cụm P1 vẫn tạo được lệnh (K2) — dòng "chờ Kỹ thuật chia cụm".
+   */
+  cum_phan: Record<string, Record<string, string>>
 }
 
 /** Nhịp 2 (Tạo): kết quả. */
@@ -683,4 +688,6 @@ export type TuFileCreated = {
   lines: number
   images_attached: number
   images_failed: number
+  /** C2: mảnh khách đã nối cụm / còn chờ Kỹ thuật chia cụm. null = nối lỗi (lệnh vẫn tạo). */
+  cum: { co_cum: number; cho: number } | null
 }

@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { LY_DO_TOI_THIEU, lyDoNgungLoi } from '@/lib/ngung-dung-ma'
+import { GOP_TOI_DA } from '@/lib/gop-ma'
 /*
   HAI BỘ MÃ LÝ DO ĐANG CÙNG TỒN TẠI (16/09/2026) — đợt Kho 15/09 và đợt dựng
   lại khu Kho làm song song, mỗi bên một bộ: `ly-do-xuat` (danh sách trong mã
@@ -672,6 +674,28 @@ export const transferDocSchema = z.object({
 })
 
 /**
+ * GỘP MÃ (0326, 21/12/2026) — xem trước: `ids` là các mã đã tích (cách nhau dấu
+ * phẩy), `keep` là mã giữ đang chọn (bỏ trống = máy gợi ý theo `nenGiu`).
+ */
+export const materialMergePreviewSchema = z.object({
+  ids: z
+    .string()
+    .transform((s) => [...new Set(s.split(',').map((x) => x.trim()).filter(Boolean))])
+    .pipe(z.array(z.string().uuid()).min(2, 'Gộp cần từ 2 mã').max(GOP_TOI_DA, `Gộp tối đa ${GOP_TOI_DA} mã một lượt`)), // prettier-ignore
+  keep: z.string().uuid().optional(),
+})
+
+/** Gộp: `drops` vào `keep`, `name` = tên sau gộp (bỏ trống = giữ tên mã giữ). */
+export const materialMergeSchema = z.object({
+  keep: z.string().uuid(),
+  drops: z
+    .array(z.string().uuid())
+    .min(1)
+    .max(GOP_TOI_DA - 1),
+  name: z.string().trim().min(1).max(200).optional(),
+})
+
+/**
  * NGỪNG DÙNG / DÙNG LẠI một mã (05/10/2026, Bản 11 · V2). Ngừng thì BẮT lý do
  * (vào sổ vết, hiện lại ở dải báo đầu panel); dùng lại thì không.
  */
@@ -680,8 +704,10 @@ export const materialActiveSchema = z
     active: z.boolean(),
     reason: z.string().trim().max(300).optional(),
   })
-  .refine((v) => v.active || (v.reason?.length ?? 0) >= 3, {
-    message: 'Ghi lý do ngừng dùng (ít nhất 3 ký tự)',
+  // 18/12/2026: ≥ 3 ký tự để lọt 12/20 lý do "không" — nay dùng chung luật với
+  // hộp thoại và service (`lyDoNgungLoi`).
+  .refine((v) => v.active || lyDoNgungLoi(v.reason) == null, {
+    message: `Ghi rõ lý do ngừng dùng (ít nhất ${LY_DO_TOI_THIEU} ký tự)`,
     path: ['reason'],
   })
 export type MaterialActiveInput = z.infer<typeof materialActiveSchema>

@@ -324,6 +324,11 @@ describe('materialActiveSchema — ngừng dùng bắt lý do', () => {
     expect(r.success).toBe(false)
     expect(r.error?.issues[0].path).toEqual(['reason'])
   })
+  it('lý do một chữ ("không") → lỗi (18/12/2026)', () => {
+    expect(
+      materialActiveSchema.safeParse({ active: false, reason: 'không' }).success,
+    ).toBe(false)
+  })
   it('ngừng dùng có lý do / dùng lại không lý do → hợp lệ', () => {
     expect(
       materialActiveSchema.safeParse({ active: false, reason: 'NCC ngừng SX' }).success,

@@ -10,9 +10,11 @@ vi.mock('./warehouse.repo', () => ({
     patch: vi.fn(),
     delete: vi.fn(),
     usage: vi.fn(),
+    openPoCodes: vi.fn(),
     renameCodeRefs: vi.fn(),
   },
 }))
+vi.mock('./stock.repo', () => ({ stockRepo: { onHand: vi.fn() } }))
 vi.mock('@/modules/core/rbac/rbac.service', () => ({
   hasPermission: vi.fn(),
   assertAction: vi.fn(),
@@ -46,6 +48,7 @@ vi.mock('./taxonomy.service', () => ({
 
 import { materialsService } from './warehouse.service'
 import { materialsRepo } from './warehouse.repo'
+import { stockRepo } from './stock.repo'
 import { assertAction, canAction } from '@/modules/core/rbac/rbac.service'
 import { Forbidden } from '@/server/http'
 import { emit } from '@/events/bus'
@@ -63,6 +66,8 @@ beforeEach(() => {
   vi.mocked(materialsRepo.patch).mockResolvedValue(MAT as never)
   vi.mocked(materialsRepo.namesInGroup).mockResolvedValue([])
   vi.mocked(materialsRepo.maxCodeNo).mockResolvedValue(0)
+  vi.mocked(materialsRepo.openPoCodes).mockResolvedValue([])
+  vi.mocked(stockRepo.onHand).mockResolvedValue(0)
 })
 
 describe('materialsService.update — chia chủ quyền theo nhóm trường (view Material Master)', () => {
@@ -514,6 +519,50 @@ describe('materialsService.setActive — ngừng dùng / dùng lại (Bản 11)'
         changes: [{ field: 'is_active', before: 'true', after: 'false' }],
       }),
     )
+  })
+
+  it('lý do một chữ ("không") → chặn (18/12/2026)', async () => {
+    vi.mocked(assertAction).mockResolvedValue(undefined)
+    await expect(
+      materialsService.setActive(cungUng, 'm1', { active: false, reason: 'không' }),
+    ).rejects.toThrow(/lý do/)
+    expect(materialsRepo.patch).not.toHaveBeenCalled()
+  })
+
+  it('còn trên đơn mua đang chạy → chặn, nói mã đơn (18/12/2026)', async () => {
+    vi.mocked(assertAction).mockResolvedValue(undefined)
+    vi.mocked(materialsRepo.openPoCodes).mockResolvedValue(['PO-2026-0279'])
+    await expect(
+      materialsService.setActive(cungUng, 'm1', {
+        active: false,
+        reason: 'Trùng BUL0084',
+      }),
+    ).rejects.toThrow(/PO-2026-0279/)
+    expect(materialsRepo.patch).not.toHaveBeenCalled()
+  })
+
+  it('còn tồn → chặn (18/12/2026)', async () => {
+    vi.mocked(assertAction).mockResolvedValue(undefined)
+    vi.mocked(stockRepo.onHand).mockResolvedValue(12)
+    await expect(
+      materialsService.setActive(cungUng, 'm1', {
+        active: false,
+        reason: 'Trùng BUL0084',
+      }),
+    ).rejects.toThrow(/Còn tồn 12/)
+    expect(materialsRepo.patch).not.toHaveBeenCalled()
+  })
+
+  it('dùng lại không bị chặn bởi đơn / tồn', async () => {
+    vi.mocked(assertAction).mockResolvedValue(undefined)
+    vi.mocked(materialsRepo.findById).mockResolvedValue({
+      ...MAT,
+      is_active: false,
+    } as never)
+    vi.mocked(materialsRepo.openPoCodes).mockResolvedValue(['PO-1'])
+    vi.mocked(stockRepo.onHand).mockResolvedValue(5)
+    await materialsService.setActive(cungUng, 'm1', { active: true })
+    expect(materialsRepo.patch).toHaveBeenCalledWith('m1', { is_active: true })
   })
 
   it('đã đúng trạng thái → không ghi gì', async () => {

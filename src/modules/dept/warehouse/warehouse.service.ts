@@ -4,6 +4,8 @@ import { hasPermission, assertAction, canAction } from '@/modules/core/rbac/rbac
 import { BadRequest, Conflict, Forbidden, NotFound } from '@/server/http'
 import { groupGateError } from '@/lib/material-group-gate'
 import { usageText, usageTotal, type MaterialUsage } from '@/lib/material-usage'
+import { chanNgungDung, lyDoNgungLoi, type ChanNgung } from '@/lib/ngung-dung-ma'
+import { stockRepo } from './stock.repo'
 import { type PoTemplate } from '@/lib/po-template'
 import {
   MIN_KEY_LEN,
@@ -17,7 +19,8 @@ import { normalizeUnit } from '@/lib/unit'
 import { nhomChoDongTuGo } from '@/lib/nhom-dong-tu-go'
 import { catalogFillPatch, type CatalogLineInfo } from '@/lib/po-catalog-backfill'
 import { diffMaterial } from '@/lib/material-diff'
-import { gomNhom, locNhom, type TangTrung } from '@/lib/vat-tu-trung'
+import { gomNhom, locNhom, nenGiu, type TangTrung } from '@/lib/vat-tu-trung'
+import type { GopChuyen, GopKetQua, GopKiem, GopXem } from '@/lib/gop-ma'
 import { emit } from '@/events/bus'
 // BẮT BUỘC: handler chỉ tồn tại sau khi module này được import — thiếu dòng
 // này thì `emit` chạy vào hư không, vết không ai ghi mà cũng không ai báo lỗi.
@@ -620,6 +623,88 @@ export const materialsService = {
   },
 
   /**
+   * Thứ đang giữ mã lại, không cho ngừng dùng (18/12/2026): đơn mua còn chạy +
+   * tồn hiện tại. Hộp thoại bày trước khi bấm; `setActive` chặn bằng CÙNG hàm.
+   */
+  async retireBlockers(user: User, id: string): Promise<ChanNgung> {
+    void user // xem vật tư là PUBLIC (warehouse.material.view)
+    const [don, ton] = await Promise.all([
+      materialsRepo.openPoCodes(id),
+      stockRepo.onHand(id),
+    ])
+    return { don, ton }
+  },
+
+  /**
+   * GỘP MÃ — XEM TRƯỚC (B1 bản vẽ Tu9K1Epu63Qn5F1nerD22P, 21/12/2026). Cùng quyền
+   * ngừng dùng / xoá (Q6). Số từng mã đếm bằng ĐÚNG hàm hộp Ngừng dùng / xoá
+   * (`usageMany`, `codeRefCounts`) + view tồn; mã giữ gợi ý = `nenGiu` của tab Có thể
+   * trùng; điều kiện + thứ sẽ chuyển do DB (`warehouse_merge_preview`) — cùng danh
+   * sách điều kiện hàm gộp chặn.
+   */
+  async mergePreview(user: User, ids: string[], keep?: string): Promise<GopXem> {
+    await assertAction(user, 'warehouse.material.retire')
+    const ms = await materialsRepo.findByIds(ids)
+    if (ms.length !== ids.length)
+      throw Conflict('Có mã đã bị xoá hoặc gộp ở nơi khác — tải lại danh mục')
+    const [usage, refs, ton] = await Promise.all([
+      materialsRepo.usageMany(ids),
+      Promise.all(ms.map((m) => materialsRepo.codeRefCounts(m.code))),
+      Promise.all(ms.map((m) => stockRepo.onHand(m.id))),
+    ])
+    const tonOf = new Map(ms.map((m, i) => [m.id, ton[i]]))
+    const goiY =
+      nenGiu(ms, (m) => ({ ton: tonOf.get(m.id) ?? 0, po: usage.get(m.id)?.po ?? 0, dung: null })) ?? ids[0] // prettier-ignore
+    const k = keep && ids.includes(keep) ? keep : goiY
+    let p: { checks: GopKiem[]; ten_don: GopXem['ten_don']; chuyen: GopChuyen; dung: Record<string, number> } // prettier-ignore
+    try {
+      p = (await materialsRepo.mergePreview(k, ids.filter((id) => id !== k))) as typeof p // prettier-ignore
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      if (msg.startsWith('Không gộp được')) throw Conflict(msg)
+      throw e
+    }
+    return {
+      keep: k,
+      goi_y: goiY,
+      ma: ms.map((m, i) => ({
+        id: m.id,
+        code: m.code,
+        name: m.name,
+        unit: m.unit,
+        is_active: m.is_active,
+        ton: ton[i],
+        usage: usage.get(m.id) ?? { po: 0, stock: 0, bom: 0, prices: 0, other: 0, de_nghi: 0 }, // prettier-ignore
+        refs: refs[i],
+        dung: p.dung[m.id] ?? 0,
+      })),
+      checks: p.checks,
+      ten_don: p.ten_don,
+      chuyen: p.chuyen,
+    }
+  },
+
+  /**
+   * GỘP MÃ — một giao dịch ở DB: chặn bằng đúng `warehouse_merge_checks`, chuyển mọi
+   * dòng, xoá mã bỏ, ghi sổ vết hai đầu (Q2). Lỗi "Không gộp được: …" → 409 nguyên câu.
+   */
+  async merge(
+    user: User,
+    input: { keep: string; drops: string[]; name?: string },
+  ): Promise<GopKetQua> {
+    await assertAction(user, 'warehouse.material.retire')
+    const drops = [...new Set(input.drops)].filter((id) => id !== input.keep)
+    if (drops.length === 0) throw BadRequest('Chọn thêm ít nhất một mã để gộp')
+    try {
+      return (await materialsRepo.mergeMany(input.keep, drops, input.name ?? null, user.id)) as GopKetQua // prettier-ignore
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      if (msg.startsWith('Không gộp được')) throw Conflict(msg)
+      throw e
+    }
+  },
+
+  /**
    * TAB "CÓ THỂ TRÙNG" (17/12/2026, bản vẽ GRHDLPDJdwrGHUiM9t7C3o, Q1–Q5) — các nhóm
    * mã có thể trùng của một tầng, một trang. Chỉ người có quyền ngừng dùng / xoá mã
    * (Q5). Nhóm dựng trên CẢ danh mục đang dùng rồi mới lọc theo nhóm vật tư / ô tìm:
@@ -714,9 +799,19 @@ export const materialsService = {
     const before = await materialsRepo.findById(id)
     if (!before) throw NotFound('Vật tư không tồn tại')
     const reason = input.reason?.trim() || null
-    if (!input.active && (reason?.length ?? 0) < 3)
-      throw BadRequest('Ghi lý do ngừng dùng')
     if (before.is_active === input.active) return before
+    if (!input.active) {
+      const loiLyDo = lyDoNgungLoi(reason)
+      if (loiLyDo) throw BadRequest(loiLyDo)
+      // Chặn hẳn, không ai vượt (chủ dự án 18/12): mã ngừng dùng thì Kho không
+      // nhập được — còn đơn chạy là kẹt nhận hàng, còn tồn là tồn mồ côi.
+      const chan = chanNgungDung(
+        await materialsService.retireBlockers(user, id),
+        before.unit,
+      )
+      if (chan.length > 0)
+        throw Conflict(`Chưa ngừng dùng ${before.code} được. ${chan.join(' ')}`)
+    }
     const saved = await materialsRepo.patch(id, { is_active: input.active })
     await emit({
       name: 'material.changed',

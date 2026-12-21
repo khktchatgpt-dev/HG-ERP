@@ -34,6 +34,8 @@ import { customersRepo } from './sales.repo'
 import { ordersRepo } from './orders.repo'
 import { ordersService } from './orders.service'
 import { readLsxWorkbook, type LsxWorkbook } from './lsx-tu-file.workbook'
+import { noiCum } from '@/modules/dept/technical/cum-noi'
+import { db } from '@/server/db'
 import type { TuFileCreateInput } from './lsx-tu-file.schema'
 
 /**
@@ -145,6 +147,23 @@ async function learnedFor(
   return { learned, extra }
 }
 
+/** C2: cụm mang mã phần của các hồ sơ đang bày (một lượt đọc). */
+async function cumPhanOf(productIds: string[]): Promise<Record<string, Record<string, string>>> {
+  if (!productIds.length) return {}
+  const { data, error } = await db()
+    .from('technical_product_clusters')
+    .select('product_id, name, customer_part_code')
+    .in('product_id', productIds)
+    .not('customer_part_code', 'is', null)
+  if (error) throw new Error(error.message)
+  const out: Record<string, Record<string, string>> = {}
+  for (const c of data ?? []) {
+    const m = (out[c.product_id] ??= {})
+    m[String(c.customer_part_code).toUpperCase()] = c.name
+  }
+  return out
+}
+
 async function load(buffer: Buffer) {
   let wb: LsxWorkbook
   try {
@@ -184,6 +203,10 @@ export const lsxTuFileService = {
     const { learned, extra } = sheet.fatal
       ? { learned: {}, extra: [] }
       : await learnedFor(sheet, rows, customer)
+    const all = [...rows, ...extra]
+    const cumPhan = parentCodes(sheet.lines).length
+      ? await cumPhanOf(all.map((p) => p.id))
+      : {}
     return {
       file_name: fileName,
       sheet_name: wb.sheet_name,
@@ -197,8 +220,9 @@ export const lsxTuFileService = {
       lsx_taken: lsxId ? { id: lsxId, code: lsxCode } : null,
       orders_taken: taken.filter(Boolean),
       received_date: sheet.head.received_date,
-      products: toLite([...rows, ...extra], customer),
+      products: toLite(all, customer),
       learned,
+      cum_phan: cumPhan,
     }
   },
 
@@ -378,6 +402,17 @@ export const lsxTuFileService = {
     })
     await lsxLinesService.save(user, lsx.id, { groups: payload })
 
+    // C2: chi tiết `gốc.P1` → cụm mang mã phần P1. Nuốt lỗi: lệnh đã tạo xong, dòng
+    // chưa nối chỉ là "chờ chia cụm" — lần Kỹ thuật sửa cụm sẽ nối lại.
+    let cum: TuFileCreated['cum'] = null
+    if (partRows.size)
+      try {
+        const r = await noiCum({ lsxId: lsx.id })
+        cum = { co_cum: r.co_cum, cho: r.cho }
+      } catch (e) {
+        console.error('[lsx-tu-file] nối cụm lỗi', lsx.id, e)
+      }
+
     return {
       lsx_id: lsx.id,
       lsx_code: lsx.code,
@@ -385,6 +420,7 @@ export const lsxTuFileService = {
       lines: sheet.lines.length,
       images_attached: newImage.size,
       images_failed: imagesFailed,
+      cum,
     }
   },
 }

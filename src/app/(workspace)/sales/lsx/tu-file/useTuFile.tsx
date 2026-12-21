@@ -231,7 +231,7 @@ export function useTuFile() {
       })
       toast.success(
         `Đã tạo lệnh nháp ${r.lsx_code}`,
-        `${r.order_codes.length} đơn bán · ${r.lines} dòng${r.images_attached ? ` · gắn ảnh ${r.images_attached} hồ sơ` : ''}${r.images_failed ? ` · ${r.images_failed} ảnh lỗi` : ''}. Lệnh CHƯA gửi duyệt.`,
+        `${r.order_codes.length} đơn bán · ${r.lines} dòng${r.images_attached ? ` · gắn ảnh ${r.images_attached} hồ sơ` : ''}${r.images_failed ? ` · ${r.images_failed} ảnh lỗi` : ''}${r.cum ? ` · ${r.cum.co_cum} chi tiết đã nối cụm${r.cum.cho ? `, ${r.cum.cho} chờ Kỹ thuật chia cụm` : ''}` : ''}. Lệnh CHƯA gửi duyệt.`,
       )
       router.push(`/sales/lsx/${r.lsx_id}`)
     } catch (e) {

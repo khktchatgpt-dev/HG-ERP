@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { isBlocking, type LineMatch, type SheetLine } from '@/lib/lsx-tu-file'
+import { hauToPhan } from '@/lib/cum-phan-khach'
 import { gocDomId } from './tu-file.shared'
 import type { TuFileCtx } from './useTuFile'
 
@@ -178,17 +179,35 @@ export function HangGoc({
     )
   }
 
+  // C2: chi tiết nào chưa có cụm mang đúng mã phần trên hồ sơ gốc (K2: vẫn tạo được).
+  const cumCua = (pr && p.cum_phan[pr.id]) || {}
+  const choCum = ls.filter((l) => {
+    const ph = hauToPhan(l.code)
+    return !!ph && !cumCua[ph]
+  }).length
   const goc = (
     <>
       gốc <span className="m">{parent}</span> · {cachRa(m)}
     </>
+  )
+  const cum = (
+    <span
+      className={choCum ? 'warn' : 'g'}
+      title={
+        choCum
+          ? 'Kỹ thuật chưa chia cụm mang mã phần này ở Hồ sơ SP › Định mức — lệnh vẫn tạo, dòng "chờ chia cụm"'
+          : 'Mọi chi tiết đều có cụm cùng mã phần'
+      }
+    >
+      {choCum ? `${choCum} chờ chia cụm` : 'đủ cụm'}
+    </span>
   )
   return (
     <tr id={gocDomId(gi, parent)} className="sp">
       {dau}
       {mid > 0 && (
         <td colSpan={mid} className="how">
-          {ls.length} chi tiết
+          {ls.length} chi tiết · {cum}
           {!how && <> · {goc}</>}
         </td>
       )}

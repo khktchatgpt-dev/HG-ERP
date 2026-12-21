@@ -24,6 +24,7 @@ import { RO_VT_NHAN, RO_VT_VIEC, type RoVatTu } from './ro-vat-tu'
 import { SuaMaHop, ThemMaHop } from './sua-ma'
 import { BoMaHop } from './bo-ma'
 import { BoNhieuMaHop } from './bo-nhieu-ma'
+import { NutGopMa } from './gop-ma'
 import { DvtLaHop } from './dvt-la'
 import { DatKeNguongHop } from './dat-ke-nguong'
 import { tabsVatTu } from './tab-vat-tu'
@@ -57,7 +58,7 @@ const duoiNguong = (r: VatTuRow) =>
   !!r.ton && r.min_stock > 0 && r.ton.on_hand < r.min_stock
 
 const fmt = (n: number) => n.toLocaleString('vi-VN')
-type Bao = { tone: 'ok' | 'stop'; text: string }
+type Bao = { tone: 'ok' | 'stop' | 'warn'; text: string }
 
 /**
  * DANH MỤC VẬT TƯ — bản của Kho. Kho lối ERP · B4 (bản vẽ K-5
@@ -128,6 +129,10 @@ export function VatTuKhoScreen({
   const [busy, setBusy] = useState<string | null>(null)
   const [chon, setChon] = useState<Set<string>>(new Set())
   const [bao, setBao] = useState<Bao | null>(null)
+  // Câu "vì sao chưa gộp" (tone warn) nói về các mã ĐANG tích — đổi tích là câu cũ sai, bỏ đi.
+  const [chonBao, setChonBao] = useState(chon)
+  // prettier-ignore
+  if (chonBao !== chon) { setChonBao(chon); if (bao?.tone === 'warn') setBao(null) }
   /** ĐVT lạ đang chờ xác nhận (K4). */
   const [dvtLa, setDvtLa] = useState<{ r: VatTuRow; unit: string } | null>(null)
   /** Tăng khi bỏ ĐVT lạ — dựng lại ô ĐVT để chữ gõ dở trở về đơn vị cũ. */
@@ -268,6 +273,18 @@ export function VatTuKhoScreen({
               >
                 {nhanSua}
               </ApNut>
+              {canRetire && (
+                <NutGopMa
+                  ds={daChon}
+                  onWhy={(w) => setBao({ tone: 'warn', text: w })}
+                  onDone={(bo, cau) => {
+                    setRows((rs) => rs.filter((r) => !bo.includes(r.id)))
+                    setChon(new Set())
+                    setBao({ tone: 'ok', text: cau })
+                    router.refresh()
+                  }}
+                />
+              )}
               {motMa && !motMa.is_active ? (
                 <ApNut
                   icon={<RotateCcw size={15} aria-hidden />}
@@ -355,7 +372,10 @@ export function VatTuKhoScreen({
           </button>
         )}
         {bao && (
-          <span className={bao.tone === 'ok' ? 'kh-ok' : 'kh-stop'} role="status">
+          <span
+            className={{ ok: 'kh-ok', warn: 'kh-warn', stop: 'kh-stop' }[bao.tone]}
+            role="status"
+          >
             {bao.text}
           </span>
         )}

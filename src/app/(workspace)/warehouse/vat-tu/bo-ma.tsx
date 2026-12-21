@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { api, apiErrorText } from '@/lib/api'
 import { usageTotal, type MaterialUsage } from '@/lib/material-usage'
+import { chanNgungDung, lyDoNgungLoi, type ChanNgung } from '@/lib/ngung-dung-ma'
 import { HopThoai } from '../_erp/o-nhap'
 
 const so = (n: number) => n.toLocaleString('vi-VN')
@@ -14,7 +15,9 @@ const so = (n: number) => n.toLocaleString('vi-VN')
  * Cùng luật, cùng API với Mua hàng (`bo-ma.tsx` bên đó), giao diện riêng của Kho:
  *   · Đếm chỗ mã đang nằm bằng `GET …/usage` — ĐÚNG hàm service dùng để chặn xoá
  *     (số là lời hứa).
- *   · Đã dùng ở đâu đó → chỉ NGỪNG DÙNG, bắt lý do ≥ 3 ký tự (`POST …/active`).
+ *   · Đã dùng ở đâu đó → chỉ NGỪNG DÙNG, bắt lý do (`lyDoNgungLoi`, `POST …/active`).
+ *   · Còn trên đơn mua đang chạy / còn tồn → KHÔNG ngừng dùng được (18/12/2026,
+ *     sự cố mã Stain trên PO-0279): bày câu chặn + cách gỡ, khoá nút. Không ai vượt.
  *     Mã biến khỏi ô tìm khi nhập / xuất / soạn đơn mới; tồn, phiếu, đơn cũ giữ.
  *   · Chưa dùng ở đâu → XOÁ HẲN (`DELETE …/[id]`), xác nhận một lần, không hoàn
  *     tác; sổ vết vẫn giữ dòng "đã xoá" (0221).
@@ -32,6 +35,7 @@ export function BoMaHop({
   onDone: (kieu: 'xoa' | 'ngung', cau: string) => void
 }) {
   const [usage, setUsage] = useState<MaterialUsage | null>(null)
+  const [chan, setChan] = useState<string[]>([])
   const [loi, setLoi] = useState<string | null>(null)
   const [lyDo, setLyDo] = useState('')
   const [busy, setBusy] = useState(false)
@@ -39,8 +43,14 @@ export function BoMaHop({
 
   useEffect(() => {
     let live = true
-    api<{ usage: MaterialUsage }>(`/api/dept/warehouse/materials/${m.id}/usage`)
-      .then((r) => live && setUsage(r.usage))
+    api<{ usage: MaterialUsage; chan: ChanNgung }>(
+      `/api/dept/warehouse/materials/${m.id}/usage`,
+    )
+      .then((r) => {
+        if (!live) return
+        setUsage(r.usage)
+        setChan(chanNgungDung(r.chan))
+      })
       .catch((e) => live && setLoi(`Không đếm được chỗ dùng mã: ${apiErrorText(e)}`))
     return () => {
       live = false
@@ -48,10 +58,12 @@ export function BoMaHop({
   }, [m.id])
 
   const daDung = usage != null && usageTotal(usage) > 0
-  const thieuLyDo = lyDo.trim().length < 3
+  const biChan = daDung && chan.length > 0
+  const loiLyDo = lyDoNgungLoi(lyDo)
+  const thieuLyDo = loiLyDo != null
 
   async function lam() {
-    if (!usage || busy) return
+    if (!usage || busy || biChan) return
     setDaThu(true)
     if (daDung && thieuLyDo) return
     setBusy(true)
@@ -91,8 +103,10 @@ export function BoMaHop({
           <span style={{ marginRight: 'auto', fontSize: 12.5 }}>
             {loi ? (
               <span className="kh-stop" role="alert">{loi}</span>
+            ) : biChan ? (
+              <span className="kh-stop">Chưa ngừng dùng được — gỡ chỗ vướng ở trên trước</span>
             ) : daDung && thieuLyDo && daThu ? (
-              <span className="kh-stop">Ghi lý do ngừng dùng (ít nhất 3 ký tự)</span>
+              <span className="kh-stop">{loiLyDo}</span>
             ) : null}
           </span>
           <button type="button" className="kh-btn" onClick={onClose}>
@@ -101,7 +115,7 @@ export function BoMaHop({
           <button
             type="button"
             className="kh-btn p"
-            disabled={usage == null || busy}
+            disabled={usage == null || busy || biChan}
             aria-disabled={(daDung && thieuLyDo) || undefined}
             onClick={() => void lam()}
           >
@@ -124,7 +138,14 @@ export function BoMaHop({
             {o(usage.bom, 'Dòng định mức')}
             {o(usage.prices + usage.other + (usage.de_nghi ?? 0), 'Giá NCC · kế hoạch · đề nghị')}
           </div>
-          {daDung ? (
+          {biChan ? (
+            <div className="kh-hau" role="alert" style={{ borderLeftColor: 'var(--kh-stop)', background: 'var(--kh-stop-wash)' }}>
+              <b>Không ngừng dùng được.</b>
+              {chan.map((c) => (
+                <div key={c} style={{ marginTop: 4 }}>· {c}</div>
+              ))}
+            </div>
+          ) : daDung ? (
             <>
               <div className="kh-hau" style={{ borderLeftColor: 'var(--kh-stop)', background: 'var(--kh-stop-wash)' }}>
                 Đã dùng ở <b>{so(usageTotal(usage))} chỗ</b> → <b>không xoá được</b> (xoá là

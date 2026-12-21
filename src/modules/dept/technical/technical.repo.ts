@@ -911,6 +911,8 @@ export type ProductCluster = {
   stages: string[] | null
   note: string | null
   sort_order: number
+  /** Hậu tố mã phần của khách (`P1`, `FIX`) — phần khách đặt riêng = cụm này (0319). */
+  customer_part_code: string | null
 }
 
 export type ProductSetItem = {
@@ -954,7 +956,7 @@ const PART_COLS =
   'id, group_code, section_title, unit_basis, material_note, tenon, tenon_mm, cluster_id, part_no, part_name, material_code, material_kind, profile_shape, profile_code, dim_a_mm, dim_b_mm, wall_thickness_mm, cut_length_mm, bend_waste_mm, kg_per_m, wood_species, bar_length_m, pcs_per_bar, roll_width_m, waste_pct, sheet_w_mm, sheet_l_mm, m3_per_sheet, qty, unit, color, weight_kg, total_length_m, paint_area_m2, paint_area_box_m2, volume_m3, blank_confirmed_at, blank_confirmed_by, stages, note, sort_order'
 
 const CLUSTER_COLS =
-  'id, name, qty_per_product, first_stage, final_stage, stages, note, sort_order'
+  'id, name, qty_per_product, first_stage, final_stage, stages, note, sort_order, customer_part_code'
 
 /** Dòng định mức rút gọn cho màn "Sức khoẻ định mức" — chỉ cột đi vào công thức. */
 export type HealthPartRow = {
