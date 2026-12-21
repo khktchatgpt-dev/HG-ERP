@@ -10,8 +10,7 @@ import type {
 import { apChoCua } from '@/lib/stage-config'
 import { partGroupLabel } from '@/lib/part-groups'
 import { ApNhomNhan, ApNut, SxKhung, TabNgang, ThanhTT } from '../../_erp/khung'
-import { hrefCongDoan, useCongDoan } from './useCongDoan'
-import { ThemCongDoan } from './them-cong-doan'
+import { hrefCongDoan, hrefThem, useCongDoan } from './useCongDoan'
 import { DEM_TEN, TABS, TAB_LABEL, demOPhieu, trongTab } from './cong-doan.shared'
 
 /** Ghép lớp — không template string có khoảng trắng đầu (hook format lột mất, bẫy 03/11). */
@@ -32,7 +31,7 @@ const so = (n: number) => n.toLocaleString('vi-VN')
 export function CongDoanScreen({ data }: { data: StageConfigPayload }) {
   const d = useCongDoan(data)
   const router = useRouter()
-  const { stages, chon, busy, loi, thongBao, them, tab } = d
+  const { stages, chon, busy, loi, thongBao, tab } = d
   const teamName = new Map(d.data.teams.map((t) => [t.id, t.name]))
   const { counting } = d.data
 
@@ -109,7 +108,8 @@ export function CongDoanScreen({ data }: { data: StageConfigPayload }) {
         </div>
         <div className="tb3-ap" role="toolbar" aria-label="Thao tác">
           <ApNhomNhan lb="Công đoạn">
-            <ApNut primary onClick={d.moThem} why={them ? 'Đang thêm' : null}>
+            {/* Q6 (B3): trang Thêm riêng; đứng sau + đếm như công đoạn đang chọn. */}
+            <ApNut primary href={hrefThem(chon?.is_active ? chon.code : null)}>
               ＋ Thêm công đoạn
             </ApNut>
             {chon ? (
@@ -139,7 +139,6 @@ export function CongDoanScreen({ data }: { data: StageConfigPayload }) {
           onClick: () => d.setTab(t),
         }))}
       />
-      {them && <ThemCongDoan d={d} />}
       {loi && (
         <div className="sx-note stop" role="alert">
           <b>Chưa được:</b> {loi}

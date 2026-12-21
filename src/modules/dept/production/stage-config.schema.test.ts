@@ -30,14 +30,16 @@ describe('stageConfigPatchSchema', () => {
   })
 
   it('ap_cho: mã nhóm viết hoa lại; ký tự lạ bị chặn; null được', () => {
-    const r = stageConfigPatchSchema.safeParse({ meta: { ...META, ap_cho: [' cushion'] } })
+    const r = stageConfigPatchSchema.safeParse({
+      meta: { ...META, ap_cho: [' cushion'] },
+    })
     expect(r.success && r.data.meta?.ap_cho).toEqual(['CUSHION'])
     expect(
       stageConfigPatchSchema.safeParse({ meta: { ...META, ap_cho: ['Nệm'] } }).success,
     ).toBe(false)
-    expect(stageConfigPatchSchema.safeParse({ meta: { ...META, ap_cho: null } }).success).toBe(
-      true,
-    )
+    expect(
+      stageConfigPatchSchema.safeParse({ meta: { ...META, ap_cho: null } }).success,
+    ).toBe(true)
   })
 
   it('ô riêng: khoá trùng bị chặn; kiểu chọn phải có lựa chọn; min > max chặn', () => {
@@ -110,8 +112,18 @@ describe('stageCreateSchema', () => {
     expect(stageCreateSchema.safeParse({ code: 'qc', label: '  ' }).success).toBe(false)
   })
 
+  it('mã "moi" bị giữ — trùng đường dẫn trang Thêm công đoạn (B3 21/12/2026)', () => {
+    const r = stageCreateSchema.safeParse({ code: 'moi', label: 'Mới' })
+    expect(r.success).toBe(false)
+    expect(r.error?.issues[0].message).toMatch(/trùng đường dẫn trang Thêm/)
+  })
+
   it('"đứng sau" tuỳ chọn, null = cuối danh mục', () => {
-    const r = stageCreateSchema.safeParse({ code: 'dan_giay', label: 'Dán giấy', after: 'son' })
+    const r = stageCreateSchema.safeParse({
+      code: 'dan_giay',
+      label: 'Dán giấy',
+      after: 'son',
+    })
     expect(r.success && r.data.after).toBe('son')
     expect(
       stageCreateSchema.safeParse({ code: 'qc', label: 'Kiểm tra', after: null }).success,

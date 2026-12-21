@@ -111,7 +111,12 @@ export const stageConfigPatchSchema = z
 export type StageConfigPatch = z.infer<typeof stageConfigPatchSchema>
 
 export const stageCreateSchema = z.object({
-  code: codeField('Mã công đoạn chỉ gồm chữ thường, số, gạch dưới (vd: qc)'),
+  // 'moi' là đoạn đường dẫn trang Thêm (/production/cau-hinh/cong-doan/moi) — đoạn tĩnh
+  // thắng [code], công đoạn mang mã này sẽ không mở được trang của nó.
+  code: codeField('Mã công đoạn chỉ gồm chữ thường, số, gạch dưới (vd: qc)').refine(
+    (c) => c !== 'moi',
+    'Mã "moi" trùng đường dẫn trang Thêm — đổi mã khác',
+  ),
   label: z.string().trim().min(1, 'Nhập tên công đoạn').max(100),
   meta: stageMetaSchema.optional(),
   /** Đứng ngay sau công đoạn này (Q5); null / thiếu = cuối danh mục. */

@@ -42,14 +42,6 @@ export type BanNhap = {
   defect_codes: MaLoi[]
 }
 
-export type ThemCongDoan = {
-  code: string
-  label: string
-  count_level: CountLevel
-  /** Đứng ngay sau công đoạn này (Q5); null = cuối danh mục. */
-  after: string | null
-}
-
 /** Tên ngắn của bậc đếm trên màn (bảng, ô chọn) — câu dài dùng `COUNT_LEVEL_LABEL`. */
 export const DEM_TEN: Record<CountLevel, string> = {
   part: 'Chi tiết',
@@ -78,7 +70,7 @@ export function trongTab(
   return true
 }
 
-/** Ngữ cảnh danh sách (khối `them-cong-doan` nhận `d` này). */
+/** Ngữ cảnh danh sách công đoạn. */
 export type CongDoanCtx = {
   data: StageConfigPayload
   stages: StageConfigView[]
@@ -91,13 +83,6 @@ export type CongDoanCtx = {
   loi: string | null
   /** Thông báo tại chỗ sau khi ghi (không toast). */
   thongBao: string | null
-  them: ThemCongDoan | null
-  moThem: () => void
-  dongThem: () => void
-  doiThem: (patch: Partial<ThemCongDoan>) => void
-  taoCongDoan: () => Promise<void>
-  /** Vì sao thứ tự khi thêm công đoạn (bản nháp `them`) không dùng được; null = được. */
-  themWhy: string | null
   /** Vì sao không nhích công đoạn lên (-1) / xuống (1) được; null = nhích được. */
   lyDoNhich: (code: string, huong: -1 | 1) => string | null
   /** Nút ↑ ↓ — ghi thứ tự mới ngay. */
