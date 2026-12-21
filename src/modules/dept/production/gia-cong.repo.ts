@@ -53,6 +53,9 @@ export type PhieuDong = {
   production_order_id: string
   qty: number
   defect_qty: number
+  /** Trả nguyên (B3, 0328) — chỉ phiếu nhận. */
+  returned_qty: number
+  return_reason: string | null
   signed_qty: number | null
   note: string | null
 }
@@ -119,7 +122,7 @@ const unwrapDoc = (r: DocRaw): PhieuDau => ({
 })
 
 const LINE_COLS =
-  'id, plan_id, to_plan_id, production_order_id, qty, defect_qty, signed_qty, note'
+  'id, plan_id, to_plan_id, production_order_id, qty, defect_qty, returned_qty, return_reason, signed_qty, note'
 const unwrapLine = (r: Record<string, unknown>): PhieuDong => ({
   id: r.id as string,
   plan_id: r.plan_id as string,
@@ -127,6 +130,8 @@ const unwrapLine = (r: Record<string, unknown>): PhieuDong => ({
   production_order_id: r.production_order_id as string,
   qty: n(r.qty),
   defect_qty: n(r.defect_qty),
+  returned_qty: n(r.returned_qty),
+  return_reason: (r.return_reason as string | null) ?? null,
   signed_qty: r.signed_qty == null ? null : Number(r.signed_qty),
   note: (r.note as string | null) ?? null,
 })
@@ -242,7 +247,7 @@ export const giaCongRepo = {
       let q = db()
         .from('production_outsource_lines')
         .select(
-          'plan_id, to_plan_id, qty, defect_qty, signed_qty, doc:production_outsource_docs!inner(doc_no, kind, move_kind, entry_date)',
+          'plan_id, to_plan_id, qty, defect_qty, returned_qty, signed_qty, doc:production_outsource_docs!inner(doc_no, kind, move_kind, entry_date)',
         )
         .order('id')
         .range(from, from + TRANG - 1)
@@ -270,6 +275,7 @@ export const giaCongRepo = {
           to_plan_id: r.to_plan_id,
           qty: n(r.qty),
           defect_qty: n(r.defect_qty),
+          returned_qty: n(r.returned_qty),
           signed_qty: r.signed_qty == null ? null : Number(r.signed_qty),
           doc_no: d.doc_no,
         })
@@ -377,6 +383,8 @@ export const giaCongRepo = {
     patch: {
       qty: number
       defect_qty: number
+      returned_qty: number
+      return_reason: string | null
       signed_qty: number | null
       note: string | null
     },

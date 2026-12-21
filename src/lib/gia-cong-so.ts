@@ -6,12 +6,14 @@
  *
  * Đơn vị là đơn vị của phương án (cụm, hoặc bộ khi cả SP — B2-2). Nghĩa từng dòng phiếu:
  *   giao                  → phương án: giao += qty
- *   nhan                  → phương án: dat += qty, loi_ve += defect_qty
+ *   nhan                  → phương án: dat += qty, loi_ve += defect_qty,
+ *                           tra_nguyen += returned_qty (B3, 0328 — hàng CHƯA làm trả
+ *                           về: không đạt; xưởng: "đã giao ra điểm" giảm, giao_xuong ròng)
  *   chuyen · lam_xong     → A: dat += ký (Q15), thieu_chuyen += báo − ký
  *                           B: giao += ký
  *   chuyen · nguyen_trang → A: chuyen_di += ký, thieu_chuyen += báo − ký (không đạt)
  *                           B: giao += ký
- * Ở điểm = giao − đạt − lỗi về − chuyển đi nguyên trạng − thiếu khi chuyển.
+ * Ở điểm = giao − đạt − lỗi về − trả nguyên − chuyển đi nguyên trạng − thiếu khi chuyển.
  * Ký nhiều hơn báo: thiếu = 0, đạt = số ký → ở điểm của A âm (lên tab Lệch, B3 xử lý).
  */
 
@@ -26,6 +28,8 @@ export type DongPhieuSo = {
   to_plan_id: string | null
   qty: number
   defect_qty: number
+  /** Trả nguyên (B3) — chỉ phiếu nhận; thiếu = 0. */
+  returned_qty?: number
   signed_qty: number | null
   /** Số phiếu PGC — chỉ để dẫn lối (ngăn Sổ công đoạn "sửa ở PGC-… ›"), không vào số. */
   doc_no?: string
@@ -35,6 +39,8 @@ export type SoPhuongAn = {
   giao: number
   dat: number
   loi_ve: number
+  /** Hàng chưa làm điểm trả về (B3). */
+  tra_nguyen: number
   chuyen_di: number
   thieu_chuyen: number
   o_diem: number
@@ -55,6 +61,7 @@ const rong = (): SoPhuongAn => ({
   giao: 0,
   dat: 0,
   loi_ve: 0,
+  tra_nguyen: 0,
   chuyen_di: 0,
   thieu_chuyen: 0,
   o_diem: 0,
@@ -91,6 +98,7 @@ export function soTheoPhuongAn(lines: DongPhieuSo[]): Map<string, SoPhuongAn> {
     } else if (l.kind === 'nhan') {
       a.dat += l.qty
       a.loi_ve += l.defect_qty
+      a.tra_nguyen += l.returned_qty ?? 0
       a.lan_nhan_cuoi = muon(a.lan_nhan_cuoi, l.entry_date)
     } else {
       const ky = l.signed_qty ?? l.qty
@@ -108,7 +116,7 @@ export function soTheoPhuongAn(lines: DongPhieuSo[]): Map<string, SoPhuongAn> {
     }
   }
   for (const [id, s] of out) {
-    s.o_diem = s.giao - s.dat - s.loi_ve - s.chuyen_di - s.thieu_chuyen
+    s.o_diem = s.giao - s.dat - s.loi_ve - s.tra_nguyen - s.chuyen_di - s.thieu_chuyen
     if (s.o_diem <= 0) continue
     // Vào trước ra trước: phần đã rời điểm trừ dần từ lượt vào cũ nhất.
     let roi = s.giao - s.o_diem
@@ -234,10 +242,32 @@ export type PhieuNhap = {
   supplier_id: string | null
   to_supplier_id: string | null
   entry_date: string
-  lines: { qty: number; defect_qty: number; signed_qty: number | null }[]
+  lines: {
+    qty: number
+    defect_qty: number
+    returned_qty?: number
+    return_reason?: string | null
+    signed_qty: number | null
+  }[]
 }
 
-export type CauChan = { o: 'diem' | 'diem_den' | 'ngay' | 'dong'; cau: string }
+export type CauChan = {
+  o: 'diem' | 'diem_den' | 'ngay' | 'dong'
+  cau: string
+  /** Chỉ số dòng (0-based) khi câu chặn nằm trên một dòng — nhảy tới ô. */
+  dong?: number
+}
+
+/** Lý do trả nguyên (B3-3, 0328) — mã lưu DB → nhãn. */
+export const LY_DO_TRA = [
+  { key: 'phoi_loi', label: 'Phôi lỗi xưởng' },
+  { key: 'thieu_phoi', label: 'Thiếu phôi ghép' },
+  { key: 'rut_ve', label: 'Rút về xưởng làm' },
+  { key: 'khac', label: 'Khác' },
+] as const
+export type LyDoTra = (typeof LY_DO_TRA)[number]['key']
+export const nhanLyDoTra = (k: string | null | undefined) =>
+  LY_DO_TRA.find((x) => x.key === k)?.label ?? ''
 
 /** Câu chặn của một phiếu. Rỗng = lưu được. Vượt số chỉ CẢNH BÁO (B2-4), không ở đây. */
 export function chanPhieu(v: PhieuNhap, today: string): CauChan[] {
@@ -256,14 +286,26 @@ export function chanPhieu(v: PhieuNhap, today: string): CauChan[] {
       cau: `Ngày ${v.entry_date.split('-').reverse().join('/')} sau hôm nay`,
     })
   const coSo = v.lines.some(
-    (l) => l.qty > 0 || l.defect_qty > 0 || (l.signed_qty ?? 0) > 0,
+    (l) =>
+      l.qty > 0 ||
+      l.defect_qty > 0 ||
+      (l.returned_qty ?? 0) > 0 ||
+      (l.signed_qty ?? 0) > 0,
   )
   if (!coSo) out.push({ o: 'dong', cau: 'Chưa dòng nào có số' })
+  v.lines.forEach((l, i) => {
+    if ((l.returned_qty ?? 0) > 0 && !l.return_reason)
+      out.push({
+        o: 'dong',
+        dong: i,
+        cau: `Dòng ${i + 1}: có Trả nguyên thì chọn lý do trả`,
+      })
+  })
   return out
 }
 
 /** Số gõ của một dòng lưới Ghi phiếu (NaN = gõ sai, signed null = để trống). */
-export type SoGo = { qty: number; defect: number; signed: number | null }
+export type SoGo = { qty: number; defect: number; signed: number | null; tra?: number }
 
 /**
  * Số RỜI điểm (A) của một dòng phiếu — cùng luật với soTheoPhuongAn: nhận = đạt + lỗi về;
@@ -271,7 +313,7 @@ export type SoGo = { qty: number; defect: number; signed: number | null }
  */
 export function rutKhoiDiem(loai: LoaiPhieu, x: SoGo): number {
   if (loai === 'giao') return 0
-  if (loai === 'nhan') return x.qty + x.defect
+  if (loai === 'nhan') return x.qty + x.defect + (x.tra ?? 0)
   return x.signed !== null ? Math.max(x.qty, x.signed) : x.qty
 }
 
@@ -306,7 +348,10 @@ export function khoangNoiTiep(
 }
 
 export type XuongPhuongAn = {
-  /** Σ giao từ xưởng (phiếu giao) — hàng chuyển từ điểm khác tới không tính. */
+  /**
+   * Σ giao từ xưởng (phiếu giao) TRỪ trả nguyên (B3-2: hàng chưa làm về lại công đoạn
+   * liền trước khoảng) — hàng chuyển từ điểm khác tới không tính.
+   */
   giao_xuong: number
   /** Σ đạt nhận về xưởng (phiếu nhận). */
   ve_xuong: number
@@ -329,6 +374,7 @@ export function xuongTheoPhuongAn(lines: DongPhieuSo[]): Map<string, XuongPhuong
     const a = lay(l.plan_id)
     if (l.kind === 'giao') a.giao_xuong += l.qty
     else if (l.kind === 'nhan') {
+      a.giao_xuong -= l.returned_qty ?? 0
       a.ve_xuong += l.qty
       cong(a, l.entry_date, l.qty)
     } else if (l.move_kind === 'lam_xong') cong(a, l.entry_date, l.signed_qty ?? l.qty)
@@ -348,7 +394,9 @@ export function phieuDatTheoNgay(
   const out: Record<string, string[]> = {}
   for (const l of lines) {
     if (!l.doc_no || !planIds.has(l.plan_id)) continue
-    const dat = l.kind === 'nhan' || (l.kind === 'chuyen' && l.move_kind === 'lam_xong')
+    const dat =
+      (l.kind === 'nhan' && l.qty > 0) ||
+      (l.kind === 'chuyen' && l.move_kind === 'lam_xong')
     if (!dat) continue
     const a = (out[l.entry_date] ??= [])
     if (!a.includes(l.doc_no)) a.push(l.doc_no)

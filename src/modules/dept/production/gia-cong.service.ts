@@ -10,6 +10,7 @@ import { productionRepo } from './production.repo'
 import {
   chanNgungDiem,
   chanPhieu,
+  nhanLyDoTra,
   khoangNoiTiep,
   oDiemTheoDiem,
   soCua,
@@ -113,6 +114,8 @@ export type PhieuTomTat = Omit<PhieuDau, 'created_at'> & {
   /** Giao / đạt / A báo giao cộng các dòng (cùng đơn vị của từng phương án — chỉ để bày). */
   tong: number
   loi_ve: number
+  /** Trả nguyên cộng các dòng (B3). */
+  tra_nguyen: number
   lenh: string[]
   noi_dung: string
 }
@@ -140,6 +143,7 @@ export const giaCongService = {
           0,
         ),
         loi_ve: lines.reduce((a, l) => a + l.defect_qty, 0),
+        tra_nguyen: lines.reduce((a, l) => a + l.returned_qty, 0),
         lenh: [...new Set(ps.map((p) => p.lsx_code))],
         noi_dung:
           ten.slice(0, 3).join(', ') + (ten.length > 3 ? ` +${ten.length - 3}` : ''),
@@ -221,6 +225,8 @@ export const giaCongService = {
         lines: v.lines.map((l) => ({
           qty: l.qty,
           defect_qty: l.defect_qty,
+          returned_qty: v.kind === 'nhan' ? l.returned_qty : 0,
+          return_reason: l.return_reason ?? null,
           signed_qty: l.signed_qty ?? null,
         })),
       },
@@ -241,7 +247,11 @@ export const giaCongService = {
 
     // Chỉ dòng có số; dòng trống của lưới bỏ qua.
     const dong = v.lines.filter(
-      (l) => l.qty > 0 || l.defect_qty > 0 || (l.signed_qty ?? 0) > 0,
+      (l) =>
+        l.qty > 0 ||
+        l.defect_qty > 0 ||
+        (v.kind === 'nhan' && l.returned_qty > 0) ||
+        (l.signed_qty ?? 0) > 0,
     )
     const daCo = await giaCongRepo.plansByIds(
       dong.flatMap((l) => [l.plan_id, l.to_plan_id]).filter((x): x is string => !!x),
@@ -333,6 +343,9 @@ export const giaCongService = {
         production_order_id: lsxId,
         qty: l.qty,
         defect_qty: v.kind === 'nhan' ? l.defect_qty : 0,
+        returned_qty: v.kind === 'nhan' ? l.returned_qty : 0,
+        return_reason:
+          v.kind === 'nhan' && l.returned_qty > 0 ? (l.return_reason ?? null) : null,
         signed_qty: v.kind === 'chuyen' ? (l.signed_qty ?? l.qty) : null,
         note: l.note || null,
       })
@@ -344,7 +357,7 @@ export const giaCongService = {
     if (v.kind !== 'giao') {
       const tenCua = new Map(daCo.map((p) => [p.id, tenKhoan(p)]))
       for (const r of rows) {
-        const rut = r.qty + r.defect_qty
+        const rut = r.qty + r.defect_qty + r.returned_qty
         const vuot = vuotODiem(soCua(so, r.plan_id).o_diem, rut)
         if (vuot > 0)
           canhBao.push(
@@ -449,7 +462,10 @@ export const giaCongService = {
       }
       const signed = d.kind === 'chuyen' ? (m.signed_qty ?? m.qty) : null
       const defect = d.kind === 'nhan' ? m.defect_qty : 0
-      if (!(m.qty > 0 || defect > 0 || (signed ?? 0) > 0))
+      const tra = d.kind === 'nhan' ? m.returned_qty : 0
+      const lyDo = tra > 0 ? (m.return_reason ?? null) : null
+      if (tra > 0 && !lyDo) throw BadRequest(`${ten}: có Trả nguyên thì chọn lý do trả`)
+      if (!(m.qty > 0 || defect > 0 || tra > 0 || (signed ?? 0) > 0))
         throw BadRequest(`${ten}: dòng không còn số — xoá dòng thay vì để 0`)
       const nhanQty =
         d.kind === 'giao' ? 'Giao' : d.kind === 'nhan' ? 'Đạt' : 'A báo giao'
@@ -457,6 +473,12 @@ export const giaCongService = {
       if (l.qty !== m.qty) truoc.push(`${nhanQty} ${fmt(l.qty)} → ${fmt(m.qty)}`)
       if (l.defect_qty !== defect)
         truoc.push(`Lỗi về ${fmt(l.defect_qty)} → ${fmt(defect)}`)
+      if (l.returned_qty !== tra)
+        truoc.push(`Trả nguyên ${fmt(l.returned_qty)} → ${fmt(tra)}`)
+      if ((l.return_reason ?? null) !== lyDo)
+        truoc.push(
+          `Lý do trả ${nhanLyDoTra(l.return_reason) || '—'} → ${nhanLyDoTra(lyDo) || '—'}`,
+        )
       if ((l.signed_qty ?? null) !== signed)
         truoc.push(`B ký ${fmt(l.signed_qty ?? 0)} → ${fmt(signed ?? 0)}`)
       if ((l.note ?? '') !== (m.note ?? '')) truoc.push('ghi chú')
@@ -467,6 +489,8 @@ export const giaCongService = {
           patch: {
             qty: m.qty,
             defect_qty: defect,
+            returned_qty: tra,
+            return_reason: lyDo,
             signed_qty: signed,
             note: m.note || null,
           },

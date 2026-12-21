@@ -21,6 +21,7 @@ import {
   type StageLite,
 } from '../../gia-cong.shared'
 import { usePhieuGc, type PhieuGcCtx } from './usePhieuGc'
+import { LY_DO_TRA, nhanLyDoTra } from '@/lib/gia-cong-so'
 
 /**
  * TRANG PHIẾU GIA CÔNG — B2 Màn 3 (khuôn D). Sửa tại chỗ (đầu phiếu + số từng dòng)
@@ -200,6 +201,7 @@ function BangDong({ d, stages }: { d: PhieuGcCtx; stages: StageLite[] }) {
       ? [
           { f: 'qty' as const, t: 'Đạt' },
           { f: 'defect' as const, t: 'Lỗi về' },
+          { f: 'tra' as const, t: 'Trả nguyên' },
         ]
       : dau.kind === 'giao'
         ? [{ f: 'qty' as const, t: 'Giao' }]
@@ -207,8 +209,9 @@ function BangDong({ d, stages }: { d: PhieuGcCtx; stages: StageLite[] }) {
             { f: 'qty' as const, t: 'A báo giao' },
             { f: 'signed' as const, t: 'B ký nhận' },
           ]
-  const nCot = 5 + cot.length + (dau.kind === 'chuyen' ? 1 : 0)
-  const tong = (f: 'qty' | 'defect' | 'signed') =>
+  const nhan = dau.kind === 'nhan'
+  const nCot = 5 + cot.length + (dau.kind === 'chuyen' || nhan ? 1 : 0)
+  const tong = (f: 'qty' | 'defect' | 'tra' | 'signed') =>
     ct.lines
       .filter((l) => !d.dong[l.id].bo)
       .reduce((a, l) => a + (soNhap(d.dong[l.id][f]) || 0), 0)
@@ -223,8 +226,9 @@ function BangDong({ d, stages }: { d: PhieuGcCtx; stages: StageLite[] }) {
           <col style={{ width: 170 }} />
           {dau.kind === 'chuyen' && <col style={{ width: 150 }} />}
           {cot.map((c) => (
-            <col key={c.f} style={{ width: 92 }} />
+            <col key={c.f} style={{ width: nhan ? 84 : 92 }} />
           ))}
+          {nhan && <col style={{ width: 140 }} />}
           <col style={{ width: 190 }} />
         </colgroup>
         <thead>
@@ -239,6 +243,7 @@ function BangDong({ d, stages }: { d: PhieuGcCtx; stages: StageLite[] }) {
                 {c.t}
               </th>
             ))}
+            {nhan && <th>Lý do trả</th>}
             <th>Ghi chú dòng</th>
           </tr>
         </thead>
@@ -290,6 +295,30 @@ function BangDong({ d, stages }: { d: PhieuGcCtx; stages: StageLite[] }) {
                     )}
                   </td>
                 ))}
+                {nhan && (
+                  <td className={cx(sua && !v.bo && 'ed')}>
+                    {sua && !v.bo ? (
+                      <select
+                        className="sx-cell"
+                        value={v.lyDo}
+                        aria-label={`Lý do trả — ${l.plan?.product_code ?? ''}`}
+                        aria-invalid={(soNhap(v.tra) > 0 && !v.lyDo) || undefined}
+                        onChange={(e) => d.go(l.id, 'lyDo', e.target.value)}
+                      >
+                        <option value="">
+                          {soNhap(v.tra) > 0 ? 'Chọn lý do…' : '—'}
+                        </option>
+                        {LY_DO_TRA.map((x) => (
+                          <option key={x.key} value={x.key}>
+                            {x.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      nhanLyDoTra(v.lyDo) || <span className="empty">—</span>
+                    )}
+                  </td>
+                )}
                 <td className={cx(sua && !v.bo && 'ed')}>
                   {sua ? (
                     <span className="gc-note">
@@ -320,7 +349,7 @@ function BangDong({ d, stages }: { d: PhieuGcCtx; stages: StageLite[] }) {
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={nCot - cot.length - 1}>
+            <td colSpan={nCot - cot.length - 1 - (nhan ? 1 : 0)}>
               {ct.lines.length} dòng{' '}
               <span className="mut">· không cộng dọc khác đơn vị (cụm / bộ)</span>
             </td>
@@ -329,6 +358,7 @@ function BangDong({ d, stages }: { d: PhieuGcCtx; stages: StageLite[] }) {
                 {fmt(tong(c.f))}
               </td>
             ))}
+            {nhan && <td></td>}
             <td></td>
           </tr>
         </tfoot>

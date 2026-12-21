@@ -1,6 +1,7 @@
 'use client'
 
 import type { KeyboardEvent } from 'react'
+import { LY_DO_TRA } from '@/lib/gia-cong-so'
 import { cx } from '../gia-cong.shared'
 import type { GhiCtx, HangGhi } from './useGhiPhieu'
 
@@ -24,7 +25,7 @@ function diChuyen(e: KeyboardEvent<HTMLInputElement>) {
 
 /**
  * Lưới Ghi phiếu: hàng = phương án mở của điểm (+ khoản chưa có phương án). Cột số đổi
- * theo loại phiếu: nhận (Đạt · Lỗi về), giao (Giao), chuyển ("Số A giao" · "Số B nhận",
+ * theo loại phiếu: nhận (Đạt · Lỗi về · Trả nguyên + lý do — B3), giao (Giao), chuyển ("Số A giao" · "Số B nhận",
  * tên thật của hai điểm). UX vòng 1 U2 (bản vẽ X4XzD4mFanXSSnZUo61DKR): ô gõ có viền, cột
  * "Còn sau phiếu" chạy theo số gõ, dòng thêm khoản nằm cuối lưới và mở hộp chọn khi bấm.
  */
@@ -36,6 +37,7 @@ export function LuoiGhi({ d }: { d: GhiCtx }) {
       ? [
           { f: 'qty' as const, t: 'Đạt' },
           { f: 'defect' as const, t: 'Lỗi về' },
+          { f: 'tra' as const, t: 'Trả nguyên' },
         ]
       : d.loai === 'giao'
         ? [{ f: 'qty' as const, t: 'Giao' }]
@@ -43,7 +45,8 @@ export function LuoiGhi({ d }: { d: GhiCtx }) {
             { f: 'qty' as const, t: `Số ${tenA} giao` },
             { f: 'signed' as const, t: `Số ${tenB} nhận` },
           ]
-  const nCot = 6 + cot.length + (d.loai === 'chuyen' ? 1 : 0)
+  const nhan = d.loai === 'nhan'
+  const nCot = 6 + cot.length + (d.loai === 'chuyen' || nhan ? 1 : 0)
 
   if (!d.diem)
     return (
@@ -65,8 +68,14 @@ export function LuoiGhi({ d }: { d: GhiCtx }) {
           <col style={{ width: 76 }} />
           {d.loai === 'chuyen' && <col style={{ width: 130 }} />}
           {cot.map((c) => (
-            <col key={c.f} style={{ width: d.loai === 'chuyen' ? 132 : 96 }} />
+            <col
+              key={c.f}
+              style={{
+                width: d.loai === 'chuyen' ? 132 : nhan ? (c.f === 'tra' ? 98 : 80) : 96,
+              }}
+            />
           ))}
+          {nhan && <col style={{ width: 138 }} />}
           <col style={{ width: 118 }} />
           <col style={{ width: 190 }} />
         </colgroup>
@@ -82,13 +91,18 @@ export function LuoiGhi({ d }: { d: GhiCtx }) {
                 {c.t}
               </th>
             ))}
+            {nhan && (
+              <th title="Hàng chưa làm điểm trả về — không cộng sản lượng, về lại công đoạn liền trước khoảng">
+                Lý do trả
+              </th>
+            )}
             <th
               className="r"
               title={
                 d.loai === 'giao'
                   ? 'Ở điểm + giao'
                   : d.loai === 'nhan'
-                    ? 'Ở điểm − đạt − lỗi về'
+                    ? 'Ở điểm − đạt − lỗi về − trả nguyên'
                     : `Ở ${tenA} − số ${tenA} giao (hoặc số ${tenB} nhận nếu lớn hơn)`
               }
             >
@@ -160,7 +174,7 @@ function Hang({
   d: GhiCtx
   h: HangGhi
   r: number
-  cot: { f: 'qty' | 'defect' | 'signed'; t: string }[]
+  cot: { f: 'qty' | 'defect' | 'tra' | 'signed'; t: string }[]
 }) {
   const v = d.oCua(h.key)
   const x = d.n(h)
@@ -224,6 +238,25 @@ function Hang({
           </td>
         )
       })}
+      {d.loai === 'nhan' && (
+        <td className="ed go">
+          <select
+            id={`gc-ly-${h.key}`}
+            className={cx('sx-cell', v.lyDo && 'co', x.tra > 0 && !v.lyDo && 'sai')}
+            value={v.lyDo}
+            aria-label={`Lý do trả — ${d.tenHang(h)}`}
+            aria-invalid={(x.tra > 0 && !v.lyDo) || undefined}
+            onChange={(e) => d.go(h.key, 'lyDo', e.target.value)}
+          >
+            <option value="">{x.tra > 0 ? 'Chọn lý do…' : '—'}</option>
+            {LY_DO_TRA.map((l) => (
+              <option key={l.key} value={l.key}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </td>
+      )}
       <td className={cx('r num', go && 'b', sau != null && sau < 0 && 'stop')}>
         {sau == null ? (
           <span className="stop" title="Có ô gõ sai">

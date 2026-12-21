@@ -72,16 +72,17 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
       </div>
     ) : (
       <div className="sx-grid">
-        <table className="sx-tb sx-lnt" style={{ minWidth: 1180 }}>
+        <table className="sx-tb sx-lnt" style={{ minWidth: 1210 }}>
           <colgroup>
-            <col style={{ width: 176 }} />
-            <col style={{ width: 172 }} />
+            <col style={{ width: 170 }} />
+            <col style={{ width: 150 }} />
             <col style={{ width: 136 }} />
             <col style={{ width: 56 }} />
             <col style={{ width: 96 }} />
             <col style={{ width: 58 }} />
             <col style={{ width: 62 }} />
             <col style={{ width: 60 }} />
+            <col style={{ width: 76 }} />
             <col style={{ width: 82 }} />
             <col style={{ width: 64 }} />
             <col style={{ width: 76 }} />
@@ -103,6 +104,12 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
               <th className="r">Giao</th>
               <th className="r">Đạt về</th>
               <th className="r">Lỗi về</th>
+              <th
+                className="r"
+                title="Hàng chưa làm điểm trả về (phôi lỗi xưởng, thiếu phôi ghép, rút về) — không cộng sản lượng"
+              >
+                Trả nguyên
+              </th>
               <th className="r" title="Chuyển sang điểm khác (gồm cả thiếu khi chuyển)">
                 Chuyển đi
               </th>
@@ -118,7 +125,7 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
               return (
                 <Fragment key={pv.product_code}>
                   <tr className="grp">
-                    <td colSpan={13}>
+                    <td colSpan={14}>
                       <span className="ma">{pv.product_code}</span>
                       <span className="mut" style={{ fontWeight: 400 }}>
                         {' '}
@@ -210,6 +217,7 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
                           />
                           <SoO n={so?.dat} />
                           <SoO n={so?.loi_ve} />
+                          <SoO n={so?.tra_nguyen} />
                           <SoO n={so?.chuyen_di} />
                           <SoO n={so?.o_diem} b o />
                           <td className="num">
@@ -235,12 +243,12 @@ export function TabLamNgoai({ d }: { d: HoSoLenhCtx }) {
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={13}>
+              <td colSpan={14}>
                 {fmt(ln.plans.length)} phương án · {fmt(diemDung.length)} điểm
                 <span className="mut" style={{ fontWeight: 400 }}>
                   {' '}
-                  · Ở điểm = Giao − Đạt về − Lỗi về − Chuyển đi · “Cần” của cụm = SL SP ×
-                  số cụm/SP, không cộng dọc giữa các cụm
+                  · Ở điểm = Giao − Đạt về − Lỗi về − Trả nguyên − Chuyển đi · “Cần” của
+                  cụm = SL SP × số cụm/SP, không cộng dọc giữa các cụm
                 </span>
               </td>
             </tr>

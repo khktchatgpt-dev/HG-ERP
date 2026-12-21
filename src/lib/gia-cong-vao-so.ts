@@ -176,7 +176,7 @@ export function datVaoSo(
 }
 
 export type PhuongAnXuong = DatPhuongAn & {
-  /** Σ giao từ xưởng (phiếu giao; không gồm hàng chuyển từ điểm khác tới). */
+  /** Σ giao từ xưởng (phiếu giao) trừ trả nguyên (B3); không gồm hàng chuyển từ điểm khác tới. */
   giao_xuong: number
   /** Σ đạt nhận về xưởng (phiếu nhận; không gồm "làm xong, chuyển tiếp"). */
   ve_xuong: number

@@ -42,10 +42,17 @@ export type LamNgoaiPayload = {
   /** Lý do chỉ xem (lệnh đóng / thiếu quyền); null khi sửa được. */
   chi_xem: string | null
   /** Số theo phiếu gia công mỗi phương án (B2 bước 3a) — cùng lib/gia-cong-so với Sổ gia công. */
-  /** `chuyen_di` gồm cả thiếu khi chuyển (báo − ký) để Giao − Đạt − Lỗi − Chuyển = Ở điểm. */
+  /** `chuyen_di` gồm cả thiếu khi chuyển (báo − ký) để Giao − Đạt − Lỗi − Trả nguyên − Chuyển = Ở điểm. */
   so: Record<
     string,
-    { giao: number; dat: number; loi_ve: number; chuyen_di: number; o_diem: number }
+    {
+      giao: number
+      dat: number
+      loi_ve: number
+      tra_nguyen: number
+      chuyen_di: number
+      o_diem: number
+    }
   >
   /** Phương án nhận hàng chuyển thẳng từ điểm khác: id → tên điểm đi ("nhận từ A"). */
   nhan_tu: Record<string, string[]>
@@ -79,6 +86,7 @@ async function soCuaLenh(
               giao: x.giao,
               dat: x.dat,
               loi_ve: x.loi_ve,
+              tra_nguyen: x.tra_nguyen,
               chuyen_di: x.chuyen_di + x.thieu_chuyen,
               o_diem: x.o_diem,
             },

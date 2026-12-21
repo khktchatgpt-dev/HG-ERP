@@ -6,7 +6,16 @@ import { useRouterBao } from '@/lib/tai-trang'
 import { soNhap } from '../../gia-cong.shared'
 import type { PhieuChiTiet } from '@/modules/dept/production/gia-cong.service'
 
-type Dong = { qty: string; defect: string; signed: string; note: string; bo: boolean }
+/** `tra` · `lyDo` = Trả nguyên + lý do (B3, chỉ phiếu nhận). */
+type Dong = {
+  qty: string
+  defect: string
+  signed: string
+  tra: string
+  lyDo: string
+  note: string
+  bo: boolean
+}
 const chuSo = (n: number | null) => (n === null ? '' : String(n))
 
 /** State + xử lý trang phiếu gia công: sửa tại chỗ MỘT lượt lưu (Q9). */
@@ -27,6 +36,8 @@ export function usePhieuGc(ct: PhieuChiTiet) {
           qty: chuSo(l.qty),
           defect: chuSo(l.defect_qty),
           signed: chuSo(l.signed_qty),
+          tra: chuSo(l.returned_qty),
+          lyDo: l.return_reason ?? '',
           note: l.note ?? '',
           bo: false,
         },
@@ -58,6 +69,8 @@ export function usePhieuGc(ct: PhieuChiTiet) {
     else if (
       soNhap(a.qty) !== l.qty ||
       soNhap(a.defect) !== l.defect_qty ||
+      soNhap(a.tra) !== l.returned_qty ||
+      a.lyDo !== b.lyDo ||
       a.signed !== b.signed ||
       a.note.trim() !== b.note
     )
@@ -73,8 +86,10 @@ export function usePhieuGc(ct: PhieuChiTiet) {
     chan.push('Phiếu phải còn ít nhất một dòng — muốn bỏ hết thì xoá phiếu')
   for (const l of conLai) {
     const a = dong[l.id]
-    if ([a.qty, a.defect, a.signed].some((s) => Number.isNaN(soNhap(s))))
+    if ([a.qty, a.defect, a.tra, a.signed].some((s) => Number.isNaN(soNhap(s))))
       chan.push(`Dòng ${l.plan?.product_code ?? ''}: số gõ sai`)
+    else if (soNhap(a.tra) > 0 && !a.lyDo)
+      chan.push(`Dòng ${l.plan?.product_code ?? ''}: có Trả nguyên thì chọn lý do trả`)
   }
 
   const boSua = () => {
@@ -103,6 +118,8 @@ export function usePhieuGc(ct: PhieuChiTiet) {
               id: l.id,
               qty: soNhap(a.qty),
               defect_qty: soNhap(a.defect),
+              returned_qty: soNhap(a.tra),
+              return_reason: soNhap(a.tra) > 0 ? a.lyDo || null : null,
               signed_qty: a.signed.trim() ? soNhap(a.signed) : null,
               note: a.note.trim() || null,
             }

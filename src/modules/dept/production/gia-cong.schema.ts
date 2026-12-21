@@ -8,6 +8,8 @@ import { z } from 'zod'
 const so = z.number().min(0).max(10_000_000)
 const ngay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày dạng yyyy-mm-dd')
 const chu = (n: number) => z.string().trim().max(n).nullable().optional()
+/** Lý do trả nguyên (B3, 0328) — cùng danh sách `LY_DO_TRA` của lib/gia-cong-so. */
+const lyDoTra = z.enum(['phoi_loi', 'thieu_phoi', 'rut_ve', 'khac']).nullable().optional()
 
 const khoanMoi = z.object({
   lsx_id: z.string().uuid(),
@@ -24,6 +26,9 @@ export const phieuGiaCongLineSchema = z
     to_plan_id: z.string().uuid().nullable().optional(),
     qty: so.default(0),
     defect_qty: so.default(0),
+    /** Trả nguyên (B3) — chỉ phiếu nhận. */
+    returned_qty: so.default(0),
+    return_reason: lyDoTra,
     signed_qty: so.nullable().optional(),
     note: chu(300),
   })
@@ -58,6 +63,8 @@ export const phieuGiaCongSuaSchema = z.object({
         id: z.string().uuid(),
         qty: so,
         defect_qty: so,
+        returned_qty: so.default(0),
+        return_reason: lyDoTra,
         signed_qty: so.nullable().optional(),
         note: chu(300),
       }),

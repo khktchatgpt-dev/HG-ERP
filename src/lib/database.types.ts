@@ -5043,6 +5043,8 @@ export type Database = {
           plan_id: string
           production_order_id: string
           qty: number
+          return_reason: string | null
+          returned_qty: number
           signed_qty: number | null
           to_plan_id: string | null
         }
@@ -5055,6 +5057,8 @@ export type Database = {
           plan_id: string
           production_order_id: string
           qty?: number
+          return_reason?: string | null
+          returned_qty?: number
           signed_qty?: number | null
           to_plan_id?: string | null
         }
@@ -5067,6 +5071,8 @@ export type Database = {
           plan_id?: string
           production_order_id?: string
           qty?: number
+          return_reason?: string | null
+          returned_qty?: number
           signed_qty?: number | null
           to_plan_id?: string | null
         }
