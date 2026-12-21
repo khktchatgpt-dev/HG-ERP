@@ -13,7 +13,7 @@
     "src/components/kit/Shell.tsx": 822,
     "src/components/kit/Table.tsx": 959,
     "src/components/production/LsxComponentsPanel.tsx": 876,
-    "src/components/production/LsxDetailView.tsx": 1314,
+    "src/components/production/LsxDetailView.tsx": 1308,
     "src/components/production/LsxSheetEditor.tsx": 912,
     "src/components/supply/MaterialPicker.tsx": 888
   }
