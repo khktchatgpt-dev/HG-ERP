@@ -23,10 +23,14 @@ function diChuyen(e: KeyboardEvent<HTMLInputElement>) {
 }
 
 /**
- * Lưới Ghi phiếu: hàng = phương án mở của điểm (+ dòng ngoài phương án). Cột số đổi
- * theo loại phiếu: nhận (Đạt · Lỗi về), giao (Giao), chuyển (A báo giao · B ký nhận).
+ * Lưới Ghi phiếu: hàng = phương án mở của điểm (+ khoản chưa có phương án). Cột số đổi
+ * theo loại phiếu: nhận (Đạt · Lỗi về), giao (Giao), chuyển ("Số A giao" · "Số B nhận",
+ * tên thật của hai điểm). UX vòng 1 U2 (bản vẽ X4XzD4mFanXSSnZUo61DKR): ô gõ có viền, cột
+ * "Còn sau phiếu" chạy theo số gõ, dòng thêm khoản nằm cuối lưới và mở hộp chọn khi bấm.
  */
 export function LuoiGhi({ d }: { d: GhiCtx }) {
+  const tenA = d.tenGon(d.diem) ?? 'điểm đi'
+  const tenB = d.tenGon(d.diemDen) ?? 'điểm đến'
   const cot =
     d.loai === 'nhan'
       ? [
@@ -36,8 +40,8 @@ export function LuoiGhi({ d }: { d: GhiCtx }) {
       : d.loai === 'giao'
         ? [{ f: 'qty' as const, t: 'Giao' }]
         : [
-            { f: 'qty' as const, t: 'A báo giao' },
-            { f: 'signed' as const, t: 'B ký nhận' },
+            { f: 'qty' as const, t: `Số ${tenA} giao` },
+            { f: 'signed' as const, t: `Số ${tenB} nhận` },
           ]
   const nCot = 6 + cot.length + (d.loai === 'chuyen' ? 1 : 0)
 
@@ -56,29 +60,40 @@ export function LuoiGhi({ d }: { d: GhiCtx }) {
       <table className="sx-tb gc-ghi" style={{ minWidth: 960 }}>
         <colgroup>
           <col style={{ width: 132 }} />
-          <col style={{ width: 120 }} />
           <col />
           <col style={{ width: 140 }} />
-          <col style={{ width: 80 }} />
+          <col style={{ width: 76 }} />
           {d.loai === 'chuyen' && <col style={{ width: 130 }} />}
           {cot.map((c) => (
-            <col key={c.f} style={{ width: 92 }} />
+            <col key={c.f} style={{ width: d.loai === 'chuyen' ? 132 : 96 }} />
           ))}
-          <col style={{ width: 170 }} />
+          <col style={{ width: 118 }} />
+          <col style={{ width: 190 }} />
         </colgroup>
         <thead>
           <tr>
             <th>Lệnh</th>
-            <th>Mã SP</th>
-            <th>Cụm / SP</th>
+            <th>Mã · cụm</th>
             <th>Khoảng</th>
             <th className="r">Ở điểm</th>
-            {d.loai === 'chuyen' && <th>Sang điểm đến</th>}
+            {d.loai === 'chuyen' && <th>Sang {tenB} làm</th>}
             {cot.map((c) => (
-              <th key={c.f} className="r">
+              <th key={c.f} className="r" title={c.t}>
                 {c.t}
               </th>
             ))}
+            <th
+              className="r"
+              title={
+                d.loai === 'giao'
+                  ? 'Ở điểm + giao'
+                  : d.loai === 'nhan'
+                    ? 'Ở điểm − đạt − lỗi về'
+                    : `Ở ${tenA} − số ${tenA} giao (hoặc số ${tenB} nhận nếu lớn hơn)`
+              }
+            >
+              Còn sau phiếu
+            </th>
             <th>Ghi chú dòng</th>
           </tr>
         </thead>
@@ -88,8 +103,8 @@ export function LuoiGhi({ d }: { d: GhiCtx }) {
               <td colSpan={nCot} className="mut o-rong">
                 {d.loai === 'giao' ? (
                   <>
-                    <b>Điểm này chưa có phương án mở.</b> Thêm khoản ở dòng &ldquo;＋ Dòng
-                    ngoài phương án&rdquo; bên dưới — lưu là tự tạo phương án.
+                    <b>Điểm này chưa có phương án mở.</b> Bấm &ldquo;＋ Thêm khoản chưa có
+                    phương án&rdquo; bên dưới — lưu là tự tạo phương án.
                   </>
                 ) : (
                   <>
@@ -103,7 +118,7 @@ export function LuoiGhi({ d }: { d: GhiCtx }) {
                         Hiện cả {d.an} khoản đã đủ / chưa giao
                       </button>
                     )}{' '}
-                    Nhận khoản chưa ghi giao thì thêm dòng ngoài phương án.
+                    Nhận khoản chưa ghi giao thì thêm khoản chưa có phương án.
                   </>
                 )}
               </td>
@@ -151,12 +166,13 @@ function Hang({
   const x = d.n(h)
   const vuot = d.vuot(h)
   const den = d.denCua(h)
+  const sau = d.conSau(h)
+  const go = d.daGo.includes(h)
   return (
     <tr className={cx('d', vuot > 0 && 'gc-vuot')}>
       <td className="ma">{h.lsx_code}</td>
-      <td className="ma">{h.product_code}</td>
       <td>
-        {h.cluster_name ?? 'Cả SP'}
+        <span className="ma">{h.product_code}</span> · {h.cluster_name ?? 'Cả SP'}
         {h.moi && (
           <>
             <span className="pill b" title="Lưu là tự tạo phương án (Q2)">
@@ -184,10 +200,15 @@ function Hang({
       {cot.map((c) => {
         const sai = Number.isNaN(c.f === 'signed' ? (x.signed ?? 0) : x[c.f])
         return (
-          <td key={c.f} className="r ed">
+          <td key={c.f} className="r ed go">
             <input
               id={c === cot[0] ? `gc-q-${h.key}` : undefined}
-              className="sx-cell num"
+              className={cx(
+                'sx-cell num',
+                v[c.f].trim() && 'co',
+                c === cot[0] && vuot > 0 && 'vuot',
+                sai && 'sai',
+              )}
               inputMode="decimal"
               data-r={r}
               data-c={c.f}
@@ -203,9 +224,20 @@ function Hang({
           </td>
         )
       })}
-      <td className="ed">
+      <td className={cx('r num', go && 'b', sau != null && sau < 0 && 'stop')}>
+        {sau == null ? (
+          <span className="stop" title="Có ô gõ sai">
+            ?
+          </span>
+        ) : go || h.plan_id ? (
+          d.fmt(sau)
+        ) : (
+          <span className="empty">—</span>
+        )}
+      </td>
+      <td className="ed go">
         <input
-          className="sx-cell"
+          className={cx('sx-cell', v.note.trim() && 'co')}
           data-r={r}
           data-c="note"
           value={v.note}
@@ -219,19 +251,34 @@ function Hang({
   )
 }
 
-/** Dòng ngoài phương án (Q2): chọn lệnh → mã → cụm → khoảng, thêm vào lưới. */
+/**
+ * Khoản chưa có phương án (Q2): một dòng cuối lưới "+ Thêm khoản chưa có phương án…";
+ * bấm mới mở hộp chọn lệnh → mã → cụm → khoảng (UX vòng 1 U2 — trước đó năm ô chọn nằm
+ * sẵn giữa lưới).
+ */
 function DongMoi({ d, nCot }: { d: GhiCtx; nCot: number }) {
   const m = d.moi
   const sp = m.phamVi?.find((x) => x.product_code === m.ma)
+  if (!m.mo)
+    return (
+      <tr className="gc-moi">
+        <td colSpan={nCot}>
+          <button type="button" className="gc-them" onClick={() => m.setMo(true)}>
+            ＋ Thêm khoản chưa có phương án…
+          </button>
+        </td>
+      </tr>
+    )
   return (
-    <tr className="gc-moi">
+    <tr className="gc-moi mo">
       <td colSpan={nCot}>
         <div className="gc-moi-r">
-          <b>＋ Dòng ngoài phương án</b>
+          <b>Khoản chưa có phương án</b>
           <select
             value={m.lsx}
             onChange={(e) => m.chonLsx(e.target.value)}
             aria-label="Lệnh"
+            autoFocus
           >
             <option value="">lệnh…</option>
             {d.p.lenh.map((l) => (
@@ -290,10 +337,14 @@ function DongMoi({ d, nCot }: { d: GhiCtx; nCot: number }) {
               </option>
             ))}
           </select>
-          <button type="button" className="sx-btn" onClick={m.them}>
-            Thêm dòng
+          <button type="button" className="sx-btn p" onClick={m.them}>
+            Thêm vào lưới
+          </button>
+          <button type="button" className="sx-btn" onClick={() => m.setMo(false)}>
+            Thôi
           </button>
           {m.loi && <span className="stop">{m.loi}</span>}
+          <span className="mut">Lưu phiếu là tự tạo phương án cho khoản này.</span>
         </div>
       </td>
     </tr>

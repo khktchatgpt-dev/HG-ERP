@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  conSauPhieu,
+  rutKhoiDiem,
   chanNgungDiem,
   chanPhieu,
   datTheoCongDoan,
@@ -289,5 +291,30 @@ describe('vuotODiem + khoangNoiTiep', () => {
     expect(
       khoangNoiTiep(st, { stage_from: 'dan', stage_to: 'dan' }, 'lam_xong'),
     ).toBeNull()
+  })
+})
+
+describe('rutKhoiDiem + conSauPhieu (cột Còn sau phiếu)', () => {
+  const x = (qty: number, defect = 0, signed: number | null = null) => ({
+    qty,
+    defect,
+    signed,
+  })
+  it('nhận: rút đạt + lỗi về', () => {
+    expect(rutKhoiDiem('nhan', x(10, 1))).toBe(11)
+    expect(conSauPhieu('nhan', 13, x(10, 1))).toBe(2)
+  })
+  it('giao: cộng vào ở điểm', () => {
+    expect(rutKhoiDiem('giao', x(20))).toBe(0)
+    expect(conSauPhieu('giao', 5, x(20))).toBe(25)
+  })
+  it('chuyển: rút max(báo, ký); ô ký trống thì theo báo', () => {
+    expect(conSauPhieu('chuyen', 13, x(5))).toBe(8)
+    expect(conSauPhieu('chuyen', 13, x(5, 0, 4))).toBe(8)
+    expect(conSauPhieu('chuyen', 13, x(5, 0, 7))).toBe(6)
+  })
+  it('vượt thì ra số âm; gõ sai thì null', () => {
+    expect(conSauPhieu('nhan', 3, x(5))).toBe(-2)
+    expect(conSauPhieu('nhan', 3, x(Number.NaN))).toBeNull()
   })
 })

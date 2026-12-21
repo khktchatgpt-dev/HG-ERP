@@ -1,5 +1,6 @@
 'use client'
 
+import { ONgay } from '@/app/(workspace)/production/_erp/o-ngay'
 import { Fragment } from 'react'
 import { cx, dmy, fmt } from './ho-so-lenh.shared'
 import type { HoSoLenhCtx } from './useHoSoLenh'
@@ -112,14 +113,11 @@ export function TabKeHoach({ d }: { d: HoSoLenhCtx }) {
                       </td>
                       <td className={cx(p.canPlan && 'ed')}>
                         {p.canPlan ? (
-                          <input
+                          <ONgay
                             className="sx-cell num"
-                            type="date"
                             value={x.start}
-                            onChange={(e) =>
-                              d.patchJob(j.id, { start: e.target.value }, j)
-                            }
-                            aria-label="Bắt đầu"
+                            onChange={(v) => d.patchJob(j.id, { start: v }, j)}
+                            label="Bắt đầu"
                           />
                         ) : j.planned_start ? (
                           <span className="num">{dmy(j.planned_start)}</span>
@@ -129,12 +127,11 @@ export function TabKeHoach({ d }: { d: HoSoLenhCtx }) {
                       </td>
                       <td className={cx(p.canPlan && 'ed', tre && 'warn')}>
                         {p.canPlan ? (
-                          <input
+                          <ONgay
                             className="sx-cell num"
-                            type="date"
                             value={x.end}
-                            onChange={(e) => d.patchJob(j.id, { end: e.target.value }, j)}
-                            aria-label="Hạn xong"
+                            onChange={(v) => d.patchJob(j.id, { end: v }, j)}
+                            label="Hạn xong"
                           />
                         ) : j.planned_end ? (
                           <span className="num">{dmy(j.planned_end)}</span>

@@ -1,5 +1,6 @@
 'use client'
 
+import { ONgay } from '@/app/(workspace)/production/_erp/o-ngay'
 import Link from 'next/link'
 import {
   ApNhomNhan,
@@ -55,9 +56,25 @@ export function PhieuGcScreen({ ct, stages }: { ct: PhieuChiTiet; stages: StageL
             </ApNhomNhan>
             {ct.can_delete && (
               <ApNhomNhan lb="Khác">
-                <ApNut onClick={d.xoa} busy={d.busy}>
-                  Xoá phiếu
-                </ApNut>
+                <button
+                  type="button"
+                  className={cx('sx-btn', d.xoaCho && 'hoi')}
+                  onClick={() => void d.xoa()}
+                  onBlur={d.boXoaCho}
+                  disabled={d.busy}
+                  title="Số của phiếu rút khỏi sổ gia công"
+                >
+                  {d.busy && d.xoaCho
+                    ? 'Đang xoá…'
+                    : d.xoaCho
+                      ? `Bấm lần nữa để xoá ${dau.doc_no}`
+                      : 'Xoá phiếu'}
+                </button>
+                <span className="sr-only" aria-live="polite">
+                  {d.xoaCho
+                    ? `Bấm lần nữa để xoá phiếu ${dau.doc_no} — số của phiếu rút khỏi sổ gia công`
+                    : ''}
+                </span>
               </ApNhomNhan>
             )}
           </div>
@@ -68,11 +85,11 @@ export function PhieuGcScreen({ ct, stages }: { ct: PhieuChiTiet; stages: StageL
         <div className="sx-hc">
           <label className="c">
             Ngày
-            <input
-              type="date"
+            <ONgay
               value={d.dauPhieu.ngay}
               disabled={!d.sua}
-              onChange={(e) => d.goDau('ngay', e.target.value)}
+              onChange={(v) => d.goDau('ngay', v)}
+              label="Ngày phiếu"
             />
           </label>
           <label className="c">

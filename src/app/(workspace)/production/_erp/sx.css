@@ -3824,7 +3824,9 @@
   border-bottom: 1px solid var(--sx-act);
 }
 /* Xoá phiếu nhịp hai: chữ đỏ trên nền đỏ nhạt — KHÔNG nền đặc (nền đặc = nút chính). */
-.sx.sx .sx-ap .sx-btn.hoi {
+.sx.sx .sx-ap .sx-btn.hoi,
+.sx.sx .tb3-ap .sx-btn.hoi,
+.sx.sx .sx-lnf .sx-btn.hoi {
   background: var(--sx-stop-wash);
   color: var(--sx-stop);
   font-weight: 600;
@@ -5148,4 +5150,145 @@
   .sx.sx .sx-cb {
     display: none;
   }
+}
+
+/* ── Ô ngày dd/mm/yyyy (`_erp/o-ngay.tsx`, gia công UX vòng 1 U-4) ─────────────────
+   Thay mọi <input type="date"> của khu Thống kê: chữ theo ngôn ngữ trình duyệt là
+   mm/dd ở máy tiếng Anh. Ô chữ giữ lớp của nơi đặt (đầu trang, lưới, ô form); ở đây
+   chỉ thêm chỗ cho nút lịch. */
+.sx.sx .sx-ngay {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+}
+.sx.sx .sx-ngay input.ng {
+  width: 118px;
+  padding-right: 24px;
+  font-family: var(--sx-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.sx.sx td .sx-ngay {
+  display: block;
+}
+.sx.sx td .sx-ngay input.ng {
+  width: 100%;
+  text-align: left;
+}
+.sx.sx .sx-ngay input.ng.ngoai {
+  color: var(--sx-stop);
+  text-decoration: underline wavy var(--sx-stop);
+}
+.sx.sx .sx-ngay .an {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.sx.sx .sx-ngay .nut {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  width: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sx-ink3);
+  cursor: pointer;
+}
+.sx.sx .sx-ngay .nut:hover {
+  color: var(--sx-act);
+  background: var(--sx-act-wash);
+}
+.sx.sx .sx-ngay .nut:focus-visible {
+  outline: 2px solid var(--sx-act);
+  outline-offset: -2px;
+}
+.sx.sx .sx-ngay .nut:disabled {
+  color: var(--sx-empty);
+  background: transparent;
+  cursor: default;
+}
+
+/* ── Ghi phiếu gia công — UX vòng 1 U2 (bản vẽ X4XzD4mFanXSSnZUo61DKR) ──────────────
+   Ô gõ CÓ VIỀN (ô trắng không viền nhìn như ô trống); ô đã có số viền đậm; ô vượt "ở
+   điểm" viền vàng; ô gõ sai viền đỏ. Đặc hiệu `.sx-tb.gc-ghi tbody td.ed.go` để thắng
+   `td.ed { padding: 0 }` chung (bẫy CSS đã dính ở `.sx-pl`). */
+.sx.sx .sx-tb.gc-ghi > tbody > tr > td.ed.go {
+  padding: 3px 4px;
+}
+.sx.sx .sx-tb.gc-ghi > tbody > tr > td.ed.go:focus-within {
+  outline: 0;
+}
+.sx.sx .sx-tb.gc-ghi td.ed.go .sx-cell {
+  height: 24px;
+  border: 1px solid #b9c8ea;
+  background: var(--sx-card);
+  padding: 0 6px;
+}
+.sx.sx .sx-tb.gc-ghi td.ed.go .sx-cell.co {
+  border-color: var(--sx-act);
+  font-weight: 600;
+}
+.sx.sx .sx-tb.gc-ghi td.ed.go .sx-cell.vuot {
+  border-color: var(--sx-warn);
+  background: var(--sx-warn-wash);
+}
+.sx.sx .sx-tb.gc-ghi td.ed.go .sx-cell.sai {
+  border-color: var(--sx-stop);
+}
+.sx.sx .sx-tb.gc-ghi td.ed.go .sx-cell:focus-visible {
+  outline: 2px solid var(--sx-act);
+  outline-offset: -1px;
+}
+.sx.sx .gc-them {
+  border: 0;
+  padding: 2px 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--sx-act);
+  cursor: pointer;
+}
+.sx.sx .gc-them:hover {
+  text-decoration: underline;
+}
+.sx.sx .gc-them:focus-visible {
+  outline: 2px solid var(--sx-act);
+  outline-offset: 1px;
+}
+.sx.sx .gc-giai {
+  margin: 0;
+  padding: 4px 12px 6px;
+  border-bottom: 1px solid var(--sx-hair);
+  font-size: 12px;
+  color: var(--sx-ink2);
+}
+.sx.sx .gc-dang b {
+  margin: 0 4px;
+}
+/* Tiêu đề cột chuyển mang tên thật hai điểm ("Số Anh Cảnh giao") — cho xuống dòng thay vì cắt. */
+.sx.sx .sx-tb.gc-ghi > thead > tr > th {
+  white-space: normal;
+  line-height: 1.25;
+  vertical-align: bottom;
+}
+/* Ô ngày đứng riêng trong form (Dán sổ mẫu) — trước là ô type=date mang viền của trình duyệt. */
+.sx.sx .sx-mau-f .sx-ngay input.ng {
+  width: 120px;
+  height: 26px;
+  border: 1px solid var(--sx-line);
+  background: var(--sx-card);
+  padding-left: 6px;
+  color: var(--sx-ink);
+  font: inherit;
+  font-family: var(--sx-mono);
 }

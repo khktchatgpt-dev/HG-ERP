@@ -1,5 +1,6 @@
 'use client'
 
+import { ONgay } from '@/app/(workspace)/production/_erp/o-ngay'
 import {
   ApNhomNhan,
   ApNut,
@@ -147,27 +148,21 @@ export function GiaoNhanScreen({
             <>
               <label className="c">
                 Từ
-                <input
-                  type="date"
+                <ONgay
                   value={p.ky.tu}
                   max={p.ky.den}
-                  onChange={(e) =>
-                    ISO.test(e.target.value) && d.doiLoc({ tu: e.target.value })
-                  }
-                  aria-label="Từ ngày"
+                  onChange={(v) => ISO.test(v) && d.doiLoc({ tu: v })}
+                  label="Từ ngày"
                 />
               </label>
               <label className="c">
                 đến
-                <input
-                  type="date"
+                <ONgay
                   value={p.ky.den}
                   min={p.ky.tu}
                   max={p.today}
-                  onChange={(e) =>
-                    ISO.test(e.target.value) && d.doiLoc({ den: e.target.value })
-                  }
-                  aria-label="Đến ngày"
+                  onChange={(v) => ISO.test(v) && d.doiLoc({ den: v })}
+                  label="Đến ngày"
                 />
               </label>
             </>

@@ -5,13 +5,15 @@ import { api, apiErrorText } from '@/lib/api'
 import { useRouterBao } from '@/lib/tai-trang'
 import {
   chanPhieu,
+  conSauPhieu,
   khoangNoiTiep,
+  rutKhoiDiem,
   vuotODiem,
   type CauChan,
   type KieuChuyen,
   type LoaiPhieu,
 } from '@/lib/gia-cong-so'
-import type { PhamVi } from '@/lib/lam-ngoai'
+import { tenDiemGon, type PhamVi } from '@/lib/lam-ngoai'
 import type { KetQuaGhi } from '@/modules/dept/production/gia-cong.service'
 import { fmt, khoangChu, soNhap, type DongSo, type StageLite } from '../gia-cong.shared'
 
@@ -197,16 +199,22 @@ export function useGhiPhieu(p: GhiPhieuProps) {
   /** Vượt ở điểm — CẢNH BÁO vàng, không chặn (B2-4: giấy của điểm có thể đi trước sổ). */
   const vuot = (h: HangGhi): number => {
     if (loai === 'giao' || !h.plan_id) return 0
-    const x = n(h)
-    const rut =
-      loai === 'nhan'
-        ? x.qty + x.defect
-        : x.signed !== null
-          ? Math.max(x.qty, x.signed)
-          : x.qty
+    const rut = rutKhoiDiem(loai, n(h))
     return Number.isNaN(rut) ? 0 : vuotODiem(h.con, rut)
   }
   const canhBao = hang.filter((h) => vuot(h) > 0)
+
+  /** Cột "Còn sau phiếu" (UX vòng 1, U2) — chạy theo số gõ; dòng chưa gõ = ở điểm hiện tại. */
+  const conSau = (h: HangGhi): number | null =>
+    coSo(h) ? conSauPhieu(loai, h.con, n(h)) : h.con
+  /** Dải đầu: tổng đang ở điểm (chỉ phần dương) + số khoản còn hàng. */
+  const dangODiem = cuaDiem.reduce((a, r) => a + Math.max(0, r.so.o_diem), 0)
+  const khoanCon = cuaDiem.filter((r) => r.so.o_diem > 0).length
+  /** Tên gọn của điểm đi / đến cho tiêu đề cột chuyển ("Số Anh Cảnh giao"). */
+  const tenGon = (id: string) => {
+    const x = p.diem.find((y) => y.id === id)
+    return x ? tenDiemGon(x.label) : null
+  }
 
   const denCua = (h: HangGhi) =>
     loai === 'chuyen' ? khoangNoiTiep(p.stages, h, kieu) : null
@@ -218,9 +226,10 @@ export function useGhiPhieu(p: GhiPhieuProps) {
         qty: a.qty + (x.qty || 0),
         defect: a.defect + (x.defect || 0),
         signed: a.signed + (x.signed ?? 0),
+        conSau: a.conSau + (conSau(h) ?? 0),
       }
     },
-    { qty: 0, defect: 0, signed: 0 },
+    { qty: 0, defect: 0, signed: 0, conSau: 0 },
   )
 
   const luu = async () => {
@@ -276,6 +285,8 @@ export function useGhiPhieu(p: GhiPhieuProps) {
   const [moDen, setMoDen] = useState('')
   const [moLoi, setMoLoi] = useState<string | null>(null)
   const [moDangTai, setMoDangTai] = useState(false)
+  /** Dòng "+ Thêm khoản chưa có phương án…" mở hộp chọn khi bấm (UX vòng 1, U2). */
+  const [moMo, setMoMo] = useState(false)
   const chonLsx = async (id: string) => {
     setMoLsx(id)
     setPhamVi(null)
@@ -314,6 +325,7 @@ export function useGhiPhieu(p: GhiPhieuProps) {
       },
     ])
     setMoLoi(null)
+    setMoMo(false)
   }
   const boThem = (uid: string) => {
     setThem((t) => t.filter((m) => m.uid !== uid))
@@ -351,6 +363,10 @@ export function useGhiPhieu(p: GhiPhieuProps) {
     n,
     vuot,
     canhBao,
+    conSau,
+    dangODiem,
+    khoanCon,
+    tenGon,
     denCua,
     chan,
     daGo,
@@ -362,6 +378,8 @@ export function useGhiPhieu(p: GhiPhieuProps) {
     khoangCua,
     fmt,
     moi: {
+      mo: moMo,
+      setMo: setMoMo,
       lsx: moLsx,
       chonLsx,
       phamVi,

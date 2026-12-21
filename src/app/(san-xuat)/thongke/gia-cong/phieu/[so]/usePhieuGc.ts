@@ -117,9 +117,15 @@ export function usePhieuGc(ct: PhieuChiTiet) {
     }
   }
 
+  /** Xoá HAI NHỊP tại chỗ (UX vòng 1 U2, như Trang phiếu ghi sổ): nhịp một chỉ đổi chữ
+   *  nút thành "Bấm lần nữa…", nhịp hai mới gọi máy chủ; rời nút là thôi. */
+  const [xoaCho, setXoaCho] = useState(false)
   const xoa = async () => {
-    if (!window.confirm(`Xoá phiếu ${dau.doc_no}? Số của phiếu rút khỏi sổ gia công.`))
+    if (busy) return
+    if (!xoaCho) {
+      setXoaCho(true)
       return
+    }
     setBusy(true)
     setLoi(null)
     try {
@@ -150,6 +156,8 @@ export function usePhieuGc(ct: PhieuChiTiet) {
     luu,
     boSua,
     xoa,
+    xoaCho,
+    boXoaCho: () => setXoaCho(false),
   } as const
 }
 

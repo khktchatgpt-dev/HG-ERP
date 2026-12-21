@@ -1,5 +1,6 @@
 'use client'
 
+import { ONgay } from '@/app/(workspace)/production/_erp/o-ngay'
 import Link from 'next/link'
 import { Fragment } from 'react'
 import { phieuHref } from '@/lib/phieu-da-ghi'
@@ -123,12 +124,11 @@ export function GhiScreen(p: GhiProps) {
         <div className="sx-hc">
           <label className="c">
             Ngày
-            <input
-              type="date"
+            <ONgay
               value={d.date}
               max={sheet.today}
-              onChange={(e) => d.setDate(e.target.value)}
-              aria-label="Ngày ghi sổ"
+              onChange={d.setDate}
+              label="Ngày ghi sổ"
             />
           </label>
           <label className="c">

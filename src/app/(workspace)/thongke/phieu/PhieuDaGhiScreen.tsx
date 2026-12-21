@@ -1,5 +1,6 @@
 'use client'
 
+import { ONgay } from '@/app/(workspace)/production/_erp/o-ngay'
 import Link from 'next/link'
 import { Fragment, type MouseEvent } from 'react'
 import {
@@ -368,23 +369,16 @@ function ThanhLoc({ d }: { d: PhieuDaGhiCtx }) {
       }}
     >
       <label className="c">
-        <input
-          type="date"
-          value={d.tu}
-          max={d.den}
-          onChange={(e) => d.setTu(e.target.value)}
-          aria-label="Từ ngày"
-        />
+        <ONgay value={d.tu} max={d.den} onChange={d.setTu} label="Từ ngày" />
       </label>
       <span className="mut">→</span>
       <label className="c">
-        <input
-          type="date"
+        <ONgay
           value={d.den}
           min={d.tu}
           max={p.today}
-          onChange={(e) => d.setDen(e.target.value)}
-          aria-label="Đến ngày"
+          onChange={d.setDen}
+          label="Đến ngày"
         />
       </label>
       {d.kyDoi && (

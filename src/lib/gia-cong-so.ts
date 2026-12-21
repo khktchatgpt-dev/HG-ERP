@@ -220,6 +220,28 @@ export function chanPhieu(v: PhieuNhap, today: string): CauChan[] {
   return out
 }
 
+/** Số gõ của một dòng lưới Ghi phiếu (NaN = gõ sai, signed null = để trống). */
+export type SoGo = { qty: number; defect: number; signed: number | null }
+
+/**
+ * Số RỜI điểm (A) của một dòng phiếu — cùng luật với soTheoPhuongAn: nhận = đạt + lỗi về;
+ * chuyển = ký nhận + thiếu (báo − ký) = max(báo, ký), để trống ô ký thì = báo; giao = 0.
+ */
+export function rutKhoiDiem(loai: LoaiPhieu, x: SoGo): number {
+  if (loai === 'giao') return 0
+  if (loai === 'nhan') return x.qty + x.defect
+  return x.signed !== null ? Math.max(x.qty, x.signed) : x.qty
+}
+
+/**
+ * Cột "Còn sau phiếu" của lưới Ghi phiếu (gia công UX vòng 1, U2): ở điểm hiện tại +
+ * giao − rút. Ô gõ sai thì null (không bày số đoán).
+ */
+export function conSauPhieu(loai: LoaiPhieu, con: number, x: SoGo): number | null {
+  const v = loai === 'giao' ? con + x.qty : con - rutKhoiDiem(loai, x)
+  return Number.isNaN(v) ? null : v
+}
+
 /** Cảnh báo vượt (vàng, không chặn — B2-4). `con` = ở điểm hiện tại của phương án. */
 export function vuotODiem(con: number, rut: number): number {
   return rut > con ? rut - Math.max(con, 0) : 0

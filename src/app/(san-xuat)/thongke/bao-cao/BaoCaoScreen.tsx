@@ -1,5 +1,6 @@
 'use client'
 
+import { ONgay } from '@/app/(workspace)/production/_erp/o-ngay'
 import {
   ApNhom,
   ApNut,
@@ -91,23 +92,16 @@ export function BaoCaoScreen({
         <div className="sx-hc">
           <label className="c">
             Từ
-            <input
-              type="date"
-              value={d.from}
-              max={d.to}
-              onChange={(e) => d.setFrom(e.target.value)}
-              aria-label="Từ ngày"
-            />
+            <ONgay value={d.from} max={d.to} onChange={d.setFrom} label="Từ ngày" />
           </label>
           <label className="c">
             Đến
-            <input
-              type="date"
+            <ONgay
               value={d.to}
               min={d.from}
               max={p.today}
-              onChange={(e) => d.setTo(e.target.value)}
-              aria-label="Đến ngày"
+              onChange={d.setTo}
+              label="Đến ngày"
             />
           </label>
           <label className="c">

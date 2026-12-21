@@ -1,5 +1,6 @@
 'use client'
 
+import { ONgay } from '@/app/(workspace)/production/_erp/o-ngay'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
@@ -222,21 +223,14 @@ export function MauScreen({
             <div className="sx-mau-f">
               <b>Khoảng ngày</b>
               <span>
-                <input
-                  type="date"
-                  value={tu}
-                  max={den}
-                  onChange={(e) => setTu(e.target.value)}
-                  aria-label="Từ ngày"
-                />
+                <ONgay value={tu} max={den} onChange={setTu} label="Từ ngày" />
                 {' → '}
-                <input
-                  type="date"
+                <ONgay
                   value={den}
                   min={tu}
                   max={opt.today}
-                  onChange={(e) => setDen(e.target.value)}
-                  aria-label="Đến ngày"
+                  onChange={setDen}
+                  label="Đến ngày"
                 />
               </span>
               <span

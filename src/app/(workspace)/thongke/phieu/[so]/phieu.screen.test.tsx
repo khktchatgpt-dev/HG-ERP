@@ -109,6 +109,9 @@ function payload(over: Partial<PhieuPayload> = {}): PhieuPayload {
 }
 
 const o = (label: string) => screen.getByLabelText(label) as HTMLInputElement
+/** Ô ngày dd/mm/yyyy (`_erp/o-ngay`, 21/12/2026): ô chữ có tên, ô lịch ẩn cạnh nó thì không. */
+const ngay = () =>
+  screen.getByRole('textbox', { name: 'Ngày ghi sổ' }) as HTMLInputElement
 const thanh = () => screen.getByRole('region', { name: 'Thay đổi chưa lưu' })
 
 describe('Trang phiếu — theo tổng đơn hàng, không bày đợt (10/12/2026)', () => {
@@ -166,7 +169,7 @@ describe('Trang phiếu', () => {
   it('bày đầu phiếu, bốn dòng, chân tổng — và sạch a11y', async () => {
     const { container } = render(<PhieuScreen p={payload()} />)
     expect(screen.getByRole('heading', { name: 'PBS-2026-1127' })).toBeTruthy()
-    expect(o('Ngày ghi sổ').value).toBe('2026-12-05')
+    expect(ngay().value).toBe('05/12/2026')
     expect((screen.getByLabelText('Tổ') as HTMLSelectElement).value).toBe('T-PHOI')
     expect(container.querySelector('.tp-dau .gc')!.textContent).toBe('= 2 giờ công')
 
@@ -260,10 +263,10 @@ describe('Trang phiếu', () => {
 
   it('sửa đầu phiếu: đổi ngày + tổ, ngày sau hôm nay thì chặn', async () => {
     render(<PhieuScreen p={payload()} />)
-    fireEvent.change(o('Ngày ghi sổ'), { target: { value: '2026-12-09' } })
+    fireEvent.change(ngay(), { target: { value: '09/12/2026' } })
     expect(thanh().textContent).toContain('ngày ghi sổ không được sau hôm nay')
 
-    fireEvent.change(o('Ngày ghi sổ'), { target: { value: '2026-12-04' } })
+    fireEvent.change(ngay(), { target: { value: '04/12/2026' } })
     fireEvent.change(screen.getByLabelText('Tổ'), { target: { value: 'T-PHOI2' } })
     expect(thanh().textContent).toContain('Đã đổi 2 chỗ')
     expect(thanh().textContent).toContain('05/12/2026 → 04/12/2026')

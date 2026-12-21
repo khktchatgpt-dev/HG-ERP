@@ -1,5 +1,6 @@
 'use client'
 
+import { ONgay } from '@/app/(workspace)/production/_erp/o-ngay'
 import { SxKhung, ApNhomNhan, ApNut } from '@/app/(workspace)/production/_erp/khung'
 import type { LoaiPhieu } from '@/lib/gia-cong-so'
 import { cx } from '../gia-cong.shared'
@@ -29,6 +30,8 @@ export function GhiPhieuScreen(props: GhiPhieuProps) {
   const d = useGhiPhieu(props)
   const { p } = d
   const chuyen = d.loai === 'chuyen'
+  const tenA = d.tenGon(d.diem) ?? 'điểm đi'
+  const tenB = d.tenGon(d.diemDen) ?? 'điểm đến'
 
   return (
     <SxKhung bare label="Ghi phiếu gia công">
@@ -65,6 +68,8 @@ export function GhiPhieuScreen(props: GhiPhieuProps) {
               value={d.diem}
               onChange={(e) => d.setDiem(e.target.value)}
               className={cx(!d.diem && 'warn')}
+              style={{ maxWidth: 260 }}
+              title={p.diem.find((x) => x.id === d.diem)?.label}
             >
               <option value="">— chọn —</option>
               {p.diem.map((x) => (
@@ -74,6 +79,13 @@ export function GhiPhieuScreen(props: GhiPhieuProps) {
               ))}
             </select>
           </label>
+          {d.diem && (
+            <span className="c gc-dang">
+              Đang ở {tenA}
+              <b className="num">{d.fmt(d.dangODiem)}</b>
+              <span className="mut">· {d.khoanCon} khoản</span>
+            </span>
+          )}
           {chuyen && (
             <>
               <label className="c">
@@ -116,12 +128,12 @@ export function GhiPhieuScreen(props: GhiPhieuProps) {
           )}
           <label className="c">
             Ngày
-            <input
+            <ONgay
               id="gc-ngay"
-              type="date"
               value={d.ngay}
               max={p.today}
-              onChange={(e) => d.setNgay(e.target.value)}
+              onChange={d.setNgay}
+              label="Ngày phiếu"
             />
           </label>
           <label className="c">
@@ -153,6 +165,14 @@ export function GhiPhieuScreen(props: GhiPhieuProps) {
             />
           </label>
         </div>
+        {chuyen && (
+          <p className="gc-giai">
+            <b>Làm xong</b> = {tenA} đã làm xong khoảng của mình: cộng sản lượng khoảng
+            đó, {tenB} làm công đoạn sau. <b>Nguyên trạng</b> = chỉ dời hàng, {tenA} chưa
+            làm, {tenB} làm cùng khoảng. Số nhận nhỏ hơn số giao thì phần chênh ghi là
+            thiếu khi chuyển.
+          </p>
+        )}
 
         <LuoiGhi d={d} />
 
@@ -162,11 +182,12 @@ export function GhiPhieuScreen(props: GhiPhieuProps) {
             {d.daGo.length > 0 && (
               <>
                 {' '}
-                · {d.loai === 'giao'
+                ·{' '}
+                {d.loai === 'giao'
                   ? 'giao'
                   : d.loai === 'nhan'
                     ? 'đạt'
-                    : 'A báo giao'}{' '}
+                    : `${tenA} giao`}{' '}
                 <b>{d.fmt(d.tong.qty)}</b>
                 {d.loai === 'nhan' && d.tong.defect > 0 && (
                   <>
@@ -177,9 +198,11 @@ export function GhiPhieuScreen(props: GhiPhieuProps) {
                 {chuyen && d.tong.signed > 0 && (
                   <>
                     {' '}
-                    · B ký <b>{d.fmt(d.tong.signed)}</b>
+                    · {tenB} nhận <b>{d.fmt(d.tong.signed)}</b>
                   </>
-                )}
+                )}{' '}
+                · còn ở {d.loai === 'giao' ? 'điểm' : tenA} sau phiếu{' '}
+                <b className={cx(d.tong.conSau < 0 && 'stop')}>{d.fmt(d.tong.conSau)}</b>
               </>
             )}
           </span>

@@ -1,5 +1,6 @@
 'use client'
 
+import { ONgay } from '@/app/(workspace)/production/_erp/o-ngay'
 import { ctKeyOf } from '@/lib/pgt-nhom'
 import {
   ApNhomNhan,
@@ -223,13 +224,13 @@ export function LapPhieuScreen({
           </div>
           <div>
             <span className="l">Ngày giao</span>
-            <input
+            <ONgay
               id="pg-ngay"
               className="f ma"
-              type="date"
               value={d.ngay}
               max={p.today}
-              onChange={(e) => d.setNgay(e.target.value)}
+              onChange={d.setNgay}
+              label="Ngày giao"
             />
           </div>
           <div>

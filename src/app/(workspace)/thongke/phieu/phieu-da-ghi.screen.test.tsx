@@ -201,8 +201,8 @@ describe('Phiếu đã ghi', () => {
   it('đổi ô ngày chưa tải lại — phải bấm Xem', () => {
     dung()
     expect(screen.queryByRole('button', { name: 'Xem' })).toBeNull()
-    fireEvent.change(screen.getByLabelText('Từ ngày'), {
-      target: { value: '2026-11-01' },
+    fireEvent.change(screen.getByRole('textbox', { name: 'Từ ngày' }), {
+      target: { value: '01/11/2026' },
     })
     expect(push).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Xem' }))

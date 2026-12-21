@@ -9,6 +9,7 @@ import {
   khoang,
   type PhamVi,
   type PhuongAn,
+  tenDiemGon,
   type StageRef,
 } from '@/lib/lam-ngoai'
 import type { LamNgoaiPayload } from '@/modules/dept/production/lam-ngoai.service'
@@ -66,6 +67,7 @@ export function LamNgoaiForm({
   const [busy, setBusy] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
   const [moDiem, setMoDiem] = useState(false)
+  const [boCho, setBoCho] = useState(false)
 
   const qty = soLuong(sl)
   const hanIso = hanDiem.trim() ? vnToIso(hanDiem) : null
@@ -141,14 +143,13 @@ export function LamNgoaiForm({
     }
   }
 
+  /** Bỏ HAI NHỊP tại chỗ (UX vòng 1 U2): nhịp một đổi chữ nút, nhịp hai mới xoá. */
   async function bo() {
     if (!sua || busy) return
-    if (
-      !window.confirm(
-        `Bỏ phương án ${ma} · ${sua.cluster_name ?? 'cả SP'} · ${sua.supplier_name}?`,
-      )
-    )
+    if (!boCho) {
+      setBoCho(true)
       return
+    }
     setBusy(true)
     setLoi(null)
     try {
@@ -373,13 +374,21 @@ export function LamNgoaiForm({
         {sua && (
           <button
             type="button"
-            className={cx('sx-btn', 'xoa')}
+            className={cx('sx-btn', 'xoa', boCho && 'hoi')}
             onClick={bo}
+            onBlur={() => setBoCho(false)}
             disabled={busy}
           >
-            Bỏ phương án
+            {boCho
+              ? `Bấm lần nữa để bỏ · ${tenDiemGon(sua.supplier_name)}`
+              : 'Bỏ phương án'}
           </button>
         )}
+        <span className="sr-only" aria-live="polite">
+          {boCho && sua
+            ? `Bấm lần nữa để bỏ phương án ${ma} · ${sua.cluster_name ?? 'cả SP'} · ${sua.supplier_name}`
+            : ''}
+        </span>
       </div>
     </aside>
   )

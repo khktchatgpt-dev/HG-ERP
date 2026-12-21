@@ -1,5 +1,6 @@
 'use client'
 
+import { ONgay } from '@/app/(workspace)/production/_erp/o-ngay'
 import { cx, dmy, fmtIn } from '../../dinh-dang'
 import { oDau, type PhieuCtx } from './usePhieu'
 
@@ -63,13 +64,13 @@ export function DauPhieu({ d }: { d: PhieuCtx }) {
     <div className="sx-hc tp-dau" role="group" aria-label="Đầu phiếu">
       <label className={lop('date')} htmlFor={oDau('date')}>
         Ngày ghi sổ
-        <input
+        <ONgay
           id={oDau('date')}
-          type="date"
           value={dau.date}
           max={p.today}
-          onChange={(e) => d.setDau('date', e.target.value)}
+          onChange={(v) => d.setDau('date', v)}
           disabled={d.khoa}
+          label="Ngày ghi sổ"
         />
       </label>
       <label className={lop('team')} htmlFor={oDau('team')}>
