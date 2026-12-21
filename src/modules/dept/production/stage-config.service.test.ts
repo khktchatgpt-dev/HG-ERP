@@ -1,0 +1,109 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { User } from '@/modules/core/users/users.repo'
+
+/**
+ * CẤU HÌNH CÔNG ĐOẠN — Q1 + Q2 bản vẽ dựng lại (duyệt 21/12/2026).
+ *
+ * Q1: thống kê (`production.output.record`) cấu hình được qua RBAC THẬT (chỉ giả lớp
+ * truy vấn DB); tổ trưởng thì không. Q2: công đoạn đã có phiếu thì "Đếm bằng" bị chặn
+ * TRƯỚC KHI GHI — với mọi người, kể cả quản trị; giữ nguyên đơn vị thì lưu bình thường.
+ */
+const perms = vi.hoisted(() => ({ keys: new Set<string>() }))
+const repo = vi.hoisted(() => ({
+  docs: {} as Record<string, number>,
+  updateStage: vi.fn(async () => {}),
+}))
+
+vi.mock('@/modules/core/rbac/rbac.repo', () => ({
+  rbacRepo: {
+    permissionKeysForUser: vi.fn(async () => [...perms.keys]),
+    roleKeysForUser: vi.fn(async () => ['production_stat']),
+  },
+  rbacAuditRepo: { insert: vi.fn(), listRecent: vi.fn() },
+}))
+
+const SON = {
+  id: 's5',
+  code: 'son',
+  label: 'Sơn',
+  sort_order: 5,
+  is_active: true,
+  meta: { count_level: 'cluster' },
+}
+const MAI = { ...SON, id: 's4', code: 'mai', label: 'Mài', sort_order: 4 }
+
+vi.mock('./stage-config.repo', () => ({
+  stageConfigRepo: {
+    findStage: vi.fn(async (code: string) =>
+      code === 'son' ? SON : code === 'mai' ? MAI : null,
+    ),
+    listStagesAll: vi.fn(async () => [MAI, SON]),
+    listTeams: vi.fn(async () => []),
+    listFieldsAll: vi.fn(async () => []),
+    listDefectCodesAll: vi.fn(async () => []),
+    docCountByStage: vi.fn(async () => repo.docs),
+    updateStage: repo.updateStage,
+    setTeams: vi.fn(),
+    replaceFields: vi.fn(),
+    replaceDefectCodes: vi.fn(),
+  },
+}))
+
+import { stageConfigService } from './stage-config.service'
+
+const thongKe = {
+  id: 'u-tk',
+  role: 'employee',
+  department_id: 't1',
+  name: 'Thống kê',
+} as unknown as User
+const quanTri = { ...thongKe, id: 'u-ad', role: 'admin' } as unknown as User
+
+const meta = (count_level: 'part' | 'cluster' | 'unit') => ({
+  count_level,
+  core: { defect: 'on', rework: 'on', kg: 'on', worker: 'on' } as const,
+  input_from: null,
+  dm_ns: null,
+})
+
+beforeEach(() => {
+  perms.keys = new Set(['production.member', 'production.output.record'])
+  repo.docs = { son: 127 }
+  repo.updateStage.mockClear()
+})
+
+describe('stageConfigService.update — Q1 quyền thống kê', () => {
+  it('thống kê (ghi sổ) sửa được cấu hình', async () => {
+    await stageConfigService.update(thongKe, 'son', { label: 'Sơn' })
+    expect(repo.updateStage).toHaveBeenCalledOnce()
+  })
+
+  it('tổ trưởng (không ghi sổ) bị từ chối, không ghi gì', async () => {
+    perms.keys = new Set(['production.member', 'production.team.manage'])
+    await expect(
+      stageConfigService.update(thongKe, 'son', { label: 'Sơn' }),
+    ).rejects.toThrow()
+    expect(repo.updateStage).not.toHaveBeenCalled()
+  })
+})
+
+describe('stageConfigService.update — Q2 khoá "Đếm bằng" khi đã có phiếu', () => {
+  it('đổi Sơn (127 phiếu) từ cụm sang chi tiết: chặn TRƯỚC khi ghi, kể cả quản trị', async () => {
+    for (const u of [thongKe, quanTri]) {
+      await expect(
+        stageConfigService.update(u, 'son', { meta: meta('part') }),
+      ).rejects.toThrow(/127 phiếu đếm theo cụm/)
+    }
+    expect(repo.updateStage).not.toHaveBeenCalled()
+  })
+
+  it('giữ nguyên "Đếm bằng" thì lưu bình thường (đổi ô lõi, đầu vào…)', async () => {
+    await stageConfigService.update(thongKe, 'son', { meta: meta('cluster') })
+    expect(repo.updateStage).toHaveBeenCalledOnce()
+  })
+
+  it('công đoạn chưa có phiếu (Mài) thì đổi được', async () => {
+    await stageConfigService.update(thongKe, 'mai', { meta: meta('part') })
+    expect(repo.updateStage).toHaveBeenCalledOnce()
+  })
+})

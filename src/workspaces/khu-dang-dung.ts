@@ -10,6 +10,9 @@ import { WORKSPACES, type WorkspaceConfig, type WorkspaceId } from './workspaces
  */
 export const COOKIE_KHU = 'ws_dang'
 
+/** Header proxy gắn cho request `/production/*`: trang đang mở (xem `laTrangChungSx`). */
+export const HEADER_DUONG_DAN = 'x-duong-dan'
+
 /** Đường dẫn → workspace sở hữu nó (theo `route` + `altRoutes`), không thuộc khu nào → null. */
 export function khuTheoDuongDan(pathname: string): WorkspaceConfig | null {
   // Tiền tố DÀI NHẤT thắng (10/11/2026): khu `thongke` sở hữu `/thongke/ghi`
@@ -64,7 +67,15 @@ const TRANG_CHUNG_SX = [
   '/thongke/bao-cao',
   // 12/11/2026: Năng suất — cùng chỗ đứng với Báo cáo trong cả hai khu.
   '/thongke/nang-suat',
+  // 21/12/2026: thống kê sửa được cấu hình công đoạn (Q1) — mở từ khu Thống kê thì
+  // không bị kéo sang sidebar Sản xuất.
+  '/production/cau-hinh',
 ]
+
+/** Trang dùng chung của gia đình SX — sidebar giữ khu người xem đang đứng. */
+export function laTrangChungSx(pathname: string): boolean {
+  return TRANG_CHUNG_SX.some((b) => pathname === b || pathname.startsWith(b + '/'))
+}
 
 /**
  * Khu nào cần ghi vào cookie khi mở `pathname`, hay null = giữ cookie cũ.
@@ -79,12 +90,7 @@ export function khuGhiCookie(
   if (!ws) return null
   if (cookieCu === ws.id) return null
   const cu = khuTuCookie(cookieCu)
-  if (
-    cu &&
-    GIA_DINH_SX.has(cu.id) &&
-    GIA_DINH_SX.has(ws.id) &&
-    TRANG_CHUNG_SX.some((b) => pathname === b || pathname.startsWith(b + '/'))
-  )
+  if (cu && GIA_DINH_SX.has(cu.id) && GIA_DINH_SX.has(ws.id) && laTrangChungSx(pathname))
     return null
   return ws.id
 }

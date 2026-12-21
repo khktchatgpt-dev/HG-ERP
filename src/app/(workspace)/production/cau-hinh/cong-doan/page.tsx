@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
  * CẤU HÌNH CÔNG ĐOẠN — B1 của docs/san-xuat-cau-hinh-thiet-ke.md (duyệt
  * 03/11/2026, bản vẽ C1 https://claude.ai/artifact/4VNmsX9hoLFmgic9AGrCci).
  *
- * Quản đốc / admin — "công đoạn này đếm bằng gì, tổ nào làm, phiếu ghi sổ có
+ * Quản đốc / thống kê / admin (thống kê từ 21/12/2026) — "công đoạn này đếm bằng gì, tổ nào làm, phiếu ghi sổ có
  * những ô nào, lỗi gì?". Một màn cho bốn thứ đang nằm ở bốn bảng. Không kit,
  * khung `_erp` riêng của Sản xuất.
  *

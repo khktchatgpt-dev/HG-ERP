@@ -636,10 +636,19 @@ export const ACTIONS: Action[] = [
     // khiển của xưởng nên trao cho quản đốc (production.progress.track) cùng
     // manager/admin — không mượn system.catalogs.manage (admin-only) kẻo mỗi
     // lần thêm một ô lại phải gọi quản trị viên.
+    // 21/12/2026 (Q1 bản vẽ dựng lại Cấu hình công đoạn, chủ dự án duyệt): THỐNG KÊ
+    // cũng sửa được — người ghi sổ (`production.output.record`) là người gặp hàng mới
+    // cần công đoạn mới (dán giấy hàng GIGA); hai tài khoản quản lý SX chưa đăng nhập
+    // lần nào nên trước đó chỉ quản trị làm được. Đổi "Đếm bằng" của công đoạn đã có
+    // phiếu thì KHÔNG AI làm được (Q2, `lyDoKhoaDem`) — đó mới là chỗ chạm sổ cũ.
     key: 'production.stage.configure',
     label: 'Cấu hình công đoạn (đếm bằng gì, tổ, ô nhập, mã lỗi)',
     domain: 'production',
-    rule: anyOf(role('admin', 'manager'), perm('production.progress.track')),
+    rule: anyOf(
+      role('admin', 'manager'),
+      perm('production.progress.track'),
+      perm('production.output.record'),
+    ),
   },
   {
     key: 'production.team.board',

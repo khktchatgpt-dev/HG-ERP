@@ -8,6 +8,7 @@ import {
   COUNT_LEVELS,
   COUNT_LEVEL_LABEL,
   countingOf,
+  lyDoKhoaDem,
   type CoreMode,
 } from '@/lib/stage-config'
 import { partGroupLabel } from '@/lib/part-groups'
@@ -132,12 +133,22 @@ export function BangCauHinh({ d }: { d: CongDoanCtx }) {
                 name="count_level"
                 value={lv}
                 checked={nhap.meta.count_level === lv}
+                disabled={lyDoKhoaDem(chon, lv) !== null}
                 onChange={() => d.doiMeta({ count_level: lv })}
               />
               {COUNT_LEVEL_LABEL[lv]}
             </label>
           ))}
         </div>
+        {/* Q2 (21/12/2026): đã có phiếu thì khoá với mọi người — nói vì sao và lối gỡ
+            ngay dưới ô, cùng hàm `lyDoKhoaDem` service dùng để chặn. */}
+        {chon.doc_count > 0 && (
+          <div className="sx-fine" style={{ padding: '2px 0 4px', border: 0 }}>
+            Khoá — đã có {chon.doc_count.toLocaleString('vi-VN')} phiếu đếm theo{' '}
+            {COUNT_LEVEL_LABEL[chon.meta.count_level]}. Muốn đếm khác thì thêm công đoạn
+            mới.
+          </div>
+        )}
         <div className="sx-row mut" style={{ fontSize: 12 }}>
           Đầu vào từ
           <select
@@ -183,12 +194,6 @@ export function BangCauHinh({ d }: { d: CongDoanCtx }) {
           <b>
             {sauKhiLuu.finish.length ? sauKhiLuu.finish.map(labelOf).join(' → ') : '—'}
           </b>
-          {chon.doc_count > 0 && nhap.meta.count_level !== chon.meta.count_level && (
-            <span className="warn">
-              {' '}
-              · đổi đơn vị khi đã có {chon.doc_count} phiếu — số cũ giữ nguyên nghĩa cũ
-            </span>
-          )}
         </div>
       </div>
 

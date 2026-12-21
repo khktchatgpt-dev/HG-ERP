@@ -6,6 +6,7 @@ import {
   countLevelOf,
   countingOf,
   defaultStageMeta,
+  lyDoKhoaDem,
   parseStageMeta,
   resolveStageConfigs,
   splitClusterRoute,
@@ -180,5 +181,21 @@ describe('splitClusterRoute — tách lộ trình cụm theo bậc đếm (0288)
   })
   it('rỗng → hai mảng rỗng', () => {
     expect(splitClusterRoute([], cfg)).toEqual({ part: [], cluster: [] })
+  })
+})
+
+describe('lyDoKhoaDem — đã có phiếu thì không đổi "Đếm bằng" (Q2, 21/12/2026)', () => {
+  const son = { label: 'Sơn', doc_count: 127, meta: { count_level: 'cluster' as const } }
+  it('đã có phiếu: đổi sang đơn vị khác bị chặn, câu chặn nói lối gỡ', () => {
+    const ly = lyDoKhoaDem(son, 'part')
+    expect(ly).toContain('127 phiếu đếm theo cụm')
+    expect(ly).toContain('thêm công đoạn mới')
+    expect(lyDoKhoaDem(son, 'unit')).not.toBeNull()
+  })
+  it('giữ nguyên đơn vị thì không chặn (lưu tên, tổ, ô… vẫn được)', () => {
+    expect(lyDoKhoaDem(son, 'cluster')).toBeNull()
+  })
+  it('chưa có phiếu nào thì đổi tự do', () => {
+    expect(lyDoKhoaDem({ ...son, label: 'Mài', doc_count: 0 }, 'part')).toBeNull()
   })
 })

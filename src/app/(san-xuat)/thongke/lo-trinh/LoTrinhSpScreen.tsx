@@ -142,8 +142,8 @@ function MotLenh({
         {goiY && (
           <div className="sx-note">
             <span>
-              <b>Công đoạn mới</b> do Quản đốc hoặc quản trị thêm, ở Sản xuất › Cấu hình
-              công đoạn. Thêm xong, cột mới tự hiện ở đây.
+              <b>Công đoạn mới</b> thêm ở Công cụ › Cấu hình công đoạn (thống kê, quản
+              đốc, quản trị). Thêm xong, cột mới tự hiện ở đây.
             </span>
             <button
               type="button"

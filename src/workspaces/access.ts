@@ -1,6 +1,6 @@
 import { db } from '@/server/db'
 import type { User } from '@/modules/core/users/users.repo'
-import { hasPermission } from '@/modules/core/rbac/rbac.service'
+import { canAction, hasPermission } from '@/modules/core/rbac/rbac.service'
 import { isSupplyStaff } from '@/modules/dept/supply/suppliers.service'
 import { xemLuong } from '@/modules/dept/hr/luong/quyen-luong'
 import { tasksService } from '@/modules/workflow/tasks/tasks.service'
@@ -138,12 +138,9 @@ export async function resolveNavCapabilities(user: User): Promise<Set<string>> {
   }
   // Hồ sơ lương (B4) — vai "Quản lý lương" (quyền mật 0255) + quản trị viên CHỈ XEM (20/10).
   if (await xemLuong(user)) caps.add('hr.payroll')
-  // Cấu hình công đoạn (0287) — cùng luật với action production.stage.configure.
-  if (
-    user.role === 'admin' ||
-    user.role === 'manager' ||
-    (await hasPermission(user, 'production.progress.track'))
-  ) {
+  // Cấu hình công đoạn (0287) — ĐỌC THẲNG action production.stage.configure (21/12/2026,
+  // thêm thống kê): chép lại luật ở đây là hai nguồn, sửa một chỗ thì menu lệch quyền.
+  if (await canAction(user, 'production.stage.configure')) {
     caps.add('production.configure')
   }
   if (

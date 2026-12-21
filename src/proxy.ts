@@ -1,6 +1,6 @@
 ﻿import { NextResponse, type NextRequest } from 'next/server'
 import { verifySessionToken } from '@/modules/core/auth/session'
-import { COOKIE_KHU, khuGhiCookie } from '@/workspaces/khu-dang-dung'
+import { COOKIE_KHU, HEADER_DUONG_DAN, khuGhiCookie } from '@/workspaces/khu-dang-dung'
 import { chuyenThuVienCu } from '@/lib/thu-vien-chuyen'
 import { chuyenSoTheoNgay } from '@/lib/so-theo-ngay-chuyen'
 import { vnTodayIso } from '@/lib/local-date'
@@ -164,7 +164,22 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  return ghiKhuDangDung(request, NextResponse.next())
+  return ghiKhuDangDung(request, tiepTuc(request))
+}
+
+/**
+ * Header `x-duong-dan` (= trang đang mở) cho layout `/production` — layout không tự biết
+ * đường dẫn, mà nó phải phân biệt trang dùng chung với khu Thống kê (cấu hình công đoạn,
+ * 21/12/2026) với các trang riêng của khu Sản xuất. Chỉ gắn cho `/production`: các khu
+ * khác không cần. Header nội bộ của RSC Next tự gắn lại sau (adapter), không mất.
+ */
+function tiepTuc(request: NextRequest): NextResponse {
+  const { pathname } = request.nextUrl
+  if (pathname !== '/production' && !pathname.startsWith('/production/'))
+    return NextResponse.next()
+  const h = new Headers(request.headers)
+  h.set(HEADER_DUONG_DAN, pathname)
+  return NextResponse.next({ request: { headers: h } })
 }
 
 /**

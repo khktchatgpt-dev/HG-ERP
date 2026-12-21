@@ -283,3 +283,32 @@ describe('canDo — giá kế hoạch: chỉ Bán hàng + BGĐ', () => {
     expect(canDo(manage, technical)).toBe(false)
   })
 })
+
+/**
+ * Cấu hình công đoạn (Q1 bản vẽ dựng lại, 21/12/2026): THỐNG KÊ sửa được — vai
+ * `production_stat` mang `production.output.record`. Tổ trưởng / tổ viên thì không
+ * (DB 21/12: `production.output.record` chỉ ở admin, production_manager, production_stat).
+ */
+describe('canDo — cấu hình công đoạn: quản đốc + thống kê, tổ thì không', () => {
+  const byKey = (k: string) => ACTIONS.find((a) => a.key === k) as Action
+  const ctxOf = (keys: string[]) => ({ role: 'employee' as const, has: has(keys) })
+  const cfg = byKey('production.stage.configure')
+
+  it('thống kê (ghi sổ) và quản đốc (theo dõi tiến độ) cấu hình được', () => {
+    expect(canDo(cfg, ctxOf(['production.member', 'production.output.record']))).toBe(
+      true,
+    )
+    expect(canDo(cfg, ctxOf(['production.member', 'production.progress.track']))).toBe(
+      true,
+    )
+    expect(canDo(cfg, { role: 'manager', has: has([]) })).toBe(true)
+  })
+
+  it('tổ trưởng / tổ viên và phòng khác không cấu hình được', () => {
+    expect(canDo(cfg, ctxOf(['production.member', 'production.team.manage']))).toBe(false)
+    expect(canDo(cfg, ctxOf(['production.member', 'production.incident.report']))).toBe(
+      false,
+    )
+    expect(canDo(cfg, ctxOf(['supply.member']))).toBe(false)
+  })
+})

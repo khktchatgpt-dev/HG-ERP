@@ -99,6 +99,21 @@ export type StageConfig = {
   meta: StageMeta
 }
 
+/**
+ * KHOÁ "ĐẾM BẰNG" (Q2 bản vẽ dựng lại Cấu hình công đoạn, duyệt 21/12/2026): công đoạn
+ * đã có phiếu thì không đổi đơn vị đếm — với MỌI người, kể cả quản trị. Phiếu cũ đếm
+ * theo đơn vị cũ; đổi là Sổ công đoạn, Báo cáo, Hồ sơ lệnh cộng chi tiết với cụm. Muốn
+ * đếm khác thì thêm công đoạn mới. Service chặn và màn khoá ô bằng CÙNG hàm này.
+ * Trả câu chặn; null = đổi được (không đổi, hoặc chưa có phiếu nào).
+ */
+export function lyDoKhoaDem(
+  s: { label: string; doc_count: number; meta: { count_level: CountLevel } },
+  moi: CountLevel,
+): string | null {
+  if (s.doc_count <= 0 || moi === s.meta.count_level) return null
+  return `"${s.label}" đã có ${s.doc_count} phiếu đếm theo ${COUNT_LEVEL_LABEL[s.meta.count_level]} — không đổi "Đếm bằng" được. Muốn đếm khác thì thêm công đoạn mới.`
+}
+
 /** Bậc đếm mặc định theo mã — đúng hành vi trước 0287. Mã lạ → chi tiết. */
 const DEFAULT_LEVEL_BY_CODE: Record<string, CountLevel> = {
   phoi: 'part',

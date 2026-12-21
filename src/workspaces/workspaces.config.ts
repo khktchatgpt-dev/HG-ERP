@@ -1030,6 +1030,15 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           },
           { href: '/cat-phoi', label: 'Quy cắt phôi', icon: 'scissors' },
           { href: '/may-moc', label: 'Máy móc & bảo trì', icon: 'wrench' },
+          // 21/12/2026 (Q1 bản vẽ dựng lại Cấu hình công đoạn): thống kê thêm công đoạn,
+          // gán tổ, ô trên phiếu, mã lỗi. Trang dùng chung với khu Sản xuất — sidebar giữ
+          // khu Thống kê (`TRANG_CHUNG_SX` + layout `production` chọn theo khu đang đứng).
+          {
+            href: '/production/cau-hinh/cong-doan',
+            label: 'Cấu hình công đoạn',
+            icon: 'settings',
+            capability: 'production.configure',
+          },
         ],
       },
     ],

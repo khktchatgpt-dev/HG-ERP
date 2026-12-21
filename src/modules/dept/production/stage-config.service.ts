@@ -2,6 +2,7 @@ import { assertAction } from '@/modules/core/rbac/rbac.service'
 import { BadRequest, Conflict, NotFound } from '@/server/http'
 import {
   countingOf,
+  lyDoKhoaDem,
   parseStageMeta,
   defaultStageMeta,
   type Counting,
@@ -28,8 +29,9 @@ import type { User } from '@/modules/core/users/users.repo'
  * và 9 của bản tư vấn 03/11.
  *
  * Quyền: `production.stage.configure` — quản đốc (production.progress.track),
- * manager, admin. Xem cũng gác bằng quyền này: màn này là bàn điều khiển, không
- * phải tra cứu.
+ * manager, admin, và thống kê (người ghi sổ, từ 21/12/2026). Xem cũng gác bằng quyền
+ * này: màn này là bàn điều khiển, không phải tra cứu. "Đếm bằng" của công đoạn đã có
+ * phiếu khoá với mọi người (`lyDoKhoaDem`).
  */
 
 export type StageConfigView = {
@@ -122,13 +124,21 @@ export const stageConfigService = {
       const la = patch.team_ids.filter((id) => !teams.has(id))
       if (la.length) throw BadRequest('Có tổ không thuộc khu Sản xuất')
     }
-    if (patch.is_active === false) {
-      const docs = await stageConfigRepo.docCountByStage()
-      if ((docs[code] ?? 0) > 0) {
+    if (patch.is_active === false || patch.meta) {
+      const docs = (await stageConfigRepo.docCountByStage())[code] ?? 0
+      if (patch.is_active === false && docs > 0) {
         throw BadRequest(
-          `Công đoạn đã có ${docs[code]} phiếu sản lượng — không ngừng dùng được, chỉ bỏ khỏi lộ trình`,
+          `Công đoạn đã có ${docs} phiếu sản lượng — không ngừng dùng được, chỉ bỏ khỏi lộ trình`,
         )
       }
+      // Q2 (21/12/2026): đã có phiếu thì "Đếm bằng" khoá với mọi người.
+      const khoa =
+        patch.meta &&
+        lyDoKhoaDem(
+          { label: stage.label, doc_count: docs, meta: parseStageMeta(code, stage.meta) },
+          patch.meta.count_level,
+        )
+      if (khoa) throw BadRequest(khoa)
     }
 
     await stageConfigRepo.updateStage(code, {
