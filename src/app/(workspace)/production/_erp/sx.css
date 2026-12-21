@@ -6027,3 +6027,146 @@
   border-top: 1px solid var(--sx-line);
   background: var(--sx-raised);
 }
+/* ── 99 · CO GIÃN KHUNG CHUNG — B1 bản vẽ "Bản 2 · mọi khổ màn"
+   (https://claude.ai/artifact/BYe1dvDsa2fqu72nBHnyNW, duyệt Q1–Q8 22/12/2026).
+   CHỈ THÊM luật dưới 1100px và cho máy cảm ứng — máy bàn ≥ 1100 với chuột không đổi
+   (Q1). Bốn khổ theo khu Kho (Q2): ≥ 1100 · 840–1099 · 600–839 · < 600. Đo 21/12 ở
+   khung app hẹp 339px: tên màn còn "Cô…", nút cắt "↓ X…", tab xuống hai dòng.
+   Gốc lỗi mất tên: `.tb3-ap` để `flex: none` (không co) còn tên màn `min-width: 0`
+   nên bị bóp — sửa bằng cho đầu trang xuống dòng, không phải cắt chữ. ── */
+
+/* Lối quay lại "‹ Công đoạn" thay đường dẫn ở khổ hẹp (màn tự đặt `LuiVe`). */
+.sx.sx .sx-back {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sx-act);
+  text-decoration: none;
+}
+.sx.sx .sx-back:focus-visible {
+  outline: 2px solid var(--sx-act);
+  outline-offset: 1px;
+}
+
+/* Vừa (≤ 1099): đầu trang tb3 xuống dòng thay vì bóp tên; nhãn nhóm 10px bỏ (Q6). */
+@media (max-width: 1099.98px) {
+  .sx.sx .tb3-ph {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .sx.sx .tb3-ph .t {
+    flex: 1 1 260px;
+  }
+  .sx.sx .tb3-ap {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .sx.sx .tb3-ap .lb {
+    display: none;
+  }
+  .sx.sx .tb3-ap > .g {
+    justify-content: center;
+  }
+}
+
+/* Hẹp (≤ 839): tên màn một hàng riêng và KHÔNG BAO GIỜ cắt; Action Pane xuống hàng
+   dưới, nút xuống dòng chứ không bị đẩy ra ngoài; tab một hàng cuộn ngang; thanh
+   trạng thái một dòng. */
+@media (max-width: 839px) {
+  .sx.sx .sx-ph,
+  .sx.sx .tb3-ph {
+    padding: 6px 12px;
+  }
+  .sx.sx .tb3-ph .t {
+    flex-basis: 100%;
+  }
+  .sx.sx .tb3-ph h1 {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .sx.sx .sx-back {
+    display: inline-flex;
+  }
+  .sx.sx .tb3-ph .t:has(> .sx-back) > .crumb,
+  .sx.sx .sx-ph:has(> .sx-back) > .crumb {
+    display: none;
+  }
+  .sx.sx .tb3-ap,
+  .sx.sx .sx-ap {
+    margin-left: 0;
+    width: 100%;
+  }
+  .sx.sx .tb3-ap > .g {
+    padding: 0 4px;
+  }
+  .sx.sx .tb3-ap .row {
+    flex-wrap: wrap;
+  }
+  .sx.sx .sx-why {
+    max-width: none;
+  }
+  .sx.sx .sx-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sx.sx .sx-tab {
+    flex: none;
+    padding: 0 12px;
+  }
+  .sx.sx .sx-sb {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .sx.sx .sx-sb > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sx.sx .sx-sb .r {
+    display: none;
+  }
+}
+
+/* Điện thoại (< 600): dòng ngữ cảnh của DauTrang xuống hàng riêng dưới tên. */
+@media (max-width: 599px) {
+  .sx.sx .sx-ph .ctx {
+    flex-basis: 100%;
+  }
+}
+
+/* Cảm ứng (Q7): đo theo loại con trỏ, không theo bề rộng — laptop có chuột vẫn dày.
+   Ô trong BẢNG giữ cỡ của lưới (khuôn F gõ 40 dòng không được phình); ô nhập 16px để
+   Safari không tự phóng to khi chạm. */
+@media (pointer: coarse) {
+  .sx.sx .sx-ap .sx-btn,
+  .sx.sx .tb3-ap .sx-btn {
+    height: 40px;
+    padding: 0 12px;
+  }
+  .sx.sx .sx-tab {
+    height: 44px;
+  }
+  .sx.sx .sx-back {
+    min-height: 40px;
+  }
+  .sx.sx .sx-in:not(td *),
+  .sx.sx .sx-sel:not(td *) {
+    height: 40px;
+    font-size: 16px;
+  }
+  .sx.sx .sx-ck:not(td *),
+  .sx.sx .sx-rd:not(td *) {
+    min-height: 40px;
+  }
+  .sx.sx .sx-ck input:not(td *),
+  .sx.sx .sx-rd input:not(td *) {
+    width: 20px;
+    height: 20px;
+  }
+}

@@ -60,11 +60,14 @@ export function SxKhung({
 /** Tầng 1 — "Sản xuất ›" + tên màn + một dòng ngữ cảnh + Action Pane góc phải. */
 export function DauTrang({
   crumb = 'Sản xuất',
+  back,
   title,
   ctx,
   actions,
 }: {
   crumb?: ReactNode
+  /** Màn con: lối "‹ nhãn" thay đường dẫn ở khổ hẹp (≤ 839px). Màn gốc của menu bỏ trống. */
+  back?: { href: string; label: string }
   title: ReactNode
   /** Một dòng ngữ cảnh cạnh tên — KHÔNG lặp số đã có ở tab / thanh trạng thái. */
   ctx?: ReactNode
@@ -74,6 +77,7 @@ export function DauTrang({
   return (
     <div className="sx-ph">
       <span className="crumb">{crumb} ›</span>
+      {back && <LuiVe href={back.href}>{back.label}</LuiVe>}
       <h1>{title}</h1>
       {ctx && <span className="ctx">{ctx}</span>}
       {actions && (
@@ -82,6 +86,19 @@ export function DauTrang({
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * Lối quay lại màn cha — chỉ HIỆN ở khổ hẹp (≤ 839px), khi đó đường dẫn "Sản xuất ›
+ * Cấu hình › …" ẩn đi (B1 bản vẽ "Bản 2 · mọi khổ màn", 22/12/2026). Đặt cạnh
+ * `.crumb` trong `.tb3-ph .t`; `DauTrang` tự đặt khi có `back`.
+ */
+export function LuiVe({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="sx-back">
+      ‹ {children}
+    </Link>
   )
 }
 

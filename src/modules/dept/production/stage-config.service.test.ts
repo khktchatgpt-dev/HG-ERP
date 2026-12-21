@@ -12,6 +12,14 @@ const perms = vi.hoisted(() => ({ keys: new Set<string>() }))
 const repo = vi.hoisted(() => ({
   docs: {} as Record<string, number>,
   updateStage: vi.fn(async () => {}),
+  createStage: vi.fn(
+    async (s: { code: string; label: string; sort_order: number; meta: unknown }) => ({
+      id: 's-moi',
+      is_active: true,
+      ...s,
+    }),
+  ),
+  setOrder: vi.fn(async () => {}),
 }))
 
 vi.mock('@/modules/core/rbac/rbac.repo', () => ({
@@ -50,6 +58,8 @@ vi.mock('./stage-config.repo', () => ({
       ),
     ),
     updateStage: repo.updateStage,
+    createStage: repo.createStage,
+    setOrder: repo.setOrder,
     setTeams: vi.fn(),
     replaceFields: vi.fn(),
     replaceDefectCodes: vi.fn(),
@@ -77,6 +87,33 @@ beforeEach(() => {
   perms.keys = new Set(['production.member', 'production.output.record'])
   repo.docs = { son: 127 }
   repo.updateStage.mockClear()
+  repo.createStage.mockClear()
+  repo.setOrder.mockClear()
+})
+
+describe('stageConfigService.create — thống kê thêm công đoạn (chủ dự án 22/12/2026)', () => {
+  // Hàng GIGA có dán giấy: thống kê là người gặp hàng mới, phải tự thêm được.
+  const danGiay = {
+    code: 'dan_giay',
+    label: 'Dán giấy',
+    after: 'son',
+    meta: meta('cluster'),
+  }
+
+  it('thống kê (ghi sổ) thêm Dán giấy ngay sau Sơn', async () => {
+    await stageConfigService.create(thongKe, danGiay)
+    expect(repo.createStage).toHaveBeenCalledOnce()
+    expect(repo.setOrder).toHaveBeenCalledWith(
+      ['han', 'mai', 'son', 'dan_giay'],
+      expect.any(Array),
+    )
+  })
+
+  it('tổ trưởng (không ghi sổ) bị từ chối, không ghi gì', async () => {
+    perms.keys = new Set(['production.member', 'production.team.manage'])
+    await expect(stageConfigService.create(thongKe, danGiay)).rejects.toThrow()
+    expect(repo.createStage).not.toHaveBeenCalled()
+  })
 })
 
 describe('stageConfigService.update — Q1 quyền thống kê', () => {

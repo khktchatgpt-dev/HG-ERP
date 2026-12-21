@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react'
 import type { StageConfigPayload } from '@/modules/dept/production/stage-config.service'
 import { AP_CHO_NHOM, COUNT_LEVELS, type CountLevel } from '@/lib/stage-config'
 import { partGroupLabel } from '@/lib/part-groups'
-import { ApNhomNhan, ApNut, SxKhung, ThanhTT } from '../../../_erp/khung'
+import { ApNhomNhan, ApNut, LuiVe, SxKhung, ThanhTT } from '../../../_erp/khung'
 import { DEM_TEN } from '../cong-doan.shared'
 import { lyDoMa, oMacDinh } from './them.shared'
 import { useThem } from './useThem'
@@ -52,6 +52,7 @@ export function ThemScreen({
               Công đoạn
             </Link>
           </span>
+          <LuiVe href={DS}>Công đoạn</LuiVe>
           <h1>Công đoạn mới</h1>
         </div>
         <div className="tb3-ap" role="toolbar" aria-label="Thao tác">

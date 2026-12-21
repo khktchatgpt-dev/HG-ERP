@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { StageConfigPayload } from '@/modules/dept/production/stage-config.service'
-import { ApNhomNhan, ApNut, SxKhung, ThanhTT } from '../../../_erp/khung'
+import { ApNhomNhan, ApNut, LuiVe, SxKhung, ThanhTT } from '../../../_erp/khung'
 import { DEM_TEN, demOPhieu } from '../cong-doan.shared'
 import { hrefCongDoan } from '../useCongDoan'
 import { FactBox } from './fact-box'
@@ -63,6 +63,7 @@ export function CongDoanCtScreen({
               Công đoạn
             </Link>
           </span>
+          <LuiVe href="/production/cau-hinh/cong-doan">Công đoạn</LuiVe>
           <h1>
             {stage.label}
             <span className="cd-ma">{stage.code}</span>
