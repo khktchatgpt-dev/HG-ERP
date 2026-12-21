@@ -319,6 +319,47 @@ export const materialsRepo = {
     return out
   },
 
+  /** Nhiều mã theo id (hộp Gộp mã, ≤ 20 mã) — cả mã đang ngừng dùng. */
+  async findByIds(ids: string[]): Promise<Material[]> {
+    if (ids.length === 0) return []
+    const { data, error } = await db()
+      .from('warehouse_materials')
+      .select(COLS)
+      .in('id', ids)
+    if (error) throw new Error(`materialsRepo.findByIds: ${error.message}`)
+    return ((data ?? []) as never[]).map(toMaterial)
+  },
+
+  /**
+   * GỘP MÃ (0326): điều kiện + thứ sẽ chuyển + tên trên đơn mua gần nhất — hàm DB
+   * `warehouse_merge_preview`, cùng danh sách điều kiện hàm gộp chặn.
+   */
+  async mergePreview(keep: string, drops: string[]): Promise<unknown> {
+    const { data, error } = await db().rpc('warehouse_merge_preview', {
+      p_keep: keep,
+      p_drops: drops,
+    })
+    if (error) throw new Error(error.message)
+    return data
+  },
+
+  /** Gộp `drops` vào `keep` trong MỘT giao dịch (`warehouse_merge_materials_many`). */
+  async mergeMany(
+    keep: string,
+    drops: string[],
+    name: string | null,
+    actor: string,
+  ): Promise<unknown> {
+    const { data, error } = await db().rpc('warehouse_merge_materials_many', {
+      p_keep: keep,
+      p_drops: drops,
+      p_actor: actor,
+      ...(name ? { p_name: name } : {}),
+    })
+    if (error) throw new Error(error.message)
+    return data
+  },
+
   async findByCode(code: string): Promise<Material | null> {
     const { data } = await db()
       .from('warehouse_materials')

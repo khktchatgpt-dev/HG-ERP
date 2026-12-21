@@ -19,7 +19,8 @@ import { normalizeUnit } from '@/lib/unit'
 import { nhomChoDongTuGo } from '@/lib/nhom-dong-tu-go'
 import { catalogFillPatch, type CatalogLineInfo } from '@/lib/po-catalog-backfill'
 import { diffMaterial } from '@/lib/material-diff'
-import { gomNhom, locNhom, type TangTrung } from '@/lib/vat-tu-trung'
+import { gomNhom, locNhom, nenGiu, type TangTrung } from '@/lib/vat-tu-trung'
+import type { GopChuyen, GopKetQua, GopKiem, GopXem } from '@/lib/gop-ma'
 import { emit } from '@/events/bus'
 // BẮT BUỘC: handler chỉ tồn tại sau khi module này được import — thiếu dòng
 // này thì `emit` chạy vào hư không, vết không ai ghi mà cũng không ai báo lỗi.
@@ -632,6 +633,75 @@ export const materialsService = {
       stockRepo.onHand(id),
     ])
     return { don, ton }
+  },
+
+  /**
+   * GỘP MÃ — XEM TRƯỚC (B1 bản vẽ Tu9K1Epu63Qn5F1nerD22P, 21/12/2026). Cùng quyền
+   * ngừng dùng / xoá (Q6). Số từng mã đếm bằng ĐÚNG hàm hộp Ngừng dùng / xoá
+   * (`usageMany`, `codeRefCounts`) + view tồn; mã giữ gợi ý = `nenGiu` của tab Có thể
+   * trùng; điều kiện + thứ sẽ chuyển do DB (`warehouse_merge_preview`) — cùng danh
+   * sách điều kiện hàm gộp chặn.
+   */
+  async mergePreview(user: User, ids: string[], keep?: string): Promise<GopXem> {
+    await assertAction(user, 'warehouse.material.retire')
+    const ms = await materialsRepo.findByIds(ids)
+    if (ms.length !== ids.length)
+      throw Conflict('Có mã đã bị xoá hoặc gộp ở nơi khác — tải lại danh mục')
+    const [usage, refs, ton] = await Promise.all([
+      materialsRepo.usageMany(ids),
+      Promise.all(ms.map((m) => materialsRepo.codeRefCounts(m.code))),
+      Promise.all(ms.map((m) => stockRepo.onHand(m.id))),
+    ])
+    const tonOf = new Map(ms.map((m, i) => [m.id, ton[i]]))
+    const goiY =
+      nenGiu(ms, (m) => ({ ton: tonOf.get(m.id) ?? 0, po: usage.get(m.id)?.po ?? 0, dung: null })) ?? ids[0] // prettier-ignore
+    const k = keep && ids.includes(keep) ? keep : goiY
+    let p: { checks: GopKiem[]; ten_don: GopXem['ten_don']; chuyen: GopChuyen; dung: Record<string, number> } // prettier-ignore
+    try {
+      p = (await materialsRepo.mergePreview(k, ids.filter((id) => id !== k))) as typeof p // prettier-ignore
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      if (msg.startsWith('Không gộp được')) throw Conflict(msg)
+      throw e
+    }
+    return {
+      keep: k,
+      goi_y: goiY,
+      ma: ms.map((m, i) => ({
+        id: m.id,
+        code: m.code,
+        name: m.name,
+        unit: m.unit,
+        is_active: m.is_active,
+        ton: ton[i],
+        usage: usage.get(m.id) ?? { po: 0, stock: 0, bom: 0, prices: 0, other: 0, de_nghi: 0 }, // prettier-ignore
+        refs: refs[i],
+        dung: p.dung[m.id] ?? 0,
+      })),
+      checks: p.checks,
+      ten_don: p.ten_don,
+      chuyen: p.chuyen,
+    }
+  },
+
+  /**
+   * GỘP MÃ — một giao dịch ở DB: chặn bằng đúng `warehouse_merge_checks`, chuyển mọi
+   * dòng, xoá mã bỏ, ghi sổ vết hai đầu (Q2). Lỗi "Không gộp được: …" → 409 nguyên câu.
+   */
+  async merge(
+    user: User,
+    input: { keep: string; drops: string[]; name?: string },
+  ): Promise<GopKetQua> {
+    await assertAction(user, 'warehouse.material.retire')
+    const drops = [...new Set(input.drops)].filter((id) => id !== input.keep)
+    if (drops.length === 0) throw BadRequest('Chọn thêm ít nhất một mã để gộp')
+    try {
+      return (await materialsRepo.mergeMany(input.keep, drops, input.name ?? null, user.id)) as GopKetQua // prettier-ignore
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      if (msg.startsWith('Không gộp được')) throw Conflict(msg)
+      throw e
+    }
   },
 
   /**

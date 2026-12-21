@@ -11932,6 +11932,19 @@ export type Database = {
         Args: { p_actor: string; p_months: Json }
         Returns: number
       }
+      warehouse_merge_materials_many: {
+        Args: {
+          p_actor?: string
+          p_drops: string[]
+          p_keep: string
+          p_name?: string
+        }
+        Returns: Json
+      }
+      warehouse_merge_preview: {
+        Args: { p_drops: string[]; p_keep: string }
+        Returns: Json
+      }
       warehouse_reopen_period: {
         Args: { p_actor: string; p_reason: string; p_thang: string }
         Returns: undefined

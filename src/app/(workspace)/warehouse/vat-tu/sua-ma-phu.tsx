@@ -48,6 +48,9 @@ const NHAN: Record<string, string> = {
   needs_review: 'Chờ Kho rà',
   is_active: 'Trạng thái dùng',
   deleted: 'Đã xoá mã',
+  // Gộp mã (0326, 21/12/2026): mã giữ ghi "gộp từ", mã bỏ ghi "gộp vào" trước khi xoá.
+  merged_from: 'Gộp mã vào đây',
+  merged_into: 'Đã gộp vào mã',
   don_vi_khac: 'Đơn vị khác',
 }
 const NGUON: Record<string, string> = {
@@ -56,6 +59,7 @@ const NGUON: Record<string, string> = {
   import: 'script nạp',
   system: 'máy',
   retire: 'ngừng dùng / xoá',
+  merge: 'gộp mã',
 }
 /** Giá trị trong sổ vết ra chữ đọc được: cờ true/false không bày trần. */
 export function giaTri(field: string, v: string | null): string {

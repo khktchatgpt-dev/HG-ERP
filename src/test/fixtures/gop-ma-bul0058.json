@@ -1,0 +1,146 @@
+{
+  "keep": "e2ac0bd4-b437-4053-bbbc-b50c8794be51",
+  "goi_y": "e2ac0bd4-b437-4053-bbbc-b50c8794be51",
+  "ma": [
+    {
+      "id": "7cb1fb7c-05e0-4451-8cd8-ccb738b0cd61",
+      "code": "NK-0039",
+      "name": "Bulon 6x30x15, 7 màu",
+      "unit": "Con",
+      "is_active": true,
+      "ton": 94,
+      "usage": {
+        "po": 0,
+        "stock": 2,
+        "bom": 0,
+        "prices": 0,
+        "other": 0,
+        "de_nghi": 0
+      },
+      "refs": {
+        "parts": 2,
+        "boms": 3
+      },
+      "dung": 7
+    },
+    {
+      "id": "e2ac0bd4-b437-4053-bbbc-b50c8794be51",
+      "code": "BUL0058",
+      "name": "Bulon 6x30x15",
+      "unit": "Con",
+      "is_active": true,
+      "ton": 620,
+      "usage": {
+        "po": 1,
+        "stock": 1,
+        "bom": 0,
+        "prices": 0,
+        "other": 0,
+        "de_nghi": 0
+      },
+      "refs": {
+        "parts": 0,
+        "boms": 0
+      },
+      "dung": 2
+    }
+  ],
+  "checks": [
+    {
+      "ok": true,
+      "cau": "Mã giữ đang dùng (không ở Ngừng dùng)",
+      "key": "giu",
+      "cach": null
+    },
+    {
+      "ok": true,
+      "cau": "Cùng ĐVT: Con",
+      "key": "dvt",
+      "cach": null
+    },
+    {
+      "ok": true,
+      "cau": "Không đợt kiểm kho nào đang mở có các mã này",
+      "key": "dot_kiem",
+      "cach": null
+    },
+    {
+      "ok": true,
+      "cau": "Không định mức SP / khuôn nào có cả hai mã",
+      "key": "dinh_muc",
+      "cach": null
+    },
+    {
+      "ok": true,
+      "cau": "Không lệnh nào có nhu cầu / chọn NCC cho cả hai mã",
+      "key": "lenh",
+      "cach": null
+    },
+    {
+      "ok": true,
+      "cau": "Không NCC nào có giá cùng ngày cho cả hai mã",
+      "key": "gia_ncc",
+      "cach": null
+    },
+    {
+      "ok": true,
+      "cau": "Không kỳ giá kho nào đã chốt cả hai mã",
+      "key": "ky_gia",
+      "cach": null
+    }
+  ],
+  "ten_don": {
+    "ma": "BUL0058",
+    "don": "PO-2026-0290",
+    "ten": "Bulon 6x30x15"
+  },
+  "chuyen": {
+    "khac": {
+      "lenh": 0,
+      "de_nghi": 0,
+      "dvt_phu": 0,
+      "gia_ncc": 0,
+      "lich_su_gia": 0,
+      "dinh_muc_khac": 0
+    },
+    "so_kho": {
+      "n": 1,
+      "ma": [
+        {
+          "ma": "KK-2026-0008",
+          "sl": 94,
+          "ngay": "2026-11-29",
+          "chieu": "in"
+        }
+      ]
+    },
+    "don_mua": {
+      "n": 0,
+      "ma": []
+    },
+    "bom_lenh": {
+      "n": 3,
+      "ma": [
+        "01/26-27 - MX",
+        "13/26-27 - MX"
+      ]
+    },
+    "dot_kiem": {
+      "n": 1,
+      "ma": [
+        {
+          "ma": "KK-2026-0007",
+          "tt": "approved",
+          "cong": false
+        }
+      ]
+    },
+    "dinh_muc_sp": {
+      "n": 2,
+      "ma": [
+        "CH0176HG-AL",
+        "CH0177HG-AL"
+      ]
+    }
+  }
+}

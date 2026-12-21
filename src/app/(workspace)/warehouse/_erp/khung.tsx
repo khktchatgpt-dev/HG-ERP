@@ -100,6 +100,7 @@ export function ApNut({
   onClick,
   primary = false,
   why,
+  onWhy,
   icon,
 }: {
   children: ReactNode
@@ -107,12 +108,31 @@ export function ApNut({
   onClick?: () => void
   primary?: boolean
   why?: string | null
+  /** Bấm nút đang khoá → màn nói lý do TẠI CHỖ (không chỉ tooltip). */
+  onWhy?: (why: string) => void
   icon?: ReactNode
 }) {
   const cls = primary ? 'kh-btn p' : 'kh-btn'
   if (why)
     return (
-      <span className={cls} aria-disabled="true" role="button" title={why} tabIndex={0}>
+      <span
+        className={cls}
+        aria-disabled="true"
+        role="button"
+        title={why}
+        tabIndex={0}
+        onClick={onWhy ? () => onWhy(why) : undefined}
+        onKeyDown={
+          onWhy
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  onWhy(why)
+                }
+              }
+            : undefined
+        }
+      >
         {icon}
         {children}
       </span>
