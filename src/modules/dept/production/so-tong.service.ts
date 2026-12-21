@@ -117,15 +117,13 @@ type SummaryLike = {
     kg: number | null
     defect_qty: number
   }[]
-  outsource: {
-    component_id: string
-    stage: string | null
-    direction: 'send' | 'receive'
-    entry_date: string
-    qty: number
-    kg: number | null
-    defect_qty: number
-  }[]
+  /**
+   * Đạt của phiếu gia công (0324) đã quy về ô, tách theo ngày phiếu
+   * (`GiaCongVaoO.dat_ngay`) — cộng vào "đã làm" và phần GC của tháng.
+   */
+  gia_cong: {
+    dat_ngay: { component_id: string; stage: string; ngay: string; qty: number }[]
+  }
   jobs: {
     production_order_line_id: string
     stage: string
@@ -148,7 +146,7 @@ export type SoTongLsxInput = SummaryLike & {
 const ym = (d: string) => d.slice(0, 7)
 
 export function buildSoTongLsx(input: SoTongLsxInput): SoTongLsx {
-  const { lsx, components, synced_by_line, entries, outsource, jobs } = input
+  const { lsx, components, synced_by_line, entries, gia_cong, jobs } = input
 
   // Lát cắt tháng per (chi tiết × công đoạn) + kg per chi tiết.
   const monthCell = new Map<string, Record<string, SoTongCellMonth>>()
@@ -184,15 +182,8 @@ export function buildSoTongLsx(input: SoTongLsxInput): SoTongLsx {
     })
     bumpKg(en.component_id, m, en.kg == null ? null : Number(en.kg))
   }
-  for (const oe of outsource) {
-    if (oe.direction !== 'receive' || !oe.stage) continue
-    const m = ym(oe.entry_date)
-    bump(oe.component_id, oe.stage, m, {
-      done: Number(oe.qty),
-      defect: Number(oe.defect_qty),
-      gc: Number(oe.qty),
-    })
-    bumpKg(oe.component_id, m, oe.kg == null ? null : Number(oe.kg))
+  for (const g of gia_cong.dat_ngay) {
+    bump(g.component_id, g.stage, ym(g.ngay), { done: g.qty, gc: g.qty })
   }
 
   // Kế hoạch per (dòng SP × công đoạn) — tô nhịp chậm/quá hạn ở client.

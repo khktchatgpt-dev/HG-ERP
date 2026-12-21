@@ -41,9 +41,6 @@ vi.mock('./gia-cong-so-lenh', () => ({
     .fn()
     .mockResolvedValue({ dat: [], dat_ngay: [], ship: [], recv: [], o_diem: [] }),
 }))
-vi.mock('./outsource.repo', () => ({
-  outsourceRepo: { listByLsx: vi.fn() },
-}))
 vi.mock('./entry-docs.repo', () => ({
   entryDocsRepo: {
     nextDocNo: vi.fn(),
@@ -91,7 +88,6 @@ import { lsxLinesRepo } from './lsx-lines.repo'
 import { entriesService } from './entries.service'
 import { entriesRepo } from './entries.repo'
 import { transfersRepo } from './transfers.repo'
-import { outsourceRepo } from './outsource.repo'
 import { entryDocsRepo } from './entry-docs.repo'
 import { componentsRepo } from './components.repo'
 import { productionRepo } from './production.repo'
@@ -173,7 +169,6 @@ beforeEach(() => {
   vi.mocked(jobsRepo.listByLsx).mockResolvedValue([JOB_HAN] as never)
   vi.mocked(entriesRepo.listByLsx).mockResolvedValue([])
   vi.mocked(transfersRepo.listRawByLsx).mockResolvedValue([])
-  vi.mocked(outsourceRepo.listByLsx).mockResolvedValue([])
   vi.mocked(entryDocsRepo.nextDocNo).mockResolvedValue('PBS-2026-0001')
   vi.mocked(entryDocsRepo.insert).mockResolvedValue({
     id: 'doc1',

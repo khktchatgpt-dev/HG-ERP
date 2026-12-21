@@ -198,7 +198,7 @@ export const componentsRepo = {
   },
 
   /**
-   * Như `usedStages`, kèm SỐ DÒNG (sổ + gia công + giao nhận) gắn vào từng dòng chi
+   * Như `usedStages`, kèm SỐ DÒNG (sổ + giao nhận) gắn vào từng dòng chi
    * tiết — màn Bảng chi tiết nói "Xoá + số" sẽ mất bao nhiêu dòng sổ (10/12/2026).
    */
   async usedRows(
@@ -206,11 +206,7 @@ export const componentsRepo = {
   ): Promise<{ stages: Map<string, Set<string>>; counts: Map<string, number> }> {
     const out = new Map<string, Set<string>>()
     const counts = new Map<string, number>()
-    for (const t of [
-      'production_entries',
-      'production_outsource_entries',
-      'production_transfers',
-    ] as const) {
+    for (const t of ['production_entries', 'production_transfers'] as const) {
       const rows = await docHet<{ component_id: string | null; stage: string | null }>(
         (from, to) =>
           db()

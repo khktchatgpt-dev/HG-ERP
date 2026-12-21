@@ -42,7 +42,6 @@ import { canRemoveOrdersFromLsx } from '@/lib/record-ownership'
 import { useToast } from '@/components/ui/Toast'
 import type { Job } from '@/modules/dept/production/jobs.repo'
 import type { ComponentOutputView } from '@/modules/dept/production/entries.service'
-import { LsxOutsourcePanel } from './LsxOutsourcePanel'
 
 /**
  * HỒ SƠ LỆNH (0084) — dùng chung 3 shell (production/exec/planning), quyền
@@ -145,7 +144,7 @@ const fmtN = (n: number) => n.toLocaleString('vi-VN')
 
 const JOB_LABEL = { todo: 'Chưa làm', doing: 'Đang làm', done: 'Xong' } as const
 
-type Tab = 'overview' | 'data' | 'outsource'
+type Tab = 'overview' | 'data'
 
 const sectionCls = 'rounded-xl border bg-card p-4 shadow-xs'
 const sectionLink = 'ml-auto text-xs font-medium text-primary hover:underline'
@@ -574,7 +573,6 @@ export function LsxDetailView({
         <TabsList className="max-w-full overflow-x-auto">
           <TabsTrigger value="overview">Tổng quan</TabsTrigger>
           <TabsTrigger value="data">Chi tiết & số liệu</TabsTrigger>
-          <TabsTrigger value="outsource">Gia công ngoài</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -1096,10 +1094,6 @@ export function LsxDetailView({
             </div>
           )}
         </div>
-      )}
-
-      {tab === 'outsource' && (
-        <LsxOutsourcePanel lsxId={lsx.id} stages={stages} canRecord={canManage} />
       )}
 
       {/* Dialog SỬA THÔNG TIN ĐẦU LỆNH (0117) — khách hàng không sửa ở đây:

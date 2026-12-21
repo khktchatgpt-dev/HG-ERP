@@ -209,18 +209,3 @@ export const phieuSaveSchema = z
     (v) => Object.keys(v.dau).length + v.edits.length + v.deletes.length > 0,
     'Không có thay đổi nào để lưu',
   )
-
-// ── Gia công ngoài ───────────────────────────────────────────────────────────
-
-export const outsourceEntrySchema = z.object({
-  component_id: z.string().uuid(),
-  supplier_id: z.string().uuid(),
-  /** Công đoạn được gia công (0171) — NHẬN VỀ có stage mới cộng vào sổ tổng. */
-  stage: z.string().trim().min(1).max(50).optional().nullable(),
-  direction: z.enum(['send', 'receive']),
-  entry_date: z.string().date(),
-  qty: z.coerce.number().positive('SL phải > 0'),
-  kg: z.coerce.number().min(0).optional().nullable(),
-  defect_qty: z.coerce.number().min(0).default(0),
-  note: z.string().trim().max(500).optional().nullable(),
-})

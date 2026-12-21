@@ -37,7 +37,6 @@ import { materializeDefaultAssembly } from './default-assembly.materialize'
 import { materializeFinishRow } from './finish-row.materialize'
 import { fieldsForStage, stageFieldsRepo, type StageField } from './stage-fields.repo'
 import { transfersRepo } from './transfers.repo'
-import { outsourceRepo } from './outsource.repo'
 import { giaCongCuaLenh } from './gia-cong-so-lenh'
 import type { GiaCongVaoO } from '@/lib/gia-cong-vao-so'
 import { entryDocsRepo, type EntryDocJoined } from './entry-docs.repo'
@@ -504,21 +503,11 @@ export const entriesService = {
     }
 
     // Cảnh báo vượt: đã làm hiện có + sắp nhập > tổng cần (không chặn).
-    // "Đã làm" gồm cả NHẬN VỀ gia công có công đoạn (0171) — thiếu vế này thì
-    // cảnh báo chuỗi kêu oan "hàn vượt phôi" khi phôi do NCC làm.
-    const [existing, outsourced] = await Promise.all([
-      entriesRepo.listByLsx(lsxId),
-      outsourceRepo.listByLsx(lsxId),
-    ])
+    const existing = await entriesRepo.listByLsx(lsxId)
     const doneByCompStage = new Map<string, number>()
     for (const en of existing) {
       const k = `${en.component_id}|${en.stage}`
       doneByCompStage.set(k, (doneByCompStage.get(k) ?? 0) + Number(en.qty))
-    }
-    for (const oe of outsourced) {
-      if (oe.direction !== 'receive' || !oe.stage) continue
-      const k = `${oe.component_id}|${oe.stage}`
-      doneByCompStage.set(k, (doneByCompStage.get(k) ?? 0) + Number(oe.qty))
     }
     // Đã dùng đầu vào per (chi tiết × công đoạn × tổ) — phế cũng ăn đầu vào.
     const usedByTriple = new Map<string, number>()
@@ -769,14 +758,10 @@ export const entriesService = {
       stagesCat: stages,
       counting,
     } = ctx
-    const [entries, outsource] = await Promise.all([
-      entriesRepo.listByLsx(lsxId),
-      outsourceRepo.listByLsx(lsxId),
-    ])
+    const entries = await entriesRepo.listByLsx(lsxId)
 
-    // Gộp sản lượng theo (chi tiết, công đoạn). NHẬN VỀ gia công có công đoạn
-    // (0171) cộng vào "đã làm" như Excel gộp cột "Gia công" vào từng khâu —
-    // theo dõi riêng phần GC để màn sổ tổng bày "trong đó gia công".
+    // Gộp sản lượng theo (chi tiết, công đoạn). Đạt của phiếu gia công (0324) cộng
+    // vào "đã làm" ở dưới — theo dõi riêng phần GC để màn sổ tổng bày "trong đó gia công".
     const agg = new Map<
       string,
       Map<string, { done: number; defect: number; rework: number }>
@@ -806,12 +791,6 @@ export const entriesService = {
       )
     }
     const gcByCompStage = new Map<string, number>()
-    for (const oe of outsource) {
-      if (oe.direction !== 'receive' || !oe.stage) continue
-      add(oe.component_id, oe.stage, Number(oe.qty), Number(oe.defect_qty))
-      const k = `${oe.component_id}|${oe.stage}`
-      gcByCompStage.set(k, (gcByCompStage.get(k) ?? 0) + Number(oe.qty))
-    }
 
     // KẾ HOẠCH ĐẾM per dòng SP (27/08 — lib/default-assembly): BOM phẳng thì
     // chi tiết dừng TRƯỚC hàn, từ hàn trở đi đếm bằng "cụm khung mặc nhiên"
@@ -819,7 +798,7 @@ export const entriesService = {
     const planByLine = keHoachDem(ctx)
 
     // PHIẾU GIA CÔNG (0324, B2 bước 3a): đạt quy về ô sổ theo khoảng của phương án —
-    // cùng đường với sổ gia công cũ ở trên (cộng vào "đã làm" + đếm phần GC).
+    // cộng vào "đã làm" + đếm phần GC. (Sổ gia công cũ 0084/0171 đã bỏ, 0327.)
     const giaCong = await giaCongCuaLenh(lsxId, ctxGiaCong(ctx, planByLine))
     const gcPhieu = giaCong.dat
     for (const g of gcPhieu) {
@@ -1015,8 +994,6 @@ export const entriesService = {
       components: views,
       synced_by_line: synced,
       entries,
-      /** Sổ gia công ngoài (0171) — sổ tổng cần ngày để tách theo tháng. */
-      outsource,
       jobs,
       /** Phiếu gia công (0324) quy về ô: giao / nhận của xưởng, ở điểm, đạt theo ngày. */
       gia_cong: giaCong,

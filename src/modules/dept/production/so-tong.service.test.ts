@@ -99,37 +99,10 @@ const INPUT: SoTongLsxInput = {
       defect_qty: 0,
     },
   ],
-  outsource: [
-    // Nhận về 120 hàn từ NCC (tháng 8) — phải vào ô hàn với cờ gc.
-    {
-      component_id: 'c1',
-      stage: 'han',
-      direction: 'receive',
-      entry_date: '2026-08-06',
-      qty: 120,
-      kg: 24,
-      defect_qty: 0,
-    },
-    // Giao đi + bản ghi cũ không stage: KHÔNG được cộng vào ô nào.
-    {
-      component_id: 'c1',
-      stage: 'han',
-      direction: 'send',
-      entry_date: '2026-08-01',
-      qty: 150,
-      kg: null,
-      defect_qty: 0,
-    },
-    {
-      component_id: 'c1',
-      stage: null,
-      direction: 'receive',
-      entry_date: '2026-08-07',
-      qty: 999,
-      kg: null,
-      defect_qty: 0,
-    },
-  ],
+  gia_cong: {
+    // Đạt gia công 120 hàn (phiếu tháng 8) — phải vào ô hàn với cờ gc.
+    dat_ngay: [{ component_id: 'c1', stage: 'han', ngay: '2026-08-06', qty: 120 }],
+  },
   jobs: [
     {
       production_order_line_id: 'l1',
@@ -172,10 +145,10 @@ describe('buildSoTongLsx', () => {
     expect(allDone).toBe(700) // 500 phôi + 200 hàn — không có 999/150
   })
 
-  it('kg cộng cả nhận gia công, tách tháng', () => {
+  it('kg cộng theo sổ, tách tháng (phiếu gia công không mang kg)', () => {
     const comp = out.sections[1].products[0].components[0]
-    expect(comp.kg_total).toBe(124) // 60 + 40 + 24
-    expect(comp.kg_months['2026-08']).toBe(64)
+    expect(comp.kg_total).toBe(100) // 60 + 40
+    expect(comp.kg_months['2026-08']).toBe(40)
   })
 
   it('TỔNG chỉ trong lệnh: cần + per công đoạn + tháng', () => {
