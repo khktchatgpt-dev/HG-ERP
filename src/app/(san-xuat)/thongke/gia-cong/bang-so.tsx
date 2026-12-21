@@ -67,7 +67,7 @@ export function BangSo({
             <th>Mã · cụm</th>
             <th>Khoảng</th>
             <th className="r">Đã giao</th>
-            <th className="r" title="Đạt + lỗi về + chuyển đi">
+            <th className="r" title="Đạt + lỗi về + trả nguyên + chuyển đi">
               Đã rời điểm
             </th>
             <th className="r">Ở điểm</th>

@@ -8,6 +8,8 @@ import { z } from 'zod'
 const so = z.number().min(0).max(10_000_000)
 const ngay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày dạng yyyy-mm-dd')
 const chu = (n: number) => z.string().trim().max(n).nullable().optional()
+/** Lý do trả nguyên (B3, 0328) — cùng danh sách `LY_DO_TRA` của lib/gia-cong-so. */
+const lyDoTra = z.enum(['phoi_loi', 'thieu_phoi', 'rut_ve', 'khac']).nullable().optional()
 
 const khoanMoi = z.object({
   lsx_id: z.string().uuid(),
@@ -24,6 +26,9 @@ export const phieuGiaCongLineSchema = z
     to_plan_id: z.string().uuid().nullable().optional(),
     qty: so.default(0),
     defect_qty: so.default(0),
+    /** Trả nguyên (B3) — chỉ phiếu nhận. */
+    returned_qty: so.default(0),
+    return_reason: lyDoTra,
     signed_qty: so.nullable().optional(),
     note: chu(300),
   })
@@ -58,6 +63,8 @@ export const phieuGiaCongSuaSchema = z.object({
         id: z.string().uuid(),
         qty: so,
         defect_qty: so,
+        returned_qty: so.default(0),
+        return_reason: lyDoTra,
         signed_qty: so.nullable().optional(),
         note: chu(300),
       }),
@@ -78,3 +85,14 @@ export const diemSuaSchema = z.object({
 export type DiemSuaInput = z.infer<typeof diemSuaSchema>
 
 export const diemTrangThaiSchema = z.object({ active: z.boolean() })
+
+/** Báo cáo tháng (B4): `?thang=YYYY-MM[&diem=uuid][&dem=1]`. */
+export const giaCongThangQuerySchema = z.object({
+  thang: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Tháng dạng YYYY-MM'),
+  diem: z
+    .string()
+    .uuid()
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  dem: z.enum(['1']).optional(),
+})

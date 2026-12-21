@@ -129,7 +129,9 @@ export function BangPhieuGc({ data }: { data: SoPayload }) {
               <th>Nội dung</th>
               <th className="r">Dòng</th>
               <th className="r">Số</th>
-              <th className="r">Lỗi về</th>
+              <th className="r" title="Lỗi về · trả nguyên (B3)">
+                Lỗi · trả
+              </th>
               <th>Người ghi</th>
             </tr>
           </thead>
@@ -197,7 +199,11 @@ export function BangPhieuGc({ data }: { data: SoPayload }) {
                 <td className="r num">{p.so_dong}</td>
                 <td className="r num">{fmt(p.tong)}</td>
                 <td className="r num">
-                  {p.loi_ve ? fmt(p.loi_ve) : <span className="empty">—</span>}
+                  {p.loi_ve || p.tra_nguyen ? (
+                    [p.loi_ve, p.tra_nguyen].map(fmt).join(' · ')
+                  ) : (
+                    <span className="empty">—</span>
+                  )}
                 </td>
                 <td>{p.created_by_name ?? ''}</td>
               </tr>

@@ -15,8 +15,8 @@ const LOAI: { k: LoaiPhieu; t: string }[] = [
 ]
 
 /** Nhảy tới ô bị chặn: câu chặn ở thanh chốt bấm được (khuôn F). */
-function toi(o: string, key?: string) {
-  const id = key ? `gc-q-${key}` : `gc-${o}`
+function toi(o: string, key?: string, dich?: string) {
+  const id = dich ?? (key ? `gc-q-${key}` : `gc-${o}`)
   const el = document.getElementById(id)
   el?.scrollIntoView({ block: 'center' })
   el?.focus()
@@ -189,6 +189,12 @@ export function GhiPhieuScreen(props: GhiPhieuProps) {
                     · lỗi về <b>{d.fmt(d.tong.defect)}</b>
                   </>
                 )}
+                {d.loai === 'nhan' && d.tong.tra > 0 && (
+                  <>
+                    {' '}
+                    · trả nguyên <b>{d.fmt(d.tong.tra)}</b>
+                  </>
+                )}
                 {chuyen && d.tong.signed > 0 && (
                   <>
                     {' '}
@@ -208,7 +214,7 @@ export function GhiPhieuScreen(props: GhiPhieuProps) {
                   key={i}
                   type="button"
                   className="lnk"
-                  onClick={() => toi(c.o, 'key' in c ? c.key : undefined)}
+                  onClick={() => toi(c.o, c.key, c.id)}
                 >
                   {c.cau}
                 </button>

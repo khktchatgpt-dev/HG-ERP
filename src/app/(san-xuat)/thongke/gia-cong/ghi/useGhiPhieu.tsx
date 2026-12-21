@@ -43,8 +43,16 @@ export type HangGhi = {
   auto: boolean
 }
 
-type O = { qty: string; defect: string; signed: string; note: string }
-const O_RONG: O = { qty: '', defect: '', signed: '', note: '' }
+/** `tra` · `lyDo` = Trả nguyên + lý do (B3, chỉ phiếu nhận). */
+type O = {
+  qty: string
+  defect: string
+  signed: string
+  tra: string
+  lyDo: string
+  note: string
+}
+const O_RONG: O = { qty: '', defect: '', signed: '', tra: '', lyDo: '', note: '' }
 
 export type GhiPhieuProps = {
   today: string
@@ -148,16 +156,17 @@ export function useGhiPhieu(p: GhiPhieuProps) {
       qty: soNhap(v.qty),
       defect: soNhap(v.defect),
       signed: v.signed.trim() ? soNhap(v.signed) : null,
+      tra: loai === 'nhan' ? soNhap(v.tra) : 0,
     }
   }
   const coSo = (h: HangGhi) => {
     const x = n(h)
-    return x.qty > 0 || x.defect > 0 || (x.signed ?? 0) > 0
+    return x.qty > 0 || x.defect > 0 || x.tra > 0 || (x.signed ?? 0) > 0
   }
   const daGo = hang.filter(coSo)
 
   /** Câu chặn: luật chung + ô gõ sai + chuyển "làm xong" ở công đoạn cuối. */
-  const chan: (CauChan & { key?: string })[] = [
+  const chan: (CauChan & { key?: string; id?: string })[] = [
     ...chanPhieu(
       {
         kind: loai,
@@ -170,16 +179,28 @@ export function useGhiPhieu(p: GhiPhieuProps) {
           return {
             qty: Number.isNaN(x.qty) ? 0 : x.qty,
             defect_qty: Number.isNaN(x.defect) ? 0 : x.defect,
+            returned_qty: Number.isNaN(x.tra) ? 0 : x.tra,
+            return_reason: oCua(h.key).lyDo || null,
             signed_qty: x.signed === null || Number.isNaN(x.signed) ? null : x.signed,
           }
         }),
       },
       p.today,
-    ),
+    ).map((c) => {
+      // Câu chặn trên một dòng (lý do trả) → nhảy thẳng tới ô chọn lý do của dòng đó.
+      const h = c.dong != null ? hang[c.dong] : undefined
+      return h
+        ? {
+            ...c,
+            cau: `${tenHang(h)}: có Trả nguyên thì chọn lý do`,
+            id: `gc-ly-${h.key}`,
+          }
+        : c
+    }),
     ...hang.flatMap((h) => {
       const x = n(h)
       const out: (CauChan & { key: string })[] = []
-      if ([x.qty, x.defect, x.signed ?? 0].some(Number.isNaN))
+      if ([x.qty, x.defect, x.tra, x.signed ?? 0].some(Number.isNaN))
         out.push({ o: 'dong', key: h.key, cau: `${tenHang(h)}: số gõ sai` })
       if (
         loai === 'chuyen' &&
@@ -225,11 +246,12 @@ export function useGhiPhieu(p: GhiPhieuProps) {
       return {
         qty: a.qty + (x.qty || 0),
         defect: a.defect + (x.defect || 0),
+        tra: a.tra + (x.tra || 0),
         signed: a.signed + (x.signed ?? 0),
         conSau: a.conSau + (conSau(h) ?? 0),
       }
     },
-    { qty: 0, defect: 0, signed: 0, conSau: 0 },
+    { qty: 0, defect: 0, tra: 0, signed: 0, conSau: 0 },
   )
 
   const luu = async () => {
@@ -263,6 +285,9 @@ export function useGhiPhieu(p: GhiPhieuProps) {
                 : null,
               qty: x.qty,
               defect_qty: loai === 'nhan' ? x.defect : 0,
+              returned_qty: loai === 'nhan' ? x.tra : 0,
+              return_reason:
+                loai === 'nhan' && x.tra > 0 ? oCua(h.key).lyDo || null : null,
               signed_qty: loai === 'chuyen' ? x.signed : null,
               note: oCua(h.key).note.trim() || null,
             }

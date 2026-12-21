@@ -12,6 +12,9 @@ import {
   soTheoPhuongAn,
   tinhTrang,
   vuotODiem,
+  xuongTheoPhuongAn,
+  phieuDatTheoNgay,
+  nhanLyDoTra,
   type DongPhieuSo,
 } from './gia-cong-so'
 
@@ -372,5 +375,87 @@ describe('o_diem_tu + ngayODiem (cột "Ở điểm từ", U-2)', () => {
     ])
     expect(soCua(m, 'b').o_diem_tu).toBe('2026-12-18')
     expect(soCua(m, 'a').o_diem_tu).toBe('2026-12-01')
+  })
+})
+
+describe('trả nguyên (B3, 0328)', () => {
+  it('trừ ở điểm, không đạt; xưởng: giao ròng giảm (Tân Quốc Anh trả 3 bộ phôi lỗi)', () => {
+    const lines = [
+      dong({ kind: 'giao', plan_id: 'a', qty: 420 }),
+      dong({
+        kind: 'nhan',
+        plan_id: 'a',
+        qty: 300,
+        returned_qty: 3,
+        entry_date: '2026-12-21',
+      }),
+    ]
+    const s = soCua(soTheoPhuongAn(lines), 'a')
+    expect(s).toMatchObject({ giao: 420, dat: 300, tra_nguyen: 3, o_diem: 117 })
+    const x = xuongTheoPhuongAn(lines).get('a')!
+    expect(x.giao_xuong).toBe(417)
+    expect(x.dat_ngay).toEqual({ '2026-12-21': 300 })
+  })
+
+  it('phiếu nhận chỉ có trả nguyên: là có số, rút khỏi điểm, không phải phiếu đạt', () => {
+    const l = dong({
+      kind: 'nhan',
+      plan_id: 'a',
+      returned_qty: 125,
+      doc_no: 'PGC-2026-0009',
+    })
+    expect(phieuDatTheoNgay([l], new Set(['a']))).toEqual({})
+    expect(rutKhoiDiem('nhan', { qty: 0, defect: 0, signed: null, tra: 125 })).toBe(125)
+    const p = {
+      kind: 'nhan' as const,
+      move_kind: null,
+      supplier_id: 's',
+      to_supplier_id: null,
+      entry_date: '2026-12-21',
+    }
+    expect(
+      chanPhieu(
+        {
+          ...p,
+          lines: [
+            {
+              qty: 0,
+              defect_qty: 0,
+              returned_qty: 125,
+              return_reason: 'thieu_phoi',
+              signed_qty: null,
+            },
+          ],
+        },
+        '2026-12-21',
+      ),
+    ).toEqual([])
+  })
+
+  it('có trả nguyên mà thiếu lý do thì chặn đúng dòng', () => {
+    const c = chanPhieu(
+      {
+        kind: 'nhan',
+        move_kind: null,
+        supplier_id: 's',
+        to_supplier_id: null,
+        entry_date: '2026-12-21',
+        lines: [
+          { qty: 5, defect_qty: 0, signed_qty: null },
+          {
+            qty: 0,
+            defect_qty: 0,
+            returned_qty: 3,
+            return_reason: null,
+            signed_qty: null,
+          },
+        ],
+      },
+      '2026-12-21',
+    )
+    expect(c).toEqual([
+      { o: 'dong', dong: 1, cau: 'Dòng 2: có Trả nguyên thì chọn lý do trả' },
+    ])
+    expect(nhanLyDoTra('phoi_loi')).toBe('Phôi lỗi xưởng')
   })
 })
