@@ -1,8 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { StageConfigPayload } from '@/modules/dept/production/stage-config.service'
+import type { StageProductsPayload } from '@/modules/dept/production/stage-products.service'
 import {
   ApNhomNhan,
   ApNut,
@@ -15,6 +16,7 @@ import { hrefCongDoan } from '../useCongDoan'
 import { FactBox } from './fact-box'
 import { OTrenPhieu, PhanMaLoi } from './o-tren-phieu'
 import { PhanChung, PhanTo } from './phan-chung'
+import { O_THEM_SP, SanPhamQua } from './san-pham-qua'
 import { useCongDoanCt } from './useCongDoanCt'
 
 const so = (n: number) => n.toLocaleString('vi-VN')
@@ -34,14 +36,17 @@ export function CongDoanCtScreen({
   dongSo,
   moi,
   crumb,
+  sp: spGoc,
 }: {
   data: StageConfigPayload
   code: string
   dongSo: number
   moi: boolean
   crumb: string
+  sp: StageProductsPayload
 }) {
   const d = useCongDoanCt(data, code)
+  const [sp, setSp] = useState(spGoc)
   const { stage, nhap, doi, busy, loi, thongBao } = d
   const n = doi.length
   const o = demOPhieu(nhap.meta.core, nhap.fields)
@@ -113,6 +118,20 @@ export function CongDoanCtScreen({
               ) : (
                 <ApNut href={hrefCongDoan(d.ke.code)}>{d.ke.label} ›</ApNut>
               ))}
+          </ApNhomNhan>
+          <ApNhomNhan lb="Sản phẩm">
+            {sp.cap === 'unit' ? (
+              nutKhoa('Đếm theo bộ — mọi SP đều qua', <>＋ Thêm mã đi qua…</>)
+            ) : (
+              <ApNut
+                onClick={() => {
+                  d.moPhan('sp')
+                  requestAnimationFrame(() => document.getElementById(O_THEM_SP)?.focus())
+                }}
+              >
+                ＋ Thêm mã đi qua…
+              </ApNut>
+            )}
           </ApNhomNhan>
           <ApNhomNhan lb="Khác">
             {!stage.is_active ? (
@@ -211,11 +230,16 @@ export function CongDoanCtScreen({
       <div className="cd-ct">
         <div className="m">
           <PhanChung d={d} />
+          <SanPhamQua d={d} sp={sp} setSp={setSp} />
           <PhanTo d={d} />
           <OTrenPhieu d={d} />
           <PhanMaLoi d={d} />
         </div>
-        <FactBox d={d} dongSo={dongSo} />
+        <FactBox
+          d={d}
+          dongSo={dongSo}
+          maQua={sp.cap === 'unit' ? null : sp.di_qua.length}
+        />
       </div>
 
       <ThanhTT

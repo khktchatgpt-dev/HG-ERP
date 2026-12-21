@@ -27,7 +27,16 @@ function nguon(n: BanNhap): CotNguon {
  * bằng CHÍNH `buildEditCols` của lưới ghi từ bản đang sửa, dòng khác bản đã lưu tô
  * nền; (2) đang dùng tới đâu (phiếu · dòng sổ · ghi cuối); (3) ai sửa được.
  */
-export function FactBox({ d, dongSo }: { d: CtCtx; dongSo: number }) {
+export function FactBox({
+  d,
+  dongSo,
+  maQua,
+}: {
+  d: CtCtx
+  dongSo: number
+  /** Số mã khai đi qua (lib/sp-di-qua); null = đếm theo bộ, mọi SP qua. */
+  maQua: number | null
+}) {
   const { stage, nhap } = d
   const cols = buildEditCols(nguon(nhap), true)
   const cu = buildEditCols(nguon(d.goc), true)
@@ -90,6 +99,10 @@ export function FactBox({ d, dongSo }: { d: CtCtx; dongSo: number }) {
         <div className="kv">
           <span>Dòng sổ</span>
           <span className="num">{so(dongSo)}</span>
+        </div>
+        <div className="kv">
+          <span>Mã đi qua</span>
+          <span className="num">{maQua === null ? 'mọi SP' : so(maQua)}</span>
         </div>
         <div className="kv">
           <span>Ghi cuối</span>

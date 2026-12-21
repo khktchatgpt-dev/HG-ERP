@@ -27,7 +27,7 @@ import {
 } from '../cong-doan.shared'
 
 /** Bốn phần gập được (FastTab, dáng Dynamics) — Mã lỗi gập sẵn như bản vẽ. */
-export type Phan = 'chung' | 'to' | 'o' | 'loi'
+export type Phan = 'chung' | 'sp' | 'to' | 'o' | 'loi'
 
 /**
  * Trạng thái + xử lý của TRANG MỘT CÔNG ĐOẠN. Bản nháp (`nhap`, `sau`) tách khỏi
@@ -51,6 +51,7 @@ export function useCongDoanCt(initial: StageConfigPayload, code: string) {
 
   const [mo, setMo] = useState<Record<Phan, boolean>>({
     chung: true,
+    sp: true,
     to: true,
     o: true,
     loi: false,
@@ -248,6 +249,7 @@ export function useCongDoanCt(initial: StageConfigPayload, code: string) {
   }, [])
 
   const lat = useCallback((p: Phan) => setMo((m) => ({ ...m, [p]: !m[p] })), [])
+  const moPhan = useCallback((p: Phan) => setMo((m) => ({ ...m, [p]: true })), [])
 
   const apDung = useCallback(
     (payload: StageConfigPayload) => {
@@ -393,6 +395,7 @@ export function useCongDoanCt(initial: StageConfigPayload, code: string) {
     thongBao,
     mo,
     lat,
+    moPhan,
     baoChan,
     hoiNgung,
     setHoiNgung,

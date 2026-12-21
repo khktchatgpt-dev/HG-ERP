@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation'
 import { authService } from '@/modules/core/auth/auth.service'
 import { canAction } from '@/modules/core/rbac/rbac.service'
 import { stageConfigService } from '@/modules/dept/production/stage-config.service'
+import { stageProductsService } from '@/modules/dept/production/stage-products.service'
 import { CongDoanCtScreen } from './CongDoanCtScreen'
 import { crumbThietLap } from '../../khu'
 
@@ -24,25 +25,28 @@ export default async function CongDoanCtPage({
   params: Promise<{ code: string }>
   searchParams: Promise<{ moi?: string }>
 }) {
-  const [{ code }, sp, user] = await Promise.all([
+  const [{ code }, q, user] = await Promise.all([
     params,
     searchParams,
     authService.requirePageUser(),
   ])
   if (!(await canAction(user, 'production.stage.configure'))) redirect('/production')
-  const [data, dongSo, crumb] = await Promise.all([
+  const [data, dongSo, crumb, sp] = await Promise.all([
     stageConfigService.get(user),
     stageConfigService.lineCount(user, code),
     crumbThietLap(user),
+    // Mã lạ thì service ném NotFound — để notFound() dưới trả 404 sạch.
+    stageProductsService.get(user, code).catch(() => null),
   ])
-  if (!data.stages.some((s) => s.code === code)) notFound()
+  if (!sp || !data.stages.some((s) => s.code === code)) notFound()
   return (
     <CongDoanCtScreen
       key={code}
       data={data}
       code={code}
       dongSo={dongSo}
-      moi={sp.moi === '1'}
+      moi={q.moi === '1'}
+      sp={sp}
       crumb={crumb}
     />
   )

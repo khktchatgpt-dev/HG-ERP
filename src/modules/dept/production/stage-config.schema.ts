@@ -134,3 +134,9 @@ export const stageOrderSchema = z
     path: ['codes'],
   })
 export type StageOrderInput = z.infer<typeof stageOrderSchema>
+
+/** Thêm / bỏ một mã ở mục "Sản phẩm đi qua" của hồ sơ công đoạn (B3 22/12/2026). */
+export const stageProductSetSchema = z.object({
+  product_id: z.string().uuid(),
+  them: z.boolean(),
+})
