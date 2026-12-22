@@ -31,9 +31,8 @@ export default async function CongDoanCtPage({
     authService.requirePageUser(),
   ])
   if (!(await canAction(user, 'production.stage.configure'))) redirect('/production')
-  const [data, dongSo, crumb, sp] = await Promise.all([
+  const [data, crumb, sp] = await Promise.all([
     stageConfigService.get(user),
-    stageConfigService.lineCount(user, code),
     crumbThietLap(user),
     // Mã lạ thì service ném NotFound — để notFound() dưới trả 404 sạch.
     stageProductsService.get(user, code).catch(() => null),
@@ -44,7 +43,6 @@ export default async function CongDoanCtPage({
       key={code}
       data={data}
       code={code}
-      dongSo={dongSo}
       moi={q.moi === '1'}
       sp={sp}
       crumb={crumb}

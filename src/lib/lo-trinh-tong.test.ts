@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apTheoHoSo, hangCuaLenh, soLech } from './lo-trinh-tong'
+import { apTheoHoSo, hangCuaLenh, soLech, soMaQua } from './lo-trinh-tong'
 import type { DongLt } from './lo-trinh-sp'
 import type { StageConfig } from './stage-config'
 
@@ -66,5 +66,23 @@ describe('hangCuaLenh + apTheoHoSo', () => {
     expect(h.chuaBang).toBe(true)
     expect(soLech(h)).toBe(0)
     expect(apTheoHoSo([{ lineIds: ['L1'], hs: h.hs }], [], cfg).so).toBe(0)
+  })
+})
+
+describe('soMaQua', () => {
+  it('đếm dòng mã × lệnh đi qua từng cột, không tính ô ◐ / không qua', () => {
+    const r = soMaQua(
+      [
+        {
+          hangs: [
+            { o: ['co', 'khong', 'khoa'] },
+            { o: ['mot_phan', 'khong_ap', 'khoa'] },
+          ],
+        },
+        { hangs: [{ o: ['khong', 'co', 'khoa'] }] },
+      ],
+      ['phoi', 'dan_giay', 'lap_rap'],
+    )
+    expect(r).toEqual({ theo: { phoi: 2, dan_giay: 1, lap_rap: 3 }, tong: 3 })
   })
 })

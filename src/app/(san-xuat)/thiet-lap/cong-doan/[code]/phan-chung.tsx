@@ -225,13 +225,15 @@ function ApCho({ d }: { d: CtCtx }) {
   const lv = nhap.meta.count_level
   if (lv !== 'part')
     return (
-      <p className="cd-p">
-        Áp cho: <b>{lv === 'cluster' ? 'mọi cụm của SP' : 'cả SP'}</b>{' '}
-        <span className="mut">
-          {lv === 'cluster'
-            ? '— chỉ công đoạn đếm chi tiết mới chọn nhóm vật tư'
-            : '— mọi mã đều qua, ô ở Lộ trình khoá'}
-        </span>
+      <p
+        className="cd-p"
+        title={
+          lv === 'cluster'
+            ? 'Chỉ công đoạn đếm chi tiết mới chọn nhóm vật tư'
+            : 'Mọi mã đều qua, ô ở Lộ trình khoá'
+        }
+      >
+        Áp cho: <b>{lv === 'cluster' ? 'mọi cụm của SP' : 'cả SP'}</b>
       </p>
     )
   const dang = nhap.meta.ap_cho ?? AP_CHO_MAC_DINH[nhap.code] ?? []
@@ -248,11 +250,13 @@ function ApCho({ d }: { d: CtCtx }) {
           {partGroupLabel(g)}
         </label>
       ))}
-      <span className="cd-hint">
+      <span
+        className="cd-hint"
+        title="Không chọn nhóm nào = chi tiết đang qua một công đoạn đếm chi tiết khác"
+      >
         {nhap.meta.ap_cho == null && AP_CHO_MAC_DINH[nhap.code]
-          ? 'Đang theo mặc định · '
-          : ''}
-        Không chọn nhóm nào = chi tiết đang qua một công đoạn đếm chi tiết khác
+          ? 'Đang theo mặc định'
+          : 'ⓘ'}
       </span>
     </fieldset>
   )

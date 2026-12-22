@@ -50,11 +50,20 @@ const DAU = (
  * lệnh; ◐ = hồ sơ SP có công đoạn mà lệnh chưa. Lưới này CHỈ ĐỌC — sửa ô và "Áp theo
  * hồ sơ SP" ở lưới một lệnh (`?lsx=`), qua đường Lưu định hình sẵn có.
  */
-export function LoTrinhTongScreen({ data, crumb }: { data: LoTrinhTong; crumb: string }) {
+export function LoTrinhTongScreen({
+  data,
+  crumb,
+  cdDau = '',
+}: {
+  data: LoTrinhTong
+  crumb: string
+  /** `?cd=` — tới từ cột "Mã trên lệnh" ở danh sách Công đoạn. */
+  cdDau?: string
+}) {
   const router = useRouterBao()
   const { cfg, lenhs } = data
   const [xem, setXem] = useState<Xem>('tat_ca')
-  const [cd, setCd] = useState('')
+  const [cd, setCd] = useState(cdDau)
   const [tim, setTim] = useState('')
   const [chon, setChon] = useState<{ lsx: string; ma: string } | null>(null)
 
@@ -62,7 +71,8 @@ export function LoTrinhTongScreen({ data, crumb }: { data: LoTrinhTong; crumb: s
   const q = bo(tim.trim())
   const hop = (h: HangTong) =>
     (xem === 'tat_ca' || (xem === 'lech' ? soLech(h) > 0 : h.chuaBang)) &&
-    (iCd < 0 || diQua(h.o[iCd]) || lechHoSo(h.o[iCd], h.hs[iCd])) &&
+    // Cùng vị từ `soMaQua` (cột "Mã trên lệnh" ở Công đoạn): ◐ không tính là qua.
+    (iCd < 0 || diQua(h.o[iCd])) &&
     (!q || bo(`${h.ma} ${h.ten}`).includes(q))
   const nhom = lenhs
     .map((l) => ({ ...l, hien: l.hangs.filter(hop) }))

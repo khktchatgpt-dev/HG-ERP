@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useRouterBao } from '@/lib/tai-trang'
 import { api, apiErrorText } from '@/lib/api'
 import type { StageConfigPayload } from '@/modules/dept/production/stage-config.service'
+import type { StageProductsPayload } from '@/modules/dept/production/stage-products.service'
 import {
   AP_CHO_MAC_DINH,
   AP_CHO_NHOM,
@@ -35,7 +36,11 @@ export type Phan = 'chung' | 'sp' | 'to' | 'o' | 'loi'
  * cấu hình (API sẵn có) rồi, nếu đổi chỗ đứng, PUT thứ tự — luật thứ tự kiểm TRƯỚC
  * bằng `lyDoThuTu`, cùng hàm máy chủ chặn lần cuối.
  */
-export function useCongDoanCt(initial: StageConfigPayload, code: string) {
+export function useCongDoanCt(
+  initial: StageConfigPayload,
+  code: string,
+  spGoc: StageProductsPayload,
+) {
   const router = useRouterBao()
   const [data, setData] = useState(initial)
   const stage = data.stages.find((s) => s.code === code)!
@@ -60,6 +65,9 @@ export function useCongDoanCt(initial: StageConfigPayload, code: string) {
   const [loi, setLoi] = useState<string | null>(null)
   const [thongBao, setThongBao] = useState<string | null>(null)
   const [hoiNgung, setHoiNgung] = useState(false)
+  /** Mã đi qua (vòng 2 D4/Q2): thêm / bỏ vào BẢN NHÁP, ghi cùng nút Lưu. id SP → thêm? */
+  const [sp, setSp] = useState(spGoc)
+  const [spDoi, setSpDoi] = useState<ReadonlyMap<string, boolean>>(new Map())
 
   const labelOf = useCallback(
     (c: string | null) => data.stages.find((s) => s.code === c)?.label ?? c ?? '',
@@ -70,9 +78,41 @@ export function useCongDoanCt(initial: StageConfigPayload, code: string) {
     [data],
   )
 
-  const doi = useMemo(
+  const doiCfg = useMemo(
     () => thayDoi(goc, nhap, { goc: sauGoc, moi: sau }, { to: tenTo }),
     [goc, nhap, sauGoc, sau, tenTo],
+  )
+  const maCua = useCallback(
+    (id: string) =>
+      sp.di_qua.find((p) => p.product_id === id)?.code ??
+      sp.ung_vien.find((p) => p.product_id === id)?.code ??
+      'mã',
+    [sp],
+  )
+  const doi = useMemo(
+    () => [
+      ...doiCfg,
+      ...[...spDoi].map(([id, them]) => ({
+        k: `sp:${id}`,
+        txt: `${them ? 'Thêm' : 'Bỏ'} ${maCua(id)}`,
+      })),
+    ],
+    [doiCfg, spDoi, maCua],
+  )
+  /** Thêm (them) / bỏ một mã đi qua trong bản nháp; về đúng trạng thái gốc thì không còn là thay đổi. */
+  const datSp = useCallback(
+    (id: string, them: boolean) => {
+      const dangCo = sp.di_qua.some((p) => p.product_id === id)
+      setSpDoi((m) => {
+        const n = new Map(m)
+        if (them === dangCo) n.delete(id)
+        else n.set(id, them)
+        return n
+      })
+      setLoi(null)
+      setThongBao(null)
+    },
+    [sp],
   )
   const doiKeys = useMemo(() => new Set(doi.map((x) => x.k)), [doi])
 
@@ -268,6 +308,7 @@ export function useCongDoanCt(initial: StageConfigPayload, code: string) {
   const huy = useCallback(() => {
     setNhap(goc)
     setSau(sauGoc)
+    setSpDoi(new Map())
     setLoi(null)
   }, [goc, sauGoc])
 
@@ -322,6 +363,30 @@ export function useCongDoanCt(initial: StageConfigPayload, code: string) {
           { method: 'PUT', body: { codes: codesMoi } },
         )
       if (payload) apDung(payload)
+      // Mã đi qua: route sẵn có, từng mã một — mỗi mã một lộ trình hồ sơ SP riêng.
+      let spMoi: StageProductsPayload | null = null
+      let spHong: string | null = null
+      for (const [id, them] of spDoi) {
+        try {
+          spMoi = await api<StageProductsPayload>(
+            `/api/dept/production/cau-hinh/cong-doan/${encodeURIComponent(code)}/san-pham`,
+            { method: 'POST', body: { product_id: id, them } },
+          )
+          setSpDoi((m) => {
+            const n = new Map(m)
+            n.delete(id)
+            return n
+          })
+        } catch (e) {
+          spHong = `${maCua(id)}: ${apiErrorText(e, 'không ghi được')}`
+          break
+        }
+      }
+      if (spMoi) setSp(spMoi)
+      if (spHong) {
+        setLoi(`Đã lưu phần trước; mã đi qua chưa ghi được — ${spHong}`)
+        return
+      }
       setThongBao(
         `Đã lưu ${nhap.label.trim()} lúc ${gio()} — áp cho lần ghi sổ sau, phiếu đã ghi giữ nguyên`,
       )
@@ -336,7 +401,7 @@ export function useCongDoanCt(initial: StageConfigPayload, code: string) {
     } finally {
       setBusy(false)
     }
-  }, [luuWhy, doi, busy, nhap, goc, code, doiCho, codesMoi, apDung])
+  }, [luuWhy, doi, busy, nhap, goc, code, doiCho, codesMoi, apDung, spDoi, maCua])
 
   const ngungWhy =
     stage.doc_count > 0
@@ -379,6 +444,9 @@ export function useCongDoanCt(initial: StageConfigPayload, code: string) {
   return {
     data,
     stage,
+    sp,
+    spDoi,
+    datSp,
     goc,
     nhap,
     sau,

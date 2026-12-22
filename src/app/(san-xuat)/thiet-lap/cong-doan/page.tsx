@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation'
 import { authService } from '@/modules/core/auth/auth.service'
 import { canAction } from '@/modules/core/rbac/rbac.service'
 import { stageConfigService } from '@/modules/dept/production/stage-config.service'
+import { loTrinhTongService } from '@/modules/dept/production/lo-trinh-tong.service'
+import { soMaQua } from '@/lib/lo-trinh-tong'
 import { CongDoanScreen } from './CongDoanScreen'
 import { crumbThietLap } from '../khu'
 
@@ -22,9 +24,15 @@ export const dynamic = 'force-dynamic'
 export default async function CongDoanPage() {
   const user = await authService.requirePageUser()
   if (!(await canAction(user, 'production.stage.configure'))) redirect('/production')
-  const [data, crumb] = await Promise.all([
+  const [data, crumb, tong] = await Promise.all([
     stageConfigService.get(user),
     crumbThietLap(user),
+    loTrinhTongService.get(user),
   ])
-  return <CongDoanScreen data={data} crumb={crumb} />
+  // Cột "Mã trên lệnh" (vòng 2 D1/Q1): đếm bằng CÙNG hàm chân lưới Lộ trình gộp.
+  const maTren = soMaQua(
+    tong.lenhs,
+    tong.cfg.map((c) => c.code),
+  )
+  return <CongDoanScreen data={data} crumb={crumb} maTren={maTren} />
 }

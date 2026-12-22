@@ -9,6 +9,7 @@
  */
 import {
   bamO,
+  diQua,
   gomTheoMa,
   trangThaiO,
   type DongLt,
@@ -106,4 +107,25 @@ export function apTheoHoSo<T extends DongLt>(
     })
   }
   return { doi, so }
+}
+
+/**
+ * Số dòng (mã × lệnh) ĐI QUA từng công đoạn — vòng 2 D1/Q1 22/12/2026. Cột "Mã trên
+ * lệnh" ở danh sách Công đoạn, chân lưới gộp và lọc "Qua công đoạn" đọc CÙNG hàm này,
+ * nên bấm số ra đúng số dòng. Không gồm ô ◐ (hồ sơ có, lệnh chưa).
+ */
+export function soMaQua(
+  lenhs: { hangs: Pick<HangTong, 'o'>[] }[],
+  codes: string[],
+): { theo: Record<string, number>; tong: number } {
+  const theo: Record<string, number> = Object.fromEntries(codes.map((c) => [c, 0]))
+  let tong = 0
+  for (const l of lenhs)
+    for (const h of l.hangs) {
+      tong++
+      codes.forEach((c, i) => {
+        if (diQua(h.o[i])) theo[c]++
+      })
+    }
+  return { theo, tong }
 }

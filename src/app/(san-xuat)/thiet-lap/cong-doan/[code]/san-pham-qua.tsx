@@ -1,9 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
-import { api, apiErrorText } from '@/lib/api'
-import type { StageProductsPayload } from '@/modules/dept/production/stage-products.service'
 import { FtDau } from './phan-chung'
 import type { CtCtx } from './useCongDoanCt'
 
@@ -17,61 +14,43 @@ export const O_THEM_SP = 'cd-them-sp'
  * SẢN PHẨM ĐI QUA — FastTab của hồ sơ công đoạn (B3 bản vẽ EQefhMcfPqMFK5B7L6AdUe,
  * duyệt Q3 22/12/2026). "Công đoạn này áp cho mã nào, lệnh đang chạy đã theo chưa?"
  *
- * Thêm / bỏ ghi NGAY vào lộ trình cụm ở hồ sơ SP (không qua nút Lưu của cấu hình — đó
- * là hai thứ khác nhau: cấu hình công đoạn và lộ trình của sản phẩm). Lệnh MỚI theo;
- * lệnh đang chạy giữ bản chụp riêng nên cột "Lệnh đang chạy" nói lệnh nào còn thiếu.
- * Danh sách đếm bằng `lib/sp-di-qua` — cùng hàm cột SP ở danh sách công đoạn.
+ * Vòng 2 (D4/Q2 22/12): thêm / bỏ vào BẢN NHÁP của trang (`d.datSp`), ghi cùng nút
+ * Lưu — trước đó mục này ghi ngay trong khi mọi mục khác chờ Lưu. Dòng thêm mới viền
+ * xanh, dòng sắp bỏ gạch ngang, cả hai có "Hoàn tác". Ghi vào lộ trình cụm ở hồ sơ SP;
+ * lệnh MỚI theo, lệnh đang chạy giữ bản riêng (cột "Lệnh đang chạy").
  */
-export function SanPhamQua({
-  d,
-  sp,
-  setSp,
-}: {
-  d: CtCtx
-  sp: StageProductsPayload
-  setSp: (p: StageProductsPayload) => void
-}) {
-  const { stage } = d
+export function SanPhamQua({ d }: { d: CtCtx }) {
+  const { stage, sp, spDoi } = d
   const ten = d.nhap.label.trim() || stage.label
-  const [busy, setBusy] = useState(false)
-  const [loi, setLoi] = useState<string | null>(null)
-  const [xong, setXong] = useState<string | null>(null)
-  const [hoiBo, setHoiBo] = useState<string | null>(null)
   const tinh = sp.cap === 'unit'
   const thieu = sp.di_qua.filter((p) => p.lenh.some((l) => l.co === false))
-
-  async function dat(productId: string, ma: string, them: boolean) {
-    setBusy(true)
-    setLoi(null)
-    setXong(null)
-    try {
-      const r = await api<StageProductsPayload>(
-        `/api/dept/production/cau-hinh/cong-doan/${stage.code}/san-pham`,
-        { method: 'POST', body: { product_id: productId, them } },
-      )
-      setSp(r)
-      setHoiBo(null)
-      setXong(
-        them
-          ? `Đã thêm ${ten} vào lộ trình hồ sơ ${ma} — lệnh mới theo.`
-          : `Đã bỏ ${ten} khỏi lộ trình hồ sơ ${ma}.`,
-      )
-    } catch (e) {
-      setLoi(apiErrorText(e, 'Không ghi được — thử lại.'))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const moi = sp.ung_vien.filter((u) => spDoi.get(u.product_id) === true)
+  const nBo = sp.di_qua.filter((p) => spDoi.get(p.product_id) === false).length
+  const conLai = sp.ung_vien.filter((u) => !spDoi.has(u.product_id))
+  const tong = sp.di_qua.length - nBo + moi.length
 
   const tom = tinh ? (
     'mọi SP'
   ) : (
     <>
-      {sp.di_qua.length} mã
+      {tong} mã
+      {spDoi.size > 0 && <span className="warn"> · {spDoi.size} chưa lưu</span>}
       {thieu.length > 0 && (
         <span className="warn"> · {thieu.length} mã lệnh chưa theo</span>
       )}
     </>
+  )
+
+  const nutBo = (id: string, ma: string, hoanTac: boolean) => (
+    <button
+      type="button"
+      className="lnk cd-bo"
+      aria-label={hoanTac ? `Hoàn tác ${ma}` : `Bỏ ${ma} khỏi ${ten}`}
+      disabled={d.busy}
+      onClick={() => d.datSp(id, hoanTac ? !spDoi.get(id) : false)}
+    >
+      {hoanTac ? 'Hoàn tác' : 'Bỏ'}
+    </button>
   )
 
   return (
@@ -81,8 +60,7 @@ export function SanPhamQua({
         <div id="cd-phan-sp">
           {tinh ? (
             <p className="cd-p" style={{ paddingTop: 9 }}>
-              {ten} đếm theo <b>bộ</b> — mọi sản phẩm của lệnh đều qua, không khai theo
-              mã.
+              Đếm theo <b>bộ</b> — mọi sản phẩm của lệnh đều qua.
             </p>
           ) : (
             <>
@@ -90,10 +68,10 @@ export function SanPhamQua({
                 <colgroup>
                   <col style={{ width: '17%' }} />
                   <col style={{ width: 'auto' }} />
-                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '11%' }} />
                   <col style={{ width: '10%' }} />
-                  <col style={{ width: '24%' }} />
-                  <col style={{ width: '40px' }} />
+                  <col style={{ width: '22%' }} />
+                  <col style={{ width: 76 }} />
                 </colgroup>
                 <thead>
                   <tr>
@@ -110,163 +88,115 @@ export function SanPhamQua({
                   </tr>
                 </thead>
                 <tbody>
-                  {sp.di_qua.length === 0 && (
+                  {tong === 0 && nBo === 0 && (
                     <tr>
                       <td colSpan={6} className="cd-rong">
-                        Chưa hồ sơ SP nào khai {ten}. Chọn mã ở ô dưới để thêm — cụm chưa
-                        khai vẫn đi theo nhóm vật tư.
+                        Chưa mã nào khai {ten} — chọn mã ở ô dưới.
                       </td>
                     </tr>
                   )}
-                  {sp.di_qua.map((p) => (
-                    <tr key={p.product_id} className={cx(hoiBo === p.product_id && 'on')}>
-                      <th scope="row" className="num">
-                        {p.code}
-                      </th>
-                      <td title={p.name}>{p.name}</td>
-                      <td className="mut">{p.customer_name ?? '—'}</td>
-                      <td
-                        className={cx('r num', p.cum_qua < p.cum_tong && 'mut')}
-                        title={
-                          p.cum_qua < p.cum_tong
-                            ? 'Cụm còn lại chưa khai hoặc không qua (vd cụm nệm)'
-                            : undefined
-                        }
-                      >
-                        {p.cum_qua} / {p.cum_tong}
-                      </td>
-                      <td>
-                        {p.lenh.length === 0 && (
-                          <span className="mut">không lệnh nào</span>
-                        )}
-                        {p.lenh.map((l, i) => (
-                          <span key={l.lsx_id}>
-                            {i > 0 && ', '}
-                            <Link
-                              href={`/thiet-lap/lo-trinh?lsx=${l.lsx_id}`}
-                              className={cx('lnk', l.co === false && 'warn')}
-                              title={
-                                l.co === false
-                                  ? `Lệnh ${l.lsx_code} chưa có ${ten} cho mã này — mở lộ trình lệnh để áp`
-                                  : l.co === null
-                                    ? `Lệnh ${l.lsx_code} chưa có bảng chi tiết`
-                                    : `Lệnh ${l.lsx_code} đã có ${ten}`
-                              }
-                            >
-                              {l.lsx_code}
-                              {l.co === false
-                                ? ' · thiếu'
-                                : l.co === null
-                                  ? ' · chưa bảng'
-                                  : ''}
-                            </Link>
-                          </span>
-                        ))}
-                      </td>
-                      <td className="c">
-                        <button
-                          type="button"
-                          className="lnk mut"
-                          aria-label={`Bỏ ${p.code} khỏi ${ten}`}
-                          title={`Bỏ ${ten} khỏi lộ trình hồ sơ ${p.code}`}
-                          disabled={busy}
-                          onClick={() => setHoiBo(p.product_id)}
+                  {sp.di_qua.map((p) => {
+                    const bo = spDoi.get(p.product_id) === false
+                    return (
+                      <tr key={p.product_id} className={cx(bo && 'cd-bo-hang')}>
+                        <th scope="row" className="num">
+                          {p.code}
+                        </th>
+                        <td title={p.name}>{p.name}</td>
+                        <td className="mut">{p.customer_name ?? '—'}</td>
+                        <td
+                          className={cx('r num', p.cum_qua < p.cum_tong && 'mut')}
+                          title={
+                            p.cum_qua < p.cum_tong
+                              ? 'Cụm còn lại chưa khai hoặc không qua (vd cụm nệm)'
+                              : undefined
+                          }
                         >
-                          ×
-                        </button>
-                      </td>
+                          {p.cum_qua} / {p.cum_tong}
+                        </td>
+                        <td>
+                          {bo ? (
+                            <span className="warn">sẽ bỏ khi Lưu</span>
+                          ) : (
+                            <>
+                              {p.lenh.length === 0 && <span className="mut">—</span>}
+                              {p.lenh.map((l, i) => (
+                                <span key={l.lsx_id}>
+                                  {i > 0 && ', '}
+                                  <Link
+                                    href={`/thiet-lap/lo-trinh?lsx=${l.lsx_id}`}
+                                    className={cx('lnk', l.co === false && 'warn')}
+                                    title={
+                                      l.co === false
+                                        ? `Lệnh ${l.lsx_code} chưa có ${ten} cho mã này — mở để áp`
+                                        : l.co === null
+                                          ? `Lệnh ${l.lsx_code} chưa có bảng chi tiết`
+                                          : `Lệnh ${l.lsx_code} đã có ${ten}`
+                                    }
+                                  >
+                                    {l.lsx_code}
+                                    {l.co === false
+                                      ? ' · thiếu'
+                                      : l.co === null
+                                        ? ' · chưa bảng'
+                                        : ''}
+                                  </Link>
+                                </span>
+                              ))}
+                            </>
+                          )}
+                        </td>
+                        <td className="c">{nutBo(p.product_id, p.code, bo)}</td>
+                      </tr>
+                    )
+                  })}
+                  {moi.map((u) => (
+                    <tr key={u.product_id} className="cd-moi-hang">
+                      <th scope="row" className="num">
+                        {u.code}
+                      </th>
+                      <td title={u.name}>{u.name}</td>
+                      <td className="mut">—</td>
+                      <td className="r mut">—</td>
+                      <td className="mut">thêm khi Lưu</td>
+                      <td className="c">{nutBo(u.product_id, u.code, true)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {hoiBo && (
-                <div className="sx-note stop" role="alert">
-                  <span>
-                    Bỏ <b>{ten}</b> khỏi lộ trình hồ sơ{' '}
-                    <b>{sp.di_qua.find((p) => p.product_id === hoiBo)?.code}</b>? Lệnh mới
-                    của mã này sẽ không qua {ten}; lệnh đang chạy giữ nguyên.
-                  </span>
-                  <button
-                    type="button"
-                    className="lnk"
-                    disabled={busy}
-                    onClick={() =>
-                      dat(
-                        hoiBo,
-                        sp.di_qua.find((p) => p.product_id === hoiBo)?.code ?? '',
-                        false,
-                      )
-                    }
-                  >
-                    Bỏ
-                  </button>
-                  <button
-                    type="button"
-                    className="lnk mut"
-                    onClick={() => setHoiBo(null)}
-                  >
-                    Thôi
-                  </button>
-                </div>
-              )}
               <div className="cd-add">
                 <label htmlFor={O_THEM_SP} className="mut">
-                  ＋ Thêm mã đi qua
+                  ＋ Thêm mã
                 </label>
                 <select
                   id={O_THEM_SP}
                   className="sx-sel"
                   style={{ width: 320 }}
                   value=""
-                  disabled={busy || !stage.is_active || sp.ung_vien.length === 0}
-                  onChange={(e) => {
-                    const u = sp.ung_vien.find((x) => x.product_id === e.target.value)
-                    if (u) void dat(u.product_id, u.code, true)
-                  }}
+                  disabled={d.busy || !stage.is_active || conLai.length === 0}
+                  onChange={(e) => e.target.value && d.datSp(e.target.value, true)}
                 >
                   <option value="">
                     {!stage.is_active
                       ? 'Công đoạn ngừng dùng'
-                      : sp.ung_vien.length
-                        ? `Chọn mã… (${sp.ung_vien.length} mã đã chia cụm)`
+                      : conLai.length
+                        ? `Chọn mã… (${conLai.length} mã đã chia cụm)`
                         : 'Mọi mã đã chia cụm đều qua'}
                   </option>
-                  {sp.ung_vien.map((u) => (
+                  {conLai.map((u) => (
                     <option key={u.product_id} value={u.product_id} disabled={u.khoa}>
                       {u.code} — {u.name}
                       {u.khoa ? ' (hồ sơ khoá)' : ''}
                     </option>
                   ))}
                 </select>
-                {busy && <span className="mut">Đang ghi…</span>}
+                <span
+                  className="mut"
+                  title="Ghi vào lộ trình cụm ở hồ sơ SP: lệnh MỚI tự theo, lệnh đang chạy giữ bản riêng (áp ở Lộ trình). Chỉ hiện mã đã chia cụm — mã chưa chia cụm khai ở Bảng chi tiết trước."
+                >
+                  ⓘ lệnh mới tự theo
+                </span>
               </div>
-              {loi && (
-                <p className="cd-p">
-                  <span className="cd-hint stop">Chưa được: {loi}</span>
-                </p>
-              )}
-              {!loi && xong && (
-                <p className="cd-p" role="status">
-                  {xong}
-                </p>
-              )}
-              <p className="cd-p">
-                Thêm / bỏ ở đây ghi vào <b>lộ trình cụm ở hồ sơ SP</b> — lệnh MỚI tự theo.
-                Lệnh đang chạy giữ bản lộ trình riêng
-                {thieu.length > 0 ? (
-                  <>
-                    :{' '}
-                    <span className="warn">
-                      {thieu.length} mã có lệnh chưa có {ten}
-                    </span>{' '}
-                    — bấm mã lệnh để áp ở Lộ trình.
-                  </>
-                ) : (
-                  '.'
-                )}{' '}
-                Chỉ hiện mã có ít nhất một cụm; mã chưa chia cụm khai ở Bảng chi tiết
-                trước.
-              </p>
             </>
           )}
         </div>

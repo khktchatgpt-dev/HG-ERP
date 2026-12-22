@@ -31,17 +31,15 @@ export function OTrenPhieu({ d }: { d: CtCtx }) {
         <div id="cd-phan-o">
           <table className="sx-tb cd-op" aria-label="Ô trên phiếu ghi sổ">
             <colgroup>
-              <col style={{ width: '34%' }} />
+              <col style={{ width: '40%' }} />
+              <col style={{ width: '18%' }} />
               <col style={{ width: '13%' }} />
               <col style={{ width: '15%' }} />
-              <col style={{ width: '12%' }} />
               <col style={{ width: '14%' }} />
-              <col style={{ width: '12%' }} />
             </colgroup>
             <thead>
               <tr>
                 <th scope="col">Ô</th>
-                <th scope="col">Loại</th>
                 <th scope="col">Kiểu</th>
                 <th scope="col" className="c">
                   Hiện
@@ -55,7 +53,6 @@ export function OTrenPhieu({ d }: { d: CtCtx }) {
             <tbody>
               <tr>
                 <th scope="row">SL đạt</th>
-                <td className="mut">Lõi</td>
                 <td>Số</td>
                 <td className="c">
                   <input type="checkbox" checked disabled aria-label="SL đạt luôn hiện" />
@@ -76,7 +73,6 @@ export function OTrenPhieu({ d }: { d: CtCtx }) {
                 return (
                   <tr key={f}>
                     <th scope="row">{ten}</th>
-                    <td className="mut">Lõi</td>
                     <td>{f === 'worker' ? 'Người' : 'Số'}</td>
                     <td className={cx('c', doiKeys.has(`core:${f}:hien`) && 'chg')}>
                       <input
@@ -115,8 +111,11 @@ export function OTrenPhieu({ d }: { d: CtCtx }) {
             <button type="button" className="lnk" onClick={d.themORieng}>
               ＋ Thêm ô riêng
             </button>
-            <span className="cd-hint">
-              Có Lỗi hoặc Sửa lại thì Lý do lỗi tự bắt buộc — không khai ở đây
+            <span
+              className="cd-hint"
+              title="Có Lỗi hoặc Sửa lại thì Lý do lỗi tự bắt buộc — không khai ở đây"
+            >
+              ⓘ Lý do lỗi tự bắt buộc khi có lỗi
             </span>
           </div>
         </div>
@@ -148,7 +147,6 @@ function ORiengHang({ d, f, i }: { d: CtCtx; f: ORieng; i: number }) {
             onChange={(e) => d.suaORieng(i, { label: e.target.value })}
           />
         </th>
-        <td className={cx(moi && 'chg')}>Riêng</td>
         <td className={cx(sua && 'chg')}>
           <select
             className="sx-sel"
@@ -187,7 +185,7 @@ function ORiengHang({ d, f, i }: { d: CtCtx; f: ORieng; i: number }) {
       </tr>
       {f.kind !== 'text' && (
         <tr className="sub">
-          <td colSpan={6}>
+          <td colSpan={5}>
             {f.kind === 'select' ? (
               <label className="cd-sub">
                 Lựa chọn của {ten}

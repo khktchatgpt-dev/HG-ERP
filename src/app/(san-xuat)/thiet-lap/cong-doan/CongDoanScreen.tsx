@@ -16,14 +16,7 @@ import {
   ThanhTT,
 } from '@/app/(workspace)/production/_erp/khung'
 import { hrefCongDoan, hrefThem, useCongDoan } from './useCongDoan'
-import {
-  DEM_TEN,
-  TABS,
-  TAB_LABEL,
-  demOPhieu,
-  khopTim,
-  trongTab,
-} from './cong-doan.shared'
+import { DEM_TEN, TABS, TAB_LABEL, khopTim, trongTab } from './cong-doan.shared'
 import { FactBoxDs } from './fact-box-ds'
 
 /** Ghép lớp — không template string có khoảng trắng đầu (hook format lột mất, bẫy 03/11). */
@@ -44,8 +37,11 @@ const so = (n: number) => n.toLocaleString('vi-VN')
 export function CongDoanScreen({
   data,
   crumb,
+  maTren,
 }: {
   data: StageConfigPayload
+  /** Mã × lệnh đang chạy đi qua từng công đoạn (`soMaQua`, cùng lưới Lộ trình). */
+  maTren: { theo: Record<string, number>; tong: number }
   /** "Thống kê › Thiết lập" / "Sản xuất › Thiết lập" — theo khu đang đứng. */
   crumb: string
 }) {
@@ -60,7 +56,6 @@ export function CongDoanScreen({
   const hang = stages.filter((s) => trongTab(s, tab) && khopTim(s, d.tim))
   const coTo = hang.filter((s) => s.team_ids.length > 0).length
   const diQua = (code: string) => d.data.di_qua[code] ?? []
-  const tongSp = new Set(hang.flatMap((s) => diQua(s.code).map((p) => p.product_id))).size
   const tongPhieu = hang.reduce((n, s) => n + s.doc_count, 0)
   const chungLoi = d.data.shared_defect_codes.length
 
@@ -191,12 +186,11 @@ export function CongDoanScreen({
           <table className="sx-tb cd-ds" aria-label="Danh mục công đoạn">
             <colgroup>
               <col style={{ width: '4%' }} />
-              <col style={{ width: '15%' }} />
+              <col style={{ width: '16%' }} />
               <col style={{ width: '20%' }} />
-              <col style={{ width: '17%' }} />
+              <col style={{ width: '16%' }} />
               <col style={{ width: '20%' }} />
-              <col style={{ width: '7%' }} />
-              <col style={{ width: '7%' }} />
+              <col style={{ width: '14%' }} />
               <col style={{ width: '10%' }} />
             </colgroup>
             <thead>
@@ -210,11 +204,12 @@ export function CongDoanScreen({
                   Áp cho
                 </th>
                 <th scope="col">Tổ phụ trách</th>
-                <th scope="col" className="r" title="Số ô trên phiếu, gồm SL đạt">
-                  Ô
-                </th>
-                <th scope="col" className="r" title="Số SP khai đi qua ở hồ sơ SP">
-                  SP
+                <th
+                  scope="col"
+                  className="r"
+                  title="Số mã trên lệnh đang chạy đi qua công đoạn — cùng số lưới Lộ trình theo SP"
+                >
+                  Mã trên lệnh
                 </th>
                 <th scope="col" className="r" title="Phiếu đã ghi, gồm nhập bù">
                   Phiếu
@@ -224,7 +219,7 @@ export function CongDoanScreen({
             <tbody>
               {hang.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="cd-rong">
+                  <td colSpan={7} className="cd-rong">
                     {d.tim.trim()
                       ? `Không công đoạn nào khớp “${d.tim.trim()}” trong khung nhìn ${TAB_LABEL[tab]}.`
                       : tab === 'ngung'
@@ -241,9 +236,9 @@ export function CongDoanScreen({
                 const on = s.code === chon?.code
                 const tos = s.team_ids.map((id) => teamName.get(id) ?? '?')
                 const ap = apCho(s)
-                const o = demOPhieu(s.meta.core, s.fields)
                 const moc = s.is_active ? mocDem(s.code) : ''
-                const nSp = diQua(s.code).length
+                const nMa = maTren.theo[s.code]
+                const nKhai = diQua(s.code).length
                 return (
                   <tr
                     key={s.code}
@@ -267,28 +262,33 @@ export function CongDoanScreen({
                       {moc && <span className="mut"> · {moc}</span>}
                       {!s.is_active && <span className="mut"> · ngừng dùng</span>}
                     </td>
-                    <td className={ap.mo ? 'mut' : undefined} title={ap.txt}>
-                      {ap.txt}
-                    </td>
+                    {/* D3 vòng 2: mặc định (mọi cụm / cả SP) để trống; FactBox vẫn nói. */}
+                    <td title={ap.txt}>{ap.mo ? '' : ap.txt}</td>
                     <td
                       className={s.is_active && !tos.length ? 'warn' : undefined}
                       title={tos.join(', ')}
                     >
                       {tos.length ? tos.join(', ') : 'chưa có tổ'}
                     </td>
-                    <td className="r num">{o.hien}</td>
                     <td
-                      className={cx(
-                        'r num',
-                        s.meta.count_level !== 'unit' && !nSp && 'empty',
-                      )}
+                      className={cx('r num', !nMa && 'empty')}
+                      title={
+                        s.meta.count_level === 'unit'
+                          ? 'Đếm theo bộ — mọi mã trên lệnh đều qua'
+                          : `Hồ sơ SP khai riêng: ${nKhai} mã`
+                      }
                     >
-                      {s.meta.count_level === 'unit' ? (
-                        <span className="mut" title="Đếm theo bộ — mọi SP">
-                          mọi
-                        </span>
+                      {nMa === undefined ? (
+                        '—'
+                      ) : nMa > 0 && s.meta.count_level !== 'unit' ? (
+                        <Link
+                          href={`/thiet-lap/lo-trinh?cd=${encodeURIComponent(s.code)}`}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {so(nMa)}
+                        </Link>
                       ) : (
-                        nSp
+                        so(nMa)
                       )}
                     </td>
                     <td className={cx('r num', !s.doc_count && 'empty')}>
@@ -309,9 +309,8 @@ export function CongDoanScreen({
                 >
                   {coTo} có tổ · {hang.length - coTo} chưa
                 </td>
-                <td />
-                <td className="r num" title="Số mã khác nhau, không cộng dọc">
-                  {tongSp} mã
+                <td className="r num" title="Mã × lệnh đang chạy — không cộng dọc">
+                  / {so(maTren.tong)}
                 </td>
                 <td className="r num">{so(tongPhieu)}</td>
               </tr>
@@ -326,12 +325,13 @@ export function CongDoanScreen({
             tos={chon.team_ids.map((id) => teamName.get(id) ?? '?')}
             diQua={diQua(chon.code)}
             chungLoi={chungLoi}
+            maTren={maTren.theo[chon.code]}
           />
         )}
       </div>
       <ThanhTT
         left={`${hang.length} dòng${chon ? ` · chọn: ${chon.label}` : ''} · thứ tự ở đây = thứ tự cột ở Lộ trình và Ghi sản lượng`}
-        right="Phiếu đã ghi gồm cả phiếu nhập bù · Ô phiếu gồm SL đạt · SP khai: theo hồ sơ SP"
+        right="Mã trên lệnh: mã × lệnh đang chạy đi qua · Phiếu gồm nhập bù"
       />
     </SxKhung>
   )

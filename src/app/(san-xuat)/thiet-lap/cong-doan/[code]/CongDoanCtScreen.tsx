@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { StageConfigPayload } from '@/modules/dept/production/stage-config.service'
 import type { StageProductsPayload } from '@/modules/dept/production/stage-products.service'
 import {
@@ -33,21 +33,18 @@ const so = (n: number) => n.toLocaleString('vi-VN')
 export function CongDoanCtScreen({
   data,
   code,
-  dongSo,
   moi,
   crumb,
   sp: spGoc,
 }: {
   data: StageConfigPayload
   code: string
-  dongSo: number
   moi: boolean
   crumb: string
   sp: StageProductsPayload
 }) {
-  const d = useCongDoanCt(data, code)
-  const [sp, setSp] = useState(spGoc)
-  const { stage, nhap, doi, busy, loi, thongBao } = d
+  const d = useCongDoanCt(data, code, spGoc)
+  const { stage, nhap, doi, busy, loi, thongBao, sp } = d
   const n = doi.length
   const o = demOPhieu(nhap.meta.core, nhap.fields)
   const chung = d.data.shared_defect_codes.length
@@ -230,16 +227,12 @@ export function CongDoanCtScreen({
       <div className="cd-ct">
         <div className="m">
           <PhanChung d={d} />
-          <SanPhamQua d={d} sp={sp} setSp={setSp} />
+          <SanPhamQua d={d} />
           <PhanTo d={d} />
           <OTrenPhieu d={d} />
           <PhanMaLoi d={d} />
         </div>
-        <FactBox
-          d={d}
-          dongSo={dongSo}
-          maQua={sp.cap === 'unit' ? null : sp.di_qua.length}
-        />
+        <FactBox d={d} />
       </div>
 
       <ThanhTT

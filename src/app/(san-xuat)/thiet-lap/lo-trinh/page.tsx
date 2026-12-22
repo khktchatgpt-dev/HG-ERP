@@ -29,7 +29,7 @@ export const dynamic = 'force-dynamic'
 export default async function LoTrinhPage({
   searchParams,
 }: {
-  searchParams: Promise<{ lsx?: string; ap?: string }>
+  searchParams: Promise<{ lsx?: string; ap?: string; cd?: string }>
 }) {
   const user = await authService.requirePageUser()
   const q = await searchParams
@@ -38,7 +38,8 @@ export default async function LoTrinhPage({
       loTrinhTongService.get(user),
       crumbThietLap(user),
     ])
-    return <LoTrinhTongScreen data={data} crumb={crumb} />
+    const cdDau = data.cfg.some((s) => s.code === q.cd) ? q.cd : ''
+    return <LoTrinhTongScreen data={data} crumb={crumb} cdDau={cdDau} />
   }
   const [all, canEdit, crumb] = await Promise.all([
     componentsService.shapingOverview(),

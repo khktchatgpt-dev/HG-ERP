@@ -5,9 +5,6 @@ import { buildEditCols, type CotNguon } from '@/app/(san-xuat)/thongke/ghi/ghi.s
 import type { BanNhap } from '../cong-doan.shared'
 import type { CtCtx } from './useCongDoanCt'
 
-const so = (n: number) => n.toLocaleString('vi-VN')
-const dmy = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/')
-
 /** Bản nháp → đầu vào của `buildEditCols` (ô riêng chưa đặt tên vẫn chiếm một cột). */
 function nguon(n: BanNhap): CotNguon {
   return {
@@ -25,18 +22,10 @@ function nguon(n: BanNhap): CotNguon {
 /**
  * FACTBOX bên phải trang công đoạn: (1) cột thống kê sẽ thấy ở Ghi sản lượng — dựng
  * bằng CHÍNH `buildEditCols` của lưới ghi từ bản đang sửa, dòng khác bản đã lưu tô
- * nền; (2) đang dùng tới đâu (phiếu · dòng sổ · ghi cuối); (3) ai sửa được.
+ * nền; (2) lối sang Sổ công đoạn; (3) ai sửa được. Vòng 2 (D5): bỏ khối "Đang dùng" — số
+ * phiếu đã ở dải đầu trang, bày hai lần là hai nguồn.
  */
-export function FactBox({
-  d,
-  dongSo,
-  maQua,
-}: {
-  d: CtCtx
-  dongSo: number
-  /** Số mã khai đi qua (lib/sp-di-qua); null = đếm theo bộ, mọi SP qua. */
-  maQua: number | null
-}) {
+export function FactBox({ d }: { d: CtCtx }) {
   const { stage, nhap } = d
   const cols = buildEditCols(nguon(nhap), true)
   const cu = buildEditCols(nguon(d.goc), true)
@@ -90,35 +79,16 @@ export function FactBox({
           </tbody>
         </table>
       </div>
-      <div className="cd-fb">
-        <span className="lb">Đang dùng</span>
-        <div className="kv">
-          <span>Phiếu đã ghi</span>
-          <span className="num">{so(stage.doc_count)}</span>
-        </div>
-        <div className="kv">
-          <span>Dòng sổ</span>
-          <span className="num">{so(dongSo)}</span>
-        </div>
-        <div className="kv">
-          <span>Mã đi qua</span>
-          <span className="num">{maQua === null ? 'mọi SP' : so(maQua)}</span>
-        </div>
-        <div className="kv">
-          <span>Ghi cuối</span>
-          <span className="num">{stage.doc_last ? dmy(stage.doc_last) : '—'}</span>
-        </div>
-        {stage.doc_count > 0 ? (
+      {stage.doc_count > 0 && (
+        <div className="cd-fb">
           <Link
             className="lnk"
             href={`/thongke/so-cong-doan/thang?cd=${encodeURIComponent(stage.code)}`}
           >
             Mở Sổ công đoạn › {stage.label}
           </Link>
-        ) : (
-          <span className="cd-hint">Chưa ghi phiếu nào — còn đổi được cách đếm</span>
-        )}
-      </div>
+        </div>
+      )}
       <div className="cd-fb">
         <span className="lb">Ai sửa được</span>
         <span>Quản trị · Quản lý SX · Thống kê</span>

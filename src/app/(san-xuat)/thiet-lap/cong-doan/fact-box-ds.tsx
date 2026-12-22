@@ -23,6 +23,7 @@ export function FactBoxDs({
   tos,
   diQua,
   chungLoi,
+  maTren,
 }: {
   s: StageConfigView
   /** Mốc đếm suy từ cấu hình ("Ghép chi tiết → cụm" …), rỗng nếu không là mốc. */
@@ -32,6 +33,8 @@ export function FactBoxDs({
   /** SP khai đi qua ở hồ sơ SP (lib/sp-di-qua). */
   diQua: SpDiQua[]
   chungLoi: number
+  /** Mã × lệnh đang chạy đi qua (`soMaQua`) — cùng số cột "Mã trên lệnh". */
+  maTren: number | undefined
 }) {
   const o = demOPhieu(s.meta.core, s.fields)
   const tinh = s.meta.count_level === 'unit'
@@ -87,35 +90,40 @@ export function FactBoxDs({
       </div>
 
       <div className="cd-fb">
-        <span className="lb">
-          Sản phẩm đi qua · {tinh ? 'mọi SP' : `${diQua.length} mã khai`}
+        <span className="lb">Sản phẩm đi qua</span>
+        <span className="kv">
+          <span className="mut">Trên lệnh đang chạy</span>
+          {maTren && !tinh ? (
+            <Link
+              className="lnk num"
+              href={`/thiet-lap/lo-trinh?cd=${encodeURIComponent(s.code)}`}
+            >
+              {so(maTren)} mã ›
+            </Link>
+          ) : (
+            <span className="num">{maTren === undefined ? '—' : `${so(maTren)} mã`}</span>
+          )}
         </span>
-        {tinh ? (
-          <span className="cd-hint">
-            Đếm theo bộ — mọi sản phẩm của lệnh đều qua, không cần khai.
-          </span>
-        ) : diQua.length ? (
-          <>
-            {diQua.slice(0, TOI_DA).map((p) => (
-              <span key={p.product_id} className="kv" title={p.name}>
-                <span className="num">{p.code}</span>
-                <span className="mut num">
-                  {p.cum_qua}/{p.cum_tong} cụm
-                </span>
-              </span>
-            ))}
-            {diQua.length > TOI_DA && (
-              <span className="mut">và {diQua.length - TOI_DA} mã nữa</span>
-            )}
-          </>
-        ) : (
-          <span className="cd-hint">Chưa hồ sơ SP nào khai riêng công đoạn này.</span>
-        )}
         {!tinh && (
-          <span className="cd-hint">
-            Theo lộ trình khai ở hồ sơ SP. Cụm chưa khai đi theo nhóm vật tư (khung → Phôi
-            · Hàn · Nguội · Sơn).
+          <span
+            className="kv"
+            title="Lộ trình cụm khai ở hồ sơ SP — lệnh MỚI tự theo. Cụm chưa khai đi theo nhóm vật tư."
+          >
+            <span className="mut">Hồ sơ SP khai riêng</span>
+            <span className="num">{diQua.length} mã</span>
           </span>
+        )}
+        {!tinh &&
+          diQua.slice(0, TOI_DA).map((p) => (
+            <span key={p.product_id} className="kv" title={p.name}>
+              <span className="num">{p.code}</span>
+              <span className="mut num">
+                {p.cum_qua}/{p.cum_tong} cụm
+              </span>
+            </span>
+          ))}
+        {!tinh && diQua.length > TOI_DA && (
+          <span className="mut">và {diQua.length - TOI_DA} mã nữa</span>
         )}
       </div>
 
