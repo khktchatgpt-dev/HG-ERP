@@ -7,7 +7,8 @@ export const metadata = { title: 'Kho · Đơn mua' }
 export const dynamic = 'force-dynamic'
 
 /**
- * KHO › ĐƠN MUA — sổ MỌI đơn mua đã duyệt trở đi, khuôn C (B1, bản vẽ
+ * KHO › ĐƠN MUA — sổ MỌI đơn mua (cả nháp / chờ duyệt từ 22/12/2026, chỉ xem,
+ * tab riêng + xếp cuối "Tất cả"), khuôn C (B1, bản vẽ
  * https://claude.ai/artifact/1YfP3gef9pt79kv2j7NM6u, Q1–Q6 + V1–V3 duyệt
  * 07/12/2026). Gồm đơn ngoài lệnh và đơn đã về đủ — hai thứ "Đơn mua theo lệnh"
  * và "Nhận hàng" không bày. `?q=` = từ khoá mang sang từ Nhận hàng ("Tìm trong

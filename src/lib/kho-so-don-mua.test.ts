@@ -9,7 +9,9 @@ import {
   dsTrongRo,
   khuChoChu,
   roHien,
+  SDM_RO,
   timTrongDon,
+  tinhChu,
   tenGon,
   lienHeChu,
   type SdmDon,
@@ -197,6 +199,7 @@ describe('rổ, lọc, xếp', () => {
 
   it('đếm rổ — khu chờ chéo rổ khác, Tất cả gồm mọi đơn', () => {
     expect(demRo(ds)).toEqual({
+      chua_dat: 0,
       chua_ve: 1,
       mot_phan: 1,
       khu_cho: 1,
@@ -208,7 +211,7 @@ describe('rổ, lọc, xếp', () => {
 
   it('số trên tab = số dòng của tab (cùng hàm)', () => {
     const dem = demRo(ds)
-    for (const r of ['chua_ve', 'mot_phan', 'khu_cho', 'du', 'huy', 'all'] as const)
+    for (const r of SDM_RO)
       expect(dsTrongRo(ds, LOC_TRONG, r, TODAY)).toHaveLength(dem[r])
   })
 
@@ -218,9 +221,82 @@ describe('rổ, lọc, xếp', () => {
   })
 
   it('tab ngoại lệ ẩn khi 0, trừ khi đang đứng', () => {
-    const dem = { chua_ve: 3, mot_phan: 1, khu_cho: 0, du: 2, huy: 0, all: 6 }
+    const dem = {
+      chua_dat: 0,
+      chua_ve: 3,
+      mot_phan: 1,
+      khu_cho: 0,
+      du: 2,
+      huy: 0,
+      all: 6,
+    }
     expect(roHien(dem, 'all')).toEqual(['chua_ve', 'mot_phan', 'du', 'all'])
     expect(roHien(dem, 'huy')).toContain('huy')
+    expect(roHien(dem, 'chua_dat')).toContain('chua_dat')
+    expect(roHien({ ...dem, chua_dat: 2 }, 'all')[0]).toBe('chua_dat')
+  })
+
+  it('đơn nháp / chờ duyệt (22/12): tab riêng, có trong Tất cả, xếp cuối, chỉ xem', () => {
+    const v = vao()
+    v.dons.push(
+      {
+        id: 'f',
+        code: 'PO-2026-0500',
+        status: 'draft',
+        // Hẹn đã qua — nháp KHÔNG bị tính trễ, và vẫn xếp sau mọi đơn đã duyệt.
+        expected_at: '2026-11-01',
+        lenh: ['01/26-27 - GIGA'],
+        ncc: 'Phúc Lâm',
+        nguoi: 'Nga',
+        so_ncc: null,
+      },
+      {
+        id: 'g',
+        code: 'PO-2026-0501',
+        status: 'pending_approval',
+        expected_at: null,
+        lenh: [],
+        ncc: 'Z',
+        nguoi: 'Nga',
+        so_ncc: null,
+      },
+    )
+    v.dongs.push({
+      id: 'f1',
+      po_id: 'f',
+      ma: 'XOP0016',
+      ten: 'Xốp D16',
+      dvt: 'tấm',
+      qty: 40,
+      received: 0,
+      closed: false,
+      khu_cho: 0,
+      nhom: 'Mút xốp',
+    })
+    const d2 = buildSoDonMua(v)
+    const f = d2.find((d) => d.id === 'f')!
+    expect(f.tinh).toBe('chua_dat')
+    expect(f.tre).toBeNull()
+    expect(tinhChu(f)).toBe('Nháp')
+    expect(tinhChu(d2.find((d) => d.id === 'g')!)).toBe('Chờ duyệt')
+    expect(tinhChu(d2.find((d) => d.id === 'c')!)).toBe('Chưa về')
+
+    const dem = demRo(d2)
+    expect([dem.chua_dat, dem.chua_ve, dem.all]).toEqual([2, 1, 6])
+    expect(dsTrongRo(d2, LOC_TRONG, 'chua_dat', TODAY).map((d) => d.code)).toEqual([
+      'PO-2026-0500',
+      'PO-2026-0501',
+    ])
+    expect(
+      dsTrongRo(d2, LOC_TRONG, 'all', TODAY)
+        .map((d) => d.code)
+        .slice(-2),
+    ).toEqual(['PO-2026-0500', 'PO-2026-0501'])
+    // Ô tìm ở "Tất cả" ra cả đơn nháp — theo mã đơn và theo vật tư của dòng.
+    const tim = (q: string) =>
+      dsTrongRo(d2, { ...LOC_TRONG, q }, 'all', TODAY).map((d) => d.code)
+    expect(tim('PO-2026-0500')).toEqual(['PO-2026-0500'])
+    expect(tim('xop d16')).toEqual(['PO-2026-0500'])
   })
 
   it('tìm theo mã vật tư, tên vật tư, số phiếu NCC', () => {

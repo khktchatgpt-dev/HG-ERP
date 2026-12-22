@@ -8,7 +8,7 @@ import {
   stampWorkbook,
   titleRow,
 } from '@/modules/dept/supply/excel-kit'
-import { SDM_RO_NHAN, TINH_NHAN, type SdmDon, type SdmRo } from '@/lib/kho-so-don-mua'
+import { SDM_RO_NHAN, tinhChu, type SdmDon, type SdmRo } from '@/lib/kho-so-don-mua'
 
 /**
  * EXCEL "SỔ ĐƠN MUA" của Kho (B1, 07/12/2026) — đúng các đơn màn đang bày (route
@@ -28,7 +28,7 @@ export async function buildSoDonMuaExcel(
 ): Promise<Buffer> {
   const wb = new ExcelJS.Workbook()
   stampWorkbook(wb, 'Sổ đơn mua · Kho')
-  const ghi = `Tab: ${SDM_RO_NHAN[o.ro]}${o.moTaLoc ? ` · lọc: ${o.moTaLoc}` : ''} · tính tới ${dmy(o.today)}. Không gồm đơn nháp, chờ duyệt. “Đã về” không tính hàng ở khu chờ.` // prettier-ignore
+  const ghi = `Tab: ${SDM_RO_NHAN[o.ro]}${o.moTaLoc ? ` · lọc: ${o.moTaLoc}` : ''} · tính tới ${dmy(o.today)}. Đơn nháp / chờ duyệt chỉ để xem, chưa nhận hàng được. “Đã về” không tính hàng ở khu chờ.` // prettier-ignore
 
   const ws = wb.addWorksheet('Đơn')
   titleRow(ws, `SỔ ĐƠN MUA · ${ds.length} đơn`)
@@ -42,7 +42,7 @@ export async function buildSoDonMuaExcel(
       d.ncc,
       dmy(d.hen),
       d.tre ?? '',
-      TINH_NHAN[d.tinh],
+      tinhChu(d),
       d.dong_du,
       d.dong_tong,
       d.dong.filter((x) => x.khu_cho > 0).length || '',

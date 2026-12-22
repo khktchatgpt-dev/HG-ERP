@@ -5,7 +5,8 @@ import { donTheoLenhRepo } from './don-theo-lenh.repo'
 import { soDonMuaRepo } from './so-don-mua.repo'
 
 /**
- * KHO · SỔ ĐƠN MUA (B1, 07/12/2026) — nạp mọi đơn đã duyệt trở đi rồi giao cho
+ * KHO · SỔ ĐƠN MUA (B1, 07/12/2026) — nạp mọi đơn (cả nháp / chờ duyệt từ
+ * 22/12/2026, chỉ xem) rồi giao cho
  * lõi thuần `lib/kho-so-don-mua`. Màn và file Excel cùng gọi hàm này, cùng lọc
  * bằng `dsTrongRo`, nên Excel có đúng các dòng màn đang bày. Chỉ đọc: Kho không
  * sửa đơn mua.

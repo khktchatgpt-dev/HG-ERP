@@ -66,6 +66,8 @@ export function DonMuaScreen({
   const { po, lines, shipments, docs, issues, free_lines } = data
   const [tab, setTab] = useState<DonTab>(tabDau)
   const [suCo, setSuCo] = useState(false)
+  /** Bấm nút đang khoá → câu lý do hiện TẠI CHỖ dưới đầu trang, không chỉ tooltip. */
+  const [vuong, setVuong] = useState<string | null>(null)
   const khung = useRef<HTMLDivElement>(null)
   const beRong = useBeRong(khung)
   // "Kho › Đơn mua" về đúng lượt tìm vừa xem (sổ ghi địa chỉ vào sessionStorage).
@@ -98,6 +100,8 @@ export function DonMuaScreen({
     chia: false,
   }))
   const tinh = tinhDon(po.status, dongTinh)
+  /** Nháp / chờ duyệt — Kho mở từ sổ Đơn mua để xem trước (22/12/2026), chưa làm gì được. */
+  const chuaDuyet = tinh === 'chua_dat'
   const tuDo = lines.length === 0
   const khoa = tuDo
     ? `${po.code} chỉ có dòng theo mã SP (gỗ…), không vào sổ kho — Cung ứng nghiệm thu ngoài sổ`
@@ -186,7 +190,14 @@ export function DonMuaScreen({
           <>
             {po.supplier_name}
             <span className="dh-phu" style={{ whiteSpace: 'normal' }}>
-              <span className={`kd-tt ${tinh}`}>{TINH_NHAN[tinh]}</span>
+              <span className={`kd-tt ${tinh}`}>
+                {/* Đơn nháp mở từ sổ Đơn mua (22/12/2026): nói đúng nó đang ở đâu. */}
+                {chuaDuyet
+                  ? po.status === 'pending_approval'
+                    ? 'Chờ GĐ duyệt'
+                    : 'Nháp — Cung ứng đang soạn'
+                  : TINH_NHAN[tinh]}
+              </span>
               {po.status === 'cancelled' && ' · đơn đã huỷ'}
               {!tuDo && ` · ${done}/${lines.length} dòng đủ`}
               {tre > 0 && <span className="kh-stop"> · trễ {tre} ngày</span>}
@@ -212,19 +223,23 @@ export function DonMuaScreen({
                     : `/warehouse/nhap/${po.id}${keTiep ? `?dot=${keTiep.id}` : ''}`
                 }
                 why={khoa}
+                onWhy={setVuong}
               >
                 Nhận hàng
               </ApNut>
               <ApNut
                 icon={<AlertTriangle size={15} aria-hidden />}
-                onClick={canEdit && !tuDo ? () => setSuCo(true) : undefined}
+                onClick={canEdit && !tuDo && !chuaDuyet ? () => setSuCo(true) : undefined}
                 why={
                   !canEdit
                     ? 'Chỉ phòng Kho báo sự cố giao hàng'
                     : tuDo
                       ? 'Đơn không có dòng vào sổ kho'
-                      : null
+                      : chuaDuyet
+                        ? `${po.code} chưa được duyệt — chưa có hàng giao để báo sự cố`
+                        : null
                 }
+                onWhy={setVuong}
               >
                 Báo sự cố
               </ApNut>
@@ -238,9 +253,11 @@ export function DonMuaScreen({
                   onClick: () => moTab(`/print/warehouse/don/${po.id}/kiem-tra`),
                   why: tuDo
                     ? 'Đơn không có dòng vào sổ kho'
-                    : conCho === 0
-                      ? 'Đơn không còn dòng chờ hàng — biên bản kiểm tra chỉ in dòng còn chờ'
-                      : null,
+                    : chuaDuyet
+                      ? 'Đơn chưa được duyệt — chưa có hàng để kiểm'
+                      : conCho === 0
+                        ? 'Đơn không còn dòng chờ hàng — biên bản kiểm tra chỉ in dòng còn chờ'
+                        : null,
                 },
                 {
                   label: 'Xuất Excel đơn mua',
@@ -254,6 +271,20 @@ export function DonMuaScreen({
         }
       />
 
+      {vuong && (
+        <div className="kh-note" role="status">
+          <span className="tag">Chưa làm được</span>
+          <span>{vuong}</span>
+          <button
+            type="button"
+            className="kh-lnk"
+            onClick={() => setVuong(null)}
+            style={{ marginLeft: 'auto' }}
+          >
+            Đóng
+          </button>
+        </div>
+      )}
       <div ref={khung} style={{ height: 0, width: '100%' }} aria-hidden />
       <ThongTinDon po={po} today={today} giaoKhac={giaoKhac} chuoi={chuoi} />
       <TabNgang

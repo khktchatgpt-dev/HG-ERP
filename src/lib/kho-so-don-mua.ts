@@ -14,6 +14,12 @@ import { normalizeSearch, searchTokens } from './search-text'
  *
  * Tình trạng đơn qua `tinhDon` — CÙNG hàm với Đơn mua theo lệnh, trên số đã về
  * đã trừ khu chờ (`apKhuCho`, quy tắc 06/12: hàng hỏng chưa tính là đã về).
+ *
+ * ĐƠN NHÁP / CHỜ DUYỆT (22/12/2026, chủ dự án: "cho Kho xem thêm thông tin đơn
+ * nháp để chuẩn bị") vào sổ, CHỈ XEM — đổi quyết định 03/12 (Kho không thấy nháp).
+ * Tab riêng "Nháp · chờ duyệt" (ẩn khi 0) và có trong "Tất cả" để ô tìm gõ mã đơn
+ * nháp vẫn ra; xếp CUỐI vì Kho chưa làm gì được với chúng. Nhận hàng vẫn khoá ở
+ * trang đơn (`lyDoKhoaNhan`: "chưa được duyệt nên chưa nhận được").
  */
 
 export type SdmDong = {
@@ -164,8 +170,10 @@ export function buildSoDonMua(v: SdmVao): SdmDon[] {
 
 // ── Rổ (tab) ──────────────────────────────────────────────────────────────
 
-export type SdmRo = 'chua_ve' | 'mot_phan' | 'khu_cho' | 'du' | 'huy' | 'all'
+export type SdmRo = 'chua_dat' | 'chua_ve' | 'mot_phan' | 'khu_cho' | 'du' | 'huy' | 'all'
+/** Thứ tự tab = thứ tự vòng đời đơn: nháp → chưa về → một phần → đủ. */
 export const SDM_RO: readonly SdmRo[] = [
+  'chua_dat',
   'chua_ve',
   'mot_phan',
   'khu_cho',
@@ -174,6 +182,7 @@ export const SDM_RO: readonly SdmRo[] = [
   'all',
 ]
 export const SDM_RO_NHAN: Record<SdmRo, string> = {
+  chua_dat: 'Nháp · chờ duyệt',
   chua_ve: 'Chưa về',
   mot_phan: 'Về một phần',
   khu_cho: 'Có khu chờ / sự cố',
@@ -203,11 +212,12 @@ export function demRo(ds: readonly SdmDon[]): Record<SdmRo, number> {
   ) as Record<SdmRo, number>
 }
 
-/** Tab nào bày: hai tab ngoại lệ (khu chờ, huỷ) chỉ hiện khi có đơn hoặc đang đứng. */
+/** Tab chỉ hiện khi có đơn hoặc đang đứng: nháp, khu chờ, huỷ. */
+const RO_AN_KHI_0: ReadonlySet<SdmRo> = new Set(['chua_dat', 'khu_cho', 'huy'])
+
+/** Tab nào bày: tab ở `RO_AN_KHI_0` chỉ hiện khi có đơn hoặc đang đứng. */
 export function roHien(dem: Record<SdmRo, number>, dangDung: SdmRo): SdmRo[] {
-  return SDM_RO.filter(
-    (r) => (r !== 'khu_cho' && r !== 'huy') || dem[r] > 0 || r === dangDung,
-  )
+  return SDM_RO.filter((r) => !RO_AN_KHI_0.has(r) || dem[r] > 0 || r === dangDung)
 }
 
 // ── Lọc ───────────────────────────────────────────────────────────────────
@@ -295,8 +305,11 @@ export function locDon(ds: readonly SdmDon[], l: SdmLoc, today: string): SdmDon[
 /**
  * Thứ tự (Q3): đơn vừa có phiếu nhập trước — sổ mở ở "Tất cả" nên chỗ Kho vừa
  * động tay nằm trên cùng; đơn chưa có phiếu xếp sau, trễ lâu trước, hẹn sớm trước.
+ * Đơn nháp / chờ duyệt xuống CUỐI (22/12/2026): Kho chỉ xem, chưa nhận được.
  */
 export function xepDon(a: SdmDon, b: SdmDon): number {
+  const nhap = Number(a.tinh === 'chua_dat') - Number(b.tinh === 'chua_dat')
+  if (nhap) return nhap
   if (a.phieu_cuoi !== b.phieu_cuoi) {
     if (!a.phieu_cuoi) return 1
     if (!b.phieu_cuoi) return -1
@@ -333,6 +346,15 @@ export const TINH_NHAN: Record<KdTinh, string> = {
   mot_phan: 'Về một phần',
   du: 'Về đủ',
   huy: 'Đã huỷ',
+}
+
+/**
+ * Chữ tình trạng của MỘT đơn — lưới và Excel. Đơn chưa đặt nói rõ đang ở đâu
+ * ("Nháp": người mua còn soạn · "Chờ duyệt": đã trình GĐ), không gộp "Chưa đặt".
+ */
+export function tinhChu(d: Pick<SdmDon, 'tinh' | 'status'>): string {
+  if (d.tinh !== 'chua_dat') return TINH_NHAN[d.tinh]
+  return d.status === 'pending_approval' ? 'Chờ duyệt' : 'Nháp'
 }
 
 /**

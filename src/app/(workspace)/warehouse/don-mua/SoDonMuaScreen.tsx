@@ -15,7 +15,6 @@ import {
   NGOAI_LENH,
   SDM_RO,
   SDM_RO_NHAN,
-  TINH_NHAN,
   dangLoc,
   demRo,
   dongKhop,
@@ -32,6 +31,7 @@ import {
   soDonMuaUrl,
   lienHeChu,
   tenGon,
+  tinhChu,
 } from '@/lib/kho-so-don-mua'
 import { ApNhom, ApNut, DauTrang, KhoKhung, Rong, TabNgang, ThanhTT } from '../_erp/khung'
 import { donHref } from '../don-hang/don-hang.shared'
@@ -193,7 +193,7 @@ export function SoDonMuaScreen({
     <KhoKhung label="Đơn mua">
       <DauTrang
         title="Đơn mua"
-        ctx="mọi đơn từ Đã duyệt trở đi · gồm đơn ngoài lệnh"
+        ctx="mọi đơn mua · gồm đơn nháp (chỉ xem) và đơn ngoài lệnh"
         actions={
           <ApNhom>
             <ApNut
@@ -309,7 +309,7 @@ export function SoDonMuaScreen({
           lyDo={
             coLoc
               ? 'Ô tìm hoặc bộ lọc Lệnh / NCC / Nhóm / Phụ trách / Ngày nhận đang thu hẹp danh sách.'
-              : 'Không đơn mua đã duyệt nào ở tình trạng này.'
+              : 'Không đơn mua nào ở tình trạng này.'
           }
           tiep={
             <button
@@ -425,7 +425,16 @@ export function SoDonMuaScreen({
                           ngan(d.hen)
                         )}
                       </td>
-                      <td className={TINH_LOP[d.tinh]}>{TINH_NHAN[d.tinh]}</td>
+                      <td
+                        className={TINH_LOP[d.tinh]}
+                        title={
+                          d.tinh === 'chua_dat'
+                            ? 'Chưa duyệt — Kho chỉ xem, chưa nhận hàng được'
+                            : undefined
+                        }
+                      >
+                        {tinhChu(d)}
+                      </td>
                       <td className="r kh-num">
                         {d.dong_du}/{d.dong_tong}
                       </td>
@@ -519,8 +528,9 @@ export function SoDonMuaScreen({
             <tfoot>
               <tr>
                 <td colSpan={cot}>
-                  {ds.length} / {dem.all} đơn · không gồm đơn nháp, đơn chờ duyệt · đơn
-                  huỷ chỉ hiện khi còn hàng trong kho · “Đã về” không tính hàng ở khu chờ
+                  {ds.length} / {dem.all} đơn · đơn nháp / chờ duyệt chỉ để xem, xếp cuối
+                  · đơn huỷ chỉ hiện khi còn hàng trong kho · “Đã về” không tính hàng ở
+                  khu chờ
                 </td>
               </tr>
             </tfoot>

@@ -10,8 +10,13 @@ import type { LienHe } from '@/lib/kho-so-don-mua'
  * cố còn mở, số phiếu giao NCC.
  */
 
-/** Đơn đã duyệt trở đi + huỷ (lõi chỉ giữ huỷ còn phiếu). Không nháp / chờ duyệt. */
+/**
+ * Mọi đơn: nháp / chờ duyệt (CHỈ XEM — từ 22/12/2026, chủ dự án cho Kho xem để
+ * chuẩn bị), đã duyệt trở đi, và huỷ (lõi chỉ giữ huỷ còn phiếu).
+ */
 const TRANG_THAI = [
+  'draft',
+  'pending_approval',
   'approved',
   'ordered',
   'confirmed',
