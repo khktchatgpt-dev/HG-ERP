@@ -12,6 +12,7 @@ import {
   type LoTrinhDong,
 } from '@/lib/lo-trinh-sp'
 import type { StageConfig } from '@/lib/stage-config'
+import { apTheoHoSo, lechHoSo } from '@/lib/lo-trinh-tong'
 import type { DinhHinhProps } from '@/app/(san-xuat)/thongke/lsx/[id]/dinh-hinh/dinh-hinh.shared'
 import { useDinhHinh } from '@/app/(san-xuat)/thongke/lsx/[id]/dinh-hinh/useDinhHinh'
 
@@ -29,7 +30,7 @@ const bo = (s: string) =>
  * (cùng API định hình, ghi ngược hồ sơ SP); hook này chỉ dịch qua lại giữa ô
  * (mã × công đoạn) và lộ trình trên từng dòng bảng chi tiết — lib/lo-trinh-sp.
  */
-export function useLoTrinhSp(p: DinhHinhProps) {
+export function useLoTrinhSp(p: DinhHinhProps, hoSo: Record<string, string[]> = {}) {
   const d = useDinhHinh(p)
   const cfg = p.stageCfg
   const [tim, setTim] = useState('')
@@ -79,6 +80,40 @@ export function useLoTrinhSp(p: DinhHinhProps) {
     }
     return m
   }, [hangs, byLine, cfg])
+  /** mã → cột hồ sơ SP khai (◐ khi lệnh chưa có). */
+  const hsCua = useMemo(() => {
+    const m = new Map<string, boolean[]>()
+    for (const h of hangs)
+      m.set(
+        h.ma,
+        cfg.map((s) => (hoSo[h.ma] ?? []).includes(s.code)),
+      )
+    return m
+  }, [hangs, cfg, hoSo])
+  /** Số ô lệch hồ sơ SP trên lệnh (◐) — nút "Áp theo hồ sơ SP". */
+  const nLech = hangs.reduce(
+    (n, h) =>
+      n + oCua.get(h.ma)!.filter((t, i) => lechHoSo(t, hsCua.get(h.ma)![i])).length,
+    0,
+  )
+  const apHoSo = (chiMa?: string) => {
+    if (!d.editable || d.busy) return
+    const r = apTheoHoSo(
+      hangs
+        .filter((h) => !chiMa || h.ma === chiMa)
+        .map((h) => ({ lineIds: h.lineIds, hs: hsCua.get(h.ma)! })),
+      d.rows,
+      cfg,
+      { goc: (x) => (x.id ? gocTheoId.get(x.id) : undefined), coSo: d.soO },
+    )
+    d.patchMany(r.doi)
+    setDaLuu(null)
+    setBaoO(
+      r.so
+        ? `Đã áp ${r.so} ô theo hồ sơ SP${chiMa ? ` cho ${chiMa}` : ''} — kiểm lại rồi bấm Lưu lộ trình.`
+        : 'Không còn ô nào khác hồ sơ SP để áp.',
+    )
+  }
   const doi = useMemo(
     () => oDoi(hangs, cfg, gocRows, d.rows),
     [hangs, cfg, gocRows, d.rows],
@@ -148,6 +183,9 @@ export function useLoTrinhSp(p: DinhHinhProps) {
     hangs,
     hien,
     oCua,
+    hsCua,
+    nLech,
+    apHoSo,
     doi,
     nDoi,
     chan,

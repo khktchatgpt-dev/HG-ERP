@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
 import { useRouterBao } from '@/lib/tai-trang'
 import {
   ApNhom,
@@ -29,8 +28,10 @@ export type LoTrinhSpProps = {
   lenh: DinhHinhProps | null
   /** Bảng chi tiết vừa tự nạp lúc mở (lệnh cũ có định mức mà chưa có bảng). */
   autoNap: { added: number; missing: string[] } | null
-  /** Người xem thêm được công đoạn (`production.stage.configure`) — Q6. */
-  canConfigure: boolean
+  /** mã → công đoạn hồ sơ SP khai (ô ◐ + "Áp theo hồ sơ SP", B4). */
+  hoSo: Record<string, string[]>
+  /** `?ap=<mã>`: tới từ ô ◐ của lưới gộp — nhắc áp cho mã đó. */
+  ap: string | null
   /** "Thống kê › Thiết lập" / "Sản xuất › Thiết lập" — theo khu đang đứng. */
   crumb: string
 }
@@ -74,20 +75,21 @@ function MotLenh({
   lenhs,
   lenh,
   autoNap,
-  canConfigure,
+  hoSo,
+  ap,
   crumb,
 }: LoTrinhSpProps & { lenh: DinhHinhProps }) {
   const router = useRouterBao()
-  const v = useLoTrinhSp(lenh)
+  const v = useLoTrinhSp(lenh, hoSo)
   const { d, p, nDoi } = v
-  const [goiY, setGoiY] = useState(false)
   const i = lenhs.findIndex((l) => l.id === p.lsx.id)
   const cur = lenhs[i] ?? null
   const di = (id: string | undefined) => {
-    if (!id) return
-    if (nDoi > 0 && !window.confirm(`Bỏ ${nDoi} ô chưa lưu và mở lệnh khác?`)) return
-    router.push(`/thiet-lap/lo-trinh?lsx=${id}`)
+    if (id === undefined) return
+    if (nDoi > 0 && !window.confirm(`Bỏ ${nDoi} ô chưa lưu và rời lệnh này?`)) return
+    router.push(id ? `/thiet-lap/lo-trinh?lsx=${id}` : '/thiet-lap/lo-trinh')
   }
+  const apMa = ap && v.hangs.some((h) => h.ma === ap) ? ap : null
   const trong = v.hangs.every((h) => h.chuaBang)
 
   return (
@@ -100,23 +102,22 @@ function MotLenh({
           actions={
             <>
               <ApNhom>
-                {canConfigure ? (
-                  <ApNut href="/thiet-lap/cong-doan">+ Công đoạn mới</ApNut>
-                ) : (
-                  <button
-                    type="button"
-                    className="sx-btn"
-                    aria-disabled="true"
-                    aria-expanded={goiY}
-                    onClick={() => setGoiY((x) => !x)}
-                  >
-                    + Công đoạn mới
-                  </button>
-                )}
+                <ApNut href="/thiet-lap/lo-trinh">‹ Mọi lệnh</ApNut>
                 <ApNut href={`/thongke/lsx/${p.lsx.id}`}>Hồ sơ lệnh</ApNut>
               </ApNhom>
               {d.editable && (
                 <ApNhom>
+                  {v.nLech > 0 && (
+                    <button
+                      type="button"
+                      className="sx-btn"
+                      aria-disabled={d.busy || undefined}
+                      title="Thêm mọi công đoạn hồ sơ SP khai mà lệnh chưa có (ô ◐) vào bản nháp"
+                      onClick={() => v.apHoSo()}
+                    >
+                      Áp theo hồ sơ SP · {v.nLech} ô
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="sx-btn"
@@ -147,24 +148,17 @@ function MotLenh({
             </>
           }
         />
-        {goiY && (
+        {apMa && v.nLech > 0 && d.editable && (
           <div className="sx-note">
             <span>
-              <b>Công đoạn mới</b> thêm ở Công cụ › Cấu hình công đoạn (thống kê, quản
-              đốc, quản trị). Thêm xong, cột mới tự hiện ở đây.
+              <b>{apMa}</b> khác hồ sơ SP (ô ◐: hồ sơ có, lệnh chưa).
             </span>
-            <button
-              type="button"
-              className="lnk mut"
-              style={{ marginLeft: 'auto' }}
-              onClick={() => setGoiY(false)}
-              aria-label="Đóng câu nhắc"
-            >
-              Đóng
+            <button type="button" className="lnk" onClick={() => v.apHoSo(apMa)}>
+              Áp theo hồ sơ SP cho {apMa}
             </button>
+            <span className="mut">rồi Lưu lộ trình</span>
           </div>
         )}
-
         <div className="sx-hc">
           <label htmlFor="lt-lenh" className="mut">
             Lệnh
@@ -176,6 +170,7 @@ function MotLenh({
               onChange={(e) => di(e.target.value)}
               style={{ width: 240 }}
             >
+              <option value="">Tất cả lệnh (lưới gộp)</option>
               {lenhs.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.code} · {l.customer_name}
@@ -303,7 +298,7 @@ function MotLenh({
               </>
             )
           }
-          right="Ô xám = mọi mã đều qua · ô vuông nhỏ = một phần · Lưu xong ghi cả về hồ sơ SP"
+          right="Ô xám = mọi mã đều qua · ô vuông nhỏ = một phần · ◐ hồ sơ SP có, lệnh chưa · Lưu xong ghi cả về hồ sơ SP"
         />
       </div>
     </SxKhung>

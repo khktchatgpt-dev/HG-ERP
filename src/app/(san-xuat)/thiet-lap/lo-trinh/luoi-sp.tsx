@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { shortStageLabel } from '@/lib/stage-config'
 import type { TrangThaiO } from '@/lib/lo-trinh-sp'
+import { lechHoSo } from '@/lib/lo-trinh-tong'
 import type { LoTrinhSpCtx } from './useLoTrinhSp'
 
 const fmt = (n: number) => n.toLocaleString('vi-VN')
@@ -92,11 +93,13 @@ export function LuoiSp({ v }: { v: LoTrinhSpCtx }) {
                 {cfg.map((s, i) => {
                   const tt = tts[i]
                   const chg = doi.o.has(`${h.ma}|${s.code}`)
+                  const lc = lechHoSo(tt, v.hsCua.get(h.ma)?.[i] ?? false)
                   const cls = [
                     's',
                     tt === 'khoa' && 'f',
                     tt === 'khong_ap' && 'na',
                     chg && 'chg',
+                    lc && 'lc',
                   ]
                     .filter(Boolean)
                     .join(' ')
@@ -120,12 +123,17 @@ export function LuoiSp({ v }: { v: LoTrinhSpCtx }) {
                   ]
                     .filter(Boolean)
                     .join(' ')
-                  const nhan = `${s.label} · ${h.ma}: ${CHU[tt]}`
+                  const nhan = `${s.label} · ${h.ma}: ${CHU[tt]}${lc ? ' — hồ sơ SP có' : ''}`
+                  const o = lc ? (
+                    <span className="lt-lc">◐</span>
+                  ) : (
+                    <span className="b">{DAU}</span>
+                  )
                   if (tt === 'khoa' || !editable)
                     return (
                       <td key={s.code} className={cls}>
                         <span className={hop} title={nhan} aria-label={nhan} role="img">
-                          <span className="b">{DAU}</span>
+                          {o}
                         </span>
                       </td>
                     )
@@ -145,7 +153,7 @@ export function LuoiSp({ v }: { v: LoTrinhSpCtx }) {
                         }
                         onClick={() => v.bam(h, s)}
                       >
-                        <span className="b">{DAU}</span>
+                        {o}
                       </button>
                     </td>
                   )

@@ -1,12 +1,17 @@
 import { authService } from '@/modules/core/auth/auth.service'
-import { canAction } from '@/modules/core/rbac/rbac.service'
 import {
   componentsService,
   isUnshaped,
 } from '@/modules/dept/production/components.service'
 import { canEditComponents } from '@/modules/dept/production/perms'
 import { loadDinhHinhProps } from '@/app/(san-xuat)/thongke/lsx/[id]/dinh-hinh/load'
+import {
+  hoSoKhai,
+  loTrinhTongService,
+} from '@/modules/dept/production/lo-trinh-tong.service'
+import { lsxLinesRepo } from '@/modules/dept/production/lsx-lines.repo'
 import { LoTrinhSpScreen } from './LoTrinhSpScreen'
+import { LoTrinhTongScreen } from './LoTrinhTongScreen'
 import { crumbThietLap } from '../khu'
 
 export const metadata = { title: 'Thiết lập · Lộ trình theo sản phẩm' }
@@ -15,7 +20,8 @@ export const dynamic = 'force-dynamic'
 /**
  * LỘ TRÌNH CÔNG ĐOẠN — lưới mã SP × công đoạn (bản vẽ 21/12/2026
  * https://claude.ai/artifact/9H2dqyyoyk7jCZF21G48Ut, duyệt Q1–Q9). Mở thẳng một
- * lệnh: `?lsx=` hoặc lệnh đang chạy có hạn xuất sớm nhất; ô chọn Lệnh + ‹ › để đổi.
+ * lệnh: `?lsx=` — không có thì lưới GỘP mọi lệnh đang chạy (B4 bản vẽ
+ * EQefhMcfPqMFK5B7L6AdUe, Q4 22/12/2026, chỉ đọc). `&ap=<mã>`: tới từ ô ◐ để áp theo hồ sơ SP.
  *
  * TỰ NẠP KHI MỞ: lệnh cũ có định mức ở hồ sơ mà chưa có bảng thì nạp ngay, cùng
  * hàm nhịp duyệt dùng. Chỉ khi người xem có quyền sửa.
@@ -23,14 +29,20 @@ export const dynamic = 'force-dynamic'
 export default async function LoTrinhPage({
   searchParams,
 }: {
-  searchParams: Promise<{ lsx?: string }>
+  searchParams: Promise<{ lsx?: string; ap?: string }>
 }) {
   const user = await authService.requirePageUser()
   const q = await searchParams
-  const [all, canEdit, canConfigure, crumb] = await Promise.all([
+  if (!q.lsx) {
+    const [data, crumb] = await Promise.all([
+      loTrinhTongService.get(user),
+      crumbThietLap(user),
+    ])
+    return <LoTrinhTongScreen data={data} crumb={crumb} />
+  }
+  const [all, canEdit, crumb] = await Promise.all([
     componentsService.shapingOverview(),
     canEditComponents(user),
-    canAction(user, 'production.stage.configure'),
     crumbThietLap(user),
   ])
   const rows = [...all].sort(
@@ -44,14 +56,15 @@ export default async function LoTrinhPage({
     customer_name: r.lsx.customer_name,
     ship_date: r.lsx.ship_date,
   }))
-  const picked = rows.find((r) => r.lsx.id === q.lsx) ?? rows[0] ?? null
+  const picked = rows.find((r) => r.lsx.id === q.lsx) ?? null
   if (!picked)
     return (
       <LoTrinhSpScreen
         lenhs={[]}
         lenh={null}
         autoNap={null}
-        canConfigure={canConfigure}
+        hoSo={{}}
+        ap={null}
         crumb={crumb}
       />
     )
@@ -65,13 +78,26 @@ export default async function LoTrinhPage({
       console.error('[lo-trinh] tự nạp bảng chi tiết lỗi', picked.lsx.id, e)
     }
   }
-  const lenh = await loadDinhHinhProps(user, picked.lsx.id)
+  const [lenh, dongLenh, khai] = await Promise.all([
+    loadDinhHinhProps(user, picked.lsx.id),
+    lsxLinesRepo.listLines(picked.lsx.id),
+    hoSoKhai(),
+  ])
+  // mã → công đoạn hồ sơ SP KHAI (◐ + "Áp theo hồ sơ SP"), cùng nguồn lưới gộp.
+  const hoSo: Record<string, string[]> = {}
+  for (const l of dongLenh) {
+    if (!l.product_id || hoSo[l.product_code]) continue
+    hoSo[l.product_code] = (lenh?.stageCfg ?? [])
+      .map((s) => s.code)
+      .filter((c) => khai.has(`${l.product_id}|${c}`))
+  }
   return (
     <LoTrinhSpScreen
       lenhs={lenhs}
       lenh={lenh}
       autoNap={autoNap}
-      canConfigure={canConfigure}
+      hoSo={hoSo}
+      ap={q.ap ?? null}
       crumb={crumb}
     />
   )

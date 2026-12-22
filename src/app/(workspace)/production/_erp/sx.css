@@ -5554,6 +5554,43 @@
   color: var(--sx-empty);
   cursor: default;
 }
+/* B4 (bản vẽ EQefhMcf…, Q4 22/12/2026): lưới GỘP mọi lệnh — cột hẹp để vừa 1280 cạnh
+   FactBox 240px; dòng nhóm theo lệnh; ◐ = hồ sơ SP có, lệnh chưa (nền vàng nhạt, KHÔNG đặc). */
+.sx.sx .sx-lt.gon {
+  min-width: calc(112px + 140px + 52px + var(--lt-n, 13) * 38px);
+}
+.sx.sx .cd-fb-w.lt-fb {
+  width: 240px;
+}
+.sx.sx .sx-lt.sx-tb > tbody > tr.nh > td {
+  height: 30px;
+  background: var(--sx-raised);
+  border-top: 1px solid var(--sx-line);
+  font-weight: 600;
+}
+.sx.sx .sx-lt.sx-tb > tbody > tr.d {
+  cursor: pointer;
+}
+.sx.sx .sx-lt.sx-tb > tbody > tr.d.on > td:not(.lc),
+.sx.sx .sx-lt.sx-tb > tbody > tr.d.on > th {
+  background: var(--sx-act-wash);
+}
+.sx.sx .sx-lt.sx-tb > tbody > tr.d:focus-visible {
+  outline: 2px solid var(--sx-act);
+  outline-offset: -2px;
+}
+.sx.sx .sx-lt.sx-tb > tbody > tr > td.s.lc {
+  background: var(--sx-warn-wash);
+}
+.sx.sx .lt-lc {
+  color: var(--sx-warn);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+.sx.sx .sx-lt.sx-tb > thead > tr > th.s.qua {
+  background: #2c4a9a;
+}
 .sx.sx .sx-sb .lt-doi {
   color: var(--sx-warn);
   font-weight: 600;
