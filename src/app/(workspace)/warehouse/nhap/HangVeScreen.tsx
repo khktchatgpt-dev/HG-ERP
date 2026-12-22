@@ -22,6 +22,7 @@ import { MOI, NGOAI_LENH, demTheo, khopLenh, tenNccGon } from '@/lib/theo-doi-lo
 import { searchMatcher } from '@/lib/search-text'
 import { useLocalPref } from '@/lib/use-local-pref'
 import { useBeRong } from '@/lib/use-be-rong'
+import { useTimKhap } from '@/lib/use-tim-khap'
 import {
   chiDongTuDo,
   ngay,
@@ -166,6 +167,9 @@ export function HangVeScreen({
           ? 'today'
           : 'tat_ca'
   })
+  // B2 (22/12/2026): gõ tìm là tìm CẢ KHO — ô lịch + người giữ tạm về Tất cả (`useTimKhap`).
+  const [henHL, chonHen] = useTimKhap<OLichKey>(q, hen, setHen, 'tat_ca')
+  const [giuHL, chonGiu] = useTimKhap<CheDoGiu>(q, cheDo, setCheDo, 'tat_ca')
   const [lsx, setLsx] = useState<string>(MOI)
   const [ncc, setNcc] = useState('')
   const [loai, setLoai] = useState<string>(MOI)
@@ -191,13 +195,13 @@ export function HangVeScreen({
     r: HangVeRow | SapDatRow,
     bo?: 'hen' | 'lsx' | 'ncc' | 'loai' | 'giu',
   ) => {
-    if (bo !== 'giu' && !khopGiu(r.giu ?? [], cheDo, meId)) return false
+    if (bo !== 'giu' && !khopGiu(r.giu ?? [], giuHL, meId)) return false
     if (bo !== 'lsx' && !khopLenh(r.lsx_code, lsx)) return false
     if (bo !== 'ncc' && ncc && r.supplier_name !== ncc) return false
     // Lọc theo NHÓM VẬT TƯ của dòng (25/11/2026) — cùng nguồn với cột Nhóm vật tư; trước
     // đó lọc theo mẫu đơn mua (Mút xốp, Carton, Gia công…), hai cách gọi một thứ.
     if (bo !== 'loai' && loai !== MOI && !(r.nhom_vt ?? []).includes(loai)) return false
-    if (bo !== 'hen' && !khopO(hen, r)) return false
+    if (bo !== 'hen' && !khopO(henHL, r)) return false
     return searchMatcher(q)([r.po_code, r.supplier_name, r.lsx_code, ...r.extra_lsx, r.vt]) // prettier-ignore
   }
   const kept = rows.filter((r) => khop(r))
@@ -210,7 +214,7 @@ export function HangVeScreen({
     sapDat.filter((s) => khop(s, 'hen')),
     today,
   )
-  const ganNhat = oCoHangGanNhat(lich, hen)
+  const ganNhat = oCoHangGanNhat(lich, henHL)
   // Dòng phụ ô Quá hẹn: "trễ 1–19 ngày" (bỏ ngày gõ nhầm năm).
   const soTre = theoHen
     .filter(
@@ -277,7 +281,7 @@ export function HangVeScreen({
   // Hẹn · Trễ · Đơn · Lệnh · NCC · Loại · Đợt · Về kho · Phụ trách (< 900px: xuống dòng NCC).
   // Cột "Kho giữ" chỉ khi không lọc theo đúng một người (ở "Của tôi" cột lặp một tên) VÀ
   // khung ≥ 1.100px: đo 24/11 khung 981px thêm cột thì NCC còn 27px. Hẹp hơn → tooltip mã đơn.
-  const hienGiu = !gon && nguoiKho.length > 0 && cheDo === 'tat_ca'
+  const hienGiu = !gon && nguoiKho.length > 0 && giuHL === 'tat_ca'
   // Hẹn · Đơn · NCC · Đợt · Về kho luôn có; Trễ (≥ 1300) · Lệnh · Nhóm + Người mua (≥ 900) · Kho giữ.
   const soCot = 5 + (gon ? 0 : 1) + (hienLenh ? 1 : 0) + (hep ? 0 : 2) + (hienGiu ? 1 : 0)
   const soGo = kept.filter(chiDongTuDo).length
@@ -466,7 +470,7 @@ export function HangVeScreen({
         title="Nhận hàng"
         ctx={
           <>
-            {cheDo === 'toi' ? (
+            {giuHL === 'toi' ? (
               <>
                 <b>{rows.filter((r) => khopGiu(r.giu ?? [], 'toi', meId)).length}</b> đơn
                 của bạn /{' '}
@@ -546,8 +550,8 @@ export function HangVeScreen({
 
       <LichHangVe
         lich={lich}
-        chon={hen}
-        onChon={setHen}
+        chon={henHL}
+        onChon={chonHen}
         treKhoang={treKhoang}
         gon={hep}
       />
@@ -557,8 +561,8 @@ export function HangVeScreen({
           giuCuaDon={rows.filter((r) => khop(r, 'giu')).map((r) => r.giu ?? [])}
           nguoi={nguoiKho}
           meId={meId}
-          cheDo={cheDo}
-          onDoi={setCheDo}
+          cheDo={giuHL}
+          onDoi={chonGiu}
         />
         <input
           type="search"
@@ -648,8 +652,8 @@ export function HangVeScreen({
           tieuDe={
             rows.length === 0
               ? 'Không có hàng nào đang về'
-              : hen !== 'tat_ca' && !dangLoc
-                ? `Không có đơn nào ở ô “${nhanO(hen, today)}”`
+              : henHL !== 'tat_ca' && !dangLoc
+                ? `Không có đơn nào ở ô “${nhanO(henHL, today)}”`
                 : 'Không có đơn nào khớp'
           }
           lyDo={

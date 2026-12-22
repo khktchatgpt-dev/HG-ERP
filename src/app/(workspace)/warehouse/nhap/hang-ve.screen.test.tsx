@@ -395,4 +395,41 @@ describe('Kho › Hàng về · phụ trách nhóm vật tư', () => {
     const l = screen.getByRole('link', { name: /Tìm “SON0112” trong mọi đơn mua/ })
     expect(l.getAttribute('href')).toBe('/warehouse/don-mua?q=SON0112&tu=ngoai')
   })
+
+  /* B2 (22/12/2026, Kho: "phải chọn mục Tất cả mới tìm được"): màn mở ra đứng ô
+     "Quá hẹn" và "Của tôi" — gõ tìm phải tìm cả kho, không bắt bấm Tất cả. */
+  const o = () => screen.getByRole('searchbox', { name: /mã hoặc tên vật tư/ })
+  const oLich = (ten: RegExp) => within(lich()).getByRole('tab', { name: ten })
+
+  it('B2: gõ mã đơn hẹn tuần sau khi đang ở "Quá hẹn" → ra luôn; xoá ô tìm → về "Quá hẹn"', () => {
+    dung()
+    expect(oLich(/Quá hẹn/).getAttribute('aria-selected')).toBe('true')
+    fireEvent.change(o(), { target: { value: 'PO-2026-0115' } })
+    expect(screen.getByRole('button', { name: 'PO-2026-0115' })).toBeTruthy()
+    expect(oLich(/^Tất cả/).getAttribute('aria-selected')).toBe('true')
+    // Bấm một ô trong lúc tìm: thu hẹp lượt tìm đó.
+    tab(/Quá hẹn/)
+    expect(screen.queryByRole('button', { name: 'PO-2026-0115' })).toBeNull()
+    fireEvent.change(o(), { target: { value: '' } })
+    expect(oLich(/Quá hẹn/).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByText('2 / 5 đơn')).toBeTruthy()
+  })
+
+  it('B2: đang ở "Của tôi", gõ mã đơn người khác giữ → ra luôn; xoá ô tìm → về "Của tôi"', () => {
+    const NGUOI = [
+      { id: 'hao', name: 'Lê Khắc Hào', thu_kho: true },
+      { id: 'ha', name: 'Hà Nguyễn Nữ', thu_kho: false },
+    ]
+    const giu = (ma: string) => (ma === 'PO-2026-0108' ? ['ha'] : ['hao'])
+    dung({ rows: ROWS.map((x) => ({ ...x, giu: giu(x.po_code) })), nguoiKho: NGUOI, meId: 'ha' }) // prettier-ignore
+    const seg = () => screen.getByRole('radiogroup', { name: 'Người Kho giữ đơn' })
+    const nut = (ten: RegExp) => within(seg()).getByRole('radio', { name: ten })
+    expect(nut(/Của tôi/).getAttribute('aria-checked')).toBe('true')
+    fireEvent.change(o(), { target: { value: 'PO-2026-0115' } })
+    expect(screen.getByRole('button', { name: 'PO-2026-0115' })).toBeTruthy()
+    expect(nut(/Tất cả/).getAttribute('aria-checked')).toBe('true')
+    fireEvent.change(o(), { target: { value: '' } })
+    expect(nut(/Của tôi/).getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByRole('button', { name: 'PO-2026-0115' })).toBeNull()
+  })
 })

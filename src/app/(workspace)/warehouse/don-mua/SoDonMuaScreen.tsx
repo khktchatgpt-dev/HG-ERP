@@ -10,6 +10,7 @@ import { useRouterBao } from '@/lib/tai-trang'
 import { isoToVn } from '@/lib/date-vn'
 import { useBeRong } from '@/lib/use-be-rong'
 import { useLocalPref } from '@/lib/use-local-pref'
+import { useTimKhap } from '@/lib/use-tim-khap'
 import {
   LOC_TRONG,
   NGOAI_LENH,
@@ -102,11 +103,13 @@ export function SoDonMuaScreen({
   const nho = boQuaNho ? NHO_DAU : docNho(nhoRaw)
   const [q, setQ] = useState(qDau)
   const loc: SdmLoc = { ...nho, q }
-  const ro = nho.ro
   const dat = (p: Partial<Nho>) => {
     setBoQuaNho(false)
     ghiNho(JSON.stringify({ ...nho, ...p }))
   }
+  // B2 (22/12/2026): gõ tìm thì tìm ở "Tất cả", không ở tab đã nhớ; bấm tab khi đang
+  // tìm chỉ thu hẹp lượt tìm đó; xoá ô tìm thì về tab cũ (`useTimKhap`).
+  const [ro, chonRo] = useTimKhap<SdmRo>(q, nho.ro, (r) => dat({ ro: r }), 'all')
 
   // Ô tìm lên URL (thay, không thêm lịch sử — Back vẫn về màn trước đó) + nhớ địa
   // chỉ cho link "Kho › Đơn mua" ở trang một đơn. State PHẢI null: Next coi state
@@ -161,8 +164,10 @@ export function SoDonMuaScreen({
   }
 
   const excel = () => {
-    const s = new URLSearchParams({ ro })
+    const s = new URLSearchParams()
     for (const [k, v] of Object.entries(loc)) if (v) s.set(k, v)
+    // `loc` mang cả tab ĐÃ NHỚ — đặt tab đang bày SAU để Excel đúng thứ đang thấy.
+    s.set('ro', ro)
     return `/api/dept/warehouse/don-mua/excel?${s}`
   }
   const mo = (id: string) => {
@@ -214,7 +219,7 @@ export function SoDonMuaScreen({
           n: dem[r],
           tone: r === 'khu_cho' || r === 'huy' ? 'red' : 'mut',
           on: ro === r,
-          onClick: () => dat({ ro: r }),
+          onClick: () => chonRo(r),
         }))}
       />
       <div className="kh-fb sdm-fb">
@@ -311,15 +316,27 @@ export function SoDonMuaScreen({
               ? 'Ô tìm hoặc bộ lọc Lệnh / NCC / Nhóm / Phụ trách / Ngày nhận đang thu hẹp danh sách.'
               : 'Không đơn mua nào ở tình trạng này.'
           }
-          tiep={
-            <button
-              type="button"
-              className="kh-btn"
-              onClick={() => (coLoc ? boLoc() : dat({ ro: 'all' }))}
-            >
-              {coLoc ? 'Bỏ lọc' : `Xem tất cả · ${dem.all} đơn`}
-            </button>
-          }
+          tiep={(() => {
+            // Đang tìm thì việc tiếp GIỮ từ khoá (B2): trước hết mở rộng tab, rồi
+            // bỏ các lọc khác — "Bỏ lọc" xoá sạch chỉ khi không còn cách nào khác.
+            const tk = q.trim()
+            const [nhan, lam] =
+              tk && ro !== 'all' && dem.all > 0
+                ? [`Xem ${dem.all} đơn khớp ở Tất cả`, () => chonRo('all')]
+                : tk && dangLoc({ ...loc, q: '' })
+                  ? [
+                      `Bỏ lọc khác, giữ “${tk}” · ${locDon(dons, { ...LOC_TRONG, q }, today).length} đơn`,
+                      () => dat(LOC_KHONG_Q),
+                    ]
+                  : coLoc
+                    ? ['Bỏ lọc', boLoc]
+                    : [`Xem tất cả · ${dem.all} đơn`, () => dat({ ro: 'all' })]
+            return (
+              <button type="button" className="kh-btn" onClick={lam}>
+                {nhan}
+              </button>
+            )
+          })()}
         />
       ) : (
         <div className="kh-grid">
