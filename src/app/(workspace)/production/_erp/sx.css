@@ -5554,13 +5554,64 @@
   color: var(--sx-empty);
   cursor: default;
 }
-/* B4 (bản vẽ EQefhMcf…, Q4 22/12/2026): lưới GỘP mọi lệnh — cột hẹp để vừa 1280 cạnh
-   FactBox 240px; dòng nhóm theo lệnh; ◐ = hồ sơ SP có, lệnh chưa (nền vàng nhạt, KHÔNG đặc). */
+/* B4 (bản vẽ EQefhMcf…, Q4 22/12/2026): lưới GỘP mọi lệnh — cột công đoạn hẹp 38px;
+   dòng nhóm theo lệnh; ◐ = hồ sơ SP có, lệnh chưa (nền vàng nhạt, KHÔNG đặc). */
+/* Vòng 2 S2 (Q3–Q4 22/12/2026): lưới gộp trọn bề ngang — FactBox phải bỏ, dòng đang chọn
+   bày ở dải dưới lưới; cột tên ≥ 380px; mã chưa có bảng gập một dòng cuối lệnh. */
 .sx.sx .sx-lt.gon {
-  min-width: calc(112px + 140px + 52px + var(--lt-n, 13) * 38px);
+  min-width: calc(112px + 380px + 52px + var(--lt-n, 13) * 38px);
 }
-.sx.sx .cd-fb-w.lt-fb {
-  width: 240px;
+.sx.sx .lt-gop {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sx.sx .lt-gop > .m {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.sx.sx .lt-dai {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  height: 34px;
+  white-space: nowrap;
+  padding: 8px 12px;
+  border-top: 1px solid var(--sx-line);
+  background: var(--sx-card);
+}
+.sx.sx .lt-dai > span {
+  flex: none;
+}
+/* Dải giữ MỘT dòng (cao cố định, lưới không nhảy khi chọn): tên SP và lộ trình co trước. */
+.sx.sx .lt-dai > .co {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sx.sx .lt-dai > .r {
+  margin-left: auto;
+  display: flex;
+  gap: 14px;
+}
+.sx.sx .lt-nh {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sx.sx .lt-nh > a {
+  flex: none;
+  font-weight: 600;
+}
+.sx.sx .sx-lt.sx-tb > tbody > tr.cb > td {
+  height: 28px;
+  padding-left: 12px;
+  font-weight: 400;
 }
 .sx.sx .sx-lt.sx-tb > tbody > tr.nh > td {
   height: 30px;

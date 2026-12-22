@@ -74,8 +74,17 @@ export function LoTrinhTongScreen({
     // Cùng vị từ `soMaQua` (cột "Mã trên lệnh" ở Công đoạn): ◐ không tính là qua.
     (iCd < 0 || diQua(h.o[iCd])) &&
     (!q || bo(`${h.ma} ${h.ten}`).includes(q))
+  const gap = xem !== 'chua_bang'
   const nhom = lenhs
-    .map((l) => ({ ...l, hien: l.hangs.filter(hop) }))
+    .map((l) => {
+      const hien = l.hangs.filter(hop)
+      return {
+        ...l,
+        hien,
+        dong: gap ? hien.filter((h) => !h.chuaBang) : hien,
+        chua: gap ? hien.filter((h) => h.chuaBang) : [],
+      }
+    })
     .filter((l) => l.hien.length > 0)
   const dem = (f: (h: HangTong) => boolean) =>
     lenhs.reduce((n, l) => n + l.hangs.filter(f).length, 0)
@@ -111,35 +120,9 @@ export function LoTrinhTongScreen({
           title="Lộ trình theo sản phẩm"
           ctx="mã nào đi qua công đoạn nào · mọi lệnh đang chạy"
           actions={
-            <>
-              <ApNhomNhan lb="Lộ trình">
-                {lenhChon ? (
-                  <>
-                    <ApNut primary href={`/thiet-lap/lo-trinh?lsx=${lenhChon.id}`}>
-                      Sửa lệnh {lenhChon.code}
-                    </ApNut>
-                    {hangChon && soLech(hangChon) > 0 && (
-                      <ApNut
-                        href={`/thiet-lap/lo-trinh?lsx=${lenhChon.id}&ap=${encodeURIComponent(hangChon.ma)}`}
-                      >
-                        Áp theo hồ sơ SP
-                      </ApNut>
-                    )}
-                  </>
-                ) : (
-                  <span
-                    className="sx-btn p"
-                    aria-disabled="true"
-                    title="Chọn một dòng để sửa lộ trình lệnh của nó"
-                  >
-                    Sửa lệnh…
-                  </span>
-                )}
-              </ApNhomNhan>
-              <ApNhomNhan lb="Liên quan">
-                <ApNut href="/thiet-lap/cong-doan">Công đoạn</ApNut>
-              </ApNhomNhan>
-            </>
+            <ApNhomNhan lb="Liên quan">
+              <ApNut href="/thiet-lap/cong-doan">Công đoạn</ApNut>
+            </ApNhomNhan>
           }
         />
 
@@ -232,7 +215,7 @@ export function LoTrinhTongScreen({
             }
           />
         ) : (
-          <div className="cd-ct">
+          <div className="lt-gop">
             <div className="m sx-grid">
               <table
                 className="sx-tb sx-lt gon"
@@ -276,19 +259,33 @@ export function LoTrinhTongScreen({
                     <tbody key={l.id}>
                       <tr className="nh">
                         <td colSpan={3 + cfg.length}>
-                          <Link href={`/thiet-lap/lo-trinh?lsx=${l.id}`} className="lnk">
-                            {l.code}
-                          </Link>{' '}
-                          <span className="mut">
-                            · {l.customer_name} · xuất {ddmm(l.ship_date)} ·{' '}
-                            {l.hien.length} mã
-                          </span>
-                          {lech > 0 && (
-                            <span className="warn"> · {lech} mã khác hồ sơ SP</span>
-                          )}
+                          <div className="lt-nh">
+                            <span>
+                              <Link
+                                href={`/thiet-lap/lo-trinh?lsx=${l.id}`}
+                                className="lnk"
+                              >
+                                {l.code}
+                              </Link>{' '}
+                              <span className="mut">
+                                · {l.customer_name} · xuất {ddmm(l.ship_date)} ·{' '}
+                                {l.hien.length} mã
+                              </span>
+                              {lech > 0 && (
+                                <span className="warn"> · {lech} mã khác hồ sơ SP</span>
+                              )}
+                            </span>
+                            <Link
+                              href={`/thiet-lap/lo-trinh?lsx=${l.id}`}
+                              className="lnk"
+                              aria-label={`Sửa lộ trình lệnh ${l.code}`}
+                            >
+                              Sửa ›
+                            </Link>
+                          </div>
                         </td>
                       </tr>
-                      {l.hien.map((h) => {
+                      {l.dong.map((h) => {
                         const on = chon?.lsx === l.id && chon.ma === h.ma
                         return (
                           <tr
@@ -356,6 +353,22 @@ export function LoTrinhTongScreen({
                           </tr>
                         )
                       })}
+                      {l.chua.length > 0 && (
+                        <tr className="cb">
+                          <td
+                            colSpan={3 + cfg.length}
+                            title={l.chua.map((h) => h.ma).join(' · ')}
+                          >
+                            <span className="warn">
+                              {l.chua.length} mã chưa có bảng chi tiết
+                            </span>{' '}
+                            <span className="mut">— chưa có lộ trình để xem ·</span>{' '}
+                            <Link href={`/thongke/lsx/${l.id}/dinh-hinh`} className="lnk">
+                              Mở bảng chi tiết ›
+                            </Link>
+                          </td>
+                        </tr>
+                      )}
                     </tbody>
                   )
                 })}
@@ -375,7 +388,7 @@ export function LoTrinhTongScreen({
                 </tfoot>
               </table>
             </div>
-            <FactBoxTong lenh={lenhChon} hang={hangChon} cfg={cfg} />
+            <DaiChon lenh={lenhChon} hang={hangChon} cfg={cfg} />
           </div>
         )}
 
@@ -388,8 +401,11 @@ export function LoTrinhTongScreen({
   )
 }
 
-/** Tóm tắt dòng đang chọn: lộ trình lệnh, chỗ lệch hồ sơ, lối sang. */
-function FactBoxTong({
+/**
+ * Dải "đang chọn" dưới lưới (vòng 2 Q3 22/12/2026): thay FactBox phải 240px để cột tên
+ * SP rộng ra. Một dòng: mã · lệnh · lộ trình trên lệnh · chỗ khác hồ sơ SP · lối sang.
+ */
+function DaiChon({
   lenh,
   hang,
   cfg,
@@ -400,68 +416,53 @@ function FactBoxTong({
 }) {
   if (!lenh || !hang)
     return (
-      <aside className="cd-fb-w lt-fb" aria-label="Dòng đang chọn">
-        <div className="cd-fb">
-          <span className="lb">Đang chọn</span>
-          <span className="cd-hint">
-            Bấm một dòng để xem lộ trình của mã trên lệnh đó và chỗ khác hồ sơ SP.
-          </span>
-        </div>
-      </aside>
+      <div className="lt-dai mut" aria-live="polite">
+        Bấm một dòng để xem lộ trình trên lệnh và chỗ khác hồ sơ SP.
+      </div>
     )
   const qua = cfg.filter((_, i) => diQua(hang.o[i]))
   const lech = cfg.filter((_, i) => lechHoSo(hang.o[i], hang.hs[i]))
   return (
-    <aside className="cd-fb-w lt-fb" aria-label={`Đang chọn ${hang.ma}`}>
-      <div className="cd-fb">
-        <span className="lb">Đang chọn</span>
-        <b className="num">{hang.ma}</b>
-        <span>{hang.ten}</span>
-        <span className="kv">
-          <span className="mut">Lệnh</span>
-          <span>{lenh.code}</span>
+    <div className="lt-dai" aria-live="polite" aria-label={`Đang chọn ${hang.ma}`}>
+      <span className="co" title={`${hang.ma} · ${hang.ten}`}>
+        <b className="num">{hang.ma}</b> {hang.ten}
+        <span className="mut">
+          {' '}
+          · {lenh.code} · SL <span className="num">{fmt(hang.sl)}</span>
         </span>
-        <span className="kv">
-          <span className="mut">SL</span>
-          <span className="num">{fmt(hang.sl)}</span>
-        </span>
-      </div>
-      <div className="cd-fb">
-        <span className="lb">Lộ trình trên lệnh</span>
+      </span>
+      <span
+        className="co"
+        title={hang.chuaBang ? undefined : qua.map((s) => s.label).join(' → ')}
+      >
+        <span className="mut">Lộ trình: </span>
         {hang.chuaBang ? (
-          <span className="warn">Chưa có bảng chi tiết — chưa có lộ trình.</span>
+          <span className="warn">chưa có bảng chi tiết</span>
         ) : (
-          <span>{qua.map((s) => s.label).join(' → ') || '—'}</span>
+          qua.map((s) => shortStageLabel(s.label)).join(' → ') || '—'
         )}
-      </div>
+      </span>
       {lech.length > 0 && (
-        <div className="cd-fb">
-          <span className="lb">Khác hồ sơ SP</span>
+        <span>
           <span className="warn">
-            Hồ sơ có {lech.map((s) => s.label).join(', ')}, lệnh này chưa.
-          </span>
+            ◐ Hồ sơ có {lech.map((s) => s.label).join(', ')}, lệnh chưa
+          </span>{' '}
           <Link
             className="lnk"
             href={`/thiet-lap/lo-trinh?lsx=${lenh.id}&ap=${encodeURIComponent(hang.ma)}`}
           >
             Áp theo hồ sơ SP ›
           </Link>
-        </div>
+        </span>
       )}
-      <div className="cd-fb">
-        <span className="lb">Mở</span>
-        <Link className="lnk" href={`/thiet-lap/lo-trinh?lsx=${lenh.id}`}>
-          Lộ trình lệnh {lenh.code} ›
-        </Link>
+      <span className="r">
         <Link className="lnk" href={`/thongke/lsx/${lenh.id}/dinh-hinh`}>
-          Bảng chi tiết của lệnh ›
+          Bảng chi tiết ›
         </Link>
-        {lech.map((s) => (
-          <Link key={s.code} className="lnk" href={`/thiet-lap/cong-doan/${s.code}`}>
-            Công đoạn {s.label} ›
-          </Link>
-        ))}
-      </div>
-    </aside>
+        <Link className="lnk" href={`/thiet-lap/lo-trinh?lsx=${lenh.id}`}>
+          Sửa lệnh {lenh.code} ›
+        </Link>
+      </span>
+    </div>
   )
 }
