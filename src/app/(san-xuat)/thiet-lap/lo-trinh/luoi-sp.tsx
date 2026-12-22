@@ -113,7 +113,15 @@ export function LuoiSp({ v }: { v: LoTrinhSpCtx }) {
                             ? 'Mã chưa có bảng chi tiết'
                             : `${h.ma} không có phần nào làm ${s.label}`
                         }
-                      />
+                      >
+                        <span
+                          className="lt-na"
+                          role="img"
+                          aria-label={`${s.label} · ${h.ma}: không áp`}
+                        >
+                          –
+                        </span>
+                      </td>
                     )
                   const hop = [
                     'lt-ck',

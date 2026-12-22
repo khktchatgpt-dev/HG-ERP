@@ -131,6 +131,7 @@ function MotLenh({
                     className="sx-btn p"
                     aria-disabled={nDoi === 0 || !!v.chanLuu || d.busy || undefined}
                     aria-busy={d.busy || undefined}
+                    title="Lưu xong ghi cả về hồ sơ SP — lệnh mới tự theo"
                     onClick={v.luu}
                   >
                     {d.taiLai ? 'Đang cập nhật…' : d.busy ? 'Đang lưu…' : 'Lưu lộ trình'}
@@ -298,7 +299,7 @@ function MotLenh({
               </>
             )
           }
-          right="Ô xám = mọi mã đều qua · ô vuông nhỏ = một phần · ◐ hồ sơ SP có, lệnh chưa · Lưu xong ghi cả về hồ sơ SP"
+          right="✓ qua · ▪ một phần · ◐ hồ sơ có, lệnh chưa · – không áp · xám = mọi mã qua"
         />
       </div>
     </SxKhung>

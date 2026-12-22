@@ -5450,9 +5450,24 @@
   text-align: center;
   border-left: 1px solid #eef1f5;
 }
-.sx.sx .sx-lt.sx-tb > tbody > tr > td.s.f,
-.sx.sx .sx-lt.sx-tb > tbody > tr > td.s.na {
+.sx.sx .sx-lt.sx-tb > tbody > tr > td.s.f {
   background: var(--sx-raised);
+}
+/* Vòng 2 S3 (D12–D13, 22/12/2026) — hai lưới một hình: "không qua" = TRỐNG (hộp chỉ hiện
+   khi rê chuột / focus ở lưới sửa được); "không áp" = gạch "–" mờ, không tô nền (xám
+   #f3f5f8 trên trắng chỉ 1,09:1, lẫn với "không qua"). */
+.sx.sx .lt-na {
+  color: var(--sx-ink3);
+  font-family: var(--sx-mono);
+}
+.sx.sx .lt-ck:not(.co):not(.mp):not(.lk) .b {
+  border-color: transparent;
+  background: transparent;
+}
+.sx.sx button.lt-ck:not(.co):not(.mp):not(.lk):hover .b,
+.sx.sx button.lt-ck:not(.co):not(.mp):not(.lk):focus-visible .b {
+  border-color: var(--sx-ink3);
+  background: var(--sx-card);
 }
 .sx.sx .sx-lt.sx-tb > tbody > tr > td.s.chg {
   background: var(--sx-act-wash);
@@ -5554,12 +5569,15 @@
   color: var(--sx-empty);
   cursor: default;
 }
-/* B4 (bản vẽ EQefhMcf…, Q4 22/12/2026): lưới GỘP mọi lệnh — cột công đoạn hẹp 38px;
+/* B4 (bản vẽ EQefhMcf…, Q4 22/12/2026): lưới GỘP mọi lệnh — cột công đoạn 42px;
    dòng nhóm theo lệnh; ◐ = hồ sơ SP có, lệnh chưa (nền vàng nhạt, KHÔNG đặc). */
 /* Vòng 2 S2 (Q3–Q4 22/12/2026): lưới gộp trọn bề ngang — FactBox phải bỏ, dòng đang chọn
    bày ở dải dưới lưới; cột tên ≥ 380px; mã chưa có bảng gập một dòng cuối lệnh. */
 .sx.sx .sx-lt.gon {
-  min-width: calc(112px + 380px + 52px + var(--lt-n, 13) * 38px);
+  min-width: calc(112px + 380px + 52px + var(--lt-n, 13) * 42px);
+}
+.sx.sx .sx-lt.gon.sx-tb > thead > tr > th.s {
+  padding: 4px 0;
 }
 .sx.sx .lt-gop {
   flex: 1;

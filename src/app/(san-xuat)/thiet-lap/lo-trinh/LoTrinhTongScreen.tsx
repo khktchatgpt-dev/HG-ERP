@@ -227,7 +227,7 @@ export function LoTrinhTongScreen({
                   <col />
                   <col style={{ width: 52 }} />
                   {cfg.map((s) => (
-                    <col key={s.code} style={{ width: 38 }} />
+                    <col key={s.code} style={{ width: 42 }} />
                   ))}
                 </colgroup>
                 <thead>
@@ -330,7 +330,15 @@ export function LoTrinhTongScreen({
                                   </td>
                                 )
                               if (t === 'khong_ap')
-                                return <td key={s.code} className="s na" />
+                                return (
+                                  <td
+                                    key={s.code}
+                                    className="s na"
+                                    title={`${ten}: không áp`}
+                                  >
+                                    <span className="lt-na">–</span>
+                                  </td>
+                                )
                               return (
                                 <td key={s.code} className={cx('s', t === 'khoa' && 'f')}>
                                   {t !== 'khong' && (
@@ -394,7 +402,7 @@ export function LoTrinhTongScreen({
 
         <ThanhTT
           left={`${fmt(hienMa)} / ${fmt(soMa)} mã · ${nhom.length} lệnh${cd ? ` · lọc qua ${cfg[iCd]?.label}` : ''} · chỉ xem — sửa ở từng lệnh`}
-          right="✓ đi qua · ▪ một phần · ◐ hồ sơ SP có, lệnh chưa · xám = chặng thành phẩm, mọi mã qua"
+          right="✓ qua · ▪ một phần · ◐ hồ sơ có, lệnh chưa · – không áp · xám = mọi mã qua"
         />
       </div>
     </SxKhung>
