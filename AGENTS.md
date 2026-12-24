@@ -19,15 +19,14 @@ Dự án này là hệ thống **Phần mềm Quản trị Doanh nghiệp Sản 
 - ❌ **CẤM giả lập vật thể thực (Skeuomorphism)**: Tuyệt đối không dựng màn hình thành "tờ phiếu in", "tờ giấy A4", "con dấu mộc xoay nghiêng `-rotate-3`", hay chia lề giấy kỳ dị. Đây là giao diện ứng dụng web SaaS ERP trên màn hình máy tính.
 - ❌ **CẤM chia layout bất đối xứng hẹp**: Không tạo sidebar ghim dính 200px chèn ép bảng dữ liệu. Bảng dữ liệu lớn phải được ưu tiên không gian hiển thị rộng rãi, rõ ràng.
 - ❌ **CẤM đặt thanh hành động nổi dính đáy màn hình (Sticky floating bottom bar)** một cách đơn độc. Action Toolbar phải luôn đặt ở **Góc trên bên phải của Header** theo chuẩn ERP (nút chính nổi bật + dropdown menu ⋯ cho tác vụ phụ).
-- ❌ **Màn MỚI và màn DỰNG LẠI không dùng bộ kit** (`@/components/kit`, `@/components/erp/*`, `@/components/shadcn/*`) — chốt 03/11/2026. Viết CSS riêng của khu theo lối ERP ở [`docs/erp-khong-kit.md`](docs/erp-khong-kit.md). Không import kit mà vẫn dùng nút bo góc, chip tròn, thẻ bóng đổ thì vẫn là dáng kit — cũng không được.
 - ⚠️ **Ưu tiên token hệ thống** cho màu: `var(--primary)`, `var(--warn)`, `var(--done)`, `var(--stop)`, `bg-card`, `bg-muted`, `text-foreground`, `text-muted-foreground` — để một màu hành động, ba màu vòng đời còn có nghĩa. Không còn lint chặn màu cứng (gỡ 30/09/2026), nên đây là kỷ luật, không phải hàng rào.
 
 ---
 
-### 2. BỘ KIT UI — CHỈ ĐỂ SỬA TẠI CHỖ MÀN CŨ
+### 2. BỘ KIT UI
 
-> **Màn MỚI KHÔNG dùng kit** — theo [`docs/erp-khong-kit.md`](docs/erp-khong-kit.md) (chốt 03/11/2026).
-> `@/components/kit` và danh sách bộ CŨ dưới đây chỉ dùng khi sửa nhỏ tại chỗ màn đang chạy bằng chúng.
+> **23/12/2026 — luật "màn mới không dùng kit" và tài liệu `docs/erp-khong-kit.md` đã BỎ** theo quyết định của chủ dự án; đừng dựng lại tài liệu hay luật đó.
+> Không hệ nào là bắt buộc cho màn mới: sửa màn đang chạy thì dùng đúng hệ file đó đang dùng, màn mới theo hệ của khu nó thuộc về (trừ khi chủ dự án nói khác).
 > Trong một file chỉ dùng MỘT hệ; trộn hai hệ là hai bộ token đánh nhau.
 
 Bộ cũ (`src/components/erp/*` & `src/components/shadcn/*`):
@@ -60,9 +59,9 @@ Việc đầu tiên là xác định màn thuộc khuôn nào, rồi mở MÀN T
 | E · Hồ sơ danh mục | Đối tượng này là ai, làm ăn ra sao, dùng ở đâu? | `/mua-hang/ncc/[id]`, `/khuon/[id]`       |
 | F · Bảng nhập liệu | Khai 40 dòng nhanh như Excel mà không sai?      | `/mua-hang/don/moi`, `/thongke/ghi`       |
 
-Quy trình (nhiệm vụ → luồng → artboard Artifact HTML được duyệt → dựng → kiểm), nguyên tắc và
-luật kiểm: skill `erp-ui` (`.claude/skills/erp-ui/`). Xem thêm mục "Thiết kế theo hướng ERP"
-trong CLAUDE.md.
+Nguyên tắc: mục "Thiết kế theo hướng ERP" trong CLAUDE.md. Skill quy trình `erp-ui` (nhiệm vụ
+→ luồng → bản vẽ chờ duyệt → dựng → kiểm) đã gỡ 23/12/2026 theo quyết định của chủ dự án — bản
+vẽ chờ duyệt không còn là bước bắt buộc, và đừng dựng lại skill quy trình thiết kế / luồng.
 
 **Hai nhầm lẫn hay gặp**: hồ sơ danh mục (E) KHÔNG có vòng đời duyệt — chỗ của ba trục trạng
 thái ở đó là dải hiệu suất; màn nhập liệu (F) thì lưới là nhân vật chính, đầu đơn co thành
