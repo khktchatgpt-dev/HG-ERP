@@ -270,6 +270,22 @@ export const ACTIONS: Action[] = [
   },
   {
     /*
+     * Cung ứng cập nhật định mức VẬT TƯ MUA vào hồ sơ SP (0331 — chủ dự án 24/12/2026:
+     * "không có định mức hồ sơ thì cung ứng lên bảng kê cho từng loại và có thể cập
+     * nhật vào hồ sơ sản phẩm"). Hẹp hơn `technical.bom.save`, mở đúng hai đường:
+     *   · "cập nhật một loại của bảng kê mua vào hồ sơ" (`bangKeVeHoSoService`);
+     *   · thêm / sửa / xoá TỪNG DÒNG của nhóm vật tư mua ở tab Định mức hồ sơ SP
+     *     (`productsService.addPart / updatePart / removePart` → `gacDongMua`).
+     * Khung, gỗ, cụm, lộ trình và các công cụ ghi cả lô (đọc file BOM, dán từ Excel,
+     * chép từ SP khác) vẫn cần `technical.bom.save`. Ai sửa được BOM thì sẵn có.
+     */
+    key: 'technical.bom.save_mua',
+    label: 'Sửa định mức vật tư mua ở hồ sơ SP',
+    domain: 'technical',
+    rule: anyOf(perm('technical.bom.edit'), perm('technical.bom.edit_mua')),
+  },
+  {
+    /*
      * KHOÁ / MỞ KHOÁ hồ sơ SP (0140 — user chốt 13/08/2026). Khoá là tuyên bố
      * "bản này dùng được, đừng sửa nữa"; mở khoá là chuyện có thật khi phát
      * sinh, nên CÙNG một quyền chứ không tách — người khoá được thì cũng chịu

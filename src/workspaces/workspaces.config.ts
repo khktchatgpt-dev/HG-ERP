@@ -698,6 +698,15 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           // thiếu phải vào từng LSX, từng PO") — mọi dòng NPL trên đơn mua của các
           // lệnh đang chạy, một bảng. Không số trên menu (Q6): số trễ nằm ở tab.
           { href: '/mua-hang/npl', label: 'NPL theo lệnh', icon: 'boxes' },
+          // VẬT TƯ THEO LỆNH (22/12/2026, C6): từng sản phẩm của lệnh còn thiếu gì phải
+          // đặt, hàng về tới đâu — theo BẢNG KÊ MUA Cung ứng giữ (0329) khi Kỹ thuật chưa
+          // có định mức. Đường dẫn cố ý KHÔNG là `/mua-hang/vat-tu-…`: mục sáng theo tiền
+          // tố, đặt thế thì mục "Vật tư" sáng đôi.
+          {
+            href: '/mua-hang/lenh-vat-tu',
+            label: 'Vật tư theo lệnh',
+            icon: 'clipboard-list',
+          },
           { href: '/mua-hang/don', label: 'Đơn mua', icon: 'shopping-cart' },
           // HÀNG VỀ (tên cũ "Theo dõi đơn hàng", 01/10/2026 → đổi 21/11/2026, B1):
           // đơn đã gửi NCC → tới khi hàng về kho, gồm cả chuyến hàng và nhận hàng

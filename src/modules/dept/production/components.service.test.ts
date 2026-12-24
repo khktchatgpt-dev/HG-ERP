@@ -31,6 +31,7 @@ vi.mock('@/modules/dept/sales/orders.repo', () => ({
 }))
 vi.mock('@/modules/dept/technical/technical.repo', () => ({
   productProfileRepo: { parts: vi.fn(), clusters: vi.fn() },
+  productsRepo: { listPickByIds: vi.fn() },
 }))
 vi.mock('@/modules/dept/technical/technical.service', () => ({
   productsService: {
@@ -64,7 +65,7 @@ import { entriesRepo } from './entries.repo'
 import { transfersRepo } from './transfers.repo'
 import { componentsRepo } from './components.repo'
 import { jobsRepo } from './jobs.repo'
-import { productProfileRepo } from '@/modules/dept/technical/technical.repo'
+import { productProfileRepo, productsRepo } from '@/modules/dept/technical/technical.repo'
 import { productsService } from '@/modules/dept/technical/technical.service'
 import type { User } from '@/modules/core/users/users.repo'
 
@@ -101,6 +102,10 @@ beforeEach(() => {
   vi.mocked(productionRepo.findById).mockResolvedValue(LSX as never)
   vi.mocked(lsxLinesRepo.listLines).mockResolvedValue([LINE] as never)
   vi.mocked(lsxLinesRepo.listGroups).mockResolvedValue([{ id: 'g1' }] as never)
+  // Mặc định hồ sơ do người có quyền định mức khai (cờ done) — các ca dưới nạp như cũ.
+  vi.mocked(productsRepo.listPickByIds).mockResolvedValue([
+    { id: 'p1', bom_status: 'done' },
+  ] as never)
   vi.mocked(productProfileRepo.clusters).mockResolvedValue([
     { id: 'cl1', name: 'Cụm khung' },
   ] as never)
@@ -151,6 +156,29 @@ describe('componentsService.suggest("bom") — gợi ý từ ĐỊNH MỨC (0096
   it('SP chưa có định mức → không gợi ý dòng nào', async () => {
     vi.mocked(productProfileRepo.parts).mockResolvedValue([] as never)
     await expect(componentsService.suggest(thongKe, 'lsx1', 'bom')).resolves.toEqual([])
+  })
+
+  it('hồ sơ chỉ có vật tư mua do Cung ứng ghi → coi như chưa có định mức (24/12)', async () => {
+    vi.mocked(productsRepo.listPickByIds).mockResolvedValue([
+      { id: 'p1', bom_status: 'drawing' },
+    ] as never)
+    vi.mocked(productProfileRepo.parts).mockResolvedValue([
+      { part_name: 'Bulon M8', group_code: 'NGU_KIM', cluster_id: null, qty: 6 },
+      { part_name: 'Thùng carton', group_code: 'PACKAGING', cluster_id: null, qty: 1 },
+    ] as never)
+    await expect(componentsService.suggest(thongKe, 'lsx1', 'bom')).resolves.toEqual([])
+  })
+
+  it('có dòng khung thì nạp CẢ hàng mua, dù cờ chưa done (24/12)', async () => {
+    vi.mocked(productsRepo.listPickByIds).mockResolvedValue([
+      { id: 'p1', bom_status: 'drawing' },
+    ] as never)
+    vi.mocked(productProfileRepo.parts).mockResolvedValue([
+      { part_name: 'Chân bàn', group_code: 'FRAME', cluster_id: null, qty: 4 },
+      { part_name: 'Bulon M8', group_code: 'NGU_KIM', cluster_id: null, qty: 6 },
+    ] as never)
+    const out = await componentsService.suggest(thongKe, 'lsx1', 'bom')
+    expect(out.map((r) => r.name).sort()).toEqual(['Bulon M8', 'Chân bàn'])
   })
 
   it('cụm CHUẨN (0097) → sinh dòng assembly + chi tiết trong cụm dừng trước hàn (27/08)', async () => {

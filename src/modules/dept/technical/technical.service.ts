@@ -30,9 +30,12 @@ import '@/events/register' // Đăng ký handler event ở lần import đầu t
 import { emit } from '@/events/bus'
 import { usersRepo, type User } from '@/modules/core/users/users.repo'
 import { hasPermission, assertAction, canAction } from '@/modules/core/rbac/rbac.service'
-import { BadRequest, Conflict, NotFound } from '@/server/http'
+import { BadRequest, Conflict, Forbidden, NotFound } from '@/server/http'
 import { buildCopiedParts } from '@/lib/bom-copy'
 import { khoaCum } from '@/lib/khoa-cum'
+import { chanSuaDongMua, laLoaiMua } from '@/lib/vat-tu-lenh-ho-so'
+import { coDinhMucSanXuat } from '@/lib/dinh-muc-san-xuat'
+import { NHOM_KHUNG, type GhiKhung } from '@/lib/khung-ve-ho-so'
 import { noiCum } from './cum-noi'
 import type { GoCum } from '@/lib/cum-ho-so-di-theo'
 import { DEFAULT_ASSEMBLY_NAME } from '@/lib/default-assembly'
@@ -111,6 +114,29 @@ async function canCreateProducts(user: User): Promise<boolean> {
 /** Bóc tách / sửa BOM — tầng riêng, gác bằng `technical.bom.edit` (0118). */
 async function canEditBom(user: User): Promise<boolean> {
   return canAction(user, 'technical.bom.save')
+}
+
+/** Sửa được định mức VẬT TƯ MUA ở hồ sơ SP (0331: Cung ứng; ai sửa được BOM thì sẵn có). */
+async function canEditBomMua(user: User): Promise<boolean> {
+  return canAction(user, 'technical.bom.save_mua')
+}
+
+/**
+ * Gác sửa TỪNG DÒNG định mức (thêm / sửa / xoá một dòng ở tab Định mức). Ai có
+ * `technical.bom.save` thì sửa mọi nhóm → trả false. Người CHỈ có
+ * `technical.bom.save_mua` (Cung ứng) → trả true, và người gọi phải soi tiếp bằng
+ * `gacDongMua`. Không có quyền nào thì ném 403.
+ */
+async function chiQuyenMua(user: User): Promise<boolean> {
+  if (await canAction(user, 'technical.bom.save')) return false
+  await assertAction(user, 'technical.bom.save_mua')
+  return true
+}
+
+/** Người chỉ có quyền vật tư mua: dòng phải thuộc nhóm vật tư mua, không đổi cụm. */
+function gacDongMua(nhom: (string | null | undefined)[], doiCum: boolean) {
+  const chan = chanSuaDongMua({ nhom, doiCum })
+  if (chan) throw Forbidden(chan)
 }
 
 /** Khoá / mở khoá hồ sơ (0140) — Kỹ thuật + Giám đốc. */
@@ -1022,12 +1048,16 @@ export const productsService = {
   /**
    * Thêm / sửa / xoá TỪNG DÒNG định mức của hồ sơ sản phẩm (0092) — sửa nhỏ tại
    * chỗ thay vì ghi đè trọn bộ như `saveBom`. Dùng chung quyền `technical.bom.save`.
+   * Người chỉ có `technical.bom.save_mua` (Cung ứng, 24/12/2026) làm được ba việc này
+   * trên dòng của nhóm VẬT TƯ MUA — không khung, gỗ, không đổi cụm (`gacDongMua`).
    *
    * Cờ `bom_status` tự nâng khi sản phẩm có dòng đầu tiên và tự hạ khi hết dòng,
    * để thư viện không còn cảnh "59 dòng định mức mà vẫn hiện Chưa có BOM".
    */
   async addPart(user: User, productId: string, input: PartInput) {
-    await assertAction(user, 'technical.bom.save')
+    const chiMua = await chiQuyenMua(user)
+    if (chiMua)
+      gacDongMua([input.group_code], input.cluster_id != null || !!input.cluster_name)
     await assertProductUnlocked(productId)
     const product = await productsRepo.findById(productId)
     if (!product) throw NotFound('Sản phẩm không tồn tại')
@@ -1045,17 +1075,24 @@ export const productsService = {
       updated_by: user.id,
     })
     if (product.bom_status === 'none') {
-      await productsRepo.patch(productId, { bom_status: 'done' })
+      // Bản Cung ứng khai chỉ có vật tư mua là bản khởi tạo: 'drawing', như
+      // `capNhatDinhMucMua` — Kỹ thuật rà mới 'done'.
+      await productsRepo.patch(productId, { bom_status: chiMua ? 'drawing' : 'done' })
     }
     await baoBomDoi(productId, user.id)
     return part
   },
 
   async updatePart(user: User, productId: string, partId: string, patch: PartPatch) {
-    await assertAction(user, 'technical.bom.save')
+    const chiMua = await chiQuyenMua(user)
     await assertProductUnlocked(productId)
     const base = await productProfileRepo.findPart(productId, partId)
     if (!base) throw NotFound('Dòng định mức không tồn tại')
+    if (chiMua)
+      gacDongMua(
+        [base.group_code, patch.group_code ?? base.group_code],
+        patch.cluster_id !== undefined || patch.cluster_name !== undefined,
+      )
     const row = await resolveLine(productId, patch, base)
     const part = await productProfileRepo.patchPart(productId, partId, {
       ...row,
@@ -1416,8 +1453,13 @@ export const productsService = {
   },
 
   async removePart(user: User, productId: string, partId: string) {
-    await assertAction(user, 'technical.bom.save')
+    const chiMua = await chiQuyenMua(user)
     await assertProductUnlocked(productId)
+    if (chiMua) {
+      const base = await productProfileRepo.findPart(productId, partId)
+      if (!base) throw NotFound('Dòng định mức không tồn tại')
+      gacDongMua([base.group_code], false)
+    }
     const ok = await productProfileRepo.deletePart(productId, partId, user.id)
     if (!ok) throw NotFound('Dòng định mức không tồn tại')
     const left = await productProfileRepo.parts(productId)
@@ -1513,7 +1555,9 @@ export const productsService = {
    * KHỞI TẠO định mức từ bảng ĐỊNH HÌNH xưởng — user chốt 23/08/2026: SP chưa
    * có BOM thì thống kê được nhập ngược bản định hình lên hồ sơ SP, khỏi chờ
    * Kỹ thuật vẽ từ đầu. KHÁC `saveAsBom` (đã bỏ ở 0096) một điểm sống còn:
-   * CHỈ chạy khi hồ sơ đang RỖNG — không bao giờ đè công trình của Kỹ thuật;
+   * CHỈ chạy khi hồ sơ CHƯA có định mức sản xuất — rỗng, hoặc (24/12/2026) chỉ có vật
+   * tư mua do Cung ứng ghi (`coDinhMucSanXuat`); dòng xưởng thêm đều là nhóm khung nên
+   * không khởi tạo được lần hai. Không bao giờ đè công trình của Kỹ thuật;
    * hồ sơ khoá cũng chặn. `bom_status` đặt 'drawing' chứ KHÔNG 'done' — số từ
    * xưởng là bản khởi tạo, Kỹ thuật rà xong mới tự nâng.
    *
@@ -1545,7 +1589,13 @@ export const productsService = {
       return { skipped: 'locked' }
     }
     const existing = await productProfileRepo.parts(productId)
-    if (existing.length > 0) return { skipped: 'has_parts' }
+    if (
+      coDinhMucSanXuat({
+        nhom: existing.map((p) => p.group_code),
+        bomStatus: product.bom_status,
+      })
+    )
+      return { skipped: 'has_parts' }
     if (lines.length === 0) return { added: 0 }
 
     const names = [
@@ -1603,6 +1653,243 @@ export const productsService = {
     }
     if (added > 0) await baoBomDoi(productId, actorId)
     return { added }
+  },
+
+  /**
+   * CẬP NHẬT định mức VẬT TƯ MUA từ bản Cung ứng đã lập ở Bảng kê mua (Phần 2,
+   * 24/12/2026 — "cung ứng lên bảng kê cho từng loại và có thể cập nhật vào hồ sơ sản
+   * phẩm"): SỬA TẠI CHỖ vài ô của dòng đang có + THÊM dòng còn thiếu. Không xoá dòng nào.
+   *
+   * KHÔNG assertAction ở đây — caller (`bangKeVeHoSoService.capNhat`, gác
+   * `technical.bom.save_mua`) chịu trách nhiệm, như `seedPartsFromShaping`. Ba chốt giữ
+   * ở đây vì là luật của hồ sơ chứ không của người gọi: hồ sơ khoá thì không sửa; khung /
+   * gỗ không bao giờ đi đường này; chỉ năm ô định mức - đơn vị - mã - quy cách - ghi chú
+   * được sửa. Dòng sửa đi qua `resolveLine` như lưới định mức (đổi số lượng thì khối
+   * lượng, tổng dài… co giãn theo).
+   *
+   * Không có giao dịch: hỏng giữa chừng thì phần đã ghi nằm lại; chạy lại chỉ ghi phần
+   * còn lệch (luật ở `lib/bang-ke-ve-ho-so` cho ra "không còn gì để đổi" khi đã khớp).
+   */
+  async capNhatDinhMucMua(
+    actorId: string,
+    productId: string,
+    input: {
+      sua: {
+        id: string
+        patch: {
+          qty?: number | null
+          unit?: string | null
+          material_code?: string | null
+          material_note?: string | null
+          note?: string | null
+        }
+      }[]
+      them: {
+        group_code: string
+        section_title: string | null
+        part_name: string
+        material_code: string | null
+        material_note: string | null
+        qty: number | null
+        unit: string | null
+        note: string | null
+      }[]
+    },
+  ): Promise<{ added: number; updated: number }> {
+    const product = await productsRepo.findById(productId)
+    if (!product) throw NotFound('Sản phẩm không tồn tại')
+    assertUnlocked(product)
+
+    const dangCo = new Map(
+      (await productProfileRepo.parts(productId)).map((p) => [p.id, p]),
+    )
+    const nhom = [
+      ...input.them.map((r) => r.group_code),
+      ...input.sua.map((x) => dangCo.get(x.id)?.group_code ?? null),
+    ]
+    if (nhom.some((c) => c == null))
+      throw Conflict('Định mức hồ sơ vừa có người sửa — xem lại rồi cập nhật.', 'DA_DOI')
+    if (nhom.some((c) => !laLoaiMua(c)))
+      throw BadRequest('Khung, gỗ không cập nhật vào hồ sơ từ bảng kê mua.')
+
+    await Promise.all(
+      input.sua.map(async ({ id, patch }) => {
+        const { qty, unit, material_code, material_note, note } = patch
+        const o = { qty, unit, material_code, material_note, note }
+        const chi = Object.fromEntries(
+          Object.entries(o).filter(([, v]) => v !== undefined),
+        )
+        const row = await resolveLine(productId, chi, dangCo.get(id))
+        await productProfileRepo.patchPart(productId, id, { ...row, updated_by: actorId })
+      }),
+    )
+
+    let order = await productProfileRepo.nextSortOrder(productId)
+    const added = await productProfileRepo.insertParts(
+      input.them.map((r) => ({
+        ...r,
+        product_id: productId,
+        unit_basis: null,
+        updated_by: actorId,
+        sort_order: order++,
+      })),
+    )
+    // Bản Cung ứng lập là bản khởi tạo như bản từ xưởng: 'drawing', Kỹ thuật rà mới 'done'.
+    if (added > 0 && product.bom_status === 'none')
+      await productsRepo.patch(productId, { bom_status: 'drawing' })
+    if (added > 0 || input.sua.length > 0) await baoBomDoi(productId, actorId)
+    return { added, updated: input.sua.length }
+  },
+
+  /**
+   * CẬP NHẬT KHUNG của định mức từ bảng chi tiết của một lệnh (Phần 4, 24/12/2026 — chủ
+   * dự án: định mức chỉ ở hồ sơ sản phẩm; chưa có Kỹ thuật nên khung thống kê định hình
+   * trên lệnh phải về được hồ sơ). KHÁC `seedPartsFromShaping` ở chỗ chạy được khi hồ
+   * sơ ĐÃ có khung: SỬA TẠI CHỖ bảy ô của dòng đang có, THÊM dòng còn thiếu, và BỎ đúng
+   * những dòng người bấm đã chọn bỏ. Luật ghép + bản xem trước ở `lib/khung-ve-ho-so`.
+   *
+   * KHÔNG assertAction ở đây — caller (`khungVeHoSoService.capNhat`) gác, như
+   * `seedPartsFromShaping`. Ba chốt giữ ở đây vì là luật của hồ sơ chứ không của người
+   * gọi: hồ sơ khoá thì không sửa; chỉ dòng nhóm khung bị sửa / bỏ; chỉ bảy ô (cụm, vật
+   * liệu, a, b, dày, dài cắt, số chi tiết) được sửa. Dòng sửa đi qua `resolveLine` như
+   * lưới định mức: đổi tiết diện thì khối lượng tính lại theo hình học (không tính được
+   * thì để trống), đổi dài / số lượng thì co giãn theo. Dòng bỏ có vết ở nhật ký định
+   * mức (0284), kèm tên người bỏ. Dòng thêm lấy khối lượng từ hình học, không chép cột
+   * `dm_kg` của bảng chi tiết (lẫn hai nghĩa).
+   *
+   * Không có giao dịch: hỏng giữa chừng thì phần đã ghi nằm lại; chạy lại chỉ ghi phần
+   * còn lệch (bản xem trước tính lại từ đầu).
+   */
+  async capNhatKhungTuLenh(
+    actorId: string,
+    productId: string,
+    sourceLabel: string,
+    input: GhiKhung & { xoa: string[] },
+  ): Promise<{ added: number; updated: number; removed: number }> {
+    const product = await productsRepo.findById(productId)
+    if (!product) throw NotFound('Sản phẩm không tồn tại')
+    assertUnlocked(product)
+
+    const parts = await productProfileRepo.parts(productId)
+    const dangCo = new Map(parts.map((p) => [p.id, p]))
+    const laKhung = (g: string | null | undefined) =>
+      (g ?? '').trim().toUpperCase() === NHOM_KHUNG
+    const dung = [...input.sua.map((x) => x.id), ...input.xoa]
+    if (dung.some((id) => !dangCo.has(id)))
+      throw Conflict('Định mức hồ sơ vừa có người sửa — xem lại rồi cập nhật.', 'DA_DOI')
+    if (dung.some((id) => !laKhung(dangCo.get(id)?.group_code)))
+      throw BadRequest('Đường này chỉ sửa dòng khung của định mức.')
+    if (new Set(dung).size !== dung.length)
+      throw BadRequest('Một dòng định mức không vừa sửa vừa bỏ được.')
+
+    // Cụm tạo TRƯỚC, lần lượt: nhiều dòng cùng về một cụm mới mà ghi song song thì mỗi
+    // dòng tự tạo một cụm trùng tên.
+    const cumId = new Map<string, string>()
+    for (const ten of [
+      ...input.sua.map((x) => x.patch.cluster_name),
+      ...input.them.map((r) => r.cluster_name),
+    ]) {
+      const sach = (ten ?? '').trim()
+      if (!sach || cumId.has(khoaCum(sach))) continue
+      cumId.set(
+        khoaCum(sach),
+        (await productProfileRepo.ensureCluster(productId, sach)).id,
+      )
+    }
+    const cumCua = (ten: string | null | undefined): string | null => {
+      const sach = (ten ?? '').trim()
+      return sach ? (cumId.get(khoaCum(sach)) ?? null) : null
+    }
+
+    await Promise.all(
+      input.sua.map(async ({ id, patch }) => {
+        const o = {
+          material_kind: patch.material_kind,
+          dim_a_mm: patch.dim_a_mm,
+          dim_b_mm: patch.dim_b_mm,
+          wall_thickness_mm: patch.wall_thickness_mm,
+          cut_length_mm: patch.cut_length_mm,
+          qty: patch.qty,
+          cluster_id: patch.cluster_name ? cumCua(patch.cluster_name) : undefined,
+        }
+        const chi = Object.fromEntries(
+          Object.entries(o).filter(([, v]) => v !== undefined),
+        )
+        const row = await resolveLine(productId, chi, dangCo.get(id))
+        await productProfileRepo.patchPart(productId, id, { ...row, updated_by: actorId })
+      }),
+    )
+
+    // Dòng thêm vào đúng khối khung đang có (tiêu đề + đơn vị tính nhiều dòng mang nhất).
+    const khoiDem = new Map<
+      string,
+      { n: number; section_title: string | null; unit_basis: string | null }
+    >()
+    for (const p of parts) {
+      if (!laKhung(p.group_code)) continue
+      const k = `${p.section_title ?? ''}|${p.unit_basis ?? ''}`
+      const x = khoiDem.get(k) ?? {
+        n: 0,
+        section_title: p.section_title ?? null,
+        unit_basis: p.unit_basis ?? null,
+      }
+      x.n += 1
+      khoiDem.set(k, x)
+    }
+    const khoi = [...khoiDem.values()].sort((a, b) => b.n - a.n)[0] ?? {
+      section_title: `Khung theo bảng chi tiết ${sourceLabel} (thống kê xưởng)`,
+      unit_basis: null,
+    }
+    let order = await productProfileRepo.nextSortOrder(productId)
+    const added = await productProfileRepo.insertParts(
+      input.them.map((r) => {
+        const d = calcPartDerived({
+          profile_shape: null,
+          material_kind: r.material_kind,
+          dim_a_mm: r.dim_a_mm,
+          dim_b_mm: r.dim_b_mm,
+          wall_thickness_mm: r.wall_thickness_mm,
+          cut_length_mm: r.cut_length_mm,
+          bend_waste_mm: null,
+          tenon_mm: null,
+          kg_per_m: null,
+          qty: r.qty,
+        })
+        return {
+          product_id: productId,
+          group_code: NHOM_KHUNG,
+          section_title: khoi.section_title,
+          unit_basis: khoi.unit_basis,
+          cluster_id: cumCua(r.cluster_name),
+          part_name: r.part_name,
+          material_kind: r.material_kind,
+          dim_a_mm: r.dim_a_mm,
+          dim_b_mm: r.dim_b_mm,
+          wall_thickness_mm: r.wall_thickness_mm,
+          cut_length_mm: r.cut_length_mm,
+          unit: r.unit,
+          qty: r.qty,
+          weight_kg: d.weight_kg,
+          total_length_m: d.total_length_m,
+          paint_area_m2: d.paint_area_m2,
+          paint_area_box_m2: d.paint_area_box_m2,
+          volume_m3: d.volume_m3,
+          updated_by: actorId,
+          sort_order: order++,
+        }
+      }),
+    )
+
+    let removed = 0
+    for (const id of input.xoa)
+      if (await productProfileRepo.deletePart(productId, id, actorId)) removed += 1
+
+    // Bản từ xưởng là bản khởi tạo như `seedPartsFromShaping`: 'drawing', Kỹ thuật rà mới 'done'.
+    if (added > 0 && product.bom_status === 'none')
+      await productsRepo.patch(productId, { bom_status: 'drawing' })
+    if (added > 0 || input.sua.length > 0 || removed > 0)
+      await baoBomDoi(productId, actorId)
+    return { added, updated: input.sua.length, removed }
   },
 
   /**
@@ -1707,6 +1994,7 @@ export {
   canEditProducts,
   canCreateProducts,
   canEditBom,
+  canEditBomMua,
   canLockProducts,
   canSetLifecycle,
 }

@@ -29,6 +29,7 @@ const seedSql = [
   'supabase/migrations/0249_hr_employee_personal.sql',
   'supabase/migrations/0255_luong_bao_mat.sql',
   'supabase/migrations/0297_warehouse_ky_chot.sql',
+  'supabase/migrations/0331_quyen_dinh_muc_vat_tu_mua.sql',
 ]
   .map((p) => readFileSync(resolve(process.cwd(), p), 'utf8'))
   .join('\n')

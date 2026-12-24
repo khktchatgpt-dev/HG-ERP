@@ -42,6 +42,14 @@ import { ShowroomTicks } from '@/components/technical/ShowroomTicks'
 
 type Tab = HoSoTab
 
+// Chuỗi, không phải chữ JSX: bản dựng làm rơi dấu cách đầu của khối chữ JSX nhiều dòng.
+const DANG_SUA =
+  '— thông số và đóng gói lưu khi rời ô; định mức gõ như Excel rồi bấm Lưu (Ctrl+S).'
+const DANG_SUA_MUA =
+  '— định mức vật tư mua: gõ như Excel rồi bấm Lưu (Ctrl+S). Khung và gỗ do Kỹ thuật, Thống kê khai.'
+const GOI_Y = 'Nháy đúp vào ô, hoặc bấm Sửa hồ sơ, để sửa thẳng như Excel'
+const GOI_Y_MUA = 'Bấm Sửa định mức để sửa định mức vật tư mua như Excel'
+
 /**
  * HỒ SƠ SẢN PHẨM — bản THẺ 09/10/2026, dựng theo bản vẽ đã duyệt
  * https://claude.ai/artifact/2aJmfRiWs29AnByCZDsux6 (ngôn ngữ app CodeIgniter
@@ -55,6 +63,7 @@ export function HoSoScreen({
   canEdit,
   canPrice,
   canBom,
+  bomChiMua = false,
   canRemove = false,
   canLock = false,
   canStatus = false,
@@ -66,6 +75,11 @@ export function HoSoScreen({
   canPrice: boolean
   /** Quyền `technical.bom.save` — sửa dòng định mức tại chỗ. */
   canBom: boolean
+  /**
+   * Chỉ có `technical.bom.save_mua` (Cung ứng, 0331), không có `technical.bom.save`:
+   * lưới định mức mở ô sửa cho dòng VẬT TƯ MUA, khung và gỗ chỉ xem.
+   */
+  bomChiMua?: boolean
   /** Quyền `technical.product.remove` — nút Xoá ở đầu trang. */
   canRemove?: boolean
   /** Quyền `technical.product.lock` — nút Khoá / Mở khoá. */
@@ -81,8 +95,15 @@ export function HoSoScreen({
   const confirm = useConfirm()
   const [dirtyBom, setDirtyBom] = useState(0)
   const onDirty = useCallback((n: number) => setDirtyBom(n), [])
-  const suaDuocTrang = (canEdit || canBom) && !c.khoa
+  const suaDuocTrang = (canEdit || canBom || bomChiMua) && !c.khoa
+  /** Người xem chỉ sửa được định mức vật tư mua — không thông số, không đóng gói. */
+  const chiDmMua = bomChiMua && !canEdit
   const [tab, setTab] = useState<Tab>(tabDau ?? 'dinh-muc')
+  /** Bật chế độ sửa; người chỉ sửa định mức vật tư mua thì đứng luôn ở tab Định mức. */
+  const batSua = () => {
+    c.setCheDoSua(true)
+    if (chiDmMua) setTab('dinh-muc')
+  }
 
   async function xoaSp() {
     const ok = await confirm({
@@ -202,7 +223,8 @@ export function HoSoScreen({
       onDoubleClick={(e) => {
         // Nháy đúp vào một ô bảng khi đang XEM → bật chế độ sửa (thói quen Excel).
         if (!suaDuocTrang || c.cheDoSua) return
-        if ((e.target as HTMLElement).closest('table')) c.setCheDoSua(true)
+        if ((e.target as HTMLElement).closest(chiDmMua ? '#dinh-muc table' : 'table'))
+          batSua()
       }}
     >
       <TopProgressBar active={!!c.busy} />
@@ -285,11 +307,15 @@ export function HoSoScreen({
                 <button
                   type="button"
                   className="btn pri"
-                  onClick={() => c.setCheDoSua(true)}
-                  title="Bật chế độ sửa: gõ thẳng vào ô trên trang"
+                  onClick={batSua}
+                  title={
+                    chiDmMua
+                      ? 'Bật chế độ sửa: gõ thẳng vào dòng vật tư mua của lưới định mức'
+                      : 'Bật chế độ sửa: gõ thẳng vào ô trên trang'
+                  }
                 >
                   <PenLine size={14} aria-hidden />
-                  <span className="t">Sửa hồ sơ</span>
+                  <span className="t">{chiDmMua ? 'Sửa định mức' : 'Sửa hồ sơ'}</span>
                 </button>
               )
             ) : (
@@ -407,10 +433,7 @@ export function HoSoScreen({
         <div className="editbar" role="status">
           <PenLine size={14} aria-hidden />
           <b>Đang sửa</b>
-          <span className="t">
-            — thông số và đóng gói lưu khi rời ô; định mức gõ như Excel rồi bấm Lưu
-            (Ctrl+S).
-          </span>
+          <span className="t">{chiDmMua ? DANG_SUA_MUA : DANG_SUA}</span>
           <span className="r">
             <button type="button" className="btn" onClick={() => void thoatSua()}>
               <Check size={14} aria-hidden />
@@ -457,9 +480,7 @@ export function HoSoScreen({
       <section className="card">
         <nav className="tabs" aria-label="Phần hồ sơ sản phẩm">
           {suaDuocTrang && !c.cheDoSua && (
-            <span className="hint">
-              Nháy đúp vào ô, hoặc bấm Sửa hồ sơ, để sửa thẳng như Excel
-            </span>
+            <span className="hint">{chiDmMua ? GOI_Y_MUA : GOI_Y}</span>
           )}
           {tabs.map((t) => (
             <button
@@ -479,7 +500,13 @@ export function HoSoScreen({
         {tab === 'dinh-muc' && (
           <>
             <CongCuDinhMuc d={d} c={c} canEditBom={canBom} dirty={dirtyBom} />
-            <HoSoDinhMuc d={d} c={c} canEditBom={canBom} onDirty={onDirty} />
+            <HoSoDinhMuc
+              d={d}
+              c={c}
+              canEditBom={canBom}
+              chiMua={bomChiMua}
+              onDirty={onDirty}
+            />
           </>
         )}
         {tab === 'dong-goi' && <HoSoDongGoi d={d} c={c} />}

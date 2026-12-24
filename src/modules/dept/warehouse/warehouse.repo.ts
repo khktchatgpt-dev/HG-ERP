@@ -536,6 +536,7 @@ export const materialsRepo = {
       plan,
       deNghi,
       chonNcc,
+      bangKeMua,
     ] = await Promise.all([
       n('supply_purchase_order_lines'),
       n('warehouse_movements'),
@@ -551,11 +552,13 @@ export const materialsRepo = {
       n('warehouse_purchase_request_lines'),
       // 0275 — NCC đã chọn cho mã trong Kế hoạch mua của lệnh (FK restrict).
       n('supply_lsx_sourcing'),
+      // 0329 — mã đã gắn vào một dòng bảng kê mua theo SP (FK restrict).
+      n('supply_product_need_materials'),
     ])
     return {
       po,
       stock: mv + stocktake,
-      bom: bomLines + dies + prodComp,
+      bom: bomLines + dies + prodComp + bangKeMua,
       prices,
       other: needs + plan + chonNcc,
       de_nghi: deNghi,
@@ -620,6 +623,7 @@ export const materialsRepo = {
       plan,
       deNghi,
       chonNcc,
+      bangKeMua,
     ] = await Promise.all([
       dem('supply_purchase_order_lines'),
       dem('warehouse_movements'),
@@ -632,13 +636,14 @@ export const materialsRepo = {
       dem('supply_lsx_material_plan'),
       dem('warehouse_purchase_request_lines'),
       dem('supply_lsx_sourcing'),
+      dem('supply_product_need_materials'),
     ])
     const g = (m: Map<string, number>, id: string) => m.get(id) ?? 0
     for (const id of ids) {
       out.set(id, {
         po: g(po, id),
         stock: g(mv, id) + g(stocktake, id),
-        bom: g(bomLines, id) + g(dies, id) + g(prodComp, id),
+        bom: g(bomLines, id) + g(dies, id) + g(prodComp, id) + g(bangKeMua, id),
         prices: g(prices, id),
         other: g(needs, id) + g(plan, id) + g(chonNcc, id),
         de_nghi: g(deNghi, id),

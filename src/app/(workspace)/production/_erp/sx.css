@@ -2676,6 +2676,103 @@
   background: var(--sx-act-wash);
 }
 
+/* ── Bảng chi tiết · KHUNG → định mức hồ sơ SP (Phần 4 · bước 3, 24/12/2026): lối vào ở
+   thanh chốt, cạnh ô "Khởi tạo hồ sơ SP"; tờ xem trước THAY CHỖ lưới khi đang mở. Dùng
+   lại .sx-fact (dải số), .sx-grid + .sx-tb (lưới), .sx-note, .sx-err. ── */
+.sx.sx .sx-cb .sx-kv-loi {
+  margin: 0 8px;
+  white-space: nowrap;
+}
+/* Tờ (.sx-kv-to) khác lớp với lưới (.sx-tb.sx-kv): chung một lớp thì bảng thành flex, cột co lại. */
+.sx.sx .sx-kv-to {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sx.sx .sx-kv-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--sx-line);
+  background: var(--sx-act-wash);
+}
+.sx.sx .sx-kv-h .sp {
+  margin-left: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.sx.sx .sx-kv-h .sx-btn {
+  border: 1px solid var(--sx-line);
+}
+.sx.sx .sx-kv-h .sx-btn.p {
+  border-color: var(--sx-act);
+}
+.sx.sx .sx-kv-h .sx-btn.p:disabled {
+  border-color: #c6ccd6;
+}
+.sx.sx .sx-fact.sx-kv-so .t,
+.sx.sx .sx-fact.sx-kv-so .s {
+  white-space: normal;
+}
+.sx.sx .sx-tb.sx-kv col.c-ck {
+  width: 36px;
+}
+.sx.sx .sx-tb.sx-kv col.c-ten {
+  width: 30%;
+}
+.sx.sx .sx-tb.sx-kv col.c-cum {
+  width: 17%;
+}
+.sx.sx .sx-tb.sx-kv > tbody > tr > td {
+  height: auto;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  vertical-align: top;
+}
+.sx.sx .sx-tb.sx-kv > tbody > tr.nh > td {
+  border-top: 1px solid var(--sx-line);
+  background: var(--sx-raised);
+  font-weight: 600;
+}
+.sx.sx .sx-tb.sx-kv > tbody > tr.nh:first-child > td {
+  border-top: 0;
+}
+.sx.sx .sx-tb.sx-kv > tbody > tr.nh > td .mut {
+  font-weight: 400;
+}
+.sx.sx .sx-tb.sx-kv > tbody > tr.nh > td .lnk {
+  margin-left: 6px;
+}
+.sx.sx .sx-tb.sx-kv > tbody > tr > td input[type='checkbox'] {
+  margin: 2px 0 0;
+  accent-color: var(--sx-act);
+  cursor: pointer;
+}
+.sx.sx .sx-tb.sx-kv > tbody > tr.bo > td {
+  background: var(--sx-stop-wash);
+}
+.sx.sx .sx-tb.sx-kv > tbody > tr.bo > td.ten,
+.sx.sx .sx-tb.sx-kv > tbody > tr.bo > td .qc {
+  text-decoration: line-through;
+}
+.sx.sx .sx-tb.sx-kv > tbody > tr.khop > td {
+  color: var(--sx-ink3);
+}
+@media (max-width: 599px) {
+  /* Điện thoại: màn Bảng chi tiết chưa làm việc được (lưới còn vài chục px) — không bày
+     lối vào, thanh chốt giữ nguyên như trước (đo 24/12: thêm lối vào là nút Lưu bị cắt). */
+  .sx.sx .sx-cb .sx-kv-loi {
+    display: none;
+  }
+}
+
 /* (Màn "Sổ theo ngày" gỡ 08/12/2026 — luật .sx-sdg / .sx-tong / .sx-mx của nó đã bỏ
    theo. Trang phiếu thay nó dùng .sx-tp, cuối file.) */
 

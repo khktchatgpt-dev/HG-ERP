@@ -7446,6 +7446,227 @@ export type Database = {
           },
         ]
       }
+      supply_product_need_log: {
+        Row: {
+          actor_id: string | null
+          changes: Json
+          created_at: string
+          id: string
+          need_id: string | null
+          need_name: string
+          product_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          changes?: Json
+          created_at?: string
+          id?: string
+          need_id?: string | null
+          need_name: string
+          product_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          changes?: Json
+          created_at?: string
+          id?: string
+          need_id?: string | null
+          need_name?: string
+          product_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supply_product_need_log_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supply_product_need_log_need_id_fkey"
+            columns: ["need_id"]
+            isOneToOne: false
+            referencedRelation: "supply_product_needs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supply_product_need_log_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "technical_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      supply_product_need_materials: {
+        Row: {
+          created_at: string
+          id: string
+          is_suggestion: boolean
+          material_id: string
+          need_id: string
+          spec_match: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_suggestion?: boolean
+          material_id: string
+          need_id: string
+          spec_match?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_suggestion?: boolean
+          material_id?: string
+          need_id?: string
+          spec_match?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supply_product_need_materials_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "v_supply_demand"
+            referencedColumns: ["material_id"]
+          },
+          {
+            foreignKeyName: "supply_product_need_materials_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "warehouse_materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supply_product_need_materials_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "warehouse_stock"
+            referencedColumns: ["material_id"]
+          },
+          {
+            foreignKeyName: "supply_product_need_materials_need_id_fkey"
+            columns: ["need_id"]
+            isOneToOne: false
+            referencedRelation: "supply_product_needs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      supply_product_needs: {
+        Row: {
+          buy_unit: string | null
+          created_at: string
+          created_by: string | null
+          group_name: string
+          id: string
+          name: string
+          no_compare: boolean
+          no_compare_reason: string | null
+          note: string | null
+          per_buy_unit: number | null
+          product_id: string
+          qty_per_product: number | null
+          question: string | null
+          question_to: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          shared_name: string | null
+          sort_order: number
+          source: string
+          source_note: string | null
+          spec: string | null
+          uncertain: boolean
+          unit: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          buy_unit?: string | null
+          created_at?: string
+          created_by?: string | null
+          group_name: string
+          id?: string
+          name: string
+          no_compare?: boolean
+          no_compare_reason?: string | null
+          note?: string | null
+          per_buy_unit?: number | null
+          product_id: string
+          qty_per_product?: number | null
+          question?: string | null
+          question_to?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          shared_name?: string | null
+          sort_order?: number
+          source?: string
+          source_note?: string | null
+          spec?: string | null
+          uncertain?: boolean
+          unit?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          buy_unit?: string | null
+          created_at?: string
+          created_by?: string | null
+          group_name?: string
+          id?: string
+          name?: string
+          no_compare?: boolean
+          no_compare_reason?: string | null
+          note?: string | null
+          per_buy_unit?: number | null
+          product_id?: string
+          qty_per_product?: number | null
+          question?: string | null
+          question_to?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          shared_name?: string | null
+          sort_order?: number
+          source?: string
+          source_note?: string | null
+          spec?: string | null
+          uncertain?: boolean
+          unit?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supply_product_needs_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supply_product_needs_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "technical_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supply_product_needs_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supply_product_needs_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       supply_projects: {
         Row: {
           budget: number | null

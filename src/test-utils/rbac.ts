@@ -36,9 +36,10 @@ export const SEED_ROLE_PERMS: Record<string, readonly string[]> = {
     'technical.edit', // 0118 — Bán hàng sửa được hồ sơ SP dùng chung
   ],
   planner: ['planner.member', 'production.components.edit'],
-  supply_staff: ['supply.member', 'warehouse.material.create'],
+  // 0331 — Cung ứng sửa định mức vật tư mua ở hồ sơ SP (từ bảng kê mua, hoặc từng dòng).
+  supply_staff: ['supply.member', 'warehouse.material.create', 'technical.bom.edit_mua'],
   // 0128 — vai GÁN TAY (không dẫn-xuất từ phòng); test tự thêm key khi cần.
-  supply_lead: ['supply.member', 'supply.lead'],
+  supply_lead: ['supply.member', 'supply.lead', 'technical.bom.edit_mua'],
   production_staff: [
     'production.member',
     'production.progress.track',

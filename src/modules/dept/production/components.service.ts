@@ -24,6 +24,7 @@ import { DEFAULT_ASSEMBLY_NAME } from '@/lib/default-assembly'
 import { khoaCum } from '@/lib/khoa-cum'
 import { cumBoTrenLenh } from '@/lib/cum-ho-so-di-theo'
 import { isUnshaped, needsRoute, type ShapingRow } from '@/lib/shaping-status'
+import { coDinhMucSanXuat } from '@/lib/dinh-muc-san-xuat'
 import { countingOf, resolveStageConfigs, splitClusterRoute } from '@/lib/stage-config'
 import type { MaterialAllocation } from '@/lib/po-allocation'
 import type { User } from '@/modules/core/users/users.repo'
@@ -81,6 +82,13 @@ async function bomRowsForLsx(
   const stagesCat = await productionRepo.listStages()
   const counting = countingOf(stagesCat)
   const stageCfg = resolveStageConfigs(stagesCat ?? [])
+  // Cờ định mức của từng SP — `coDinhMucSanXuat` cần nó để nhận SP không có khung.
+  const spIds = [
+    ...new Set(orderLines.map((l) => l.product_id).filter((x): x is string => !!x)),
+  ]
+  const bomStatus = new Map(
+    (await productsRepo.listPickByIds(spIds)).map((p) => [p.id, p.bom_status]),
+  )
 
   // 0096: đọc ĐỊNH MỨC (technical_product_parts) — bảng duy nhất còn lại.
   // Giàu hơn BOM cũ: có sẵn tên chi tiết thật và quy cách phôi, nên điền
@@ -98,7 +106,15 @@ async function bomRowsForLsx(
       productProfileRepo.parts(line.product_id),
       productProfileRepo.clusters(line.product_id),
     ])
-    if (parts.length === 0) {
+    // Chưa có định mức SẢN XUẤT thì coi như chưa có định mức (24/12/2026): hồ sơ chỉ
+    // có vật tư mua do Cung ứng ghi mà nạp xuống thì bảng chỉ gồm hàng mua — và có bảng
+    // rồi là không tự nạp lại, khung khai sau ở hồ sơ không còn xuống lệnh.
+    if (
+      !coDinhMucSanXuat({
+        nhom: parts.map((p) => p.group_code),
+        bomStatus: bomStatus.get(line.product_id),
+      })
+    ) {
       missing.push(line.product_code)
       continue
     }
@@ -218,19 +234,25 @@ export const componentsService = {
       jobsRepo.listByLsxBulk(ids),
     ])
     // Hồ sơ SP đã có định mức chưa — tách "chờ Kỹ thuật" khỏi "có định mức mà
-    // chưa nạp bảng". Đọc "có dòng định mức" HOẶC bom_status 'done' (04/11/2026:
-    // chỉ đọc bom_status thì SP có 55 dòng vẫn bị gọi là chờ Kỹ thuật).
+    // chưa nạp bảng". Đọc "có định mức SẢN XUẤT" (`coDinhMucSanXuat`, 24/12/2026 —
+    // vật tư mua do Cung ứng ghi không tính) HOẶC bom_status 'done' (04/11/2026: chỉ
+    // đọc bom_status thì SP có 55 dòng vẫn bị gọi là chờ Kỹ thuật).
     const productIds = [
       ...new Set(lines.map((l) => l.product_id).filter((x): x is string => !!x)),
     ]
-    const [products, coDinhMuc] = await Promise.all([
+    const [products, nhomDm] = await Promise.all([
       productsRepo.listPickByIds(productIds),
-      productProfileRepo.productsWithParts(productIds),
+      productProfileRepo.nhomDinhMucByProducts(productIds),
     ])
-    const bomDone = new Set([
-      ...coDinhMuc,
-      ...products.filter((p) => p.bom_status === 'done').map((p) => p.id),
-    ])
+    const bomDone = new Set(
+      products
+        .filter(
+          (p) =>
+            p.bom_status === 'done' ||
+            coDinhMucSanXuat({ nhom: nhomDm.get(p.id) ?? [], bomStatus: p.bom_status }),
+        )
+        .map((p) => p.id),
+    )
     const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1)
     const lineN = new Map<string, number>()
     const missingBomN = new Map<string, number>()

@@ -5,6 +5,7 @@ import { FileSpreadsheet, Plus, Save, Trash2, Undo2 } from 'lucide-react'
 import { api, ApiError } from '@/lib/api'
 import { calcPartDerived, derivedOnEdit, SHAPE_OPTIONS } from '@/lib/bom-calc'
 import { cn } from '@/lib/utils'
+import { laLoaiMua } from '@/lib/vat-tu-lenh-ho-so'
 import { useConfirm } from '@/components/ui/ConfirmDialog'
 import { nz, type HoSoView } from './ho-so.shared'
 import {
@@ -27,6 +28,9 @@ import {
 } from './dinh-muc.shared'
 import type { HoSoCtx } from './useHoSo'
 
+/** Nói tại chỗ vì sao khung, gỗ không mở ô với người chỉ sửa vật tư mua. */
+const KHONG_SUA = 'chỉ xem · Kỹ thuật, Thống kê khai'
+
 const SHAPE_LABEL: Record<string, string> = Object.fromEntries(
   SHAPE_OPTIONS.map((s) => [s.code, s.label]),
 )
@@ -40,21 +44,29 @@ const SHAPE_LABEL: Record<string, string> = Object.fromEntries(
  *     tính NGAY bằng đúng `calcPartDerived` server dùng; một nút LƯU (Ctrl+S)
  *     ghi mọi dòng đã đổi (PATCH dòng cũ, POST dòng mới). Rời chế độ sửa thì
  *     nháp bị bỏ (đầu trang đã hỏi trước).
+ * Người chỉ có quyền vật tư mua (`chiMua` — Cung ứng, 24/12/2026): chế độ SỬA chỉ mở ô
+ * cho dòng của nhóm vật tư mua; khung và gỗ vẫn là chữ, cột Bộ phận (cụm) chỉ xem —
+ * cùng luật `chanSuaDongMua` máy chủ gác.
  */
 export function HoSoDinhMuc({
   d,
   c,
   canEditBom,
+  chiMua = false,
   onDirty,
 }: {
   d: HoSoView
   c: HoSoCtx
   canEditBom: boolean
+  /** Không có quyền sửa BOM nhưng sửa được dòng vật tư mua (không khung, gỗ). */
+  chiMua?: boolean
   /** Báo lên đầu trang số dòng chưa lưu — để nút "Xong" hỏi trước khi bỏ. */
   onDirty?: (n: number) => void
 }) {
   const confirm = useConfirm()
-  const sua = canEditBom && !c.khoa && c.cheDoSua
+  const sua = (canEditBom || chiMua) && !c.khoa && c.cheDoSua
+  /** Nhóm này người xem có sửa được không (đang ở chế độ sửa). */
+  const suaNhom = (code: string) => sua && (canEditBom || laLoaiMua(code))
   const [nhom, setNhom] = useState<string>('')
   const [busy, setBusy] = useState(false)
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
@@ -366,7 +378,16 @@ export function HoSoDinhMuc({
   }
 
   let flat = 0
-  const ghiDuocNhom = nhom || d.groups[0]?.code || order[0]?.code || ''
+  // Đang lọc một nhóm không sửa được (khung, gỗ với Cung ứng) thì nút Thêm dòng nghỉ.
+  const ghiDuocNhom = nhom
+    ? canEditBom || laLoaiMua(nhom)
+      ? nhom
+      : ''
+    : // Người chỉ sửa vật tư mua: nhóm vật tư mua ĐANG CÓ DÒNG trước, để dòng mới hiện
+      // cạnh dòng cũ; chưa có thì nhóm vật tư mua đầu tiên của danh mục.
+      ((canEditBom ? [...d.groups, ...order] : [...order, ...d.groups]).find(
+        (g) => canEditBom || laLoaiMua(g.code),
+      )?.code ?? '')
 
   return (
     <section
@@ -408,7 +429,11 @@ export function HoSoDinhMuc({
               className="btn"
               disabled={busy || !ghiDuocNhom}
               onClick={() => themDong(ghiDuocNhom)}
-              title={`Thêm dòng vào nhóm ${order.find((g) => g.code === ghiDuocNhom)?.label ?? ''}`}
+              title={
+                ghiDuocNhom
+                  ? `Thêm dòng vào nhóm ${[...d.groups, ...order].find((g) => g.code === ghiDuocNhom)?.label ?? ''}`
+                  : KHONG_SUA
+              }
             >
               <Plus size={14} aria-hidden />
               <span className="t">Thêm dòng</span>
@@ -429,7 +454,9 @@ export function HoSoDinhMuc({
         <div className="pad">
           {d.check.bom === 'khong_ap_dung'
             ? 'Loại SP này không cần định mức (phụ kiện bán rời).'
-            : 'Chưa có dòng định mức nào. Bật Sửa để gõ, hoặc dùng Đọc file BOM / Dán từ Excel / Chép từ SP khác ở trên.'}
+            : chiMua
+              ? 'Chưa có dòng định mức nào. Bấm Sửa định mức để khai vật tư mua.'
+              : 'Chưa có dòng định mức nào. Bật Sửa để gõ, hoặc dùng Đọc file BOM / Dán từ Excel / Chép từ SP khác ở trên.'}
         </div>
       ) : (
         <table className={cn('luoi', sua && 'sua')} aria-label="Định mức vật tư">
@@ -450,7 +477,8 @@ export function HoSoDinhMuc({
                 <tr className="grp">
                   <th scope="rowgroup" colSpan={cols.length}>
                     {gi + 1} · {g.label} <span className="n">{rows.length} dòng</span>
-                    {sua && (
+                    {sua && !suaNhom(g.code) && <span className="n">{KHONG_SUA}</span>}
+                    {suaNhom(g.code) && (
                       <button
                         type="button"
                         className="btn sm"
@@ -472,6 +500,7 @@ export function HoSoDinhMuc({
                 </tr>
                 {rows.map((r) => {
                   const idx = flat++
+                  const suaR = suaNhom(r.group_code)
                   const dv = dan(r)
                   const laThanh = !!(
                     val(r, 'profile_shape') ||
@@ -493,7 +522,7 @@ export function HoSoDinhMuc({
                     opts?: { num?: boolean; ph?: string; show?: string },
                   ) => (
                     <O
-                      sua={sua}
+                      sua={suaR}
                       r={r}
                       f={f}
                       idx={idx}
@@ -531,7 +560,7 @@ export function HoSoDinhMuc({
                     ),
                     cum: (
                       <td key="cum" className={tdc('cluster_id')}>
-                        {sua ? (
+                        {suaR && canEditBom ? (
                           <select
                             className="cell"
                             aria-label="Bộ phận"
@@ -559,7 +588,7 @@ export function HoSoDinhMuc({
                       <td
                         key="ten"
                         className={tdc('part_name')}
-                        title={!sua && r.note ? `Ghi chú: ${r.note}` : undefined}
+                        title={!suaR && r.note ? `Ghi chú: ${r.note}` : undefined}
                       >
                         {o('part_name', { ph: 'tên chi tiết' })}
                       </td>
@@ -571,7 +600,7 @@ export function HoSoDinhMuc({
                     ),
                     loai: (
                       <td key="loai" className={tdc(['profile_shape', 'profile_code'])}>
-                        {sua ? (
+                        {suaR ? (
                           <div className="loai">
                             <select
                               className="cell"
@@ -663,7 +692,7 @@ export function HoSoDinhMuc({
                     ),
                     act: (
                       <td key="act" style={{ textAlign: 'center' }}>
-                        {sua && (
+                        {suaR && (
                           <button
                             type="button"
                             className="btn sm del"

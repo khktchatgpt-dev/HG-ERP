@@ -11,6 +11,7 @@ import {
   productsRepo,
 } from '@/modules/dept/technical/technical.repo'
 import { resolveStageConfigs } from '@/lib/stage-config'
+import { coDinhMucSanXuat } from '@/lib/dinh-muc-san-xuat'
 import { lineUnit } from '@/lib/finish-stages'
 import { tenSpPhanBiet } from '@/lib/ten-sp-phan-biet'
 import type { User } from '@/modules/core/users/users.repo'
@@ -42,14 +43,15 @@ export async function loadDinhHinhProps(
       canSeedProfile(user),
     ])
   // SP đã có định mức ở hồ sơ chưa — quyết định ô "Khởi tạo hồ sơ SP" và câu
-  // "chờ Kỹ thuật". Đọc "có dòng định mức" HOẶC bom_status 'done' (04/11/2026:
-  // chỉ đọc bom_status thì SP có 55 dòng vẫn bị gọi là chờ Kỹ thuật).
+  // "chờ Kỹ thuật". Đọc "có định mức SẢN XUẤT" (`coDinhMucSanXuat`, 24/12/2026 — vật
+  // tư mua do Cung ứng ghi không tính) HOẶC bom_status 'done' (04/11/2026: chỉ đọc
+  // bom_status thì SP có 55 dòng vẫn bị gọi là chờ Kỹ thuật).
   const productIds = [
     ...new Set(rawLines.map((l) => l.product_id).filter((x): x is string => !!x)),
   ]
-  const [products, coDinhMuc, hoSoCum] = await Promise.all([
+  const [products, nhomDm, hoSoCum] = await Promise.all([
     productsRepo.listPickByIds(productIds),
-    productProfileRepo.productsWithParts(productIds),
+    productProfileRepo.nhomDinhMucByProducts(productIds),
     productProfileRepo.clustersByProducts(productIds),
   ])
   // Cụm Kỹ thuật ĐÃ khai SL cụm / SP — còn lại ô CT/SP của dòng cụm để trống,
@@ -58,7 +60,13 @@ export async function loadDinhHinhProps(
   const chuaKhai = cumChuaKhai(hoSoCum)
   const productOfLine = new Map(rawLines.map((l) => [l.id, l.product_id]))
   const bomDone = new Set(
-    products.filter((p) => p.bom_status === 'done').map((p) => p.id),
+    products
+      .filter(
+        (p) =>
+          p.bom_status === 'done' ||
+          coDinhMucSanXuat({ nhom: nhomDm.get(p.id) ?? [], bomStatus: p.bom_status }),
+      )
+      .map((p) => p.id),
   )
   const groupTitle = new Map(groups.map((g) => [g.id, g.title ?? '']))
   const pickById = new Map(products.map((p) => [p.id, p]))
@@ -84,13 +92,13 @@ export async function loadDinhHinhProps(
     },
     orderLines: rawLines.map((l) => ({
       id: l.id,
+      product_id: l.product_id ?? null,
       product_code: l.product_code,
       product_name: tenOf.get(l.id) ?? l.name_vi ?? l.product_code,
       qty: l.qty,
       unit: lineUnit(l.unit),
       group_title: groupTitle.get(l.group_id) ?? '',
-      has_profile:
-        !!l.product_id && (coDinhMuc.has(l.product_id) || bomDone.has(l.product_id)),
+      has_profile: !!l.product_id && bomDone.has(l.product_id),
     })),
     initialRows: data.lines.map((r) => ({
       id: r.id,

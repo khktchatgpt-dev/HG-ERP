@@ -34,7 +34,7 @@ export function normUnit(u: string | null | undefined): string {
  *
  * CỐ Ý không có "bộ": một bộ gồm nhiều cái, coi bằng nhau là sai số lượng.
  */
-const COUNT_UNITS = new Set(['cai', 'con', 'chiec', 'pc', 'pcs', 'cay/cai'])
+export const COUNT_UNITS = new Set(['cai', 'con', 'chiec', 'pc', 'pcs', 'cay/cai'])
 
 /** Đơn vị bán theo CÂY/THANH — cần chiều dài cây mới quy đổi từ mét được. */
 const BAR_UNITS = new Set(['cay', 'thanh', 'ong', 'bar'])

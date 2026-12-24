@@ -69,6 +69,8 @@ export type Draft = {
 
 export type OrderLine = {
   id: string
+  /** Hồ sơ SP của dòng lệnh — lối "Cập nhật khung vào hồ sơ SP" cần (24/12/2026). */
+  product_id?: string | null
   product_code: string
   product_name: string
   qty: number

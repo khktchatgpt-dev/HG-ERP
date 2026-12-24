@@ -1,0 +1,1627 @@
+/*
+ * VẬT TƯ THEO LỆNH (/mua-hang/lenh-vat-tu) — lối ERP KHÔNG kit (docs/erp-khong-kit.md).
+ * Bản vẽ 3 duyệt 23/12/2026: https://claude.ai/artifact/C2Y45DeGwmSi9Q1qhqaSgr
+ *
+ * Khung: đầu trang có ô chọn lệnh · dải tờ (mỗi sản phẩm một tờ như sheet Excel, rồi
+ * Cả lệnh; lối phụ bên phải) · dải thông tin sản phẩm · thanh lọc năm ô nối liền ·
+ * MỘT lưới cuộn (hai hàng tiêu đề dính, hai cột đầu ghim, chân dính, ô có viền như
+ * bảng tính) · ngăn chi tiết dòng đang chọn nằm DƯỚI lưới · thanh trạng thái.
+ *
+ * Hai trang dùng chung file này (bản vẽ 5 duyệt 23/12/2026:
+ * https://claude.ai/artifact/8R1LGi1RVU45A5LKHMQNrQ): Theo dõi (`[lsx]/`, chỉ xem) và
+ * Bảng kê mua (`[lsx]/bang-ke/`, Cung ứng rà và sửa — mục 8 và 9 bên dưới).
+ *
+ * ĐỘ ƯU TIÊN: mọi luật mở đầu `.vtl.vtl` — layout Mua hàng gắn `.kit`, CSS kit
+ * nằm ngoài @layer nên lớp đơn sẽ thua.
+ */
+.vtl.vtl {
+  --v-card: #ffffff;
+  --v-band: #f7f9fc;
+  --v-foot: #eef0f4;
+  --v-ink: #12161f;
+  --v-ink2: #3a4252;
+  --v-ink3: #5d6675;
+  --v-empty: #a3abb8;
+  --v-line: #c9d0db;
+  --v-hair: #e3e7ee;
+  --v-cell: #d3dae6;
+  --v-rule: #a9b5c9;
+  --v-th: #e8edf6;
+  --v-th-line: #c3ccdb;
+  --v-act: #1f4bb8;
+  --v-act-wash: #e3eafa;
+  --v-warn: #8a5200;
+  --v-stop: #b0241a;
+  --v-done: #1f7a3d;
+  --v-run: #2a78c2;
+  /* Phông của app đi qua biến next/font; tên chữ là dự phòng. */
+  --v-mono: var(--font-mono, 'JetBrains Mono'), ui-monospace, Consolas, monospace;
+  --v-sans: var(--font-sans, 'Be Vietnam Pro'), system-ui, 'Segoe UI', sans-serif;
+
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--v-card);
+  color: var(--v-ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+.vtl.vtl .m {
+  font-family: var(--v-mono);
+  font-variant-numeric: tabular-nums;
+}
+.vtl.vtl .l {
+  color: var(--v-ink3);
+}
+.vtl.vtl a {
+  color: var(--v-act);
+  text-decoration: none;
+}
+.vtl.vtl a:hover {
+  text-decoration: underline;
+}
+.vtl.vtl :focus-visible {
+  outline: 2px solid var(--v-act);
+  outline-offset: -2px;
+}
+.vtl.vtl .cap {
+  font-size: 10.5px;
+  line-height: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--v-ink3);
+  white-space: nowrap;
+}
+.vtl.vtl .thieu {
+  color: var(--v-stop);
+  font-weight: 700;
+}
+
+/* ── nút, ô chọn ── */
+.vtl.vtl .b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  margin: 0;
+  border: 1px solid var(--v-line);
+  border-radius: 0;
+  background: var(--v-card);
+  color: var(--v-ink);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vtl.vtl a.b:hover {
+  text-decoration: none;
+}
+.vtl.vtl .b:hover {
+  background: var(--v-band);
+}
+.vtl.vtl .b.bg {
+  border-color: transparent;
+  background: transparent;
+  color: var(--v-act);
+  font-weight: 600;
+}
+.vtl.vtl .b.tat {
+  color: var(--v-empty);
+  cursor: default;
+  background: var(--v-card);
+}
+.vtl.vtl .sel {
+  height: 26px;
+  max-width: 320px;
+  padding: 0 6px;
+  margin: 0;
+  border: 1px solid #aab4c4;
+  border-radius: 0;
+  background: var(--v-card);
+  color: var(--v-ink);
+  font: inherit;
+  font-size: 12.5px;
+}
+/* Chữ chỉ dành cho máy đọc màn hình (tiêu đề trang nằm trong ô chọn lệnh). */
+.vtl.vtl .an {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.vtl.vtl .lk {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--v-act);
+  text-align: left;
+  cursor: pointer;
+}
+.vtl.vtl .lk:hover {
+  text-decoration: underline;
+}
+
+/* ── 1 · đầu trang: ‹ [chọn lệnh] › + bối cảnh ── */
+.vtl.vtl .v-ph {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+  min-height: 54px;
+  padding: 4px 14px 5px;
+  border-bottom: 1px solid var(--v-line);
+}
+.vtl.vtl .v-ph > div {
+  min-width: 0;
+}
+.vtl.vtl .v-ph .crumb {
+  font-size: 11.5px;
+  line-height: 15px;
+  color: var(--v-ink3);
+}
+.vtl.vtl .v-ph .dong {
+  display: flex;
+  align-items: center;
+  gap: 0 8px;
+  min-width: 0;
+}
+.vtl.vtl .v-ph h1 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+}
+.vtl.vtl .v-ph .buoc {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.vtl.vtl .v-ph .buoc .b {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 15px;
+  line-height: 1;
+}
+.vtl.vtl .v-ph .buoc .sel {
+  position: relative;
+  height: 28px;
+  max-width: 300px;
+  margin: 0 -1px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.vtl.vtl .v-ph .buoc .sel:focus-visible {
+  z-index: 1;
+}
+.vtl.vtl .v-ph .ctx {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--v-ink3);
+}
+
+/* ── 2 · dải tờ: sản phẩm | Cả lệnh … lối phụ ── */
+.vtl.vtl .v-tabs {
+  display: flex;
+  flex: none;
+  height: 30px;
+  padding: 0 14px 0 8px;
+  border-bottom: 1px solid var(--v-line);
+}
+/* Tờ sản phẩm không co tên: nhiều quá thì dải này cuộn ngang, "Cả lệnh" đứng yên. */
+.vtl.vtl .v-tabs .cuon {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.vtl.vtl .v-tabs .cuon::-webkit-scrollbar {
+  display: none;
+}
+.vtl.vtl .v-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 29px;
+  padding: 0 8px;
+  margin: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--v-ink2);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vtl.vtl .v-tab:hover {
+  background: var(--v-band);
+}
+.vtl.vtl .v-tab .tn {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vtl.vtl .v-tab .th {
+  flex: none;
+  font: 500 11.5px var(--v-mono);
+  color: var(--v-ink3);
+}
+.vtl.vtl .v-tab .th.z {
+  font-family: var(--v-sans);
+  color: var(--v-empty);
+}
+.vtl.vtl .v-tab[aria-selected='true'] {
+  border-bottom-color: var(--v-act);
+  color: var(--v-act);
+  font-weight: 600;
+}
+.vtl.vtl .v-tab[aria-selected='true'] .th {
+  color: var(--v-act);
+}
+.vtl.vtl .v-tabs .ngan {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 7px 6px 0;
+  background: var(--v-line);
+}
+/* Lối phụ ở góc phải đầu trang: danh sách ngoài các tờ + lối sang trang kia. */
+/* Ba nút (Khung · Đơn ngoài · Bảng kê mua): khe 4px để dòng bối cảnh bên trái còn đủ chỗ ở 1280. */
+.vtl.vtl .v-ap {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+}
+.vtl.vtl .v-ap .b .m {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--v-ink3);
+}
+.vtl.vtl .v-ap .b[aria-pressed='true'] {
+  border-color: var(--v-act);
+  background: var(--v-act-wash);
+  color: var(--v-act);
+  font-weight: 600;
+}
+.vtl.vtl .v-ap .b[aria-pressed='true'] .m {
+  color: var(--v-act);
+}
+
+/* ── 3 · dải thông tin sản phẩm ── */
+.vtl.vtl .v-spf {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 28px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--v-hair);
+  background: var(--v-band);
+  font-size: 12.5px;
+  color: var(--v-ink2);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.vtl.vtl .v-spf > * {
+  flex: none;
+}
+/* Tên sản phẩm là thứ co lại trước: dải một dòng, lối sang hồ sơ / bảng kê ở cuối
+   không được rơi khỏi màn khi tên dài (24/12/2026). */
+.vtl.vtl .v-spf > .tsp {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vtl.vtl .v-spf b {
+  color: var(--v-ink);
+}
+.vtl.vtl .v-spf .m {
+  font-size: 12px;
+}
+.vtl.vtl .v-spf .v {
+  width: 1px;
+  height: 14px;
+  margin: 0 10px;
+  background: var(--v-line);
+}
+/* Một dòng báo trên lưới: lệnh chưa có bảng kê mua. */
+.vtl.vtl .v-bao {
+  flex: none;
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--v-hair);
+  background: var(--v-band);
+  font-size: 12.5px;
+  color: var(--v-ink2);
+}
+
+/* ── 4 · thanh lọc: năm ô nối liền · nhóm · tìm ── */
+.vtl.vtl .v-fb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 32px;
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--v-hair);
+}
+.vtl.vtl .v-fb .cg {
+  display: inline-flex;
+  flex: none;
+  padding-left: 1px;
+}
+.vtl.vtl .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  margin: 0 0 0 -1px;
+  border: 1px solid #aab4c4;
+  border-radius: 0;
+  background: var(--v-card);
+  color: var(--v-ink2);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vtl.vtl .chip:hover {
+  background: var(--v-band);
+}
+.vtl.vtl .chip .c {
+  font: 600 12px var(--v-mono);
+  color: var(--v-ink3);
+}
+.vtl.vtl .chip[aria-pressed='true'] {
+  position: relative;
+  z-index: 1;
+  border-color: var(--v-act);
+  background: var(--v-act-wash);
+  color: var(--v-act);
+  font-weight: 600;
+}
+.vtl.vtl .chip[aria-pressed='true'] .c {
+  color: var(--v-act);
+}
+.vtl.vtl .v-fb .sel {
+  flex: none;
+  height: 24px;
+  max-width: 190px;
+}
+.vtl.vtl .v-fb .tim {
+  flex: none;
+  width: 220px;
+  height: 24px;
+  padding: 0 7px;
+  margin: 0;
+  border: 1px solid #aab4c4;
+  border-radius: 0;
+  background: var(--v-card);
+  color: var(--v-ink);
+  font: inherit;
+  font-size: 12.5px;
+}
+.vtl.vtl .v-fb .tim::placeholder {
+  color: #6b7482;
+}
+.vtl.vtl .v-fb .day {
+  flex: 1;
+}
+
+/* ── 5 · lưới ── */
+.vtl.vtl .v-luoi {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.vtl.vtl .v-g {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.vtl.vtl .v-g thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 30px;
+  padding: 0 4px;
+  background: var(--v-th);
+  border: 0;
+  border-bottom: 1px solid var(--v-rule);
+  border-right: 1px solid var(--v-th-line);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #1b2538;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* Hàng tiêu đề trên: tên nhóm cột (chữ hoa nhỏ); ô .rs chiếm cả hai hàng. */
+.vtl.vtl .v-g thead tr.gh th {
+  height: 20px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--v-ink2);
+  border-bottom: 1px solid var(--v-th-line);
+}
+.vtl.vtl .v-g thead tr.gh th.rs {
+  height: 50px;
+  font-size: 12px;
+  line-height: 15px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #1b2538;
+  border-bottom: 1px solid var(--v-rule);
+  white-space: normal;
+}
+.vtl.vtl .v-g thead tr.gh + tr th {
+  top: 20px;
+}
+/* Vạch đậm hơn ở cuối mỗi nhóm cột: định mức | đặt hàng | nhập kho. */
+.vtl.vtl .v-g thead tr.gh th[colspan],
+.vtl.vtl .v-g thead th.vg,
+.vtl.vtl .v-g tbody td.vg,
+.vtl.vtl .v-g tbody td.dn {
+  border-right-color: var(--v-rule);
+}
+
+/* Hai cột đầu ghim khi lưới cuộn ngang (Mã · Vật tư). --g1 = bề rộng cột Mã. */
+/* Bề rộng tối thiểu chọn sao cho ở 1280 có menu (khung lưới 1.053px) lưới dừng đúng
+   sau cột "Còn phải đặt" — hai cột cuối (Tồn kho, Tình trạng) cuộn ngang mới thấy. */
+.vtl.vtl .v-g.to-sp {
+  --g1: 82px;
+  min-width: 1217px;
+}
+.vtl.vtl .v-g.to-lenh {
+  --g1: 92px;
+  min-width: 1221px;
+}
+.vtl.vtl .v-g .g1,
+.vtl.vtl .v-g .g2 {
+  position: sticky;
+  z-index: 1;
+}
+.vtl.vtl .v-g .g1 {
+  left: 0;
+}
+.vtl.vtl .v-g .g2 {
+  left: var(--g1);
+  border-right-color: var(--v-rule);
+}
+.vtl.vtl .v-g thead .g1,
+.vtl.vtl .v-g thead .g2 {
+  z-index: 3;
+}
+/* Chữ của hàng nhóm và chân lưới đứng yên khi lưới cuộn ngang. */
+.vtl.vtl .v-g .dinh {
+  position: sticky;
+  left: 14px;
+  display: inline-block;
+}
+.vtl.vtl .v-g tr.nh td .dinh {
+  left: 6px;
+}
+.vtl.vtl .v-g tbody td,
+.vtl.vtl .v-g tbody th,
+.vtl.vtl .v-g tfoot td {
+  height: 28px;
+  padding: 0 6px;
+  background: var(--v-card);
+  border: 0;
+  border-bottom: 1px solid var(--v-cell);
+  border-right: 1px solid var(--v-cell);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--v-ink);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Layout Mua hàng gắn .kit, mà `.kit table:not(.k-grid) tbody tr:nth-child(even) > td`
+   (0,3,4) tô sọc + nền rê chuột lên MỌI bảng. Màn này là bảng tính ô trắng có viền:
+   ba luật dưới (0,3,5) thắng kit nhưng vẫn thua dòng nhóm / dòng chọn (0,4,2). */
+div.vtl.vtl table.v-g tbody tr > td {
+  background: var(--v-card);
+}
+div.vtl.vtl table.kv tbody tr > td,
+div.vtl.vtl table.mini tbody tr > td {
+  background: none;
+}
+.vtl.vtl .v-g tbody th {
+  font-family: var(--v-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.vtl.vtl .v-g .m {
+  font-size: 12.5px;
+}
+.vtl.vtl .v-g td.n {
+  padding: 0 5px;
+  text-align: right;
+  text-overflow: clip;
+}
+.vtl.vtl .v-g td.c {
+  text-align: center;
+  color: var(--v-ink2);
+  font-size: 12.5px;
+}
+.vtl.vtl .v-g .z {
+  color: var(--v-empty);
+}
+.vtl.vtl .v-g td.k {
+  font-weight: 700;
+}
+.vtl.vtl .v-g td.thieu,
+.vtl.vtl .v-g td.thieu a {
+  color: var(--v-stop);
+  font-weight: 700;
+}
+.vtl.vtl .v-g td.n a {
+  color: inherit;
+}
+.vtl.vtl .v-g td.pd {
+  color: var(--v-stop);
+  font-weight: 700;
+}
+.vtl.vtl .v-g td.qc {
+  font-size: 12px;
+  color: var(--v-ink2);
+}
+.vtl.vtl .v-g td.ln {
+  padding: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--v-ink3);
+  text-overflow: clip;
+}
+.vtl.vtl .v-g td.dn {
+  padding: 0 4px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--v-ink2);
+  text-overflow: clip;
+}
+/* Vật tư dùng chung: dòng của sản phẩm (cha) + dòng "↳ Cả lệnh" (con) đọc như một. */
+.vtl.vtl .v-g tr.cha td,
+.vtl.vtl .v-g tr.cha th {
+  border-bottom-color: var(--v-hair);
+}
+.vtl.vtl .v-g tr.con td.nc {
+  padding-left: 16px;
+  font-size: 12.5px;
+  color: var(--v-ink3);
+}
+.vtl.vtl .v-g tr.con td.c,
+.vtl.vtl .v-g tr.con td.qc {
+  color: var(--v-ink3);
+}
+.vtl.vtl .v-g th.gyma {
+  padding: 0 4px;
+  font-weight: 400;
+}
+.vtl.vtl .v-g th.gyma .gy {
+  font-size: 11.5px;
+}
+.vtl.vtl .v-g .chung {
+  flex: none;
+  font-family: var(--v-sans);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--v-ink3);
+  border-bottom: 1px dotted var(--v-ink3);
+}
+.vtl.vtl .v-g .gy {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--v-act);
+}
+.vtl.vtl .v-g td.wrapc {
+  height: auto;
+  padding: 5px 6px;
+  white-space: normal;
+  line-height: 17px;
+}
+.vtl.vtl .v-g tr.nh td {
+  height: 24px;
+  overflow: visible;
+  background: var(--v-band);
+  border-bottom-color: var(--v-rule);
+  border-right-color: transparent;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--v-ink2);
+}
+.vtl.vtl .v-g tr.nh .sl {
+  margin-left: 6px;
+  font-weight: 400;
+  color: var(--v-ink3);
+}
+.vtl.vtl .v-g tr.bam {
+  cursor: pointer;
+}
+.vtl.vtl .v-g tr.bam:hover td,
+.vtl.vtl .v-g tr.bam:hover th {
+  background: #f3f6fc;
+}
+.vtl.vtl .v-g tr.dc td,
+.vtl.vtl .v-g tr.dc th,
+.vtl.vtl .v-g tr.dc:hover td,
+.vtl.vtl .v-g tr.dc:hover th {
+  background: var(--v-act-wash);
+}
+.vtl.vtl .v-g tr.dc th {
+  box-shadow: inset 2px 0 0 var(--v-act);
+}
+/* scrollIntoView của dòng đang chọn: chừa đầu lưới (tới hai hàng tiêu đề) và chân lưới dính. */
+.vtl.vtl .v-g tr.dc {
+  scroll-margin: 58px 0 34px;
+}
+.vtl.vtl .v-g tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  height: 30px;
+  padding: 5px 14px;
+  background: var(--v-foot);
+  border-top: 1px solid var(--v-rule);
+  border-bottom: 0;
+  border-right-color: transparent;
+  color: var(--v-ink2);
+  font-size: 12.5px;
+  line-height: 17px;
+  white-space: normal;
+}
+.vtl.vtl .v-g tfoot td:first-child {
+  overflow: visible;
+}
+.vtl.vtl .v-g tfoot td.n {
+  padding: 5px 5px;
+  text-align: right;
+  white-space: nowrap;
+}
+.vtl.vtl .v-g tfoot td b {
+  color: var(--v-ink);
+}
+.vtl.vtl .cham {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border: 1px solid var(--v-ink3);
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+.vtl.vtl .cham.wait {
+  border-color: var(--v-warn);
+  background: var(--v-warn);
+}
+.vtl.vtl .cham.run {
+  border-color: var(--v-run);
+  background: var(--v-run);
+}
+.vtl.vtl .cham.done {
+  border-color: var(--v-done);
+  background: var(--v-done);
+}
+.vtl.vtl .cham.stop {
+  border-color: var(--v-stop);
+  background: var(--v-stop);
+}
+
+/* ── 6 · ngăn chi tiết dòng đang chọn ── */
+.vtl.vtl .v-cth {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 28px;
+  padding: 0 6px 0 14px;
+  border-top: 1px solid var(--v-rule);
+  background: var(--v-band);
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.vtl.vtl .v-cth .ten {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.vtl.vtl .v-cth .day {
+  flex: 1;
+}
+.vtl.vtl .v-ctw {
+  flex: none;
+  max-height: 38%;
+  overflow: auto;
+  border-top: 1px solid var(--v-hair);
+}
+.vtl.vtl .v-ct {
+  display: grid;
+  grid-template-columns: 1.25fr 1.25fr 0.8fr 0.95fr;
+  min-width: 940px;
+  background: var(--v-card);
+}
+.vtl.vtl .v-ct > div {
+  padding: 8px 12px 10px;
+  min-width: 0;
+}
+.vtl.vtl .v-ct > div + div {
+  border-left: 1px solid var(--v-hair);
+}
+.vtl.vtl .v-ct .cap {
+  margin: 0 0 4px;
+}
+.vtl.vtl .v-ct .cap .m {
+  color: var(--v-ink);
+}
+.vtl.vtl .kv,
+.vtl.vtl .mini {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.vtl.vtl .kv td,
+.vtl.vtl .mini td,
+.vtl.vtl .mini th {
+  border: 0;
+  background: none;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.vtl.vtl .kv td {
+  padding: 2px 0;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+/* Bảng phép tính không được rộng hơn cột: vật tư dùng chung nhiều sản phẩm từng làm số
+   đè lên cột Đơn mua (soi màn 23/12). Tên sản phẩm dài ("Bàn vuông có thùng nhựa") cắt
+   bằng …; phép tính quá dài (số lẻ năm chữ số) thì xuống dòng — nhãn và kết quả giữ nguyên. */
+.vtl.vtl .kv .sp {
+  display: inline-block;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.vtl.vtl .kv td.thut {
+  padding-left: 10px;
+  color: var(--v-ink2);
+}
+/* Bảng "Định mức": cột giá trị là câu chữ, được xuống dòng. */
+.vtl.vtl .kv.kv2 td:last-child {
+  white-space: normal;
+}
+.vtl.vtl .kv td.l {
+  font-size: 11.5px;
+  padding: 2px 6px;
+  white-space: normal;
+}
+.vtl.vtl .kv td.l2 {
+  width: 78px;
+  font-size: 11.5px;
+  color: var(--v-ink3);
+}
+.vtl.vtl .kv .n,
+.vtl.vtl .mini .n {
+  text-align: right;
+  white-space: nowrap;
+}
+.vtl.vtl .kv tr.tong td {
+  border-top: 1px solid var(--v-line);
+  border-bottom: 1px solid var(--v-line);
+  font-weight: 700;
+}
+.vtl.vtl .kv tr.tong td.l {
+  font-weight: 400;
+}
+.vtl.vtl .kv tr.dang td {
+  background: var(--v-act-wash);
+}
+.vtl.vtl .mini th {
+  padding: 2px 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--v-ink3);
+  text-align: right;
+  border-bottom: 1px solid var(--v-line);
+}
+.vtl.vtl .mini th:first-child {
+  text-align: left;
+}
+.vtl.vtl .mini td {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--v-hair);
+  white-space: nowrap;
+}
+.vtl.vtl .mini td + td {
+  padding-left: 6px;
+}
+.vtl.vtl .mini td:first-child {
+  text-align: left;
+}
+/* Cột hẹp (màn ~1024): nhãn “nháp” rớt xuống dưới số đơn thay vì đẩy bảng tràn sang cột bên. */
+.vtl.vtl .mini td:first-child {
+  white-space: normal;
+}
+.vtl.vtl .mini td:first-child a {
+  white-space: nowrap;
+}
+.vtl.vtl .mini .m {
+  font-size: 12px;
+}
+.vtl.vtl .mini .nhap {
+  /* inline-block: có chỗ ngắt dòng giữa số đơn và nhãn dù hai thẻ viết liền nhau */
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--v-warn);
+}
+.vtl.vtl .ghi2 {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--v-ink2);
+}
+
+/* ── 7 · thanh trạng thái, trạng thái rỗng ── */
+.vtl.vtl .v-st {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+  height: 30px;
+  padding: 0 14px;
+  background: var(--v-foot);
+  border-top: 1px solid var(--v-rule);
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.vtl.vtl .v-rong {
+  padding: 36px 14px;
+  text-align: center;
+  color: var(--v-ink2);
+  font-size: 13px;
+  white-space: normal;
+}
+.vtl.vtl .v-rong .ly {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--v-ink);
+  margin-bottom: 4px;
+}
+/* Nút lập dòng đầu tiên của bảng kê (tờ sản phẩm chưa có dòng nào). */
+.vtl.vtl .v-rong .them {
+  margin-top: 10px;
+}
+.vtl.vtl .v-g tbody td.rong {
+  height: auto;
+  border-right: 0;
+  border-bottom: 0;
+  white-space: normal;
+}
+
+/* Tên vật tư là nút (bấm / Enter để mở chi tiết dòng) nhưng trông như chữ thường. */
+.vtl.vtl .v-g .lk.ten {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+}
+.vtl.vtl .v-g tr.bam .lk.ten:hover {
+  text-decoration: none;
+}
+/* Tab bằng bàn phím: ô vừa nhận focus không bị đầu / chân lưới dính che. */
+.vtl.vtl .v-g .lk.ten {
+  scroll-margin: 58px 0 34px;
+}
+
+/* ── 8 · trang Bảng kê mua — rà và sửa (bản vẽ 4): cột Rà · nút · ngăn · ô tra mã · câu báo ── */
+.vtl.vtl .v-g .g0 {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding: 0;
+  text-align: center;
+}
+.vtl.vtl .v-g thead .g0 {
+  z-index: 3;
+}
+.vtl.vtl .v-g.co-ra .g1 {
+  left: 24px;
+}
+.vtl.vtl .v-g.co-ra .g2 {
+  left: calc(24px + var(--g1));
+}
+/* Vạch của dòng đang chọn dời sang cột đầu (Rà). */
+.vtl.vtl .v-g.co-ra tr.dc th {
+  box-shadow: none;
+}
+.vtl.vtl .v-g.co-ra tr.dc td.g0 {
+  box-shadow: inset 2px 0 0 var(--v-act);
+}
+.vtl.vtl .v-g .rv {
+  color: var(--v-done);
+  font-weight: 700;
+}
+.vtl.vtl .v-spf .lk b {
+  color: inherit;
+}
+.vtl.vtl .b.chinh {
+  border-color: var(--v-act);
+  background: var(--v-act);
+  color: #fff;
+  font-weight: 600;
+}
+.vtl.vtl .b.chinh:hover {
+  background: #183d99;
+}
+.vtl.vtl .b.nhan {
+  border-color: var(--v-act);
+  color: var(--v-act);
+  font-weight: 600;
+}
+/* Nút khoá: nền xám ĐẶC (chữ trắng 4,7:1), không làm mờ; lý do hiện ở dòng ngay dưới khi bấm. */
+.vtl.vtl .b.khoa,
+.vtl.vtl .b.khoa:hover {
+  border-color: #6b7484;
+  background: #6b7484;
+  color: #fff;
+  cursor: default;
+}
+/* Đang ghi: nút tạm nghỉ vài trăm mili giây, không đổi dáng để thanh không giật. */
+.vtl.vtl .b:disabled {
+  cursor: progress;
+}
+.vtl.vtl .v-cth .b {
+  flex: none;
+  height: 22px;
+}
+.vtl.vtl .v-cth > .l {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vtl.vtl .v-cth > .cr {
+  flex: none;
+  overflow: visible;
+}
+.vtl.vtl .v-cth .ra {
+  flex: none;
+  color: var(--v-done);
+  font-weight: 600;
+}
+.vtl.vtl .v-cth .doi {
+  flex: 0 1 auto;
+  min-width: 60px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 600 12px var(--v-mono);
+  color: var(--v-act);
+}
+.vtl.vtl .tk {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--v-ink);
+  cursor: pointer;
+}
+.vtl.vtl .tk input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--v-act);
+}
+/* Ngăn ba cột của trang Bảng kê mua, xem và sửa cùng chỗ: dòng bảng kê · mã · số cần. */
+.vtl.vtl .v-ct.sua {
+  grid-template-columns: 292px minmax(0, 1fr) 300px;
+}
+.vtl.vtl .v-ct .cap.them {
+  margin-top: 8px;
+}
+.vtl.vtl .ghi2.sat {
+  margin-top: 0;
+}
+.vtl.vtl .ghi2.sat + .ghi2.sat {
+  margin-top: 4px;
+}
+.vtl.vtl .ghi2.thut {
+  margin: 2px 0 0 20px;
+}
+/* Cột "Dòng bảng kê": nhãn – ô nhập (bước 2). `.nh` là nhãn không gắn với một ô. */
+.vtl.vtl .v-f {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 4px 8px;
+  align-items: baseline;
+  font-size: 12.5px;
+}
+.vtl.vtl .v-f > .nh {
+  font-size: 11.5px;
+  color: var(--v-ink3);
+  white-space: nowrap;
+}
+.vtl.vtl .v-f > .gt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vtl.vtl .v-f .z,
+.vtl.vtl .mini .z {
+  color: var(--v-empty);
+}
+.vtl.vtl .o {
+  display: block;
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid #aab4c4;
+  background: var(--v-card);
+  color: var(--v-ink);
+  font-size: 12.5px;
+}
+.vtl.vtl .o::placeholder {
+  color: #6b7482;
+}
+/* Nhãn của ô nhập — cùng dáng với nhãn `.nh`. */
+.vtl.vtl .v-f > label {
+  padding-top: 4px;
+  font-size: 11.5px;
+  color: var(--v-ink3);
+  white-space: nowrap;
+}
+.vtl.vtl .v-f .hai {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.vtl.vtl .v-f .hai .o.so {
+  width: 84px;
+  flex: none;
+}
+.vtl.vtl .v-f .hai .o.dv {
+  width: 64px;
+  flex: none;
+}
+.vtl.vtl .v-f .hai .tk {
+  flex: none;
+}
+/* Lý do không so xuống hàng riêng dưới ô tick: đủ chỗ đọc trọn câu lý do. */
+.vtl.vtl .v-f .hai.ks {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.vtl.vtl .v-f .hai .sel {
+  flex: 1 0 100%;
+  min-width: 0;
+  max-width: none;
+  height: 24px;
+}
+.vtl.vtl .o.so {
+  text-align: right;
+  font-family: var(--v-mono);
+  font-variant-numeric: tabular-nums;
+}
+/* Ô vừa đổi so với bản đang lưu: viền xanh TỪNG Ô. */
+.vtl.vtl .o.doi,
+.vtl.vtl .sel.doi {
+  border-color: var(--v-act);
+  box-shadow: inset 0 0 0 1px var(--v-act);
+}
+/* Ô mà câu chặn dưới thanh đang chỉ tới. */
+.vtl.vtl .o[aria-invalid='true'],
+.vtl.vtl .sel[aria-invalid='true'] {
+  border-color: var(--v-stop);
+  box-shadow: inset 0 0 0 1px var(--v-stop);
+}
+.vtl.vtl .qd .o {
+  width: 72px;
+  flex: none;
+}
+.vtl.vtl .o.tro {
+  border-color: var(--v-act);
+  box-shadow: inset 0 0 0 1px var(--v-act);
+}
+.vtl.vtl .v-fc {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 11.5px;
+}
+/* Xoá dòng: liên kết màu chữ thường, gạch chân — không tranh chỗ với nút Lưu. */
+.vtl.vtl .lk.xoa {
+  flex: none;
+  color: var(--v-ink2);
+  text-decoration: underline;
+}
+.vtl.vtl .lk.xoa:hover {
+  color: var(--v-ink);
+}
+/* Thanh hỏi lại trước khi xoá: nằm ngay dưới thanh của ngăn, cách một vạch tóc. */
+.vtl.vtl .v-cth.xn {
+  border-top-color: var(--v-hair);
+}
+/* Ô Nhóm của ngăn Thêm vật tư: cùng cao với ô nhập. */
+.vtl.vtl .v-f > .sel {
+  justify-self: start;
+  height: 24px;
+  width: 168px;
+  max-width: 100%;
+}
+/* Nút trên thanh lọc: cao bằng ô lọc bên cạnh. */
+.vtl.vtl .v-fb .b {
+  flex: none;
+  height: 24px;
+}
+.vtl.vtl .lk0 {
+  color: var(--v-act);
+}
+.vtl.vtl .lk0:hover {
+  text-decoration: underline;
+}
+/* Danh sách mã của dòng: mỗi mã một hàng. */
+.vtl.vtl .mini.dsma {
+  margin-top: 6px;
+  table-layout: fixed;
+}
+.vtl.vtl .mini th.t {
+  text-align: left;
+}
+.vtl.vtl .mini.dsma th:nth-child(1) {
+  width: 72px;
+}
+.vtl.vtl .mini.dsma th:nth-child(3) {
+  width: 38px;
+}
+.vtl.vtl .mini.dsma th:nth-child(4) {
+  width: 62px;
+}
+.vtl.vtl .mini.dsma th:nth-child(5) {
+  width: 84px;
+}
+.vtl.vtl .mini.dsma th + th {
+  padding-left: 6px;
+}
+.vtl.vtl .mini.dsma th:nth-child(6) {
+  width: 36px;
+}
+.vtl.vtl .mini td.ten {
+  white-space: normal;
+}
+.vtl.vtl .mini.dsma td,
+.vtl.vtl .mini.ls td {
+  vertical-align: top;
+}
+.vtl.vtl .mini.ls td:first-child {
+  white-space: nowrap;
+}
+.vtl.vtl .mini .lk.bo {
+  color: var(--v-ink2);
+}
+.vtl.vtl .qd {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12.5px;
+}
+.vtl.vtl .qd .l {
+  width: 58px;
+  font-size: 11.5px;
+}
+.vtl.vtl .tk.dung {
+  margin-top: 8px;
+}
+/* Ô tra mã: bảng xổ ghim theo ô nhập (toạ độ do o-tra-ma.tsx tính), nằm trên mọi thứ. */
+.vtl.vtl .v-tra {
+  position: fixed;
+  z-index: 40;
+  overflow: auto;
+  border: 1px solid var(--v-rule);
+  background: var(--v-card);
+  box-shadow: 0 6px 18px rgba(18, 22, 31, 0.18);
+  font-size: 12.5px;
+}
+.vtl.vtl .v-tra table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.vtl.vtl .v-tra th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  box-shadow: inset 0 -1px 0 var(--v-th-line);
+  background: var(--v-th);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--v-ink2);
+  text-align: left;
+}
+/* (0,4,5) — thắng sọc và nền rê chuột của vỏ .kit, như lưới chính. */
+div.vtl.vtl .v-tra table tbody tr > td {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--v-hair);
+  background: var(--v-card);
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vtl.vtl .v-tra th.n,
+.vtl.vtl .v-tra td.n {
+  text-align: right;
+}
+.vtl.vtl .v-tra .z {
+  color: var(--v-empty);
+}
+.vtl.vtl .v-tra tr[role='option'] {
+  cursor: pointer;
+}
+div.vtl.vtl .v-tra table tbody tr.tro > td {
+  background: var(--v-act-wash);
+}
+.vtl.vtl .v-tra tr.gan {
+  cursor: default;
+}
+div.vtl.vtl .v-tra table tbody tr.gan > td {
+  color: var(--v-ink3);
+}
+div.vtl.vtl .v-tra table tbody tr > td.trong {
+  color: var(--v-ink2);
+  white-space: normal;
+}
+.vtl.vtl .v-tra .nhap,
+.vtl.vtl .mini.dsma .nhap {
+  margin-left: 8px;
+  font-size: 11px;
+  color: var(--v-warn);
+}
+.vtl.vtl .v-tra .ch {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 24px;
+  padding: 0 8px;
+  background: var(--v-band);
+  font-size: 11.5px;
+  color: var(--v-ink2);
+  white-space: nowrap;
+}
+.vtl.vtl .v-tra .ch .gh {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vtl.vtl .v-tra .ch .lk0 {
+  flex: none;
+}
+/* Câu báo: nằm ngay dưới thanh của ngăn. Đỏ = máy chủ từ chối; vàng = chưa làm được, có cách gỡ. */
+.vtl.vtl .v-chan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 26px;
+  padding: 3px 14px 3px 11px;
+  border-top: 1px solid var(--v-hair);
+  border-left: 3px solid var(--v-stop);
+  background: #fbf1f0;
+  font-size: 12.5px;
+  color: var(--v-stop);
+}
+.vtl.vtl .v-chan .lk {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.vtl.vtl .v-chan.nhe {
+  border-left-color: var(--v-warn);
+  background: #fbf5ea;
+  color: var(--v-warn);
+}
+
+/* ── 8b · cập nhật một loại của bảng kê vào định mức hồ sơ (ngan-ho-so.tsx) ── */
+/* Lối vào trên đầu nhóm: chữ liên kết, không đậm như tên nhóm. */
+.vtl.vtl .v-g tr.nh .lk {
+  margin-left: 12px;
+  /* Vùng bấm cao gần trọn hàng nhóm; 3px là hàng nhóm cao lên 25px (soi màn 24/12). */
+  padding: 2px 0;
+  font-weight: 400;
+}
+.vtl.vtl .v-g tr.nh .lk[aria-pressed='true'] {
+  font-weight: 600;
+}
+/* Ngăn hai cột: tóm tắt · danh sách thay đổi ở hồ sơ. */
+.vtl.vtl .v-ct.hs {
+  grid-template-columns: 300px minmax(0, 1fr);
+  min-width: 0;
+}
+.vtl.vtl .v-hsr {
+  padding: 10px 14px;
+  background: var(--v-card);
+  font-size: 12.5px;
+  color: var(--v-ink2);
+}
+.vtl.vtl .v-hsd {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12.5px;
+}
+.vtl.vtl .v-hsd td {
+  padding: 3px 0;
+  border: 0;
+  border-bottom: 1px solid var(--v-hair);
+  background: none;
+  vertical-align: baseline;
+  white-space: normal;
+}
+.vtl.vtl .v-hsd td:first-child {
+  width: 46%;
+  padding-right: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vtl.vtl .v-hsd td.l {
+  color: var(--v-ink3);
+}
+
+/* ── 9 · trang Bảng kê mua (bản vẽ 5): tiêu đề trang + lưới 11 cột không có số đặt / về ── */
+.vtl.vtl .v-ph h1 {
+  flex: none;
+}
+.vtl.vtl .v-ph .crumb .lk {
+  font-size: inherit;
+}
+.vtl.vtl .v-g.bk {
+  --g1: 0px;
+  min-width: 1040px;
+}
+.vtl.vtl .v-g.bk td.mk {
+  font-weight: 600;
+}
+.vtl.vtl .v-g.bk td.tdm {
+  color: var(--v-ink2);
+}
+.vtl.vtl .v-g.bk td.qdo {
+  font-size: 12.5px;
+}
+.vtl.vtl .v-g.bk td.qdo.ngam {
+  color: var(--v-ink3);
+}
+.vtl.vtl .v-g.bk td.ks {
+  font-size: 12px;
+}
+.vtl.vtl .v-g.bk td.hoi {
+  font-size: 12.5px;
+  color: var(--v-ink2);
+}
+
+/* ── khổ hẹp (điện thoại, ≤ 720px): chỉ xem, cuộn ngang, ghim cột Vật tư ── */
+@media (max-width: 720px) {
+  .vtl.vtl .v-ph .dong {
+    flex-wrap: wrap;
+  }
+  .vtl.vtl .v-ph .ctx {
+    flex: 0 0 100%;
+  }
+  .vtl.vtl .v-ph {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .vtl.vtl .v-tabs {
+    padding: 0 8px;
+  }
+  .vtl.vtl .v-spf,
+  .vtl.vtl .v-fb {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .vtl.vtl .v-fb .tim {
+    width: 170px;
+  }
+  .vtl.vtl .v-g.to-sp {
+    min-width: 1128px;
+  }
+  .vtl.vtl .v-g.to-lenh {
+    min-width: 1104px;
+  }
+  .vtl.vtl .v-g .g1 {
+    position: static;
+  }
+  .vtl.vtl .v-g thead .g1 {
+    position: sticky;
+    left: auto;
+    z-index: 2;
+  }
+  .vtl.vtl .v-g .g2 {
+    left: 0;
+  }
+  .vtl.vtl .v-ctw {
+    max-height: 46%;
+  }
+  .vtl.vtl .v-ct {
+    grid-template-columns: 1fr;
+    min-width: 0;
+  }
+  .vtl.vtl .v-ct > div + div {
+    border-left: 0;
+    border-top: 1px solid var(--v-hair);
+  }
+  .vtl.vtl .v-st .l {
+    display: none;
+  }
+  /* Bảng kê mua: điện thoại chỉ xem — ẩn nút sửa; cột Rà cuộn theo lưới. */
+  .vtl.vtl .v-g .g0,
+  .vtl.vtl .v-g.co-ra .g1 {
+    position: static;
+  }
+  .vtl.vtl .v-g thead .g0,
+  .vtl.vtl .v-g.co-ra thead .g1 {
+    position: sticky;
+    left: auto;
+    z-index: 2;
+  }
+  .vtl.vtl .v-g.co-ra .g2 {
+    left: 0;
+  }
+  .vtl.vtl .v-g.co-ra tr.dc td.g0 {
+    box-shadow: none;
+  }
+  .vtl.vtl .v-g.co-ra tr.dc td.g2 {
+    box-shadow: inset 2px 0 0 var(--v-act);
+  }
+  .vtl.vtl .v-cth .pc,
+  .vtl.vtl .v-fb .pc,
+  .vtl.vtl .v-fc .pc,
+  .vtl.vtl .v-rong .pc,
+  .vtl.vtl .v-g tr.nh .pc {
+    display: none;
+  }
+  .vtl.vtl .v-ct.sua,
+  .vtl.vtl .v-ct.hs {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── 10 · tờ Khung: tổng khung theo quy cách (bảng chi tiết) + sắt, nhôm đã đặt ── */
+/* Hai lưới trong MỘT khung cuộn: mỗi lưới giữ đầu và chân dính của riêng nó. Bề rộng
+   tối thiểu = tổng cột cố định + chỗ cho cột co giãn (lưới bố cục cố định: thiếu là cột
+   co giãn còn 0px). */
+.vtl.vtl .v-g.kh {
+  min-width: 760px;
+}
+.vtl.vtl .v-g.kh-don,
+.vtl.vtl .v-muc {
+  min-width: 900px;
+}
+/* Dòng quy cách: cả ô đầu là nút bung, mũi tên đứng trước nhãn. */
+.vtl.vtl .v-g.kh .mo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 27px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vtl.vtl .v-g.kh .mo .mui {
+  flex: none;
+  width: 12px;
+  font-family: var(--v-sans);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--v-ink3);
+}
+/* Dòng chi tiết bung dưới quy cách, và dòng chưa cộng được: thụt vào, chữ nhạt hơn. */
+.vtl.vtl .v-g.kh tr.ct td {
+  color: var(--v-ink2);
+}
+.vtl.vtl .v-g.kh tr.ct td:first-child {
+  padding-left: 22px;
+}
+.vtl.vtl .v-g.kh tr.ct td.l {
+  color: var(--v-ink3);
+}
+/* Tên mục đứng giữa hai lưới. */
+.vtl.vtl .v-muc {
+  height: 28px;
+  margin-top: 14px;
+  padding: 0 14px;
+  border-top: 1px solid var(--v-rule);
+  border-bottom: 1px solid var(--v-rule);
+  background: var(--v-band);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 26px;
+  color: var(--v-ink);
+  white-space: nowrap;
+}
+.vtl.vtl .v-muc .dinh {
+  position: sticky;
+  left: 14px;
+  display: inline-block;
+}
+.vtl.vtl .v-g.kh-don td.don {
+  font-size: 12px;
+  color: var(--v-ink2);
+}
+.vtl.vtl .v-fb .lk.xuong {
+  flex: none;
+  white-space: nowrap;
+}
+/* Điện thoại: cột quy cách hẹp lại để thấy ngay cột dài và số chi tiết; câu chân bảng
+   xuống dòng trong bề rộng màn (ô chân rộng bằng cả lưới nên phải chặn ở chữ dính trái). */
+@media (max-width: 720px) {
+  .vtl.vtl .v-g.kh {
+    min-width: 640px;
+  }
+  .vtl.vtl .v-g.kh-don,
+  .vtl.vtl .v-muc {
+    min-width: 820px;
+  }
+  .vtl.vtl .v-g.kh col:first-child {
+    width: 150px !important;
+  }
+  .vtl.vtl .v-g.kh-don col:first-child {
+    width: 96px !important;
+  }
+  .vtl.vtl .v-g.kh-don col:last-child {
+    width: 150px !important;
+  }
+  .vtl.vtl .v-g.kh tfoot .dinh,
+  .vtl.vtl .v-g.kh-don tfoot .dinh {
+    max-width: calc(100vw - 28px);
+  }
+}

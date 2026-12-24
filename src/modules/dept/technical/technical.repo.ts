@@ -1068,37 +1068,34 @@ export const productProfileRepo = {
   },
 
   /**
-   * SP nào trong danh sách ĐÃ CÓ dòng định mức — một truy vấn cho cả lệnh.
-   * 04/11/2026: "chờ Kỹ thuật" phải đọc "hồ sơ có dòng định mức không", không
-   * đọc `bom_status` (3 SP của 08/26-27 - MX có 55 dòng nhưng bom_status chưa
-   * 'done' nên bị gọi là chờ Kỹ thuật).
+   * Nhóm (`group_code`) của MỌI dòng định mức, gom theo SP — đầu vào của
+   * `coDinhMucSanXuat` (lib/dinh-muc-san-xuat). Số phần tử = số dòng định mức của SP.
+   *
+   * 24/12/2026 thay hai hàm `productsWithParts` và `partsCountByProducts`:
+   *  · "hồ sơ có dòng" không còn đủ để nói "đã có định mức" — Cung ứng ghi được vật tư
+   *    mua vào hồ sơ, nên người gọi phải biết dòng thuộc nhóm nào;
+   *  · `productsWithParts` đọc một lượt `.limit(20000)` nhưng PostgREST cắt ở 1.000 dòng:
+   *    khi các SP đang chạy có hơn 1.000 dòng định mức, SP đủ định mức vẫn bị đếm là
+   *    "chờ Kỹ thuật". Ở đây đọc theo trang 1.000.
    */
-  async productsWithParts(productIds: string[]): Promise<Set<string>> {
-    if (!productIds.length) return new Set()
-    const { data } = await db()
-      .from('technical_product_parts')
-      .select('product_id')
-      .in('product_id', productIds)
-      .limit(20000)
-    return new Set(((data ?? []) as { product_id: string }[]).map((r) => r.product_id))
-  },
-
-  /**
-   * Số dòng định mức của TỪNG SP — Ghi sản lượng nói "có định mức (25 dòng), chưa
-   * nạp vào lệnh" (15/11/2026). Đọc theo trang 1.000 (max-rows PostgREST).
-   */
-  async partsCountByProducts(productIds: string[]): Promise<Map<string, number>> {
-    const out = new Map<string, number>()
+  async nhomDinhMucByProducts(
+    productIds: string[],
+  ): Promise<Map<string, (string | null)[]>> {
+    const out = new Map<string, (string | null)[]>()
     if (!productIds.length) return out
     for (let i = 0; i < 50; i++) {
       const { data } = await db()
         .from('technical_product_parts')
-        .select('product_id')
+        .select('product_id, group_code')
         .in('product_id', productIds)
         .order('id')
         .range(i * 1000, i * 1000 + 999)
-      const rows = (data ?? []) as { product_id: string }[]
-      for (const r of rows) out.set(r.product_id, (out.get(r.product_id) ?? 0) + 1)
+      const rows = (data ?? []) as { product_id: string; group_code: string | null }[]
+      for (const r of rows) {
+        const nhom = out.get(r.product_id)
+        if (nhom) nhom.push(r.group_code)
+        else out.set(r.product_id, [r.group_code])
+      }
       if (rows.length < 1000) break
     }
     return out

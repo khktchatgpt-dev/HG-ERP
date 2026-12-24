@@ -1,8 +1,9 @@
 import { productionRepo } from './production.repo'
 import { lsxLinesRepo } from './lsx-lines.repo'
 import { componentsRepo } from './components.repo'
-import { productProfileRepo } from '@/modules/dept/technical/technical.repo'
+import { productProfileRepo, productsRepo } from '@/modules/dept/technical/technical.repo'
 import { gomMaCuaLenh, type LenhTinhTrang } from '@/lib/ma-chua-ghi'
+import { coDinhMucSanXuat } from '@/lib/dinh-muc-san-xuat'
 
 /**
  * Tình trạng định mức của MỌI lệnh đang chạy — Ghi sản lượng (bản vẽ 15/11/2026
@@ -26,7 +27,17 @@ export const maChuaGhiService = {
           .map((l) => l.product_id as string),
       ),
     ]
-    const nDm = await productProfileRepo.partsCountByProducts(spCanDoc)
+    const [nhomDm, sp] = await Promise.all([
+      productProfileRepo.nhomDinhMucByProducts(spCanDoc),
+      productsRepo.listPickByIds(spCanDoc),
+    ])
+    const bomStatus = new Map(sp.map((p) => [p.id, p.bom_status]))
+    // Số dòng định mức để nói "có định mức (25 dòng), chưa nạp". Hồ sơ chỉ có vật tư mua
+    // do Cung ứng ghi thì 0 (`coDinhMucSanXuat`, 24/12/2026): bấm nạp không ra dòng nào.
+    const nDm = (id: string): number => {
+      const nhom = nhomDm.get(id) ?? []
+      return coDinhMucSanXuat({ nhom, bomStatus: bomStatus.get(id) }) ? nhom.length : 0
+    }
     return gomMaCuaLenh(
       lenh.map((l) => ({ id: l.id, code: l.code })),
       lines.map((l) => ({
@@ -35,7 +46,7 @@ export const maChuaGhiService = {
         ten: l.name_vi || l.product_code,
         sl: l.qty,
         co_bang: coBang.has(l.id),
-        n_dm: l.product_id ? (nDm.get(l.product_id) ?? 0) : 0,
+        n_dm: l.product_id ? nDm(l.product_id) : 0,
       })),
     )
   },

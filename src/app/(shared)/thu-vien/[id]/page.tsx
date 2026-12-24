@@ -3,6 +3,7 @@ import { authService } from '@/modules/core/auth/auth.service'
 import { canAction } from '@/modules/core/rbac/rbac.service'
 import {
   canEditBom,
+  canEditBomMua,
   canEditProducts,
   canLockProducts,
   canSetLifecycle,
@@ -36,9 +37,11 @@ export default async function HoSoSanPhamPage({
 }) {
   const user = await authService.requirePageUser()
   const [{ id }, sp] = await Promise.all([params, searchParams])
-  const [canEdit, canBom, canPrice, canRemove, canLock, canStatus] = await Promise.all([
+  const [canEdit, canBom, canBomMua, canPrice, canRemove, canLock, canStatus] =
+    await Promise.all([
     canEditProducts(user),
     canEditBom(user),
+    canEditBomMua(user),
     canAction(user, 'technical.plan_cost.view'),
     canAction(user, 'technical.product.remove'),
     canLockProducts(user),
@@ -73,6 +76,8 @@ export default async function HoSoSanPhamPage({
       canEdit={canEdit}
       canPrice={canPrice}
       canBom={canBom}
+      // Cung ứng (0331): chỉ dòng vật tư mua của lưới định mức, không khung / gỗ.
+      bomChiMua={!canBom && canBomMua}
       canRemove={canRemove}
       canLock={canLock}
       canStatus={canStatus}

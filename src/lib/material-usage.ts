@@ -16,7 +16,7 @@ export type MaterialUsage = {
   po: number
   /** Sổ kho: dòng nhập/xuất · dòng kiểm kê. */
   stock: number
-  /** Định mức: dòng BOM · vật tư của khuôn · vật tư công đoạn SX. */
+  /** Định mức: dòng BOM · vật tư của khuôn · vật tư công đoạn SX · bảng kê mua theo SP (0329). */
   bom: number
   /** Giá NCC đã ghi. */
   prices: number

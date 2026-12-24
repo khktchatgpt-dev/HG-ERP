@@ -10,8 +10,10 @@ import {
 import type { DinhHinhProps } from './dinh-hinh.shared'
 import { nhanKhoa } from './phieu-khoa'
 import { LuoiChiTiet } from './luoi-chi-tiet'
+import { LoiKhungHoSo, NganKhungHoSo } from './ngan-khung-ho-so'
 import { DaiMa, GanCum, ThanhMa } from './thanh-ma'
 import { useDinhHinh } from './useDinhHinh'
+import { useKhungHoSo } from './useKhungHoSo'
 
 /**
  * BẢNG CHI TIẾT CỦA LỆNH — dựng lại không kit theo bản vẽ duyệt 03/11/2026
@@ -27,6 +29,9 @@ import { useDinhHinh } from './useDinhHinh'
  */
 export function DinhHinhScreen(props: DinhHinhProps) {
   const d = useDinhHinh(props)
+  // Khung của mã đang mở → định mức hồ sơ SP (Phần 4, 24/12/2026): lối vào cạnh ô
+  // "Khởi tạo hồ sơ SP", tờ xem trước thay chỗ lưới khi đang mở.
+  const k = useKhungHoSo(d)
   const { p, editable } = d
   // Đếm theo MÃ HÀNG, không theo dòng lệnh (bản vẽ 15/11 SNZSog1E… Q3): LAURA 26 mã
   // từng bày thành danh sách 87 dòng lệnh, chiếm 168px đầu màn + 177px thanh lưu.
@@ -175,9 +180,9 @@ export function DinhHinhScreen(props: DinhHinhProps) {
           </div>
         )}
 
-        {editable && d.chon.size > 0 && <GanCum d={d} />}
+        {editable && d.chon.size > 0 && !k.dangMo && <GanCum d={d} />}
 
-        <LuoiChiTiet d={d} />
+        {k.dangMo ? <NganKhungHoSo k={k} /> : <LuoiChiTiet d={d} />}
 
         {editable && (
           <div className="sx-cb">
@@ -265,6 +270,7 @@ export function DinhHinhScreen(props: DinhHinhProps) {
                   Khởi tạo hồ sơ SP ({maSeed.length} mã chưa có định mức)
                 </label>
               )}
+              <LoiKhungHoSo k={k} d={d} />
               <button
                 type="button"
                 className="sx-btn p"
