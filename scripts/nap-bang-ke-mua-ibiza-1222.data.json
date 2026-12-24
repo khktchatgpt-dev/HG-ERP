@@ -1,0 +1,4552 @@
+{
+ "ghi_chu": "Bản nháp bảng kê mua theo sản phẩm — 6 SP của lệnh 02/26-27 ROSCO (IBIZA). Sinh ngày 22/12/2026 từ sáu file BOM + đơn mua của lệnh (cùng mô hình với file theo-doi-nvl-ibiza-1222.xlsx). Mọi dòng CHƯA ai rà.",
+ "lenh": {
+  "id": "ade0b4a0-ad23-4302-b7f5-b95bcba2ee0c",
+  "ten": "02/26-27 - ROSCO"
+ },
+ "san_pham": [
+  {
+   "code": "2722875",
+   "ten": "Ghế xoay",
+   "file_bom": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "sl_lenh": 8960,
+   "so_dong": 31
+  },
+  {
+   "code": "2723874",
+   "ten": "Bàn vuông",
+   "file_bom": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "sl_lenh": 2126,
+   "so_dong": 35
+  },
+  {
+   "code": "BN0229HG-IR",
+   "ten": "Băng 1",
+   "file_bom": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "sl_lenh": 5628,
+   "so_dong": 31
+  },
+  {
+   "code": "2723876-A",
+   "ten": "Sofa",
+   "file_bom": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "sl_lenh": 1950,
+   "so_dong": 38
+  },
+  {
+   "code": "2723876-B",
+   "ten": "Bàn tròn",
+   "file_bom": "23.10.26 BOM_Rosco Round Table.xlsx",
+   "sl_lenh": 1950,
+   "so_dong": 9
+  },
+  {
+   "code": "2722239",
+   "ten": "Bàn chữ nhật",
+   "file_bom": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "sl_lenh": 2240,
+   "so_dong": 38
+  }
+ ],
+ "kiem": {
+  "so_dong": 182,
+  "theo_sp": {
+   "2722239": 38,
+   "2722875": 31,
+   "2723874": 35,
+   "BN0229HG-IR": 31,
+   "2723876-A": 38,
+   "2723876-B": 9
+  },
+  "dong_noi": 162,
+  "dong_noi_goi_y": 5,
+  "so_ma": 102,
+  "dong_chua_co_ma": 44,
+  "dong_nhieu_ma": 20,
+  "dong_co_ten_gom": 89,
+  "so_ten_gom": 23,
+  "dong_khong_so": 18,
+  "dong_khong_dinh_muc": 9,
+  "dong_can_ra_truoc": 66,
+  "dong_co_cau_hoi": 59,
+  "dong_quy_doi": 9,
+  "vat_tu_muc_lenh": 116
+ },
+ "dong": [
+  {
+   "sp": "2722875",
+   "sort_order": 1,
+   "group_name": "PHÔI",
+   "name": "Chân phi 40 tum còn 25",
+   "spec": "40*40*360",
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": "Chân côn Ghế xoay (mua sẵn, PKN0394): đặt 34.412 theo 8.600 ghế, lệnh nay 8.960 ghế cần 35.840 → thiếu 1.428; mới về 30.937.",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "PKN0394"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 2,
+   "group_name": "SƠN",
+   "name": "Bột sơn tĩnh điện",
+   "spec": null,
+   "unit": "kg",
+   "qty_per_product": 0.27442,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bột sơn tĩnh điện xám cát",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": "Bột sơn tĩnh điện: file BOM cần khoảng 6.488 kg cho 6 SP, lệnh mới đặt 3.000 kg (SON0341 2.000 + SO-0035 1.000). Phần còn lại dùng sơn tồn hay chưa đặt?",
+   "question_to": "Chị Nga · anh Hiếu",
+   "ma": [
+    {
+     "code": "SON0341"
+    },
+    {
+     "code": "SO-0035"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 3,
+   "group_name": "NỆM",
+   "name": "Gối (nệm tựa)",
+   "spec": "180*460*530",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "PKN0396"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 4,
+   "group_name": "NỆM",
+   "name": "Nệm (nệm mê)",
+   "spec": "70*492*520",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "PKN0395"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 5,
+   "group_name": "VẢI",
+   "name": "Vải VPR-F258 (cấp cho nơi may nệm)",
+   "spec": null,
+   "unit": "m",
+   "qty_per_product": 1.2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Vải VPR-F258",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "po",
+   "source_note": "theo ghi chú người mua trên đơn",
+   "note": "Định mức lấy theo ghi chú người mua trên đơn. Hai đơn PO-0048, PO-0050 đang gắn lệnh 01 trên hệ thống, vẫn tính vào đây.",
+   "question": "Vải VPR-F258: hai đơn PO-2026-0048 và PO-2026-0050 đang gắn lệnh 01 (New Chelsea) — chuyển sang lệnh 02? Ba đơn tính cho 5.476 Băng 1 / 1.864 Sofa / 8.816 Ghế xoay, ít hơn số lượng lệnh hiện tại.",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "VAI0262"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 6,
+   "group_name": "NGŨ KIM",
+   "name": "Tán rút M6x15 (Liên kết mê ngồi và cụm chân)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 8,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": "Tán rút M6 (Ghế xoay, 71.680 con): không có đơn theo lệnh. Kho đang tồn 344.670 con mã NK-0004 'Tán rút 6, 7 màu' — có phải dùng mã này không?",
+   "question_to": "Chị Nga · Kho",
+   "ma": [
+    {
+     "code": "NK-0004",
+     "goi_y": true
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 7,
+   "group_name": "NGŨ KIM",
+   "name": "Bulon M6x20x13 (Liên kết mê ngồi và cụm chân)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 8,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "NK-0011"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 8,
+   "group_name": "NGŨ KIM",
+   "name": "Londen M6x16x1 (Liên kết mê ngồi và cụm chân)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 8,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Londen M6x16x1",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "NK-0034"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 9,
+   "group_name": "NGŨ KIM",
+   "name": "Pát xoay 25x160x160 (Liên kết mê ngồi và cụm chân)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": "Mâm xoay ghế xoay có hai mã cùng nhập ngày 11/09: PKN0393 (9.079,45 cái) và CKH0001 (8.600 cái, nhập khẩu) — tổng 17.679 cho 8.960 ghế. Có phải một lô ghi hai lần?",
+   "question_to": "Chị Nga · Kho",
+   "ma": [
+    {
+     "code": "PKN0393"
+    },
+    {
+     "code": "CKH0001"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 10,
+   "group_name": "NGŨ KIM",
+   "name": "Nút chân Phi 26 x 17 (cấy ren 8) (Đế Chân)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "PKN0390"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 11,
+   "group_name": "NGŨ KIM",
+   "name": "Gót tăng đơ phi 25 ren gai 8 (Đế Chân)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "PKN0391"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 12,
+   "group_name": "NGŨ KIM",
+   "name": "Lục giác 4x100",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Lục giác 4x100",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "NK-0195"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 13,
+   "group_name": "NGŨ KIM",
+   "name": "Bì kít bỏ VT",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bì kít / túi bỏ vật tư",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": "Bì kít bỏ vật tư (5–7 cái/SP, cả lệnh 131.842 cái): không thấy đơn hay phiếu nhập nào trong lệnh — đang mua ở đâu, theo mã nào?",
+   "question_to": "Chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 14,
+   "group_name": "DÂY ĐAN",
+   "name": "Dây phi 6 (Dây dù)",
+   "spec": null,
+   "unit": "kg",
+   "qty_per_product": 1.4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Dây dù phi 6 (dây đan)",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": "Dây phi 6: file BOM cần khoảng 34.394 kg cho 4 SP nhưng trên hệ thống KHÔNG có đơn mua hay phiếu nhập nào gắn lệnh này. Dây do ai mua, theo dõi ở đâu?",
+   "question_to": "Anh Hiếu · chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 15,
+   "group_name": "BAO BÌ",
+   "name": "Thùng carton 5 lớp - KTPB",
+   "spec": "750*665*630 · Carton nâu, 200lbs",
+   "unit": "cái",
+   "qty_per_product": 0.5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0729"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 16,
+   "group_name": "BAO BÌ",
+   "name": "Giấy lót giữa 2 ghế, giấy seo 1 lớp (1 mặt láng 1 mặt nhám)",
+   "spec": "1400*1000 · Giấy seo",
+   "unit": "mét tới",
+   "qty_per_product": 0.5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 17,
+   "group_name": "BAO BÌ",
+   "name": "Giấy lót carton 3 lớp số 1",
+   "spec": "480*400 · Giấy 3 lớp",
+   "unit": "tấm",
+   "qty_per_product": 1.5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0730"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 18,
+   "group_name": "BAO BÌ",
+   "name": "Giấy lót carton 3 lớp số 2",
+   "spec": "350*350 · Giấy 3 lớp",
+   "unit": "tấm",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0731"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 19,
+   "group_name": "BAO BÌ",
+   "name": "Nẹp V carton, 50x50x5",
+   "spec": "580",
+   "unit": "cái",
+   "qty_per_product": 3,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0732"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 20,
+   "group_name": "BAO BÌ",
+   "name": "Nẹp V carton, 50x50x5",
+   "spec": "720*50*50",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0770"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 21,
+   "group_name": "BAO BÌ",
+   "name": "Nẹp V carton, 50x50x5",
+   "spec": "635*50*50",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0771"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 22,
+   "group_name": "XỐP",
+   "name": "Xốp kê chân, D18",
+   "spec": "410*100*50 · Xốp D18",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 23,
+   "group_name": "BAO BÌ",
+   "name": "Foam ống phi 40mm, dày 2mm",
+   "spec": "320",
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 24,
+   "group_name": "BAO BÌ",
+   "name": "Dây rút 5 x 400",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 5,
+   "buy_unit": "Bì (104 sợi)",
+   "per_buy_unit": 104,
+   "shared_name": "Dây rút 5x400",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": "Dây rút 5x400: file BOM cần 94.168 sợi ≈ 906 bì cho 3 SP. Không có đơn theo lệnh; Kho ghi mã BB-0119 tồn 60 bì. Mua theo đơn ngoài lệnh?",
+   "question_to": "Chị Nga · Kho",
+   "ma": [
+    {
+     "code": "BB-0119",
+     "goi_y": true
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 25,
+   "group_name": "BAO BÌ",
+   "name": "Foam quấn",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": null,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Foam quấn (mousse dai)",
+   "no_compare": true,
+   "no_compare_reason": "File BOM không ghi số lượng",
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": "Đơn mua theo cuộn mousse dai 1 / 1,5 / 2mm, người mua tự cân.",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "XM-0107"
+    },
+    {
+     "code": "XM-0110"
+    },
+    {
+     "code": "XM-0106"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 26,
+   "group_name": "BAO BÌ",
+   "name": "Hình màu",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 0.5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0747"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 27,
+   "group_name": "BAO BÌ",
+   "name": "Thẻ treo",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0749"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 28,
+   "group_name": "BAO BÌ",
+   "name": "Màng co PE",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": null,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Màng co PE",
+   "no_compare": true,
+   "no_compare_reason": "File BOM không ghi số lượng",
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 29,
+   "group_name": "BAO BÌ",
+   "name": "Hướng dẫn lắp ráp",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 0.5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BB-0059"
+    }
+   ]
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 30,
+   "group_name": "BAO BÌ",
+   "name": "Bì nylon đựng HDLR",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 0.5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bì nylon đựng HDLR",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2722875",
+   "sort_order": 31,
+   "group_name": "BAO BÌ",
+   "name": "Dây ruy băng đỏ",
+   "spec": "400",
+   "unit": "dây",
+   "qty_per_product": 0.5,
+   "buy_unit": "Cuộn 22,86 m",
+   "per_buy_unit": 57.15,
+   "shared_name": "Dây ruy băng đỏ",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Swivel Dining Chair.xlsx",
+   "note": "Quy đổi: mỗi dây 0,4 m (file BOM), cuộn 22,86 m (quy cách trên đơn).",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "MA-0040"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 1,
+   "group_name": "SƠN",
+   "name": "Bột sơn tĩnh điện",
+   "spec": null,
+   "unit": "kg",
+   "qty_per_product": 0.114552,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bột sơn tĩnh điện xám cát",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": "Bột sơn tĩnh điện: file BOM cần khoảng 6.488 kg cho 6 SP, lệnh mới đặt 3.000 kg (SON0341 2.000 + SO-0035 1.000). Phần còn lại dùng sơn tồn hay chưa đặt?",
+   "question_to": "Chị Nga · anh Hiếu",
+   "ma": [
+    {
+     "code": "SON0341"
+    },
+    {
+     "code": "SO-0035"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 2,
+   "group_name": "MẶT BÀN",
+   "name": "Mặt bàn (cemboard 2cm thickness) (Mặt ngoài)",
+   "spec": "20*550*550",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": true,
+   "no_compare_reason": "Mua theo tấm 1220x2440 rồi cắt — không nhân thẳng định mức",
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": "Ước tính: một tấm 1220x2440 cắt được 8 mặt 550x550 → Bàn vuông cần khoảng 266 tấm.",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "KI-0011"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 3,
+   "group_name": "MẶT BÀN",
+   "name": "Thanh đỡ thùng đá dài (Mặt ngoài)",
+   "spec": "15*35*322",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tấm xi măng 15mm 1220x2440 (SCG SmartBoard)",
+   "no_compare": true,
+   "no_compare_reason": "Mua theo tấm 1220x2440 rồi cắt — không nhân thẳng định mức",
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": "Mặt Bàn chữ nhật 15mm (2200x1000): mỗi tấm 1220x2440 ra một mặt, 2.240 bàn cần khoảng 2.240 tấm; lệnh mới đặt 456 tấm KI-0018 (dùng chung cả Bàn vuông). Phần còn lại mua ở đâu / đợt nào?",
+   "question_to": "Chị Nga · anh Hiếu",
+   "ma": [
+    {
+     "code": "KI-0018"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 4,
+   "group_name": "MẶT BÀN",
+   "name": "Thanh đỡ thùng đá ngắn (Mặt ngoài)",
+   "spec": "15*35*251.5",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tấm xi măng 15mm 1220x2440 (SCG SmartBoard)",
+   "no_compare": true,
+   "no_compare_reason": "Mua theo tấm 1220x2440 rồi cắt — không nhân thẳng định mức",
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": "Mặt Bàn chữ nhật 15mm (2200x1000): mỗi tấm 1220x2440 ra một mặt, 2.240 bàn cần khoảng 2.240 tấm; lệnh mới đặt 456 tấm KI-0018 (dùng chung cả Bàn vuông). Phần còn lại mua ở đâu / đợt nào?",
+   "question_to": "Chị Nga · anh Hiếu",
+   "ma": [
+    {
+     "code": "KI-0018"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 5,
+   "group_name": "MẶT BÀN",
+   "name": "bọ (Mặt ngoài)",
+   "spec": "15*70*70",
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tấm xi măng 15mm 1220x2440 (SCG SmartBoard)",
+   "no_compare": true,
+   "no_compare_reason": "Mua theo tấm 1220x2440 rồi cắt — không nhân thẳng định mức",
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": "Mặt Bàn chữ nhật 15mm (2200x1000): mỗi tấm 1220x2440 ra một mặt, 2.240 bàn cần khoảng 2.240 tấm; lệnh mới đặt 456 tấm KI-0018 (dùng chung cả Bàn vuông). Phần còn lại mua ở đâu / đợt nào?",
+   "question_to": "Chị Nga · anh Hiếu",
+   "ma": [
+    {
+     "code": "KI-0018"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 6,
+   "group_name": "MẶT BÀN",
+   "name": "Mặt bàn trong lỗ giữa Phi 50 (Mặt bàn trong)",
+   "spec": "15*259*259",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tấm xi măng 15mm 1220x2440 (SCG SmartBoard)",
+   "no_compare": true,
+   "no_compare_reason": "Mua theo tấm 1220x2440 rồi cắt — không nhân thẳng định mức",
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": "Mặt Bàn chữ nhật 15mm (2200x1000): mỗi tấm 1220x2440 ra một mặt, 2.240 bàn cần khoảng 2.240 tấm; lệnh mới đặt 456 tấm KI-0018 (dùng chung cả Bàn vuông). Phần còn lại mua ở đâu / đợt nào?",
+   "question_to": "Chị Nga · anh Hiếu",
+   "ma": [
+    {
+     "code": "KI-0018"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 7,
+   "group_name": "NGŨ KIM",
+   "name": "Vít 4x30 Đuôi cá đầu dù (Lk khung đan)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 24,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "VIT0145"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 8,
+   "group_name": "NGŨ KIM",
+   "name": "Nút khoá dù M6 Phi 40 x 19 x 65 (Lỗ dù)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": "Bàn vuông: nút khoá dù M6 phi 40 và eru 6 hàn vào lỗ dù (mỗi món 2.126 cái) không thấy đơn — xưởng tự làm hay chưa đặt?",
+   "question_to": "Chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 9,
+   "group_name": "NGŨ KIM",
+   "name": "Eru 6 Hàn chét vào lỗ dù (Lỗ dù)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 10,
+   "group_name": "NGŨ KIM",
+   "name": "Nút chân 40x40 x 5 x 19 (có ren M6) (Đế chân)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx — số đã sửa so với file",
+   "note": "File BOM ghi 1; sửa thành 4 theo số chân bàn và đơn mua — cần xác nhận.",
+   "question": "Nút chân 40x40 Bàn vuông: file BOM ghi 1 cái/bàn, bàn có 4 chân và đơn đặt 4 cái/bàn (8.524). File này đang lấy 4 — đúng không?",
+   "question_to": "Chị Nga · Kỹ thuật",
+   "ma": [
+    {
+     "code": "NK-0336"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 11,
+   "group_name": "NGŨ KIM",
+   "name": "Gót tăng đơ M6 phi 25 x 7 x 26 (Đế chân)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "CN1679"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 12,
+   "group_name": "NGŨ KIM",
+   "name": "Thùng đựng đá 160x160x300 (Thùng đá)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": "Thùng đá Bàn vuông (2.126 cái): không có đơn theo lệnh. Kho ghi tồn 1.885 cái mã BB-0109 từ lần kiểm kê 30/11 — hàng mua theo đơn nào, còn 241 cái đã đặt chưa?",
+   "question_to": "Chị Nga · Kho",
+   "ma": [
+    {
+     "code": "BB-0109",
+     "goi_y": true
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 13,
+   "group_name": "NGŨ KIM",
+   "name": "Van đóng/xả nước (Thùng đá)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "NK-0196"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 14,
+   "group_name": "NGŨ KIM",
+   "name": "Bulong m8x20 (LK mặt vs khung bàn)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bulon M8x20",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": "Bulon 8x20: đơn ghi cần 38.816 nhưng chỉ đặt 32.316 (thiếu 6.500) — phần thiếu lấy từ tồn kho hay chưa đặt?",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "BUL0085"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 15,
+   "group_name": "NGŨ KIM",
+   "name": "Londen M8x19x1 (LK mặt vs khung bàn)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Londen M8x19x1",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": "Londen M8: đơn ghi cần 122.184 nhưng chỉ đặt 107.244 (thiếu 14.940) — phần thiếu lấy từ tồn kho hay chưa đặt?",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "BUL0608"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 16,
+   "group_name": "NGŨ KIM",
+   "name": "Lục giác (LK mặt vs khung bàn)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Lục giác 4x100",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "NK-0195"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 17,
+   "group_name": "NGŨ KIM",
+   "name": "Túi VT (LK mặt vs khung bàn)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bì kít / túi bỏ vật tư",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": "Bì kít bỏ vật tư (5–7 cái/SP, cả lệnh 131.842 cái): không thấy đơn hay phiếu nhập nào trong lệnh — đang mua ở đâu, theo mã nào?",
+   "question_to": "Chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 18,
+   "group_name": "NGŨ KIM",
+   "name": "Sò cấy M8x15 (cấy vào mặt bàn)",
+   "spec": "8x15",
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Sò cấy M8x15",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "po",
+   "source_note": "theo đơn mua của lệnh 02/26-27 ROSCO",
+   "note": "File BOM không ghi; thêm theo đơn mua (8.504 con cho 2.126 bàn). · File BOM Bàn vuông không ghi sò cấy; dòng Bàn vuông thêm theo đơn mua (4 con/bàn).",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BUL0607"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 19,
+   "group_name": "DÂY ĐAN",
+   "name": "Dây dù phi 6",
+   "spec": null,
+   "unit": "kg",
+   "qty_per_product": 1.6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Dây dù phi 6 (dây đan)",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": "Dây phi 6: file BOM cần khoảng 34.394 kg cho 4 SP nhưng trên hệ thống KHÔNG có đơn mua hay phiếu nhập nào gắn lệnh này. Dây do ai mua, theo dõi ở đâu?",
+   "question_to": "Anh Hiếu · chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 20,
+   "group_name": "BAO BÌ",
+   "name": "Thùng carton 5 lớp - KTPB",
+   "spec": "585*585*580 · Carton nâu, 200lbs",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0733"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 21,
+   "group_name": "BAO BÌ",
+   "name": "Nẹp V carton, 40x40x3",
+   "spec": "555",
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0734"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 22,
+   "group_name": "BAO BÌ",
+   "name": "Nẹp V carton, 40x40x3",
+   "spec": "535",
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0735"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 23,
+   "group_name": "BAO BÌ",
+   "name": "Ván ép 2mm",
+   "spec": "555*555*2",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": "Tấm 1,2x2,4 m",
+   "per_buy_unit": 8,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": "Máy tính: một tấm 1,2x2,4 m cắt 8 miếng 555x555 → 2.126 ÷ 8 = 266 tấm, bằng đúng số đã đặt.",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BB-0054"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 24,
+   "group_name": "XỐP",
+   "name": "Xốp mặt",
+   "spec": "555*555*20 · Xốp trắng D 18",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "MUT0555"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 25,
+   "group_name": "XỐP",
+   "name": "Xốp hông hông số 1",
+   "spec": "505*490*20 · Xốp trắng D 18",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "XM-0112"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 26,
+   "group_name": "XỐP",
+   "name": "Xốp hông hông số 2",
+   "spec": "555*490*20 · Xốp trắng D 18",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "XM-0113"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 27,
+   "group_name": "BAO BÌ",
+   "name": "Foam quấn",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": null,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Foam quấn (mousse dai)",
+   "no_compare": true,
+   "no_compare_reason": "File BOM không ghi số lượng",
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": "Đơn mua theo cuộn mousse dai 1 / 1,5 / 2mm, người mua tự cân.",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "XM-0107"
+    },
+    {
+     "code": "XM-0110"
+    },
+    {
+     "code": "XM-0106"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 28,
+   "group_name": "BAO BÌ",
+   "name": "Hình màu",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0753"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 29,
+   "group_name": "BAO BÌ",
+   "name": "Thẻ treo",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0755"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 30,
+   "group_name": "BAO BÌ",
+   "name": "Màng co PE",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": null,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Màng co PE",
+   "no_compare": true,
+   "no_compare_reason": "File BOM không ghi số lượng",
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 31,
+   "group_name": "BAO BÌ",
+   "name": "Túi PE bọc Ice bucket",
+   "spec": "650*650",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 32,
+   "group_name": "BAO BÌ",
+   "name": "Hướng dẫn lắp ráp",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BB-0057"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 33,
+   "group_name": "BAO BÌ",
+   "name": "Bì nylon đựng HDLR",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bì nylon đựng HDLR",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 34,
+   "group_name": "BAO BÌ",
+   "name": "Dây ruy băng đỏ",
+   "spec": "400",
+   "unit": "dây",
+   "qty_per_product": 1,
+   "buy_unit": "Cuộn 22,86 m",
+   "per_buy_unit": 57.15,
+   "shared_name": "Dây ruy băng đỏ",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": "Quy đổi: mỗi dây 0,4 m (file BOM), cuộn 22,86 m (quy cách trên đơn).",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "MA-0040"
+    }
+   ]
+  },
+  {
+   "sp": "2723874",
+   "sort_order": 35,
+   "group_name": "BAO BÌ",
+   "name": "Bộ kit sửa màu",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bộ dụng cụ sửa mặt bàn",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_SIDE TABLE w Ice bucket.xlsx",
+   "note": null,
+   "question": "Bộ dụng cụ sửa mặt bàn (Sofa + bàn tròn, Bàn chữ nhật, Bàn vuông — 6.316 bộ: bì zip, tem REPAIR KIT, chai màu, tăm bông, bao tay, miếng vải): chưa thấy đơn nào.",
+   "question_to": "Chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 1,
+   "group_name": "SƠN",
+   "name": "Bột sơn tĩnh điện",
+   "spec": null,
+   "unit": "kg",
+   "qty_per_product": 0.223102,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bột sơn tĩnh điện xám cát",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": "Bột sơn tĩnh điện: file BOM cần khoảng 6.488 kg cho 6 SP, lệnh mới đặt 3.000 kg (SON0341 2.000 + SO-0035 1.000). Phần còn lại dùng sơn tồn hay chưa đặt?",
+   "question_to": "Chị Nga · anh Hiếu",
+   "ma": [
+    {
+     "code": "SON0341"
+    },
+    {
+     "code": "SO-0035"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 2,
+   "group_name": "NỆM",
+   "name": "Gối (nệm tựa)",
+   "spec": "220*630*410",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "PKN0406"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 3,
+   "group_name": "NỆM",
+   "name": "Nệm (nệm mê)",
+   "spec": "150*630*730",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "PKN0405"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 4,
+   "group_name": "VẢI",
+   "name": "Vải VPR-F258 (cấp cho nơi may nệm)",
+   "spec": null,
+   "unit": "m",
+   "qty_per_product": 1.65,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Vải VPR-F258",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "po",
+   "source_note": "theo ghi chú người mua trên đơn",
+   "note": "Định mức lấy theo ghi chú người mua trên đơn. Hai đơn PO-0048, PO-0050 đang gắn lệnh 01 trên hệ thống, vẫn tính vào đây.",
+   "question": "Vải VPR-F258: hai đơn PO-2026-0048 và PO-2026-0050 đang gắn lệnh 01 (New Chelsea) — chuyển sang lệnh 02? Ba đơn tính cho 5.476 Băng 1 / 1.864 Sofa / 8.816 Ghế xoay, ít hơn số lượng lệnh hiện tại.",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "VAI0262"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 5,
+   "group_name": "NGŨ KIM",
+   "name": "Tán rút M8 (Liên kết Chân trước và mê)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tán rút M8",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": "Hai mã cho một món (NK-0212 Tán rút 8x18 · BUL0261 Tán rút 8).",
+   "question": "Tán rút M8 đang nằm ở hai mã NK-0212 và BUL0261 — có gộp về một mã không? Tổng đặt còn thiếu 960 con so với file BOM: đơn đầu (PO-0314, 03/09) tính Băng 1 4 con, Sofa 4 con, Bàn tròn 6 con mỗi SP; file BOM ghi 5, 8 và 2.",
+   "question_to": "Chị Nga · anh Hào (gộp mã)",
+   "ma": [
+    {
+     "code": "NK-0212"
+    },
+    {
+     "code": "BUL0261"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 6,
+   "group_name": "NGŨ KIM",
+   "name": "Bulon M8x20 (Liên kết Chân trước và mê)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bulon M8x20",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": "Bulon 8x20: đơn ghi cần 38.816 nhưng chỉ đặt 32.316 (thiếu 6.500) — phần thiếu lấy từ tồn kho hay chưa đặt?",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "BUL0085"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 7,
+   "group_name": "NGŨ KIM",
+   "name": "Bulon M8x35 (Liên kết Chân trước và mê)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bulon M8x35",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BUL0088"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 8,
+   "group_name": "NGŨ KIM",
+   "name": "Londen M8 x19x1 (Liên kết Chân trước và mê)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Londen M8x19x1",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": "Londen M8: đơn ghi cần 122.184 nhưng chỉ đặt 107.244 (thiếu 14.940) — phần thiếu lấy từ tồn kho hay chưa đặt?",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "BUL0608"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 9,
+   "group_name": "NGŨ KIM",
+   "name": "Bulon M6x10 (LK chân sau)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bulon M6x10",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BUL0029"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 10,
+   "group_name": "NGŨ KIM",
+   "name": "Londen M6x16x1 (LK chân sau)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Londen M6x16x1",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "NK-0034"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 11,
+   "group_name": "NGŨ KIM",
+   "name": "Gót chân V 50x50x5x32 (có ren m8) (Chân)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Gót chân V 50x50 (có ren M8)",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": "Gót chân V50 và tăng đơ phi 35 của Sofa: file BOM ghi 6 cái/SP, đơn đặt 5 cái/SP (một đơn 1 cái + một đơn 4 cái) → mỗi món thiếu khoảng 1.950. Sofa 6 chân hay 5?",
+   "question_to": "Chị Nga · Kỹ thuật",
+   "ma": [
+    {
+     "code": "PKN0402"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 12,
+   "group_name": "NGŨ KIM",
+   "name": "Tăng đơ M8 phi 35x8x32 (Chân)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tăng đơ M8 phi 35x8",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": "Gồm 7.810 cái đặt lại cho Bàn tròn (đơn 0157 ghi 'Khách thay đổi').",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "PKN0289"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 13,
+   "group_name": "NGŨ KIM",
+   "name": "LỤC giác 4 x100",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Lục giác 4x100",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "NK-0195"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 14,
+   "group_name": "NGŨ KIM",
+   "name": "Bì kít bỏ VT",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 7,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bì kít / túi bỏ vật tư",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": "Bì kít bỏ vật tư (5–7 cái/SP, cả lệnh 131.842 cái): không thấy đơn hay phiếu nhập nào trong lệnh — đang mua ở đâu, theo mã nào?",
+   "question_to": "Chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 15,
+   "group_name": "DÂY ĐAN",
+   "name": "Dây phi 6 (Dây dù)",
+   "spec": null,
+   "unit": "kg",
+   "qty_per_product": 2.1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Dây dù phi 6 (dây đan)",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": "Dây phi 6: file BOM cần khoảng 34.394 kg cho 4 SP nhưng trên hệ thống KHÔNG có đơn mua hay phiếu nhập nào gắn lệnh này. Dây do ai mua, theo dõi ở đâu?",
+   "question_to": "Anh Hiếu · chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 16,
+   "group_name": "DÂY ĐAN",
+   "name": "Dây wicker dẹp 3cm (Dây wicker)",
+   "spec": null,
+   "unit": "kg",
+   "qty_per_product": 0.6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Dây wicker dẹp 3cm",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": "Dây wicker dẹp 3cm: file BOM cần khoảng 6.497 kg (Băng 1 + Sofa), hệ thống không có đơn nào gắn lệnh này.",
+   "question_to": "Anh Hiếu · chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 17,
+   "group_name": "BAO BÌ",
+   "name": "Thùng carton - KTPB",
+   "spec": "805*775*800 · Carton nâu, 200lbs",
+   "unit": "cái",
+   "qty_per_product": 0.5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0716"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 18,
+   "group_name": "BAO BÌ",
+   "name": "Nẹp V carton, 50x50x5",
+   "spec": "760",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0717"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 19,
+   "group_name": "BAO BÌ",
+   "name": "Giấy lót chân ngắn số 1 - Giấy 3 lớp",
+   "spec": "320*120 · Giấy 3 lớp",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0718"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 20,
+   "group_name": "BAO BÌ",
+   "name": "Giấy lót chân ngắn số 2 - Giấy 3 lớp",
+   "spec": "100*50 · Giấy 3 lớp",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0719"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 21,
+   "group_name": "BAO BÌ",
+   "name": "Giấy seo (1 mặt láng 1 mặt nhám)",
+   "spec": "500*500",
+   "unit": "cái",
+   "qty_per_product": 0.5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 22,
+   "group_name": "BAO BÌ",
+   "name": "Nẹp V carton, 50x50x5",
+   "spec": "775*50*50",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0767"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 23,
+   "group_name": "BAO BÌ",
+   "name": "Nẹp V carton, 50x50x5",
+   "spec": "745*50*50",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0768"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 24,
+   "group_name": "BAO BÌ",
+   "name": "Dây rút 5 x 400",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 6,
+   "buy_unit": "Bì (104 sợi)",
+   "per_buy_unit": 104,
+   "shared_name": "Dây rút 5x400",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": "Dây rút 5x400: file BOM cần 94.168 sợi ≈ 906 bì cho 3 SP. Không có đơn theo lệnh; Kho ghi mã BB-0119 tồn 60 bì. Mua theo đơn ngoài lệnh?",
+   "question_to": "Chị Nga · Kho",
+   "ma": [
+    {
+     "code": "BB-0119",
+     "goi_y": true
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 25,
+   "group_name": "BAO BÌ",
+   "name": "Foam quấn",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": null,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Foam quấn (mousse dai)",
+   "no_compare": true,
+   "no_compare_reason": "File BOM không ghi số lượng",
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": "Đơn mua theo cuộn mousse dai 1 / 1,5 / 2mm, người mua tự cân.",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "XM-0107"
+    },
+    {
+     "code": "XM-0110"
+    },
+    {
+     "code": "XM-0106"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 26,
+   "group_name": "BAO BÌ",
+   "name": "Hình màu",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 0.5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0750"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 27,
+   "group_name": "BAO BÌ",
+   "name": "Thẻ treo",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0752"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 28,
+   "group_name": "BAO BÌ",
+   "name": "Màng co PE",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": null,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Màng co PE",
+   "no_compare": true,
+   "no_compare_reason": "File BOM không ghi số lượng",
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 29,
+   "group_name": "BAO BÌ",
+   "name": "Hướng dẫn lắp ráp",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 0.5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BB-0055"
+    }
+   ]
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 30,
+   "group_name": "BAO BÌ",
+   "name": "Bì nylon đựng HDLR",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 0.5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bì nylon đựng HDLR",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "BN0229HG-IR",
+   "sort_order": 31,
+   "group_name": "BAO BÌ",
+   "name": "Dây ruy băng đỏ",
+   "spec": "400",
+   "unit": "dây",
+   "qty_per_product": 0.5,
+   "buy_unit": "Cuộn 22,86 m",
+   "per_buy_unit": 57.15,
+   "shared_name": "Dây ruy băng đỏ",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Arm Chair.xlsx",
+   "note": "Quy đổi: mỗi dây 0,4 m (file BOM), cuộn 22,86 m (quy cách trên đơn).",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "MA-0040"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 1,
+   "group_name": "SƠN",
+   "name": "Bột sơn tĩnh điện",
+   "spec": null,
+   "unit": "kg",
+   "qty_per_product": 0.43101,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bột sơn tĩnh điện xám cát",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": "Bột sơn tĩnh điện: file BOM cần khoảng 6.488 kg cho 6 SP, lệnh mới đặt 3.000 kg (SON0341 2.000 + SO-0035 1.000). Phần còn lại dùng sơn tồn hay chưa đặt?",
+   "question_to": "Chị Nga · anh Hiếu",
+   "ma": [
+    {
+     "code": "SON0341"
+    },
+    {
+     "code": "SO-0035"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 2,
+   "group_name": "NỆM",
+   "name": "Nệm mê trái",
+   "spec": "630x730x130/150",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "po",
+   "source_note": "theo đơn mua của lệnh 02/26-27 ROSCO",
+   "note": "File BOM chỉ ghi Gối ×1, Nệm ×1; lấy theo đơn mua.",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "PKN0398"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 3,
+   "group_name": "NỆM",
+   "name": "Nệm mê giữa",
+   "spec": "600x730x130/150",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "po",
+   "source_note": "theo đơn mua của lệnh 02/26-27 ROSCO",
+   "note": "File BOM chỉ ghi Gối ×1, Nệm ×1; lấy theo đơn mua.",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "PKN0397"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 4,
+   "group_name": "NỆM",
+   "name": "Nệm mê phải",
+   "spec": "630x730x130/150",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "po",
+   "source_note": "theo đơn mua của lệnh 02/26-27 ROSCO",
+   "note": "File BOM chỉ ghi Gối ×1, Nệm ×1; lấy theo đơn mua.",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "PKN0399"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 5,
+   "group_name": "NỆM",
+   "name": "Nệm tựa",
+   "spec": "660/640x410x160/180",
+   "unit": "cái",
+   "qty_per_product": 3,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "po",
+   "source_note": "theo đơn mua của lệnh 02/26-27 ROSCO",
+   "note": "File BOM chỉ ghi Gối ×1, Nệm ×1; lấy theo đơn mua.",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "PKN0407"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 6,
+   "group_name": "VẢI",
+   "name": "Vải VPR-F258 (cấp cho nơi may nệm)",
+   "spec": null,
+   "unit": "m",
+   "qty_per_product": 4.95,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Vải VPR-F258",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "po",
+   "source_note": "theo ghi chú người mua trên đơn",
+   "note": "Định mức lấy theo ghi chú người mua trên đơn. Hai đơn PO-0048, PO-0050 đang gắn lệnh 01 trên hệ thống, vẫn tính vào đây.",
+   "question": "Vải VPR-F258: hai đơn PO-2026-0048 và PO-2026-0050 đang gắn lệnh 01 (New Chelsea) — chuyển sang lệnh 02? Ba đơn tính cho 5.476 Băng 1 / 1.864 Sofa / 8.816 Ghế xoay, ít hơn số lượng lệnh hiện tại.",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "VAI0262"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 7,
+   "group_name": "NGŨ KIM",
+   "name": "Tán rút M8 (Liên kết Chân trước và mê)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 8,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tán rút M8",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": "Hai mã cho một món (NK-0212 Tán rút 8x18 · BUL0261 Tán rút 8).",
+   "question": "Tán rút M8 đang nằm ở hai mã NK-0212 và BUL0261 — có gộp về một mã không? Tổng đặt còn thiếu 960 con so với file BOM: đơn đầu (PO-0314, 03/09) tính Băng 1 4 con, Sofa 4 con, Bàn tròn 6 con mỗi SP; file BOM ghi 5, 8 và 2.",
+   "question_to": "Chị Nga · anh Hào (gộp mã)",
+   "ma": [
+    {
+     "code": "NK-0212"
+    },
+    {
+     "code": "BUL0261"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 8,
+   "group_name": "NGŨ KIM",
+   "name": "Bulon M8x20 (Liên kết Chân trước và mê)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bulon M8x20",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": "Bulon 8x20: đơn ghi cần 38.816 nhưng chỉ đặt 32.316 (thiếu 6.500) — phần thiếu lấy từ tồn kho hay chưa đặt?",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "BUL0085"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 9,
+   "group_name": "NGŨ KIM",
+   "name": "Bulon M8x35 (Liên kết Chân trước và mê)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bulon M8x35",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BUL0088"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 10,
+   "group_name": "NGŨ KIM",
+   "name": "Londen M8 x19x1 (Liên kết Chân trước và mê)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 8,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Londen M8x19x1",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": "Londen M8: đơn ghi cần 122.184 nhưng chỉ đặt 107.244 (thiếu 14.940) — phần thiếu lấy từ tồn kho hay chưa đặt?",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "BUL0608"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 11,
+   "group_name": "NGŨ KIM",
+   "name": "Bulon M6x10 (LK chân sau)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 10,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bulon M6x10",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BUL0029"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 12,
+   "group_name": "NGŨ KIM",
+   "name": "Londen M6x16x1 (LK chân sau)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 10,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Londen M6x16x1",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "NK-0034"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 13,
+   "group_name": "NGŨ KIM",
+   "name": "Gót chân V 50x50x5x32 (có ren m8) (Chân)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Gót chân V 50x50 (có ren M8)",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": "Gót chân V50 và tăng đơ phi 35 của Sofa: file BOM ghi 6 cái/SP, đơn đặt 5 cái/SP (một đơn 1 cái + một đơn 4 cái) → mỗi món thiếu khoảng 1.950. Sofa 6 chân hay 5?",
+   "question_to": "Chị Nga · Kỹ thuật",
+   "ma": [
+    {
+     "code": "PKN0402"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 14,
+   "group_name": "NGŨ KIM",
+   "name": "Tăng đơ M8 phi 35x8x32 (Chân)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tăng đơ M8 phi 35x8",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": "Gồm 7.810 cái đặt lại cho Bàn tròn (đơn 0157 ghi 'Khách thay đổi').",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "PKN0289"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 15,
+   "group_name": "NGŨ KIM",
+   "name": "Lục giác",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Lục giác 4x100",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "NK-0195"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 16,
+   "group_name": "NGŨ KIM",
+   "name": "Túi VT",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bì kít / túi bỏ vật tư",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": "Bì kít bỏ vật tư (5–7 cái/SP, cả lệnh 131.842 cái): không thấy đơn hay phiếu nhập nào trong lệnh — đang mua ở đâu, theo mã nào?",
+   "question_to": "Chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 17,
+   "group_name": "DÂY ĐAN",
+   "name": "Dây phi 6 (Dây dù)",
+   "spec": null,
+   "unit": "kg",
+   "qty_per_product": 3.4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Dây dù phi 6 (dây đan)",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": "Dây phi 6: file BOM cần khoảng 34.394 kg cho 4 SP nhưng trên hệ thống KHÔNG có đơn mua hay phiếu nhập nào gắn lệnh này. Dây do ai mua, theo dõi ở đâu?",
+   "question_to": "Anh Hiếu · chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 18,
+   "group_name": "DÂY ĐAN",
+   "name": "Dây wicker dẹp 3cm (Dây wicker)",
+   "spec": null,
+   "unit": "kg",
+   "qty_per_product": 1.6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Dây wicker dẹp 3cm",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": "Dây wicker dẹp 3cm: file BOM cần khoảng 6.497 kg (Băng 1 + Sofa), hệ thống không có đơn nào gắn lệnh này.",
+   "question_to": "Anh Hiếu · chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 19,
+   "group_name": "BAO BÌ",
+   "name": "Thùng carton 5 lớp - KTPB",
+   "spec": "2030*980*450 · Carton nâu, 200lbs",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0720"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 20,
+   "group_name": "BAO BÌ",
+   "name": "Giấy 3 lớp",
+   "spec": "1900*720 · Giấy 3 lớp",
+   "unit": "tấm",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0721"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 21,
+   "group_name": "BAO BÌ",
+   "name": "Thùng carton 3 lớp - KTPB Đóng mặt bàn, in chữ TABLE TOP INSIDE",
+   "spec": "890*890*65",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0722"
+    },
+    {
+     "code": "BB-0146"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 22,
+   "group_name": "BAO BÌ",
+   "name": "Hộp chèn số 1 Carton 3 lớp, in chữ \"EMPTY BOX\"",
+   "spec": "660*190*165",
+   "unit": "cái",
+   "qty_per_product": 3,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0723"
+    },
+    {
+     "code": "BB-0148",
+     "spec_match": "660x165x190"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 23,
+   "group_name": "BAO BÌ",
+   "name": "Hộp chèn số 2 Carton 3 lớp, in chữ \"EMPTY BOX\"",
+   "spec": "550*230*230",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0724"
+    },
+    {
+     "code": "BB-0148",
+     "spec_match": "550x230x230"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 24,
+   "group_name": "BAO BÌ",
+   "name": "Hộp chèn số 3 Carton 3 lớp, in chữ \"EMPTY BOX\"",
+   "spec": "240*160*160",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0725"
+    },
+    {
+     "code": "BB-0148",
+     "spec_match": "240x160x160"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 25,
+   "group_name": "BAO BÌ",
+   "name": "Hộp chèn số 4 Carton 3 lớp, in chữ \"EMPTY BOX\"",
+   "spec": "370*80*80",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0726"
+    },
+    {
+     "code": "BB-0148",
+     "spec_match": "370x80x80"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 26,
+   "group_name": "BAO BÌ",
+   "name": "Giấy 3 lớp",
+   "spec": "1000*300 · Giấy 3 lớp",
+   "unit": "tấm",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0727"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 27,
+   "group_name": "BAO BÌ",
+   "name": "Nẹp V carton, 50x50x5",
+   "spec": "420*50*50",
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0728"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 28,
+   "group_name": "BAO BÌ",
+   "name": "Nẹp V carton, 50x50x5",
+   "spec": "1980*50*50",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": "File BOM ghi 1 thanh/thùng, đơn đặt 4 thanh/thùng (7.800).",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0769"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 29,
+   "group_name": "BAO BÌ",
+   "name": "Dây rút 5 x 400",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 8,
+   "buy_unit": "Bì (104 sợi)",
+   "per_buy_unit": 104,
+   "shared_name": "Dây rút 5x400",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": "Dây rút 5x400: file BOM cần 94.168 sợi ≈ 906 bì cho 3 SP. Không có đơn theo lệnh; Kho ghi mã BB-0119 tồn 60 bì. Mua theo đơn ngoài lệnh?",
+   "question_to": "Chị Nga · Kho",
+   "ma": [
+    {
+     "code": "BB-0119",
+     "goi_y": true
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 30,
+   "group_name": "BAO BÌ",
+   "name": "Foam ống quấn theo mẫu, xẻ dọc quấn cạnh bàn",
+   "spec": "2600*100*5",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 31,
+   "group_name": "BAO BÌ",
+   "name": "Hình màu",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0756"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 32,
+   "group_name": "BAO BÌ",
+   "name": "Thẻ treo",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": "File BOM ghi 2 thẻ/thùng, đơn đặt 1 thẻ/thùng.",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0758"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 33,
+   "group_name": "BAO BÌ",
+   "name": "Màng co PE",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": null,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Màng co PE",
+   "no_compare": true,
+   "no_compare_reason": "File BOM không ghi số lượng",
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 34,
+   "group_name": "BAO BÌ",
+   "name": "Hướng dẫn lắp ráp",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BB-0058"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 35,
+   "group_name": "BAO BÌ",
+   "name": "Bì nylon đựng HDLR",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bì nylon đựng HDLR",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 36,
+   "group_name": "BAO BÌ",
+   "name": "Dây ruy băng đỏ",
+   "spec": "400",
+   "unit": "dây",
+   "qty_per_product": 1,
+   "buy_unit": "Cuộn 22,86 m",
+   "per_buy_unit": 57.15,
+   "shared_name": "Dây ruy băng đỏ",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": "Quy đổi: mỗi dây 0,4 m (file BOM), cuộn 22,86 m (quy cách trên đơn).",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "MA-0040"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 37,
+   "group_name": "XỐP",
+   "name": "Xốp mặt bàn tròn",
+   "spec": "720*720*20",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "MUT0557"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-A",
+   "sort_order": 38,
+   "group_name": "BAO BÌ",
+   "name": "Bộ dụng cụ sửa mặt bàn",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bộ dụng cụ sửa mặt bàn",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Sofa.xlsx",
+   "note": null,
+   "question": "Bộ dụng cụ sửa mặt bàn (Sofa + bàn tròn, Bàn chữ nhật, Bàn vuông — 6.316 bộ: bì zip, tem REPAIR KIT, chai màu, tăm bông, bao tay, miếng vải): chưa thấy đơn nào.",
+   "question_to": "Chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "2723876-B",
+   "sort_order": 1,
+   "group_name": "SƠN",
+   "name": "Bột sơn tĩnh điện",
+   "spec": null,
+   "unit": "kg",
+   "qty_per_product": 0.130928,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bột sơn tĩnh điện xám cát",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Round Table.xlsx",
+   "note": null,
+   "question": "Bột sơn tĩnh điện: file BOM cần khoảng 6.488 kg cho 6 SP, lệnh mới đặt 3.000 kg (SON0341 2.000 + SO-0035 1.000). Phần còn lại dùng sơn tồn hay chưa đặt?",
+   "question_to": "Chị Nga · anh Hiếu",
+   "ma": [
+    {
+     "code": "SON0341"
+    },
+    {
+     "code": "SO-0035"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-B",
+   "sort_order": 2,
+   "group_name": "MẶT BÀN",
+   "name": "Mặt bàn tròn Cemboard",
+   "spec": "20*860*860",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Round Table.xlsx",
+   "note": null,
+   "question": "Mặt bàn tròn Cemboard: đơn PO-2026-0267 (1.700 cái) còn NHÁP từ 13/11, lệnh cần 1.950. Phần còn lại tự cắt từ tấm DURAflex 20mm (KI-0011) hay đặt thêm?",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "XM-0138"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-B",
+   "sort_order": 3,
+   "group_name": "NGŨ KIM",
+   "name": "Sò cấy M8x15 (LK chân và mặt bàn)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Sò cấy M8x15",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Round Table.xlsx",
+   "note": "File BOM Bàn vuông không ghi sò cấy; dòng Bàn vuông thêm theo đơn mua (4 con/bàn).",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BUL0607"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-B",
+   "sort_order": 4,
+   "group_name": "NGŨ KIM",
+   "name": "Bulon M8x15x15 (LK chân và mặt bàn)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Round Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BUL0089"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-B",
+   "sort_order": 5,
+   "group_name": "NGŨ KIM",
+   "name": "Tán rút M8x15 (LK chân và mặt bàn)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tán rút M8",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Round Table.xlsx",
+   "note": "Hai mã cho một món (NK-0212 Tán rút 8x18 · BUL0261 Tán rút 8).",
+   "question": "Tán rút M8 đang nằm ở hai mã NK-0212 và BUL0261 — có gộp về một mã không? Tổng đặt còn thiếu 960 con so với file BOM: đơn đầu (PO-0314, 03/09) tính Băng 1 4 con, Sofa 4 con, Bàn tròn 6 con mỗi SP; file BOM ghi 5, 8 và 2.",
+   "question_to": "Chị Nga · anh Hào (gộp mã)",
+   "ma": [
+    {
+     "code": "NK-0212"
+    },
+    {
+     "code": "BUL0261"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-B",
+   "sort_order": 6,
+   "group_name": "NGŨ KIM",
+   "name": "Londen M8x19x1 (LK chân và mặt bàn)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Londen M8x19x1",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Round Table.xlsx",
+   "note": null,
+   "question": "Londen M8: đơn ghi cần 122.184 nhưng chỉ đặt 107.244 (thiếu 14.940) — phần thiếu lấy từ tồn kho hay chưa đặt?",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "BUL0608"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-B",
+   "sort_order": 7,
+   "group_name": "NGŨ KIM",
+   "name": "Gót tăngđơ M8 Phi 35x8x32 (Gót chân)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tăng đơ M8 phi 35x8",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Round Table.xlsx",
+   "note": "Gồm 7.810 cái đặt lại cho Bàn tròn (đơn 0157 ghi 'Khách thay đổi').",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "PKN0289"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-B",
+   "sort_order": 8,
+   "group_name": "NGŨ KIM",
+   "name": "Lục giác (Phụ kiện)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Lục giác 4x100",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Round Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "NK-0195"
+    }
+   ]
+  },
+  {
+   "sp": "2723876-B",
+   "sort_order": 9,
+   "group_name": "NGŨ KIM",
+   "name": "Túi Vật tư",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 5,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bì kít / túi bỏ vật tư",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco Round Table.xlsx",
+   "note": null,
+   "question": "Bì kít bỏ vật tư (5–7 cái/SP, cả lệnh 131.842 cái): không thấy đơn hay phiếu nhập nào trong lệnh — đang mua ở đâu, theo mã nào?",
+   "question_to": "Chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 1,
+   "group_name": "SƠN",
+   "name": "Bột sơn tĩnh điện",
+   "spec": null,
+   "unit": "kg",
+   "qty_per_product": 0.640184,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bột sơn tĩnh điện xám cát",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": "Bột sơn tĩnh điện: file BOM cần khoảng 6.488 kg cho 6 SP, lệnh mới đặt 3.000 kg (SON0341 2.000 + SO-0035 1.000). Phần còn lại dùng sơn tồn hay chưa đặt?",
+   "question_to": "Chị Nga · anh Hiếu",
+   "ma": [
+    {
+     "code": "SON0341"
+    },
+    {
+     "code": "SO-0035"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 2,
+   "group_name": "MẶT BÀN",
+   "name": "Mặt bàn",
+   "spec": "15*2200*1000",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tấm xi măng 15mm 1220x2440 (SCG SmartBoard)",
+   "no_compare": true,
+   "no_compare_reason": "Mua theo tấm 1220x2440 rồi cắt — không nhân thẳng định mức",
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": "Mặt Bàn chữ nhật 15mm (2200x1000): mỗi tấm 1220x2440 ra một mặt, 2.240 bàn cần khoảng 2.240 tấm; lệnh mới đặt 456 tấm KI-0018 (dùng chung cả Bàn vuông). Phần còn lại mua ở đâu / đợt nào?",
+   "question_to": "Chị Nga · anh Hiếu",
+   "ma": [
+    {
+     "code": "KI-0018"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 3,
+   "group_name": "MẶT BÀN",
+   "name": "Thanh giả dày ngan (Mặt bàn)",
+   "spec": "15*50*2200",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tấm xi măng 15mm 1220x2440 (SCG SmartBoard)",
+   "no_compare": true,
+   "no_compare_reason": "Mua theo tấm 1220x2440 rồi cắt — không nhân thẳng định mức",
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": "Mặt Bàn chữ nhật 15mm (2200x1000): mỗi tấm 1220x2440 ra một mặt, 2.240 bàn cần khoảng 2.240 tấm; lệnh mới đặt 456 tấm KI-0018 (dùng chung cả Bàn vuông). Phần còn lại mua ở đâu / đợt nào?",
+   "question_to": "Chị Nga · anh Hiếu",
+   "ma": [
+    {
+     "code": "KI-0018"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 4,
+   "group_name": "MẶT BÀN",
+   "name": "Thanh giả dày dọc (Mặt bàn)",
+   "spec": "15*50*900",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tấm xi măng 15mm 1220x2440 (SCG SmartBoard)",
+   "no_compare": true,
+   "no_compare_reason": "Mua theo tấm 1220x2440 rồi cắt — không nhân thẳng định mức",
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": "Mặt Bàn chữ nhật 15mm (2200x1000): mỗi tấm 1220x2440 ra một mặt, 2.240 bàn cần khoảng 2.240 tấm; lệnh mới đặt 456 tấm KI-0018 (dùng chung cả Bàn vuông). Phần còn lại mua ở đâu / đợt nào?",
+   "question_to": "Chị Nga · anh Hiếu",
+   "ma": [
+    {
+     "code": "KI-0018"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 5,
+   "group_name": "MẶT BÀN",
+   "name": "Bọ (Mặt bàn)",
+   "spec": "15*116*116",
+   "unit": "cái",
+   "qty_per_product": 6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tấm xi măng 15mm 1220x2440 (SCG SmartBoard)",
+   "no_compare": true,
+   "no_compare_reason": "Mua theo tấm 1220x2440 rồi cắt — không nhân thẳng định mức",
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": "Mặt Bàn chữ nhật 15mm (2200x1000): mỗi tấm 1220x2440 ra một mặt, 2.240 bàn cần khoảng 2.240 tấm; lệnh mới đặt 456 tấm KI-0018 (dùng chung cả Bàn vuông). Phần còn lại mua ở đâu / đợt nào?",
+   "question_to": "Chị Nga · anh Hiếu",
+   "ma": [
+    {
+     "code": "KI-0018"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 6,
+   "group_name": "NGŨ KIM",
+   "name": "Tán rút M8x15 (Lk chân + giằng)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 24,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Tán rút M8",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": "Hai mã cho một món (NK-0212 Tán rút 8x18 · BUL0261 Tán rút 8).",
+   "question": "Tán rút M8 đang nằm ở hai mã NK-0212 và BUL0261 — có gộp về một mã không? Tổng đặt còn thiếu 960 con so với file BOM: đơn đầu (PO-0314, 03/09) tính Băng 1 4 con, Sofa 4 con, Bàn tròn 6 con mỗi SP; file BOM ghi 5, 8 và 2.",
+   "question_to": "Chị Nga · anh Hào (gộp mã)",
+   "ma": [
+    {
+     "code": "NK-0212"
+    },
+    {
+     "code": "BUL0261"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 7,
+   "group_name": "NGŨ KIM",
+   "name": "Bulon M8x20x15 (Lk chân + giằng)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 20,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bulon M8 liên kết bàn chữ nhật",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": "File BOM ghi M8x20x15; đơn đặt 8x25 cho cả 26 con.",
+   "question": "Bàn chữ nhật: file BOM ghi Bulon M8x20 (20 con) + M8x15 (6 con), đơn đặt một cỡ 8x25 cho cả 26 con. Cỡ nào đúng?",
+   "question_to": "Chị Nga · Kỹ thuật",
+   "ma": [
+    {
+     "code": "BUL0087"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 8,
+   "group_name": "NGŨ KIM",
+   "name": "Londen m8x19x1 (Lk chân + giằng)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 20,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Londen M8x19x1",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": "Londen M8: đơn ghi cần 122.184 nhưng chỉ đặt 107.244 (thiếu 14.940) — phần thiếu lấy từ tồn kho hay chưa đặt?",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "BUL0608"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 9,
+   "group_name": "NGŨ KIM",
+   "name": "sò cấy M8x15 (Lk mặt bàn)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Sò cấy M8x15",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": "File BOM Bàn vuông không ghi sò cấy; dòng Bàn vuông thêm theo đơn mua (4 con/bàn).",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BUL0607"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 10,
+   "group_name": "NGŨ KIM",
+   "name": "Bulon M8x15x15 (Lk mặt bàn)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bulon M8 liên kết bàn chữ nhật",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": "File BOM ghi M8x15x15; đơn đặt 8x25 cho cả 26 con.",
+   "question": "Bàn chữ nhật: file BOM ghi Bulon M8x20 (20 con) + M8x15 (6 con), đơn đặt một cỡ 8x25 cho cả 26 con. Cỡ nào đúng?",
+   "question_to": "Chị Nga · Kỹ thuật",
+   "ma": [
+    {
+     "code": "BUL0087"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 11,
+   "group_name": "NGŨ KIM",
+   "name": "Londen m8x19x1 (Lk mặt bàn)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Londen M8x19x1",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": "Londen M8: đơn ghi cần 122.184 nhưng chỉ đặt 107.244 (thiếu 14.940) — phần thiếu lấy từ tồn kho hay chưa đặt?",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "BUL0608"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 12,
+   "group_name": "NGŨ KIM",
+   "name": "Lục giác 4x100",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Lục giác 4x100",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "NK-0195"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 13,
+   "group_name": "NGŨ KIM",
+   "name": "Bì kít bỏ VT",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 6,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bì kít / túi bỏ vật tư",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": "Bì kít bỏ vật tư (5–7 cái/SP, cả lệnh 131.842 cái): không thấy đơn hay phiếu nhập nào trong lệnh — đang mua ở đâu, theo mã nào?",
+   "question_to": "Chị Nga",
+   "ma": []
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 14,
+   "group_name": "NGŨ KIM",
+   "name": "Gót tăng dơ M8 phi 38 x 16x38 (Gót chân)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": true,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": "Chân đế phi 37,5 (PKN0392) đặt 16.780 cho cả Bàn chữ nhật lẫn Bàn tròn, sau đó Bàn tròn đổi sang phi 35 → đang dư khoảng 7.820 cái. Xử lý phần dư thế nào?",
+   "question_to": "Chị Nga",
+   "ma": [
+    {
+     "code": "PKN0392"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 15,
+   "group_name": "BAO BÌ",
+   "name": "Thùng carton 5 lớp - KTPB",
+   "spec": "2340*1140*210 · Carton nâu, 200lbs",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0736"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 16,
+   "group_name": "BAO BÌ",
+   "name": "Thùng carton 3 lớp - KTPB Đóng cụm chân, in chữ LEG FRAME INSIDE",
+   "spec": "780*760*80 · Carton nâu, 120lbs",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0737"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 17,
+   "group_name": "BAO BÌ",
+   "name": "Nẹp V carton, 50x50x5 cho thùng cụm chân",
+   "spec": "75",
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0738"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 18,
+   "group_name": "BAO BÌ",
+   "name": "Nẹp V carton, 50x50x5 cho thùng chính",
+   "spec": "195",
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0739"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 19,
+   "group_name": "BAO BÌ",
+   "name": "Giấy seo dày (1 mắt láng 1 mặt nhám)",
+   "spec": "1700*300",
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 20,
+   "group_name": "BAO BÌ",
+   "name": "Giấy 3 lớp",
+   "spec": "350*140",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0740"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 21,
+   "group_name": "BAO BÌ",
+   "name": "Foam quấn",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": null,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Foam quấn (mousse dai)",
+   "no_compare": true,
+   "no_compare_reason": "File BOM không ghi số lượng",
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": "Đơn mua theo cuộn mousse dai 1 / 1,5 / 2mm, người mua tự cân.",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "XM-0107"
+    },
+    {
+     "code": "XM-0110"
+    },
+    {
+     "code": "XM-0106"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 22,
+   "group_name": "BAO BÌ",
+   "name": "Hình màu",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0744"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 23,
+   "group_name": "BAO BÌ",
+   "name": "Thẻ treo",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BAO0746"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 24,
+   "group_name": "BAO BÌ",
+   "name": "Màng co PE",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": null,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Màng co PE",
+   "no_compare": true,
+   "no_compare_reason": "File BOM không ghi số lượng",
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 25,
+   "group_name": "XỐP",
+   "name": "Xốp góc, theo mẫu, khe 35mm",
+   "spec": "200*200*130",
+   "unit": "cái",
+   "qty_per_product": 4,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "XM-0116"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 26,
+   "group_name": "XỐP",
+   "name": "Xốp cạnh dài, theo mẫu, khe 35mm",
+   "spec": "1200*100*130",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "XM-0115"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 27,
+   "group_name": "XỐP",
+   "name": "Xốp cạnh dài, theo mẫu, khe 35mm",
+   "spec": "200*100*130",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "XM-0114"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 28,
+   "group_name": "XỐP",
+   "name": "Xốp mặt",
+   "spec": "250*250*50",
+   "unit": "cái",
+   "qty_per_product": 3,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "MUT0554"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 29,
+   "group_name": "XỐP",
+   "name": "Xốp đáy",
+   "spec": "1000*800*50",
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "XM-0105"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 30,
+   "group_name": "BAO BÌ",
+   "name": "Hướng dẫn lắp ráp",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "BB-0056"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 31,
+   "group_name": "BAO BÌ",
+   "name": "Bì nylon đựng HDLR",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": "Bì nylon đựng HDLR",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 32,
+   "group_name": "BAO BÌ",
+   "name": "Dây ruy băng đỏ",
+   "spec": "400",
+   "unit": "dây",
+   "qty_per_product": 1,
+   "buy_unit": "Cuộn 22,86 m",
+   "per_buy_unit": 57.15,
+   "shared_name": "Dây ruy băng đỏ",
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": "Quy đổi: mỗi dây 0,4 m (file BOM), cuộn 22,86 m (quy cách trên đơn).",
+   "question": null,
+   "question_to": null,
+   "ma": [
+    {
+     "code": "MA-0040"
+    }
+   ]
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 33,
+   "group_name": "BỘ SỬA MẶT BÀN",
+   "name": "Bì zip",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 34,
+   "group_name": "BỘ SỬA MẶT BÀN",
+   "name": "Tem decal REPAIR KIT - For table top painting",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 35,
+   "group_name": "BỘ SỬA MẶT BÀN",
+   "name": "Chai màu",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 36,
+   "group_name": "BỘ SỬA MẶT BÀN",
+   "name": "Cây tăm bông (kiểu bông ngoáy tai)",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 37,
+   "group_name": "BỘ SỬA MẶT BÀN",
+   "name": "Bao tay nylon",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 2,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  },
+  {
+   "sp": "2722239",
+   "sort_order": 38,
+   "group_name": "BỘ SỬA MẶT BÀN",
+   "name": "Miếng vải 25x25, ưu tiên màu xanh",
+   "spec": null,
+   "unit": "cái",
+   "qty_per_product": 1,
+   "buy_unit": null,
+   "per_buy_unit": null,
+   "shared_name": null,
+   "no_compare": false,
+   "no_compare_reason": null,
+   "uncertain": false,
+   "source": "file_bom",
+   "source_note": "23.10.26 BOM_Rosco_ Stone Dining Table.xlsx",
+   "note": null,
+   "question": null,
+   "question_to": null,
+   "ma": []
+  }
+ ]
+}
