@@ -55,7 +55,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { DENSE_DEFAULT, DENSE_KEY } from '../../../_shell/KitFrame'
 import { actionsFor, sanCua, type Action as DocAction } from '../actions'
 import { costShareOf, type CostRow } from './ChiPhiPanel'
-import { type PasteConfirm } from './SoanDonPanels'
+import { type PasteConfirm } from './dan-excel'
 import { type TrackLine } from './TheoDoiPanel'
 // prettier-ignore
 import { headerFromPo, lineIssues, newHeader, poChecks, retemplate } from './chung-tu'
@@ -990,13 +990,12 @@ export function useDonChungTu(p: Props) {
   }
 
   function addFromPaste(picked: PasteConfirm) {
-    addMaterials(picked.matched.map((x) => ({ m: x.material, qty: x.qty, price: x.price, note: x.note }))) // prettier-ignore
-    if (picked.free.length > 0) {
-      setLines((ls) => [...ls, ...picked.free.map((f) => ({ ...newFreeLine(), name: f.name, qty: (f.qty ?? '') as Line['qty'], price: (f.price ?? '') as Line['price'], note: f.note ?? '' }))]) // prettier-ignore
-    }
-    const cung = picked.matched.filter((x) => usedIds.has(x.material.id)).length
-    const n = picked.matched.length + picked.free.length
-    if (n > 0) toast.success(`Đã thêm ${n} dòng từ vùng dán`, cung > 0 ? `${cung} dòng cùng mã với dòng đã có trên đơn — xem cảnh báo trùng nếu là gõ lặp` : undefined) // prettier-ignore
+    const n = picked.lines.length
+    if (n === 0 || chuaChonMau()) return
+    setPick(lines.length)
+    setLines((ls) => [...ls, ...picked.lines])
+    const cung = picked.lines.filter((l) => usedIds.has(l.material_id)).length
+    toast.success(`Đã thêm ${n} dòng từ vùng dán`, cung > 0 ? `${cung} dòng cùng mã với dòng đã có trên đơn — xem cảnh báo trùng nếu là gõ lặp` : undefined) // prettier-ignore
   }
 
   /** Từ nhu cầu lệnh: nạp hồ sơ vật tư (kg/m, dài cây…) rồi mới thành dòng — thiếu thì dòng nhôm không tính được tiền. */

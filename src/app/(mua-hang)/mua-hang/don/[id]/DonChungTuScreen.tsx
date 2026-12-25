@@ -48,9 +48,9 @@ import {
   receiptTrackTone,
   type PoStatus,
 } from '@/lib/po-status'
-import { FREE_LINE_TEMPLATES } from '@/lib/po-template'
 import { GhiPhiSheet, HuyPhiSheet } from './ChiPhiPanel'
-import { CapNhatDanhMucSheet, DanExcelSheet } from './SoanDonPanels'
+import { CapNhatDanhMucSheet } from './SoanDonPanels'
+import { DanExcelSheet } from './dan-excel'
 import { TaiChinhPanel } from './TaiChinhPanel'
 import { NguyenNhanField } from './nguyen-nhan'
 import { DongSuCoSheet, GhiSuCoSheet } from './TheoDoiPanel'
@@ -134,7 +134,6 @@ export function DonChungTuScreen(p: Props) {
     sheet,
     setSheet,
     paste,
-    setPaste,
     quickAdd,
     setQuickAdd,
     editMaterial,
@@ -787,7 +786,7 @@ export function DonChungTuScreen(p: Props) {
       )}
       {
         paste &&
-        <DanExcelSheet allowFree={FREE_LINE_TEMPLATES.includes(template)} onClose={() => setPaste(false)} onConfirm={addFromPaste} /> // prettier-ignore
+        <DanExcelSheet template={template} currency={header.currency} onClose={() => d.setPaste(false)} onConfirm={addFromPaste} /> // prettier-ignore
       }
       {
         editing &&
@@ -842,7 +841,8 @@ export function DonChungTuScreen(p: Props) {
           busy={busy}
           dongDon={trackLines}
           onClose={() => setSuCoClose(null)}
-          onSubmit={(resolution, po_line_id) =>
+          onSubmit={
+            (resolution, po_line_id) =>
             call(`/api/dept/supply/po-issues/${suCoClose.id}/resolve`, 'POST', { resolution, po_line_id }, 'Đã đóng sự cố') // prettier-ignore
           }
         />
