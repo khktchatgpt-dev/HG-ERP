@@ -1276,6 +1276,7 @@ export const posRepo = {
       status?: PoStatus
       template: PoTemplate
       currency: string
+      fx_rate?: number | null
       vat_rate?: number | null
       price_includes_vat: boolean
       discount_amount?: number | null

@@ -33,6 +33,8 @@ export type PoHeader = {
   expectedAt: string
   contractNo: string
   currency: string
+  /** Tỷ giá người soạn nhập cho riêng đơn này (1 ngoại tệ = ? đ) — trống = theo Kế toán lúc duyệt. */
+  fxRate?: Num
   note: string
   /** Số gõ ở ô chiết khấu — % hay số tiền tuỳ `discountUnit` (0292). */
   discount: Num
@@ -148,6 +150,10 @@ export function buildPoPayload(
     supplier_id: header.supplierId,
     template: header.template,
     currency: header.currency,
+    fx_rate:
+      header.currency !== 'VND' && Number(header.fxRate || 0) > 0
+        ? Number(header.fxRate)
+        : null,
     vat_rate: header.vat === '' ? null : Number(header.vat),
     price_includes_vat: header.inclVat,
     discount_amount: discountAmount || null,

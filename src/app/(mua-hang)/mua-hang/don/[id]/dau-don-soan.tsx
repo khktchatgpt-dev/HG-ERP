@@ -12,6 +12,7 @@ import { OThue } from './o-thue'
 import { OChietKhau } from './o-chiet-khau'
 import { OShop, O_SHOP_LABEL, thieuShop } from './o-shop'
 import { moXemTruoc } from './xem-truoc'
+import { doiTienTe, laNgoaiTe, QuyVnd, TyGiaO } from './ty-gia-don'
 import type { DonCtx } from './useDonChungTu'
 
 /*
@@ -129,11 +130,12 @@ export function DauDonSoan({ d }: { d: DonCtx }) {
   const chonNcc = (v: string) => {
     const s = p.suppliers.find((x) => x.id === v)
     setHeader((h) => ({
-      ...h,
-      supplierId: v,
       // Tiền tệ theo NCC (gỗ báo USD) — trừ khi đã tự chọn.
-      currency:
+      ...doiTienTe(
+        h,
         !dirty.current.currency && s?.currency ? s.currency.toUpperCase() : h.currency,
+      ),
+      supplierId: v,
     }))
     // Mẫu KHÔNG đổi theo NCC nữa (12/10/2026) — mẫu NCC hay dùng chỉ đứng đầu ô Mẫu (`ChonMau`).
     d.apThueNcc(v)
@@ -300,7 +302,7 @@ export function DauDonSoan({ d }: { d: DonCtx }) {
               value={header.currency}
               onChange={(e) => {
                 d.markDirty('currency')
-                setHeader((h) => ({ ...h, currency: e.target.value }))
+                setHeader((h) => doiTienTe(h, e.target.value))
               }}
             >
               {PO_CURRENCIES.map((c) => (
@@ -310,6 +312,11 @@ export function DauDonSoan({ d }: { d: DonCtx }) {
               ))}
             </select>
           </Hf>
+          {laNgoaiTe(header) && (
+            <Hf label="Tỷ giá">
+              <TyGiaO header={header} setHeader={setHeader} />
+            </Hf>
+          )}
           <Hf label="Số HĐ">
             <input
               aria-label="Số hợp đồng"
@@ -414,7 +421,9 @@ export function ChanDonSoan({ d }: { d: DonCtx }) {
           Chưa gửi duyệt được: thiếu tên shop →
         </button>
       )}
-      <span className="ml-auto font-bold">
+      <span className="ml-auto" />
+      <QuyVnd h={header} tong={totals.grandTotal} />
+      <span className="font-bold">
         TỔNG THANH TOÁN{' '}
         <span className="font-mono text-[16px]">{money(totals.grandTotal, cur)}</span>
       </span>

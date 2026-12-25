@@ -28,6 +28,7 @@ export type PoForHeader = {
   /** Tên shop khi NCC là sàn (0279). */
   marketplace_shop?: string | null
   currency: string
+  fx_rate?: number | null
   vat_rate: number | null
   price_includes_vat: boolean
   discount_amount: number | null
@@ -73,6 +74,7 @@ export function headerFromPo(po: PoForHeader, extraLsxIds: string[]): PoHeader {
     contractNo: po.contract_no ?? '',
     marketplaceShop: po.marketplace_shop ?? '',
     currency: po.currency,
+    fxRate: po.fx_rate == null ? '' : Number(po.fx_rate),
     note: po.note ?? '',
     // % thắng số tiền (0292): đơn gõ % thì ô hiện lại đúng %, không hiện tiền đã tính.
     discount: po.discount_percent ?? po.discount_amount ?? '',

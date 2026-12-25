@@ -40,6 +40,7 @@ import { suggestOrderQty, type PoTemplate } from '@/lib/po-template'
 import { priceDrift } from '@/lib/po-tracking'
 import { NhuCauGrid } from './SoanDonPanels'
 import { HaiGiaO, HaiGiaXem } from './hai-gia'
+import { GiaVndTd, laNgoaiTe } from './ty-gia-don'
 import { ChiaLenhFoot, ChiaLenhTd, ChiaLenhTh } from './chia-lenh'
 import {
   EditCell,
@@ -172,6 +173,7 @@ export function DongHang({ d }: { d: DonCtx }) {
               <Th num>SL đặt</Th>
               <Th num>Đơn giá</Th>
               {haiCot && <Th num>Đơn giá /{haiCot.dv}</Th>}
+              {laNgoaiTe(header) && <Th num>Đơn giá VND</Th>}
               <Th num>Thành tiền</Th>
               {d.nhieuLenh && <ChiaLenhTh />}
               <GhiChuTh />
@@ -461,6 +463,7 @@ export function DongHang({ d }: { d: DonCtx }) {
                         )}
                       </Td>
                     )}
+                    <GiaVndTd h={header} l={l} />
                     <Td num>
                       {l.price === '' ? (
                         <span className="k-flag">chưa có giá</span>
@@ -532,6 +535,7 @@ export function DongHang({ d }: { d: DonCtx }) {
               </Td>
               <Td />
               {haiCot && <Td />}
+              {laNgoaiTe(header) && <Td />}
               <Td num>
                 {fmtMoney(roundMoney(totals.subtotal, header.currency), header.currency)}
               </Td>

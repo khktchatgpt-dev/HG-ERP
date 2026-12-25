@@ -485,6 +485,18 @@ describe('posService.decide — GĐ duyệt (BR-05 nửa đầu)', () => {
     expect(vi.mocked(fxRatesRepo.rateAt).mock.calls[0][0]).toBe('USD')
   })
 
+  it('approve: người soạn đã nhập tỷ giá cho đơn → giữ số đó, không lấy bảng Kế toán', async () => {
+    vi.mocked(posRepo.findById).mockResolvedValue({ ...PO, currency: 'USD', fx_rate: 25_950 } as never) // prettier-ignore
+    vi.mocked(posRepo.patch).mockResolvedValue({ ...PO, status: 'approved' } as never)
+
+    await posService.decide(boss, 'po1', 'approve')
+
+    const patch = vi.mocked(posRepo.patch).mock.calls[0][1] as Record<string, unknown>
+    expect(patch.fx_rate).toBe(25_950)
+    expect(patch.fx_date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(fxRatesRepo.rateAt).not.toHaveBeenCalled()
+  })
+
   it('reject → VỀ NHÁP, lý do vào Trao đổi nội bộ — KHÔNG vào note in phiếu', async () => {
     vi.mocked(posRepo.findById).mockResolvedValue(PO as never)
     vi.mocked(posRepo.patch).mockResolvedValue({ ...PO, status: 'draft' } as never)
@@ -506,7 +518,9 @@ describe('posService.decide — GĐ duyệt (BR-05 nửa đầu)', () => {
 
   describe('05/11/2026 — duyệt khi trưởng phòng chưa xem', () => {
     const decided = () =>
-      vi.mocked(emit).mock.calls.find((c) => (c[0] as { name: string }).name === 'po.decided')![0] as {
+      vi
+        .mocked(emit)
+        .mock.calls.find((c) => (c[0] as { name: string }).name === 'po.decided')![0] as {
         reason?: string
         unreviewed_lead_ids?: string[]
       }
@@ -566,6 +580,20 @@ describe('posService.decide — GĐ duyệt (BR-05 nửa đầu)', () => {
 })
 
 describe('posService.reopenForEdit — hạ đơn đã duyệt về nháp để sửa', () => {
+  it.each([
+    ['tỷ giá của Kế toán thì xoá để chốt lại', 25_400, null],
+    ['tỷ giá người soạn tự nhập cho đơn thì giữ', 25_950, 25_950],
+  ])('%s', async (_ten, fx_rate, con) => {
+    vi.mocked(posRepo.findById).mockResolvedValue({ ...PO, status: 'approved', currency: 'USD', fx_rate, fx_date: '2026-12-20' } as never) // prettier-ignore
+    vi.mocked(posRepo.patch).mockResolvedValue({ ...PO, status: 'draft' } as never)
+    vi.mocked(fxRatesRepo.rateAt).mockResolvedValueOnce(25_400)
+
+    await posService.reopenForEdit(lead, 'po1', 'Sai đơn giá')
+
+    const patch = vi.mocked(posRepo.patch).mock.calls[0][1] as Record<string, unknown>
+    expect([patch.fx_rate, patch.fx_date]).toEqual([con, null])
+  })
+
   const approved = { ...PO, status: 'approved', approved_by: 'u-boss', approved_at: '2026-08-10T02:00:00Z' } // prettier-ignore
 
   it('approved → draft: GỠ dấu duyệt + dấu gửi/xác nhận NCC, ghi vết lý do', async () => {

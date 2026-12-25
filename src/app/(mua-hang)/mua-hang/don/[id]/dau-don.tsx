@@ -2,6 +2,7 @@
 
 import { templateDefaults } from '@/app/(mua-hang)/mua-hang/don/_lib/po-draft'
 import { OThue } from './o-thue'
+import { doiTienTe, laNgoaiTe, TyGiaO } from './ty-gia-don'
 import {
   Checks,
   Combobox,
@@ -331,11 +332,16 @@ export function DauDon({ d }: { d: DonCtx }) {
                       value={header.currency}
                       onChange={(v) => {
                         markDirty('currency')
-                        setHeader((h) => ({ ...h, currency: v }))
+                        setHeader((h) => doiTienTe(h, v))
                       }}
                       options={PO_CURRENCIES.map((c) => ({ value: c, label: c }))}
                     />
                   </Field>
+                  {laNgoaiTe(header) && (
+                    <Field label="Tỷ giá của đơn">
+                      <TyGiaO header={header} setHeader={setHeader} />
+                    </Field>
+                  )}
                   <Field label="Thuế">
                     <OThue
                       vat={header.vat}
@@ -379,13 +385,16 @@ export function DauDon({ d }: { d: DonCtx }) {
                   */}
                   {po && po.currency !== 'VND' && (
                     <>
-                      <Field label="Tỷ giá chốt">
+                      <Field label={po.fx_date ? 'Tỷ giá chốt' : 'Tỷ giá'}>
                         {po.fx_rate ? (
                           <span className="num">
                             {Number(po.fx_rate).toLocaleString('vi-VN')}
                             <span className="text-[var(--ink-3)]">
                               {' '}
-                              · ngày duyệt {po.fx_date ? dmy(po.fx_date) : '—'}
+                              ·{' '}
+                              {po.fx_date
+                                ? `ngày duyệt ${dmy(po.fx_date)}`
+                                : 'nhập cho đơn này'}
                             </span>
                           </span>
                         ) : po.approved_at ? (

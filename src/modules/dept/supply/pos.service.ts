@@ -148,6 +148,7 @@ type PoInput = {
   supplier_id: string
   template?: PoTemplate
   currency: string
+  fx_rate?: number | null
   vat_rate?: number | null
   price_includes_vat: boolean
   discount_amount?: number | null
@@ -651,6 +652,7 @@ export const posService = {
         status: 'draft',
         template,
         currency: input.currency,
+        fx_rate: input.currency === 'VND' ? null : (input.fx_rate ?? null),
         vat_rate: input.vat_rate ?? null,
         price_includes_vat: input.price_includes_vat,
         discount_amount: input.discount_amount ?? null,
@@ -924,6 +926,14 @@ export const posService = {
       supplier_id: input.supplier_id,
       template,
       currency: input.currency,
+      // Đổi tiền tệ mà không gửi tỷ giá (tab cũ) thì bỏ: tỷ giá cũ là của ngoại tệ khác.
+      fx_rate:
+        input.currency === 'VND'
+          ? null
+          : keep(
+              input.fx_rate,
+              input.currency === before.currency ? before.fx_rate : null,
+            ),
       vat_rate: input.vat_rate ?? null,
       price_includes_vat: input.price_includes_vat,
       discount_amount: input.discount_amount ?? null,
@@ -990,6 +1000,8 @@ export const posService = {
      * null, màn Tỷ giá của Kế toán bày đơn này ở "thiếu tỷ giá" + nút gán lại.
      * Chặn duyệt vì Kế toán chưa nhập tỷ giá là bắt Cung ứng chờ một việc
      * không phải của họ.
+     *
+     * Người soạn ĐÃ NHẬP tỷ giá cho đơn này (25/12/2026) thì giữ số đó.
      */
     /*
      * DUYỆT KHI TRƯỞNG PHÒNG CHƯA XEM (05/11/2026, chủ dự án chốt): vẫn duyệt
@@ -1000,7 +1012,7 @@ export const posService = {
     const chuaXem =
       leads.length > 0 && !reviewMark(await approvalEventsRepo.listByEntity('po', id))
     const fxDate = todayVn()
-    const fxRate = decision === 'approve' ? await fxRatesRepo.rateAt(before.currency, fxDate) : null // prettier-ignore
+    const fxRate = decision === 'approve' ? (before.fx_rate ?? (await fxRatesRepo.rateAt(before.currency, fxDate))) : null // prettier-ignore
     const po = await posRepo.patch(
       id,
       decision === 'approve'
@@ -1671,12 +1683,19 @@ export const posService = {
     })
     if (!guard.ok) throw BadRequest(guard.reason)
 
+    // Tỷ giá lấy từ bảng Kế toán thì duyệt lại là chốt lại theo ngày mới (0219); số
+    // người soạn tự nhập cho đơn (khác bảng) thì giữ — xoá là mất công họ gõ.
+    const tuNhap =
+      before.fx_rate != null &&
+      before.fx_date != null &&
+      Number(before.fx_rate) !==
+        (await fxRatesRepo.rateAt(before.currency, before.fx_date))
+
     const po = await posRepo.patch(id, {
       status: 'draft',
       approved_by: null,
       approved_at: null,
-      // Tỷ giá đi cùng lượt duyệt (0219): duyệt lại là chốt lại theo ngày mới.
-      fx_rate: null,
+      fx_rate: tuNhap ? before.fx_rate : null,
       fx_date: null,
       ordered_at: null,
       confirmed_at: null,

@@ -70,11 +70,15 @@ export default async function Page({
   const missingById = new Map((boSung?.status_lines ?? []).filter((s) => !!s.closed_short_at).map((s) => [s.id, Number(s.qty_missing ?? 0)])) // prettier-ignore
 
   // Nhân bản: dòng bỏ `id` để màn không coi chúng là dòng đã lưu của đơn gốc.
+  // Tỷ giá là của riêng đơn gốc — đơn mới nhập lại (25/12/2026).
   const seedHeader = src
-    ? headerFromPo(
-        src.po,
-        src.extra_lsx.map((x) => x.id),
-      )
+    ? {
+        ...headerFromPo(
+          src.po,
+          src.extra_lsx.map((x) => x.id),
+        ),
+        fxRate: '' as const,
+      }
     : undefined
   const seedLines: PoLineDto[] = boSung
     ? boSung.lines.flatMap((l) => {

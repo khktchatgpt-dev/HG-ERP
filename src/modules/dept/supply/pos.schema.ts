@@ -153,6 +153,8 @@ export const poCreateSchema = z.object({
   /** Mẫu đơn theo loại hàng — quyết định cột nhập, công thức tiền và mẫu phiếu in. */
   template: z.enum(PO_TEMPLATES).default('simple'),
   currency: z.string().trim().toUpperCase().length(3).default('VND'),
+  /** Tỷ giá người soạn nhập cho riêng đơn này — trống = lấy của Kế toán lúc duyệt. */
+  fx_rate: z.coerce.number().positive().max(1_000_000).nullable().optional(),
   vat_rate: z.coerce.number().min(0).max(100).optional().nullable(),
   price_includes_vat: z.coerce.boolean().default(true),
   discount_amount: z.coerce.number().min(0).optional().nullable(),
