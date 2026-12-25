@@ -42,16 +42,8 @@ import { NhuCauGrid } from './SoanDonPanels'
 import { HaiGiaO, HaiGiaXem } from './hai-gia'
 import { GiaVndTd, laNgoaiTe } from './ty-gia-don'
 import { ChiaLenhFoot, ChiaLenhTd, ChiaLenhTh } from './chia-lenh'
-import {
-  EditCell,
-  ViewCell,
-  fmtNum,
-  money,
-  numStr,
-  rowKey,
-  signed,
-  toNum,
-} from './don-chung-tu.shared'
+import { fmtNum, money, numStr, rowKey, signed, toNum } from './don-chung-tu.shared'
+import { EditCell, ViewCell } from './o-dong'
 import { lineDetailSummary } from './soan-don'
 import { TrungDong } from './trung-dong'
 import { ThanhLuoi } from './thanh-luoi'

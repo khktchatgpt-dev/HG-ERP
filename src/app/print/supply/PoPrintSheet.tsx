@@ -15,7 +15,8 @@ import {
 import { poPrintTitle, poTemplateMeta, type PoTemplate } from '@/lib/po-template'
 import { poPdfName } from '@/lib/print-file-name'
 import { doiSangVnd, dongTyGia, tienInCua, tyGiaIn } from '@/lib/po-quy-vnd'
-import { PO_PRINT_QTY_LABEL, poPriceUnitPerLine } from '@/lib/po-fields'
+import type { FormCol } from '@/lib/po-form'
+import { poPriceUnitPerLine } from '@/lib/po-fields'
 import {
   PrintLetterhead,
   PrintMeta,
@@ -49,6 +50,8 @@ export type PoPrintLine = {
   /** Phần chia theo lệnh (0185) — chỉ đơn gộp mới dùng. */
   lsx_split?: { production_order_id: string; qty: number }[] | null
   material_code: string
+  /** Mã sản phẩm / PO của khách — in khi mẫu có cột đó (0333). */
+  product_code?: string | null
   material_name: string
   material_unit: string
   qty_ordered: number
@@ -99,6 +102,8 @@ export type PoPrintLine = {
 export type PoPrintHeader = {
   code: string
   template: PoTemplate
+  /** Bộ cột của mẫu gắn trên đơn (0333); trống = bộ cột gốc của `template`. */
+  cot?: FormCol[] | null
   currency: string
   /** Tỷ giá của đơn ngoại tệ — tờ in tính tiền VND được (lib/po-quy-vnd). */
   fx_rate?: number | null
@@ -209,6 +214,7 @@ export function PoPrintSheet({
   // LSX + Đơn hàng KHÔNG là cột bảng kê — chúng ở khung góc phải (PrintMeta).
   const cols = columnsFor(template, po.currency, {
     goc: vnd?.goc ?? null,
+    cot: po.cot,
     orderDate: d,
     expectedAt: po.expected_at,
     priceUnitOf: poPriceUnitPerLine(meta.priceUnit, lines),
@@ -223,8 +229,9 @@ export function PoPrintSheet({
   const lsxDon = po.lsx_set ?? []
   const lsxSet = lenhChoPhieu(lsxDon, lines)
   if (lsxSet.length > 1) {
-    const at = cols.findIndex((c) => c.label === 'Ghi chú')
+    const at = cols.findIndex((c) => c.key === '@note')
     const col: Col = {
+      key: '@lenh',
       label: 'Chia lệnh',
       cell: (l) => chiaLenhDong(l, lsxSet).map((t) => <div key={t} className="whitespace-nowrap">{t}</div>), // prettier-ignore
     }
@@ -233,7 +240,7 @@ export function PoPrintSheet({
   // Gom theo SP mà không dòng nào ghi chú: tên SP đã lên tiêu đề nhóm, cột
   // Ghi chú trắng trơn — bỏ (bản vẽ KSMTZ7fhSnzuTyVyt818Uh).
   if (nhom && lines.every((l) => !l.note?.trim())) {
-    const at = cols.findIndex((c) => c.label === 'Ghi chú')
+    const at = cols.findIndex((c) => c.key === '@note')
     if (at >= 0) cols.splice(at, 1)
   }
   const amountIdx = cols.findIndex((c) => c.isAmount)
@@ -248,11 +255,11 @@ export function PoPrintSheet({
   const totals = qtyTotals(kgBased, lines)
   // Ô nhận số tổng: cột "Tổng kg" với mẫu kg, cột số lượng với mẫu còn lại.
   // Tổng m³ cả đơn (xốp, gỗ): đứng thẳng cột "Tổng m³" — chỉ khi phiếu có cột đó.
-  const m3TotalIdx = cols.findIndex((c) => c.label === 'Tổng m³')
+  const m3TotalIdx = cols.findIndex((c) => c.key === 'm3total')
   const m3Total = m3TotalIdx > 0 ? tongM3Don(lines) : null
   const qtyTotalIdx = kgBased
-    ? cols.findIndex((c) => c.label === 'Tổng kg')
-    : cols.findIndex((c) => c.label === PO_PRINT_QTY_LABEL[template])
+    ? cols.findIndex((c) => c.key === 'kgtotal')
+    : cols.findIndex((c) => c.key === '@qty')
   // Cùng thứ tự với phiếu thật: cộng tiền hàng → chiết khấu → thuế GTGT → tổng.
   // Phép tính là `poMoney` — CHUNG với form soạn và trang chi tiết, làm tròn
   // theo tiền tệ của đơn (VND về đồng, USD về cent).
@@ -524,7 +531,13 @@ export function PoPrintSheet({
               >
                 {value === 0 && cls === 'ck' ? '-' : fmtMoney(value, po.currency)}
               </td>
-              <td colSpan={cols.length - amountIdx - 1} className="border border-black" />
+              {/* Mẫu tự sửa có thể để Thành tiền ở cột cuối — không vẽ ô thừa. */}
+              {cols.length - amountIdx - 1 > 0 && (
+                <td
+                  colSpan={cols.length - amountIdx - 1}
+                  className="border border-black"
+                />
+              )}
             </tr>
           ))}
         </tbody>

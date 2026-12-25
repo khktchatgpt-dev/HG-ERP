@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { PoTemplate } from '@/lib/po-template'
+import { ganMau, type MauGan, type PoForm } from '@/lib/po-form'
+import { poTemplateMeta, type PoTemplate } from '@/lib/po-template'
 
 /**
  * ĐƠN MỚI PHẢI TỰ CHỌN MẪU trước khi thêm dòng (12/10/2026, phòng Cung ứng).
@@ -19,6 +20,9 @@ export function useChonMau(i: {
   changeTemplate: (t: PoTemplate) => void
   markDirty: () => void
   bao: () => void
+  /** Mẫu phòng tự sửa / tự đặt (0333). */
+  forms?: readonly PoForm[]
+  gan: (m: MauGan) => void
   supplierId: string
   lastTemplates?: Readonly<Record<string, PoTemplate>>
 }) {
@@ -28,10 +32,12 @@ export function useChonMau(i: {
     i.bao()
     return true
   }
-  const chonMau = (t: PoTemplate) => {
+  /** `id` = mẫu phòng tự đặt; null = mẫu có sẵn. */
+  const chonMau = (t: PoTemplate, id: string | null = null) => {
     i.markDirty()
     setMauDaChon(true)
     if (t !== i.template) i.changeTemplate(t)
+    i.gan(ganMau(t, poTemplateMeta(t).label, i.forms ?? [], id))
   }
   // Mẫu NCC này hay dùng — chỉ GỢI Ý (đứng đầu danh sách chọn), không tự áp.
   const mauGoiY: PoTemplate | null =

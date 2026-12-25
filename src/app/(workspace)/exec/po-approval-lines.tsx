@@ -1,5 +1,6 @@
 'use client'
 
+import { nhanIn, type FormCol } from '@/lib/po-form'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Ico } from '@/components/kit'
 import { cn } from '@/lib/utils'
@@ -35,6 +36,7 @@ import type { ApprovalPoLine, PendingPo } from './approval-types'
 export function PoLineGrid({
   lines,
   template,
+  cot,
   total,
   currency,
   lastPrices,
@@ -43,6 +45,8 @@ export function PoLineGrid({
 }: {
   lines: ApprovalPoLine[]
   template: string | null | undefined
+  /** Bộ cột của mẫu gắn trên đơn (0333). */
+  cot?: FormCol[] | null
   total: number
   currency: string
   lastPrices?: LastPriceOf
@@ -57,14 +61,16 @@ export function PoLineGrid({
   if (!lines.length) return null
   const t = isPoTemplate(template) ? template : 'simple'
   const meta = poTemplateMeta(t)
-  const cols = approvalLineCols(t, lines)
+  const cols = approvalLineCols(t, lines, cot)
   const missingPrice = lines.filter((ln) => ln.unit_price == null).length
   // Quy cách đã có cột riêng thì thôi nhắc lại dưới tên vật tư.
   const specHasCol = cols.some((c) => c.kind === 'field' && c.field === 'spec')
   // Mẫu có cột tính (Tổng kg / Tổng m³) đã bày qty2; mẫu khác quy đổi thì thêm cột.
   const hasCalc = cols.some((c) => c.kind === 'field' && c.calc)
   const showQty2 = !hasCalc && lines.some((ln) => ln.qty2 != null)
-  const hasProduct = lines.some((ln) => !!ln.product_code?.trim())
+  const hasProduct =
+    !cols.some((c) => c.kind === 'field' && c.field === 'product_code') &&
+    lines.some((ln) => !!ln.product_code?.trim())
   const perLine = poPriceUnitPerLine(meta.priceUnit, lines)
   const priceSuffix = (ln: ApprovalPoLine): string =>
     PO_PRICE_SUFFIX_TEMPLATES.includes(t)
@@ -124,15 +130,15 @@ export function PoLineGrid({
   const head = (s: Shown): { t: string; w?: number; num?: boolean } => {
     switch (s.k) {
       case 'stt': return { t: '', w: 30, num: true }
-      case 'name': return { t: 'Tên vật tư' }
+      case 'name': return { t: nhanIn(cot, '@name', 'Tên vật tư') }
       case 'product': return { t: 'Mã SP', w: 88 }
-      case 'unit': return { t: 'ĐVT', w: 60 }
-      case 'qty': return { t: PO_PRINT_QTY_LABEL[t], w: 92, num: true }
+      case 'unit': return { t: nhanIn(cot, '@unit', 'ĐVT'), w: 60 }
+      case 'qty': return { t: nhanIn(cot, '@qty', PO_PRINT_QTY_LABEL[t]), w: 92, num: true }
       case 'qty2': return { t: 'Quy đổi', w: 104, num: true }
-      case 'price': return { t: priceLabel, w: 120, num: true }
+      case 'price': return { t: nhanIn(cot, '@price', priceLabel), w: 120, num: true }
       case 'price2': return { t: `Đơn giá /${hai?.dv}`, w: 112, num: true }
       case 'prev': return { t: 'Giá lần trước', w: 118, num: true }
-      case 'amount': return { t: `Thành tiền (${currency})`, w: 124, num: true }
+      case 'amount': return { t: nhanIn(cot, '@amount', `Thành tiền (${currency})`), w: 124, num: true }
       case 'lenh': return { t: 'Chia lệnh', w: 150 }
       case 'field': return { t: s.c.label, num: s.c.right }
     }

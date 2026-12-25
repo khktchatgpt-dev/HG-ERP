@@ -724,6 +724,8 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           { href: '/mua-hang/ncc', label: 'Nhà cung cấp', icon: 'building-2' },
           { href: '/mua-hang/vat-tu', label: 'Vật tư', icon: 'package' },
           { href: '/mua-hang/bang-gia', label: 'Bảng giá', icon: 'circle-dollar-sign' },
+          // Bộ cột của từng mẫu đơn mua do phòng tự sửa (0333).
+          { href: '/mua-hang/mau-don', label: 'Mẫu đơn mua', icon: 'table' },
           { href: '/mua-hang/ton', label: 'Tồn & cân đối', icon: 'boxes' },
         ],
       },

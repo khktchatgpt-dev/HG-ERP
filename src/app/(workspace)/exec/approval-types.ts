@@ -1,3 +1,4 @@
+import type { FormCol } from '@/lib/po-form'
 import { type PoLine } from '@/app/(mua-hang)/mua-hang/don/_lib/po-types'
 import type { PoQuestionThread } from '@/lib/po-signature'
 import type { TruongPhongXem } from '@/lib/po-review'
@@ -58,6 +59,8 @@ export type PendingPo = {
   lines?: ApprovalPoLine[]
   /** Mẫu đơn (0106) — quyết định bộ cột lưới, như phiếu in gửi NCC. */
   template?: string | null
+  /** Bộ cột của mẫu gắn trên đơn (0333). */
+  cot?: FormCol[] | null
   /**
    * "Giá trị lớn — đọc kỹ trước khi ký", tính THEO TIỀN TỆ của đơn
    * (`isBigApprovalWith` + ngưỡng ở /exec/luat-ky). Phải tính ở server như danh

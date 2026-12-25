@@ -12,6 +12,7 @@ import { filesService } from '@/modules/core/files/files.service'
 import { settingsService } from '@/modules/core/settings/settings.service'
 import { supplierFacts } from '@/modules/dept/supply/supplier-facts.repo'
 import { supplyRepo } from '@/modules/dept/supply/supply.repo'
+import { poFormsRepo } from '@/modules/dept/supply/po-forms.repo'
 import { poShipmentsRepo } from '@/modules/dept/supply/po-shipments.repo'
 import { filesRepo } from '@/modules/core/files/files.repo'
 import { poAdjustmentsRepo } from '@/modules/dept/supply/po-adjustments.repo'
@@ -63,6 +64,7 @@ export async function loadPoApprovalDetail(
     files,
     pj,
     tpCtx,
+    mau,
   ] = await Promise.all([
     posRepo.listLines(id),
     po.created_by
@@ -91,6 +93,7 @@ export async function loadPoApprovalDetail(
     po.status === 'pending_approval'
       ? poReviewService.truongPhongCho([id])
       : Promise.resolve(null),
+    poFormsRepo.snapshot(id),
   ])
   const total = lines.reduce((s, l) => s + poLineAmount(l), 0)
   const pjTruoc = pj
@@ -140,6 +143,7 @@ export async function loadPoApprovalDetail(
     lines_count: lines.length,
     lines,
     template: po.template ?? null,
+    cot: mau?.columns ?? null,
     shipments: shipments
       .filter((sh) => sh.status !== 'cancelled')
       .sort((a, b) => a.seq - b.seq)

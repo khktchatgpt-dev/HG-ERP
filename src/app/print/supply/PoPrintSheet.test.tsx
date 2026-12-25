@@ -449,3 +449,29 @@ describe('phiếu in đơn mua — giá gốc USD, tính tiền VND (tờ 1/2026
     expect(laUsd(ve({ po: { created_at: '2026-11-11T00:00:00Z' }, tien: 'vnd' }))).toBe(false) // prettier-ignore
   })
 })
+
+describe('phiếu in — mẫu phòng tự sửa (0333)', () => {
+  it.each(PO_TEMPLATES)(
+    '%s: Thành tiền ở cột cuối, đổi tên — hàng nào cũng đủ ô',
+    (t) => {
+      const goc = PO_PRINT_ORDER[t].filter((k) => k !== '@note' && k !== '@amount')
+      const cot = [
+        ...goc.map((key) => ({ key, label: key === '@qty' ? 'SL mua' : undefined })),
+        { key: '@amount' },
+      ]
+      const { container } = render(
+        <PoPrintSheet
+          company={company}
+          po={{ ...header(t), cot }}
+          supplier={{ name: 'NCC', address: null, tax_no: null, phone: null }}
+          lines={[line(t)]}
+        />,
+      )
+      const main = container.querySelector('table.border-collapse')!
+      const n = main.querySelectorAll('thead td').length
+      expect(main.textContent).toContain('SL mua')
+      for (const tr of main.querySelectorAll('tr'))
+      expect([...tr.children].reduce((s, c) => s + (c as HTMLTableCellElement).colSpan, 0)).toBe(n) // prettier-ignore
+    },
+  )
+})

@@ -635,8 +635,13 @@ export function poPrintFieldText(f: PoField, l: PoPrintTextLine): string {
  * `PO_PRINT_ORDER` — NCC không phải dò lại bố cục. Một hàm cho phiếu in, Excel
  * và màn ký (`po-approval-cols`) để ba nơi không lệch nhau.
  */
-export function poPrintKeys(t: PoTemplate, lines: readonly PoPrintTextLine[]): string[] {
-  return PO_PRINT_ORDER[t].filter((key) => {
+export function poPrintKeys(
+  t: PoTemplate,
+  lines: readonly PoPrintTextLine[],
+  /** Bộ cột của mẫu gắn trên đơn (0333); trống = bộ cột gốc. */
+  cot?: readonly { key: string }[] | null,
+): string[] {
+  return (cot?.map((c) => c.key) ?? PO_PRINT_ORDER[t]).filter((key) => {
     if (key.startsWith('@')) return true
     const f = poField(t, key)
     return !!f && lines.some((l) => poPrintFieldText(f, l) !== '')
@@ -738,8 +743,27 @@ export function poPriceUnitPerLine(
 
 /** Tra khai báo một cột theo key, trong phạm vi mẫu đơn. */
 export function poField(template: PoTemplate, key: string): PoField | undefined {
-  return PO_FIELDS[template].find((f) => f.key === key)
+  return (
+    PO_FIELDS[template].find((f) => f.key === key) ??
+    PO_EXTRA_FIELDS.find((f) => f.key === key)
+  )
 }
+
+/**
+ * CỘT CHUNG thêm được vào MỌI mẫu (mẫu tự sửa, 0333) — ô dữ liệu đã có sẵn trên dòng
+ * đơn. Khoá `x_…` để không lẫn với cột riêng của mẫu. Không có Đm/sp: mẫu nào khai
+ * `dm` mới nhân định mức vào gợi ý SL đặt, bày ở mẫu khác là ô gõ mà không tính.
+ */
+export const PO_EXTRA_FIELDS: readonly PoField[] = [
+  t('x_masp', 'Mã sản phẩm', 'w-[110px]', 'product_code'),
+  t('x_chatlieu', 'Chất liệu', 'w-[110px]', 'material_grade'),
+  t('x_quycach', 'Quy cách', 'w-[110px]', 'spec'),
+  t('x_kichthuoc', 'Kích thước', 'w-[110px]', 'dimension_text'),
+  t('x_mau', 'Màu / bề mặt', 'w-[100px]', 'finish'),
+  t('x_kieuin', 'Kiểu in / gia công', 'w-[130px]', 'print_spec'),
+  t('x_baohanh', 'Bảo hành', 'w-[90px]', 'warranty_text'),
+  n('x_sldon', 'SL đơn hàng', 'w-[92px]', 'qty_demand'),
+]
 
 /**
  * BẢNG TRA "CỘT MƯỢN" — một cột DB của dòng đơn mang nghĩa KHÁC NHAU theo mẫu.

@@ -7,6 +7,9 @@ import { posService } from '@/modules/dept/supply/pos.service'
 import { posRepo } from '@/modules/dept/supply/pos.repo'
 import { productionRepo } from '@/modules/dept/production/production.repo'
 import { settingsService } from '@/modules/core/settings/settings.service'
+import { ganMau } from '@/lib/po-form'
+import { poTemplateMeta } from '@/lib/po-template'
+import { poFormsService } from '@/modules/dept/supply/po-forms.service'
 import { docTemplatesService } from '@/modules/core/doc-templates/doc-templates.service'
 import { todayIso } from '@/app/(mua-hang)/mua-hang/_data/watch'
 import type { PoLineDto } from '@/app/(mua-hang)/mua-hang/don/_lib/po-line'
@@ -105,7 +108,7 @@ export default async function Page({
   const activeIds = new Set(lsxs.map((l) => l.id))
   // Một lượt song song (không chờ nối tiếp). Hạng mục giữ cả cái của đơn nguồn /
   // `?hm=` dù đã đóng — để ô "Cho việc" đọc ra tên và nói "đã đóng" ngay, không đợi lúc lưu.
-  const [offRaw, lastTemplates, hangMuc, thueNcc, shops] = await Promise.all([
+  const [offRaw, lastTemplates, hangMuc, thueNcc, shops, forms] = await Promise.all([
     src
       ? Promise.all(
           [src.po.production_order_id, ...src.extra_lsx.map((x) => x.id)]
@@ -117,7 +120,14 @@ export default async function Page({
     projectsService.options(seedHeader?.projectId || sp.hm || null),
     posRepo.taxBySupplier(),
     posRepo.marketplaceShops(),
+    poFormsService.list(),
   ])
+  // Nhân bản: đơn mới theo mẫu của đơn nguồn, bộ cột lấy bản HIỆN HÀNH của mẫu.
+  if (seedHeader) {
+    const t = seedHeader.template
+    seedHeader.mau = ganMau(t, poTemplateMeta(t).label, forms, seedHeader.mau?.id ?? null)
+    seedHeader.mauMoi = true
+  }
   const offList = offRaw.filter((l) => l != null)
 
   return (
@@ -137,6 +147,7 @@ export default async function Page({
       shipmentReceipts={{}}
       receiptBatches={[]}
       lastTemplates={lastTemplates}
+      forms={forms}
       hangMuc={hangMuc}
       thueNcc={thueNcc.ncc}
       thueDem={thueNcc.dem}

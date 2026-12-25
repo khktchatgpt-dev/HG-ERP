@@ -10,6 +10,7 @@ import {
   poPriceSuffix,
   poPriceUnitPerLine,
 } from '@/lib/po-fields'
+import { nhanIn, type FormCol } from '@/lib/po-form'
 import type { PoPrintLine } from './PoPrintSheet'
 
 /** BỘ CỘT của phiếu in đơn mua — tách khỏi PoPrintSheet 25/12/2026 (trần 800 dòng). */
@@ -17,6 +18,8 @@ export const fmt = (n: number | null | undefined) =>
   n == null ? '' : Number(n).toLocaleString('vi-VN')
 
 export type Col = {
+  /** Khoá cột — tra vị trí theo khoá vì tên cột người dùng đổi được (0333). */
+  key?: string
   label: string
   /** Nội dung ô — trả '' cho ô trống, KHÔNG trả '0' (phiếu gửi NCC đọc rối). */
   cell: (l: PoPrintLine, i: number) => React.ReactNode
@@ -84,6 +87,8 @@ export function columnsFor(
     lines: readonly PoPrintLine[]
     /** Tờ đã đổi sang VND: thêm cột đơn giá gốc trước cột đơn giá. */
     goc: { currency: string; tyGia: number } | null
+    /** Bộ cột của mẫu gắn trên đơn (0333); trống = bộ cột gốc. */
+    cot?: readonly FormCol[] | null
   },
 ): Col[] {
   const meta = poTemplateMeta(t)
@@ -153,23 +158,31 @@ export function columnsFor(
 
   // Cột trắng ở mọi dòng không in (12/10/2026) — xem `poPrintKeys`.
   const goc = ctx.goc
-  return poPrintKeys(t, ctx.lines).flatMap((key) => {
-    const hit = fixed[key]
+  return poPrintKeys(t, ctx.lines, ctx.cot).flatMap((key): Col[] => {
+    const hit = fixed[key] && {
+      ...fixed[key],
+      key,
+      label: nhanIn(ctx.cot, key, fixed[key].label),
+    }
     if (key === '@price' && goc)
       return [
         {
-          label: `Đơn giá (${goc.currency})`,
+          key: '@gia-goc',
+          label: nhanIn(ctx.cot, key, `Đơn giá (${goc.currency})`),
           align: 'right',
           cell: (l) => giaGocText(l.gia_goc, goc.currency),
         } satisfies Col,
         hit,
       ]
-    if (hit) return hit
+    if (hit) return [hit]
     const f = poField(t, key)!
-    return {
-      label: f.printLabel ?? f.label,
-      align: f.align === 'right' ? 'right' : 'left',
-      cell: (l: PoPrintLine) => poPrintFieldText(f, l),
-    } satisfies Col
+    return [
+      {
+        key,
+        label: nhanIn(ctx.cot, key, f.printLabel ?? f.label),
+        align: f.align === 'right' ? 'right' : 'left',
+        cell: (l: PoPrintLine) => poPrintFieldText(f, l),
+      },
+    ]
   })
 }

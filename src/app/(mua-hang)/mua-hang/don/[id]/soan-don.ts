@@ -123,6 +123,8 @@ export const GRID_MAX = 3
 
 export function splitLineFields<T extends { kind: string; compact?: boolean }>(
   all: T[],
+  /** Trần ô thường trên lưới — mẫu có thêm cột chung thì nới (0333). */
+  max = GRID_MAX,
 ): { grid: T[]; detail: T[] } {
   /*
     Ô GỌN (`compact`, 26/09/2026): ô số hẹp (Đm/sp 64px) KHÔNG tính vào trần 3
@@ -138,7 +140,7 @@ export function splitLineFields<T extends { kind: string; compact?: boolean }>(
     if (ok && f.compact) {
       // Đi theo ô đứng trước: ô đó lên lưới thì ô gọn lên theo, không thì xuống khay.
       if (prevIn) grid.push(f)
-    } else if (ok && normal < GRID_MAX) {
+    } else if (ok && normal < max) {
       grid.push(f)
       normal++
       prevIn = true

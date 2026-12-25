@@ -1,3 +1,4 @@
+import type { MauGan } from '@/lib/po-form'
 import { poTemplateMeta, type PoTemplate, type PoTerms } from '@/lib/po-template'
 import { poMoney } from '@/lib/po-line'
 import {
@@ -23,6 +24,10 @@ import {
 /** Phần đầu đơn — mọi thứ không thuộc dòng hàng. */
 export type PoHeader = {
   template: PoTemplate
+  /** Mẫu đang gắn (0333): tên + bộ cột. Trống = bộ cột gốc của `template`. */
+  mau?: MauGan | null
+  /** Người soạn vừa chọn mẫu — chỉ khi đó mới gửi `form_id` (không thì giữ bộ cột đã chụp). */
+  mauMoi?: boolean
   poType: 'lsx' | 'standalone'
   lsxId: string
   /** LSX PHỤ gộp thêm vào đơn (0125) — "LSX 01+2+3/26-27". */
@@ -149,6 +154,7 @@ export function buildPoPayload(
     project_id: header.poType === 'lsx' ? null : header.projectId || null,
     supplier_id: header.supplierId,
     template: header.template,
+    ...(header.mauMoi ? { form_id: header.mau?.id ?? null } : {}),
     currency: header.currency,
     fx_rate:
       header.currency !== 'VND' && Number(header.fxRate || 0) > 0

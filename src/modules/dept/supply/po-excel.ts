@@ -1,3 +1,4 @@
+import { nhanIn, type FormCol } from '@/lib/po-form'
 import { nhomTheoSp } from '@/lib/po-nhom-sp'
 import { chiaLenhDong, lenhChoPhieu, tienTheoLenh } from '@/lib/po-lsx-split'
 import ExcelJS from 'exceljs'
@@ -61,6 +62,7 @@ const BORDER: Partial<ExcelJS.Borders> = {
 }
 
 type XCol = {
+  key?: string
   label: string
   width: number
   /** Nhãn đỏ trên hàng tiêu đề (Đơn giá, Thời gian giao hàng). */
@@ -120,6 +122,8 @@ function excelColumns(
     lines: readonly PoPrintLine[]
     /** Tờ đã đổi sang VND: cột đơn giá gốc đứng trước — cùng phiếu in. */
     goc: { currency: string; tyGia: number } | null
+    /** Bộ cột của mẫu gắn trên đơn (0333) — cùng phiếu in. */
+    cot?: readonly FormCol[] | null
   },
 ): XCol[] {
   const meta = poTemplateMeta(t)
@@ -207,12 +211,17 @@ function excelColumns(
 
   // Cột trắng ở mọi dòng không xuất (12/10/2026) — cùng luật phiếu in, xem `poPrintKeys`.
   const goc = ctx.goc
-  return poPrintKeys(t, ctx.lines).flatMap((key) => {
-    const hit = fixed[key]
+  return poPrintKeys(t, ctx.lines, ctx.cot).flatMap((key): XCol | XCol[] => {
+    const hit = fixed[key] && {
+      ...fixed[key],
+      key,
+      label: nhanIn(ctx.cot, key, fixed[key].label),
+    }
     if (key === '@price' && goc)
       return [
         {
-          label: `Đơn giá (${goc.currency})`,
+          key: '@gia-goc',
+          label: nhanIn(ctx.cot, key, `Đơn giá (${goc.currency})`),
           width: 10,
           align: 'right',
           num: true,
@@ -227,7 +236,8 @@ function excelColumns(
     const get = (l: PoPrintLine) =>
       f.field ? (l as unknown as Record<string, unknown>)[f.field] : null
     const base = {
-      label: f.printLabel ?? f.label,
+      key,
+      label: nhanIn(ctx.cot, key, f.printLabel ?? f.label),
       width: f.kind === 'text' ? 14 : 10,
       align: (f.align === 'right' ? 'right' : f.kind === 'text' ? 'left' : 'center') as
         'left' | 'right' | 'center',
@@ -341,6 +351,7 @@ export async function buildPoExcel(input: {
   // LSX + Đơn hàng không là cột bảng kê — nằm ở khối tham chiếu đầu file.
   const cols = excelColumns(template, po.currency, {
     goc: vnd?.goc ?? null,
+    cot: po.cot,
     orderDate: d,
     expectedAt: po.expected_at,
     priceUnitOf: poPriceUnitPerLine(poTemplateMeta(template).priceUnit, lines),
@@ -350,8 +361,9 @@ export async function buildPoExcel(input: {
   // chưa chia dòng nào thì không cột, không khối — cùng `lenhChoPhieu` với phiếu in.
   const lsxSet = lenhChoPhieu(po.lsx_set ?? [], lines)
   if (lsxSet.length > 1) {
-    const at = cols.findIndex((c) => c.label === 'Ghi chú')
+    const at = cols.findIndex((c) => c.key === '@note')
     cols.splice(at < 0 ? cols.length : at, 0, {
+      key: '@lenh',
       label: 'Chia lệnh',
       width: 16,
       align: 'left',
@@ -361,7 +373,7 @@ export async function buildPoExcel(input: {
   // Gom theo SP mà không dòng nào ghi chú: tên SP đã lên tiêu đề nhóm, cột
   // Ghi chú trắng trơn — bỏ (bản vẽ KSMTZ7fhSnzuTyVyt818Uh).
   if (nhom && lines.every((l) => !l.note?.trim())) {
-    const at = cols.findIndex((c) => c.label === 'Ghi chú')
+    const at = cols.findIndex((c) => c.key === '@note')
     if (at >= 0) cols.splice(at, 1)
   }
   const n = cols.length
@@ -372,8 +384,8 @@ export async function buildPoExcel(input: {
   const kgBased = template === 'aluminium' || template === 'metal_kg'
   const qtyTotalRows = qtyTotals(kgBased, lines)
   const qtyTotalIdx = kgBased
-    ? cols.findIndex((c) => c.label === 'Tổng kg')
-    : cols.findIndex((c) => c.label === PO_PRINT_QTY_LABEL[template])
+    ? cols.findIndex((c) => c.key === 'kgtotal')
+    : cols.findIndex((c) => c.key === '@qty')
 
   // Khối tiền dùng CHUNG `poMoney` với form/chi tiết/phiếu in — tròn theo
   // tiền tệ của đơn (VND về đồng, USD về cent).

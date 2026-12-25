@@ -250,6 +250,8 @@ export function DauDonSoan({ d }: { d: DonCtx }) {
         <Hf label="Mẫu" need empty={!d.mauDaChon}>
           <ChonMau
             value={d.mauDaChon ? template : null}
+            mau={header.mau}
+            forms={p.forms}
             goiY={d.mauGoiY}
             nccTen={supplierOpt?.name}
             onChon={d.chonMau}

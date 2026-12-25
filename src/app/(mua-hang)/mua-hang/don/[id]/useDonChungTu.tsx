@@ -41,7 +41,7 @@ import { useDangChay } from '@/lib/use-dang-chay'
 import { planAdjustment, theoBuocDon, type AdjBeforeLine } from '@/lib/po-adjust'
 import type { CatalogSuggestion } from '@/lib/po-catalog-backfill'
 import { canCarryCost } from '@/lib/po-cost'
-import { PO_FIELDS, type PoField } from '@/lib/po-fields'
+import { type PoField } from '@/lib/po-fields'
 import { poFinanceView } from '@/lib/po-finance'
 import { poLineAmount } from '@/lib/po-line'
 import type { PoMaterial } from '@/lib/po-material.types'
@@ -60,6 +60,7 @@ import { type TrackLine } from './TheoDoiPanel'
 // prettier-ignore
 import { headerFromPo, lineIssues, newHeader, poChecks, retemplate } from './chung-tu'
 import { useChonMau } from './useChonMau'
+import { useOTheoMau } from './useOTheoMau'
 import {
   MUC_IDS,
   MUC_OF,
@@ -80,7 +81,6 @@ import {
   lsxJoinedLabel,
   pendingNeeds,
   planColumnsFromShipments,
-  splitLineFields,
   type Need,
   type PlanColumn,
 } from './soan-don'
@@ -275,7 +275,7 @@ export function useDonChungTu(p: Props) {
   const dense = denseRaw !== '0'
 
   const template = header.template
-  const mau = useChonMau({ daChon: !!po || !!p.seedHeader, template, changeTemplate: (t) => changeTemplate(t), markDirty: () => markDirty('template'), bao: () => toast.info('Chọn mẫu đơn trước', 'Mỗi mẫu có bộ cột riêng — chọn ở ô "Mẫu đơn" trên thanh dòng hàng.'), supplierId: header.supplierId, lastTemplates: p.lastTemplates }) // prettier-ignore
+  const mau = useChonMau({ daChon: !!po || !!p.seedHeader, template, changeTemplate: (t) => changeTemplate(t), markDirty: () => markDirty('template'), bao: () => toast.info('Chọn mẫu đơn trước', 'Mỗi mẫu có bộ cột riêng — chọn ở ô "Mẫu đơn" trên thanh dòng hàng.'), supplierId: header.supplierId, lastTemplates: p.lastTemplates, forms: p.forms, gan: (m) => setHeader((h) => ({ ...h, mau: m, mauMoi: true })) }) // prettier-ignore
   const { mauDaChon, chuaChonMau } = mau
 
   const meta = poTemplateMeta(template)
@@ -285,15 +285,7 @@ export function useDonChungTu(p: Props) {
 
   const tplSigner = templateDefaults(template).signerRole
 
-  const allFields = useMemo(
-    () => PO_FIELDS[template].filter((f) => !f.editHidden),
-    [template],
-  )
-
-  const { grid: gridFields, detail: detailFields } = useMemo(
-    () => splitLineFields(allFields),
-    [allFields],
-  )
+  const { gridFields, detailFields } = useOTheoMau(template, header.mau)
   // prettier-ignore
   /*
     KHAY CHI TIẾT DÒNG — MẶC ĐỊNH GẤP.
@@ -1431,7 +1423,6 @@ export function useDonChungTu(p: Props) {
     meta,
     tplTerms,
     tplSigner,
-    allFields,
     gridFields,
     detailFields,
     detailOpenRaw,

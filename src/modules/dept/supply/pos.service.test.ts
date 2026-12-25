@@ -29,6 +29,9 @@ vi.mock('./supply.repo', () => ({
   },
 }))
 // Chốt thiếu (0154) đụng đợt giao + danh bạ phòng (notify Kho).
+vi.mock('./po-forms.repo', () => ({
+  poFormsRepo: { list: vi.fn(async () => []), snapshot: vi.fn(async () => null), saveSnapshot: vi.fn() }, // prettier-ignore
+}))
 vi.mock('./po-tracking.repo', () => ({
   poTrackingRepo: { logCommits: vi.fn(async () => undefined) },
 }))

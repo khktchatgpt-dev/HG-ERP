@@ -2,6 +2,7 @@ import { chiaLenhDong, splitProblem, type LsxSplit } from '@/lib/po-lsx-split'
 import { projectsRepo } from './projects.repo'
 import { loiHangMuc, thieuViec } from '@/lib/hang-muc'
 import { posRepo, TEMPLATE_LINE_COLS, type Po, type PoLineInput } from './pos.repo'
+import { poFormsService } from './po-forms.service'
 import { PoAdjustDbError, poAdjustmentsRepo } from './po-adjustments.repo'
 import {
   canAdjust,
@@ -147,6 +148,8 @@ type PoInput = {
   extra_lsx_ids?: string[]
   supplier_id: string
   template?: PoTemplate
+  /** Mẫu phòng tự đặt (0333) — xem poCreateSchema. */
+  form_id?: string | null
   currency: string
   fx_rate?: number | null
   vat_rate?: number | null
@@ -591,12 +594,13 @@ export const posService = {
     // Bốn truy vấn dưới chỉ cần MÃ đơn, không cần đầu đơn — chạy CÙNG LÚC với
     // findById thay vì chờ nó (bớt một lượt đi–về Supabase, ~150 ms, 28/09/2026).
     // Đơn không tồn tại thì chúng trả rỗng, vô hại.
-    const [po, lines, rawStatus, extra_lsx, warehouse_docs] = await Promise.all([
+    const [po, lines, rawStatus, extra_lsx, warehouse_docs, chup] = await Promise.all([
       posRepo.findById(id),
       posRepo.listLines(id),
       supplyRepo.lineStatus(id), // đặt / đã nhận / còn thiếu (BR-08, FR-SUP-05)
       posRepo.listExtraLsx(id), // LSX phụ gộp vào đơn (0125)
       supplyRepo.docsByPo(id), // PNK/phiếu trả — mốc timeline (GĐ3)
+      poFormsService.cuaDon(id), // bộ cột chụp trên đơn (0333)
     ])
     if (!po) throw NotFound('Đơn đặt không tồn tại')
     // Lý do chốt thiếu (0154) — view đối chiếu không mang cột này; chỉ trang
@@ -608,7 +612,8 @@ export const posService = {
       ...l,
       closed_short_reason: reasons.get(l.id) ?? null,
     }))
-    return { po, lines, status_lines, extra_lsx, warehouse_docs }
+    const mau = chup && { id: chup.form_id, name: chup.form_name, cols: chup.columns }
+    return { po: { ...po, mau }, lines, status_lines, extra_lsx, warehouse_docs }
   },
 
   /**
@@ -638,6 +643,7 @@ export const posService = {
     }
 
     const template = input.template ?? 'simple'
+    const mau = await poFormsService.chup(template, input.form_id)
     // Dòng không mã ngoài mẫu gỗ = dòng phí — tab / nháp cũ gửi thiếu cờ (13/10/2026).
     input.lines = dongKhongMaLaPhi(template, input.lines)
     assertFreeLinesAllowed(template, input.lines)
@@ -674,6 +680,7 @@ export const posService = {
       withDerived(template, input.lines),
     )
     if (extraLsxIds.length > 0) await posRepo.replaceExtraLsx(po.id, extraLsxIds)
+    if (mau) await poFormsService.luuChup(po.id, mau)
     /*
      * KẾ HOẠCH CHIA ĐỢT khai ngay trong form (28/08). Ngày sớm nhất của bộ đợt
      * ghi đè "Hẹn giao" của đơn — có lịch đợt thì đó mới là ngày thật; để hai
@@ -913,6 +920,9 @@ export const posService = {
     // Đổi mẫu khi sửa đơn là hợp lệ (chọn nhầm mẫu lúc tạo) — dòng được dẫn xuất
     // lại theo mẫu mới, ô của mẫu cũ bị repo ghi null nên không sót số lạc.
     const template = input.template ?? before.template ?? 'simple'
+    // Bộ cột (0333): chỉ chụp lại khi người soạn chọn mẫu, hoặc đổi cách tính tiền.
+    const doiMau = input.form_id !== undefined || template !== before.template
+    const mau = doiMau ? await poFormsService.chup(template, input.form_id) : null
     // Dòng không mã ngoài mẫu gỗ = dòng phí — tab / nháp cũ gửi thiếu cờ (13/10/2026).
     input.lines = dongKhongMaLaPhi(template, input.lines)
     assertFreeLinesAllowed(template, input.lines)
@@ -960,6 +970,7 @@ export const posService = {
     })
     assertSplits(input.lines, [lsxId, ...extraLsxIds])
     await posRepo.replaceLines(id, withDerived(template, input.lines))
+    if (doiMau) await poFormsService.luuChup(id, mau)
     await posRepo.replaceExtraLsx(id, extraLsxIds)
     /*
      * Đợt giao ghi lại CẢ BỘ mỗi lần sửa — replaceLines vừa xoá/chèn lại dòng

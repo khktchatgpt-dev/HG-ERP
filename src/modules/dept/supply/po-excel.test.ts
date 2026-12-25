@@ -424,3 +424,29 @@ describe('buildPoExcel — giá gốc USD, tính tiền VND (25/12/2026, cùng p
     expect(dong).toEqual(['#,##0.00', '#,##0.00'])
   })
 })
+
+describe('buildPoExcel — mẫu phòng tự sửa (0333)', () => {
+  it('đổi tên, thêm cột, Thành tiền ở cuối: nhãn mới có, tổng vẫn đúng', async () => {
+    const buf = await buildPoExcel({
+      company: COMPANY,
+      po: header({
+        cot: [
+          { key: '@name', label: 'Tên nệm' },
+          { key: 'x_masp' },
+          { key: '@unit' },
+          { key: '@qty', label: 'SL' },
+          { key: '@price', label: 'Giá' },
+          { key: '@amount' },
+        ],
+      }),
+      supplier: { name: 'NCC', address: null, tax_no: null, phone: null },
+      lines: [line({ product_code: '1705777.P3' }), line({ id: 'l2' })],
+    })
+    const ws = await load(buf)
+    for (const n of ['Tên nệm', 'Mã sản phẩm', 'SL', 'Giá (VND)', '1705777.P3'])
+      expect(findCell(ws, n), n).toBeTruthy()
+    expect(findCell(ws, 'STT')).toBeNull()
+    expect(findCell(ws, 'Ghi chú')).toBeNull()
+    expect(findCell(ws, 9_600_000)).toBeTruthy()
+  })
+})

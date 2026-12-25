@@ -25,6 +25,7 @@ export function previewLinesFromDraft(
       // Khoá dòng (key React của phiếu in) — cùng luật `rowKey`: hai dòng cùng mã.
       id: l.po_line_id ?? l.uid ?? l.material_id,
       material_code: l.code,
+      product_code: l.product_code?.trim() || null,
       material_name: l.name,
       material_unit: l.unit,
       qty_ordered: Number(l.qty) || 0,
@@ -95,6 +96,7 @@ export function previewHeaderFromDraft(
   return {
     code: opts.code,
     template: header.template,
+    cot: header.mau?.cols ?? null,
     currency: header.currency,
     fx_rate: Number(header.fxRate || 0) || null,
     vat_rate: header.vat === '' ? null : Number(header.vat),

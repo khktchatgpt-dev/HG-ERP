@@ -32,6 +32,7 @@ export function ThanhLuoi({ d }: { d: DonCtx }) {
         </span>
         <ChonMau
           value={null}
+          forms={d.p.forms}
           goiY={d.mauGoiY}
           nccTen={d.supplierOpt?.name}
           onChon={d.chonMau}

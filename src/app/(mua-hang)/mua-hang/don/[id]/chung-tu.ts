@@ -1,3 +1,4 @@
+import type { MauGan } from '@/lib/po-form'
 import type { PoTemplate, PoTerms } from '@/lib/po-template'
 import { poTemplateMeta } from '@/lib/po-template'
 import {
@@ -22,6 +23,7 @@ import {
 
 export type PoForHeader = {
   template: PoTemplate
+  mau?: MauGan | null
   production_order_id: string | null
   project_id?: string | null
   supplier_id: string
@@ -65,6 +67,7 @@ export function headerFromPo(po: PoForHeader, extraLsxIds: string[]): PoHeader {
   }
   return {
     template: po.template,
+    mau: po.mau ?? null,
     poType: po.production_order_id ? 'lsx' : 'standalone',
     lsxId: po.production_order_id ?? '',
     extraLsxIds,
