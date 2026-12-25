@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { COT_TU_TAO_RE } from '@/lib/po-fields'
 import { ADJ_CAUSE_KEYS, causeNeedsLsx } from '@/lib/po-adjust-cause'
 import { PO_TEMPLATES } from '@/lib/po-template'
 import { PREPAY_METHODS } from '@/lib/mua-san'
@@ -82,6 +83,13 @@ export const poLineInputSchema = z.object({
   warranty_text: optText(100),
   // Mẫu tem nhãn — kiểu in / gia công (0233)
   print_spec: optText(200),
+  /** 0334 — cột phòng tự tạo: chữ hoặc số, chỉ để ghi và in. */
+  extra: z
+    .record(
+      z.string().regex(COT_TU_TAO_RE),
+      z.union([z.number().finite(), z.string().trim().max(300)]),
+    )
+    .nullish(),
   // Mẫu carton
   open_style: optText(20),
   pcs_per_ctn: optNum(1e6),

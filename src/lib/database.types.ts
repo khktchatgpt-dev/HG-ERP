@@ -7664,6 +7664,7 @@ export type Database = {
           unit_price: number | null
           unit2: string | null
           unit2_per_unit: number | null
+          extra: Json | null
           warranty_text: string | null
           waste_pct: number | null
           weight_per_m: number | null
@@ -7720,6 +7721,7 @@ export type Database = {
           unit_price?: number | null
           unit2?: string | null
           unit2_per_unit?: number | null
+          extra?: Json | null
           warranty_text?: string | null
           waste_pct?: number | null
           weight_per_m?: number | null
@@ -7776,6 +7778,7 @@ export type Database = {
           unit_price?: number | null
           unit2?: string | null
           unit2_per_unit?: number | null
+          extra?: Json | null
           warranty_text?: string | null
           waste_pct?: number | null
           weight_per_m?: number | null

@@ -1,5 +1,6 @@
 import { laDvtKg } from './dvt-kg'
 import { foamM3PerSheet, type PoTemplate } from './po-template'
+import type { FormCol } from './po-form'
 
 /**
  * KHAI BÁO Ô NHẬP CỦA DÒNG ĐƠN THEO MẪU — một nguồn cho cả form nhập lẫn phiếu in.
@@ -639,11 +640,11 @@ export function poPrintKeys(
   t: PoTemplate,
   lines: readonly PoPrintTextLine[],
   /** Bộ cột của mẫu gắn trên đơn (0333); trống = bộ cột gốc. */
-  cot?: readonly { key: string }[] | null,
+  cot?: readonly FormCol[] | null,
 ): string[] {
   return (cot?.map((c) => c.key) ?? PO_PRINT_ORDER[t]).filter((key) => {
     if (key.startsWith('@')) return true
-    const f = poField(t, key)
+    const f = poField(t, key, cot)
     return !!f && lines.some((l) => poPrintFieldText(f, l) !== '')
   })
 }
@@ -742,11 +743,61 @@ export function poPriceUnitPerLine(
 }
 
 /** Tra khai báo một cột theo key, trong phạm vi mẫu đơn. */
-export function poField(template: PoTemplate, key: string): PoField | undefined {
+export function poField(
+  template: PoTemplate,
+  key: string,
+  /** Bộ cột đang gắn — nơi duy nhất biết tên và kiểu của cột phòng tự tạo. */
+  cot?: readonly FormCol[] | null,
+): PoField | undefined {
+  if (laCotTuTao(key)) {
+    const c = cot?.find((x) => x.key === key)
+    return c && truongTuTao(c)
+  }
   return (
     PO_FIELDS[template].find((f) => f.key === key) ??
     PO_EXTRA_FIELDS.find((f) => f.key === key)
   )
+}
+
+/**
+ * CỘT PHÒNG TỰ TẠO (0334): khoá `u_…`, giá trị nằm trong `extra` của dòng đơn. Chỉ để
+ * ghi và in — không hàm tính tiền nào đọc `extra`.
+ */
+export type OTuTao = Record<string, string | number>
+export const COT_TU_TAO_RE = /^u_[a-z0-9]{4,16}$/
+export const laCotTuTao = (key: string): boolean => COT_TU_TAO_RE.test(key)
+
+const truongTuTao = (c: FormCol): PoField => ({
+  key: c.key,
+  label: c.label?.trim() || 'Cột mới',
+  width: 'w-[110px]',
+  kind: c.kind === 'number' ? 'number' : 'text',
+  ...(c.kind === 'number' ? { align: 'right' as const } : {}),
+})
+
+/** Giá trị thô của một ô — cột tự tạo đọc `extra`, cột còn lại đọc trường của dòng. */
+export function giaTriO(f: { key?: string; field?: string }, l: object): unknown {
+  const r = l as Record<string, unknown>
+  if (f.key && laCotTuTao(f.key)) {
+    const v = (r.extra as OTuTao | null | undefined)?.[f.key]
+    return v === '' ? null : v
+  }
+  return f.field ? r[f.field] : null
+}
+
+/** `extra` để lưu: chỉ khoá còn trong mẫu và có dữ liệu; không còn gì thì null. */
+export function gonOTuTao(
+  extra: OTuTao | null | undefined,
+  cot: readonly FormCol[] | null | undefined,
+): OTuTao | null {
+  const out: OTuTao = {}
+  for (const { key } of cot ?? []) {
+    if (!laCotTuTao(key)) continue
+    const v = extra?.[key]
+    const s = typeof v === 'string' ? v.trim() : v
+    if (s != null && s !== '') out[key] = s
+  }
+  return Object.keys(out).length > 0 ? out : null
 }
 
 /**
@@ -908,7 +959,7 @@ const fmtVi = fmtSoVn
  * phải thấy đúng chữ NCC sẽ nhận, hai bản dựng riêng thì sớm muộn lệch nhau.
  */
 export function poFieldText(f: PoField, l: PoFieldLine): string {
-  const v = f.field ? (l as unknown as Record<string, unknown>)[f.field] : null
+  const v = giaTriO(f, l)
   switch (f.kind) {
     case 'text':
     case 'die':

@@ -1,4 +1,5 @@
 import type { MauGan } from '@/lib/po-form'
+import { gonOTuTao } from '@/lib/po-fields'
 import { poTemplateMeta, type PoTemplate, type PoTerms } from '@/lib/po-template'
 import { poMoney } from '@/lib/po-line'
 import {
@@ -209,6 +210,7 @@ export function buildPoPayload(
         m3_per_unit: d.m3_per_unit,
         warranty_text: l.warranty_text.trim() || null,
         print_spec: l.print_spec.trim() || null,
+        extra: gonOTuTao(l.extra, header.mau?.cols),
         open_style: l.open_style || null,
         pcs_per_ctn: l.pcs_per_ctn === '' ? null : Number(l.pcs_per_ctn),
         inner_l_mm: l.inner_l_mm === '' ? null : Number(l.inner_l_mm),

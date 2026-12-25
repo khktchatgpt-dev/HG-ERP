@@ -1,8 +1,11 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
 import { columnsFor } from '@/app/print/supply/cot-phieu-in'
 import type { PoPrintLine } from '@/app/print/supply/PoPrintSheet'
-import type { FormCol } from '@/lib/po-form'
+import { nhanGoc, type FormCol } from '@/lib/po-form'
 import { poTemplateMeta, type PoTemplate } from '@/lib/po-template'
-import { poPriceUnitPerLine } from '@/lib/po-fields'
+import { laCotTuTao, poPriceUnitPerLine } from '@/lib/po-fields'
 
 /** Dòng ví dụ điền đủ mọi ô — cột nào trong mẫu cũng có chữ để xem. */
 const VI_DU: PoPrintLine = {
@@ -43,56 +46,155 @@ const VI_DU: PoPrintLine = {
   carton_basis: null,
 }
 
-/** XEM TRƯỚC BẢNG HÀNG — cột dựng bằng đúng `columnsFor` của phiếu in. */
-export function XemPhieu({ template, cols }: { template: PoTemplate; cols: FormCol[] }) {
-  const lines = [VI_DU]
+/**
+ * BẢNG HÀNG CỦA PHIẾU — vừa xem vừa sửa. Cột dựng bằng đúng `columnsFor` của phiếu in;
+ * bấm tiêu đề là chọn cột, kéo tiêu đề là đổi chỗ (điện thoại dùng nút ở khối dưới).
+ */
+export function XemPhieu({
+  template,
+  cols,
+  chon,
+  suaDuoc,
+  onChon,
+  onKeo,
+}: {
+  template: PoTemplate
+  cols: FormCol[]
+  chon: string
+  suaDuoc: boolean
+  onChon: (key: string) => void
+  /** Thả cột `key` vào chỗ của cột `dich`. */
+  onKeo: (key: string, dich: string) => void
+}) {
+  const [keo, setKeo] = useState<string | null>(null)
+  const [tren, setTren] = useState<string | null>(null)
+  // Màn hẹp: cột vừa chọn / vừa thêm có thể nằm khuất — cuộn bảng tới nó.
+  const khung = useRef<HTMLDivElement>(null)
+  const oChon = useRef<HTMLTableCellElement>(null)
+  const cho = cols.findIndex((c) => c.key === chon)
+  useEffect(() => {
+    const k = khung.current
+    const o = oChon.current
+    if (!k || !o) return
+    if (o.offsetLeft < k.scrollLeft) k.scrollLeft = o.offsetLeft
+    else if (o.offsetLeft + o.offsetWidth > k.scrollLeft + k.clientWidth)
+      k.scrollLeft = o.offsetLeft + o.offsetWidth - k.clientWidth
+  }, [chon, cho])
+  const extra = Object.fromEntries(
+    cols.filter((c) => laCotTuTao(c.key)).map((c) => [c.key, c.kind === 'number' ? 12.5 : 'ví dụ']), // prettier-ignore
+  )
+  const l = { ...VI_DU, extra }
   const bang = columnsFor(template, 'VND', {
-    lines,
+    lines: [l],
     cot: cols,
     goc: null,
     orderDate: new Date(2026, 0, 15),
     expectedAt: '2026-01-30',
-    priceUnitOf: poPriceUnitPerLine(poTemplateMeta(template).priceUnit, lines),
+    priceUnitOf: poPriceUnitPerLine(poTemplateMeta(template).priceUnit, [l]),
   })
+  const viTri = (k: string | null) => cols.findIndex((c) => c.key === k)
+  /**
+   * Kéo bằng con trỏ chuột, tự theo dõi: kéo-thả sẵn của trình duyệt không nhận khi nắm
+   * vào nút. Dưới 6px coi là bấm chọn. Cảm ứng để nguyên cho vuốt ngang bảng.
+   */
+  const batKeo = (e: React.PointerEvent, key: string) => {
+    if (!suaDuoc || e.pointerType === 'touch' || e.button !== 0) return
+    const x0 = e.clientX
+    let dang = false
+    let dich: string | null = null
+    const di = (m: PointerEvent) => {
+      if (!dang && Math.abs(m.clientX - x0) < 6) return
+      dang = true
+      setKeo(key)
+      const th = [...(khung.current?.querySelectorAll<HTMLElement>('th') ?? [])].find(
+        (t) => {
+          const r = t.getBoundingClientRect()
+          return m.clientX >= r.left && m.clientX < r.right
+        },
+      )
+      dich = th?.dataset.cot ?? null
+      setTren(dich)
+    }
+    const het = (m: PointerEvent) => {
+      window.removeEventListener('pointermove', di)
+      window.removeEventListener('pointerup', het)
+      window.removeEventListener('pointercancel', het)
+      setKeo(null)
+      setTren(null)
+      if (m.type !== 'pointerup' || !dang || !dich || dich === key) return
+      onChon(key)
+      onKeo(key, dich)
+    }
+    window.addEventListener('pointermove', di)
+    window.addEventListener('pointerup', het)
+    window.addEventListener('pointercancel', het)
+  }
+  /** Vạch xanh báo chỗ cột sẽ rơi: bên trái khi kéo về trước, bên phải khi kéo ra sau. */
+  const vach = (k: string) =>
+    !keo || tren !== k || keo === k
+      ? ''
+      : viTri(keo) > viTri(k)
+        ? 'shadow-[inset_4px_0_0_var(--act)]'
+        : 'shadow-[inset_-4px_0_0_var(--act)]'
+  const nen = (k: string) =>
+    suaDuoc && k === chon ? 'bg-[var(--act-wash)]!' : 'bg-white!'
   return (
-    <div className="min-w-0 px-4 py-3 lg:overflow-auto">
-      <div className="pb-2 text-[12px] font-semibold text-[var(--ink-2)]">
-        Bảng hàng trên phiếu in
-      </div>
-      <div className="overflow-x-auto pb-2">
-        <table className="w-full border-collapse bg-white text-[12px] text-black">
-          <thead>
-            <tr>
-              {bang.map((c) => (
+    <div ref={khung} className="relative overflow-x-auto">
+      <table className="w-full border-collapse bg-white text-[13px] text-black">
+        <thead>
+          <tr>
+            {cols.map(({ key }) => {
+              const nhan =
+                bang.find((b) => b.key === key)?.label ?? nhanGoc(template, key)
+              return (
                 <th
-                  key={c.key}
-                  className="border! border-black! bg-white! px-1.5! py-1! text-center! align-middle! text-[11.5px]! tracking-normal! whitespace-normal! text-black! normal-case!"
+                  key={key}
+                  ref={key === chon ? oChon : undefined}
+                  data-cot={key}
+                  onPointerDown={(e) => batKeo(e, key)}
+                  className={`border! border-black! p-0! text-center! align-middle! text-[12.5px]! tracking-normal! whitespace-normal! text-black! normal-case! ${nen(key)} ${vach(key)} ${keo === key ? 'opacity-50' : ''}`}
                 >
-                  {c.label}
+                  {suaDuoc ? (
+                    // Không dùng <button>: Firefox không cho kéo ô cha khi nắm vào nút.
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={key === chon}
+                      onClick={() => onChon(key)}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'Enter' && e.key !== ' ') return
+                        e.preventDefault()
+                        onChon(key)
+                      }}
+                      className={`flex min-h-[44px] w-full cursor-grab items-center justify-center px-2 py-1.5 font-bold select-none hover:bg-[var(--act-wash)] active:cursor-grabbing ${key === chon ? 'text-[var(--act-text)] underline decoration-2 underline-offset-4' : ''}`}
+                    >
+                      {nhan}
+                    </div>
+                  ) : (
+                    <span className="block px-2 py-1.5">{nhan}</span>
+                  )}
                 </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((l, i) => (
-              <tr key={l.id}>
-                {bang.map((c) => (
-                  <td
-                    key={c.key}
-                    className={`border! border-black! px-1.5! py-1! whitespace-normal! ${c.align === 'right' ? 'text-right!' : c.align === 'left' ? 'text-left!' : 'text-center!'}`}
-                  >
-                    {c.cell(l, i)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="max-w-[560px] text-[12.5px] text-[var(--ink-2)]">
-        Số liệu trên là ví dụ. Cột mà cả đơn không dòng nào có dữ liệu sẽ không in. Đơn
-        USD có tỷ giá sẽ tự có thêm cột đơn giá VND.
-      </p>
+              )
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {cols.map(({ key }) => {
+              const c = bang.find((b) => b.key === key)
+              return (
+                <td
+                  key={key}
+                  onClick={() => suaDuoc && onChon(key)}
+                  className={`border! border-black! px-2! py-2! whitespace-normal! ${nen(key)} ${c?.align === 'right' ? 'text-right!' : c?.align === 'left' ? 'text-left!' : 'text-center!'}`}
+                >
+                  {c?.cell(l, 0)}
+                </td>
+              )
+            })}
+          </tr>
+        </tbody>
+      </table>
     </div>
   )
 }

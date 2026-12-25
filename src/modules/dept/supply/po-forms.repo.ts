@@ -26,6 +26,9 @@ const cot = (raw: unknown): FormCol[] =>
                 ...(typeof (c as FormCol).label === 'string'
                   ? { label: (c as FormCol).label }
                   : {}),
+                ...((c as FormCol).kind === 'text' || (c as FormCol).kind === 'number'
+                  ? { kind: (c as FormCol).kind }
+                  : {}),
               },
             ]
           : [],

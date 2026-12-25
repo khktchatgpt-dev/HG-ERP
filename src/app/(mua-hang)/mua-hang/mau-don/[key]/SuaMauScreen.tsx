@@ -7,21 +7,23 @@ import {
   cotBatBuoc,
   cotDungDuoc,
   cotGoc,
-  FORM_LABEL_MAX,
   gonBoCot,
   laCotGoc,
   loiBoCot,
   nhanGoc,
+  tenSoSanh,
   type FormCol,
 } from '@/lib/po-form'
 import { poTemplateMeta, type PoTemplate } from '@/lib/po-template'
 import { useRouterBao } from '@/lib/tai-trang'
-import { DauTrang, HopThoai, INPUT, MenuBa, Nut, TD, TH, Trang } from '../../_erp/ui'
+import { DauTrang, HopThoai, INPUT, MenuBa, Nhan, Nut, Trang } from '../../_erp/ui'
+import { CotMoi } from './cot-moi'
+import { CotDangChon, ThemCot } from './khoi-cot'
 import { XemPhieu } from './xem-phieu'
 
 /**
- * SỬA BỘ CỘT CỦA MỘT MẪU (0333). Trái: danh sách cột theo thứ tự in (đổi tên, lên,
- * xuống, bỏ) + các cột thêm được. Phải: bảng hàng dựng bằng ĐÚNG hàm của phiếu in.
+ * SỬA BỘ CỘT CỦA MỘT MẪU (0333) — sửa THẲNG trên bảng hàng của phiếu: chọn cột, kéo đổi
+ * chỗ; dưới bảng là khối của cột đang chọn rồi tới các cột thêm được.
  */
 export function SuaMauScreen({
   ma,
@@ -30,6 +32,7 @@ export function SuaMauScreen({
   daSua,
   ten: tenDau,
   cols: colsDau,
+  cotPhong = [],
   canManage,
 }: {
   ma: string
@@ -40,6 +43,8 @@ export function SuaMauScreen({
   daSua: boolean
   ten: string
   cols: FormCol[]
+  /** Cột phòng tự tạo ở mọi mẫu — dùng lại được, cùng khoá thì đổi mẫu không mất số. */
+  cotPhong?: FormCol[]
   canManage: boolean
 }) {
   const router = useRouterBao()
@@ -48,10 +53,20 @@ export function SuaMauScreen({
   const [cols, setCols] = useState(colsDau)
   const [busy, setBusy] = useState(false)
   const [hoi, setHoi] = useState(false)
+  const [taoCot, setTaoCot] = useState(false)
   const [loiLuu, setLoiLuu] = useState<string | null>(null)
 
+  const [chonKey, setChon] = useState('@name')
+  const [vuong, setVuong] = useState<string | null>(null)
+  const viTri = Math.max(0, cols.findIndex((c) => c.key === chonKey)) // prettier-ignore
+  const chon = cols[viTri]
+
   const batBuoc = new Set(cotBatBuoc(template))
-  const conLai = cotDungDuoc(template).filter((k) => !cols.some((c) => c.key === k))
+  const tenCua = (c: FormCol) => c.label?.trim() || nhanGoc(template, c.key)
+  const conLai: FormCol[] = [
+    ...cotDungDuoc(template).map((key) => ({ key })),
+    ...cotPhong.filter((c) => !cols.some((x) => tenSoSanh(tenCua(x)) === tenSoSanh(c.label ?? ''))), // prettier-ignore
+  ].filter((k) => !cols.some((c) => c.key === k.key))
   const doi =
     ten.trim() !== tenDau ||
     JSON.stringify(gonBoCot(template, cols)) !== JSON.stringify(gonBoCot(template, colsDau)) // prettier-ignore
@@ -72,20 +87,40 @@ export function SuaMauScreen({
     setLoiLuu(null)
     setCols(f)
   }
-  const doiCho = (i: number, j: number) =>
+  /** Đổi chỗ: sai luật thứ tự thì giữ nguyên và nói vì sao, không để mẫu rơi vào thế lỗi. */
+  const doiCho = (i: number, j: number) => {
+    const n = [...cols]
+    n.splice(j, 0, ...n.splice(i, 1))
+    const v = loiBoCot(template, cols) ? null : loiBoCot(template, n)
+    setVuong(v)
+    if (!v) sua(() => n)
+  }
+  const doiChon = (key: string) => {
+    setVuong(null)
+    setChon(key)
+  }
+  /** Cột thêm đứng ngay sau cột đang chọn và được chọn luôn; STT về đầu, ghi chú về cuối. */
+  const them = (cot: FormCol) => {
+    doiChon(cot.key)
     sua((cs) => {
-      const n = [...cs]
-      ;[n[i], n[j]] = [n[j], n[i]]
-      return n
+      if (cot.key === '@stt') return [cot, ...cs]
+      if (cot.key === '@note') return [...cs, cot]
+      return [...cs.slice(0, viTri + 1), cot, ...cs.slice(viTri + 1)]
     })
-  /** Cột thêm đứng ngay sau tên hàng — chỗ mắt đọc đầu tiên; STT về đầu, ghi chú về cuối. */
-  const them = (key: string) =>
-    sua((cs) => {
-      if (key === '@stt') return [{ key }, ...cs]
-      if (key === '@note') return [...cs, { key }]
-      const i = cs.findIndex((c) => c.key === '@name') + 1
-      return [...cs.slice(0, i), { key }, ...cs.slice(i)]
-    })
+  }
+  const bo = () => {
+    doiChon((cols[viTri + 1] ?? cols[viTri - 1]).key)
+    sua((cs) => cs.filter((_, i) => i !== viTri))
+  }
+  const datTen = (label: string | undefined) =>
+    sua((cs) =>
+      cs.map((x, i) => {
+        if (i !== viTri) return x
+        const r: FormCol = { ...x, label }
+        if (label === undefined) delete r.label
+        return r
+      }),
+    )
 
   async function goi(viec: () => Promise<unknown>, xong: string, ve?: string) {
     setBusy(true)
@@ -118,6 +153,7 @@ export function SuaMauScreen({
       <DauTrang
         eyebrow="Mẫu đơn mua"
         title={ten.trim() || 'Chưa đặt tên'}
+        status={doi && <Nhan tone="warn">Chưa lưu</Nhan>}
         actions={
           <>
             <Nut href="/mua-hang/mau-don">Danh sách mẫu</Nut>
@@ -128,7 +164,7 @@ export function SuaMauScreen({
               <MenuBa
                 items={[
                   ...(!laCotGoc(template, cols)
-                    ? [{ label: 'Đưa các cột về như ban đầu', onClick: () => sua(() => cotGoc(template)) }] // prettier-ignore
+                    ? [{ label: 'Đưa các cột về như ban đầu', onClick: () => { doiChon('@name'); sua(() => cotGoc(template)) } }] // prettier-ignore
                     : []),
                   ...(tuDat
                     ? [{ label: 'Bỏ mẫu này', onClick: () => setHoi(true) }]
@@ -151,113 +187,81 @@ export function SuaMauScreen({
           {loiLuu ?? loi}
         </div>
       )}
-      <div className="grid min-h-0 flex-1 auto-rows-max overflow-auto bg-[var(--surface-card)] lg:auto-rows-auto lg:grid-cols-[440px_minmax(0,1fr)] lg:overflow-hidden">
-        <fieldset
-          disabled={!canManage}
-          className="min-w-0 border-b border-[var(--line)] lg:overflow-auto lg:border-r lg:border-b-0"
+      <div className="min-h-0 flex-1 overflow-auto bg-[var(--surface-card)]">
+        {tuDat && (
+          <label className="grid gap-1 border-b border-[var(--hair)] px-4 py-2.5">
+            <span className="text-[12px] font-semibold text-[var(--ink-2)]">Tên mẫu</span>
+            <input
+              className={`${INPUT} max-w-[420px]`}
+              value={ten}
+              maxLength={80}
+              disabled={!canManage}
+              onChange={(e) => setTen(e.target.value)}
+            />
+          </label>
+        )}
+        <section
+          aria-label="Bảng hàng trên phiếu"
+          className="border-b border-[var(--line)] bg-[var(--surface)] px-4 py-3"
         >
-          {tuDat && (
-            <label className="grid gap-1 border-b border-[var(--hair)] px-4 py-2.5">
-              <span className="text-[12px] font-semibold text-[var(--ink-2)]">
-                Tên mẫu
-              </span>
-              <input
-                className={INPUT}
-                value={ten}
-                maxLength={80}
-                onChange={(e) => setTen(e.target.value)}
-              />
-            </label>
-          )}
-          {conLai.length > 0 && (
-            <div className="border-b border-[var(--hair)] px-4 py-2.5">
-              <div className="pb-1.5 text-[12px] font-semibold text-[var(--ink-2)]">
-                Thêm cột
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {conLai.map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    className="rounded-[3px] border border-[var(--line)] bg-[var(--surface-card)] px-2.5 py-[5px] text-[12.5px] font-semibold hover:border-[var(--act)]"
-                    onClick={() => them(k)}
-                  >
-                    + {nhanGoc(template, k)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                <th className={TH}>Thứ tự</th>
-                <th className={TH}>Tên cột trên phiếu</th>
-                <th className={TH} />
-              </tr>
-            </thead>
-            <tbody>
-              {cols.map((c, i) => {
-                const goc = nhanGoc(template, c.key)
-                return (
-                  <tr key={c.key}>
-                    <td className={`${TD} align-middle! whitespace-nowrap`}>
-                      <NutNho
-                        label={`Đưa cột ${goc} lên`}
-                        off={i === 0}
-                        onClick={() => doiCho(i, i - 1)}
-                      >
-                        ↑
-                      </NutNho>{' '}
-                      {/* prettier-ignore */}
-                      <NutNho label={`Đưa cột ${goc} xuống`} off={i === cols.length - 1} onClick={() => doiCho(i, i + 1)}>↓</NutNho>{' '}
-                      {/* prettier-ignore */}
-                    </td>
-                    <td className={TD}>
-                      <input
-                        aria-label={`Tên cột ${goc}`}
-                        className={`${INPUT} py-[4px]!`}
-                        maxLength={FORM_LABEL_MAX}
-                        placeholder={goc}
-                        value={c.label ?? goc}
-                        onChange={(e) =>
-                          sua((cs) =>
-                            cs.map((x) =>
-                              x.key === c.key ? { ...x, label: e.target.value } : x,
-                            ),
-                          )
-                        }
-                      />
-                      {c.label != null && c.label.trim() !== goc && (
-                        <span className="text-[11.5px] text-[var(--ink-3)]">
-                          tên gốc: {goc}
-                        </span>
-                      )}
-                    </td>
-                    <td className={`${TD} text-right align-middle! whitespace-nowrap`}>
-                      {batBuoc.has(c.key) ? (
-                        <span className="text-[11.5px] text-[var(--ink-3)]">
-                          bắt buộc
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          aria-label={`Bỏ cột ${goc}`}
-                          className="px-1.5 py-1 text-[12.5px] font-semibold text-[var(--act-text)] hover:underline"
-                          onClick={() => sua((cs) => cs.filter((x) => x.key !== c.key))}
-                        >
-                          Bỏ
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </fieldset>
-        <XemPhieu template={template} cols={cols} />
+          <div className="flex flex-wrap items-baseline gap-x-3 pb-2">
+            <span className="text-[13px] font-bold">Bảng hàng trên phiếu in</span>
+            <span className="text-[12.5px] text-[var(--ink-2)]">
+              {cols.length} cột, số liệu ví dụ.
+              {canManage && ' Bấm vào cột để sửa'}
+              {canManage && (
+                <span className="max-md:hidden">, kéo tiêu đề để đổi chỗ</span>
+              )}
+              {canManage && '.'}
+            </span>
+          </div>
+          <XemPhieu
+            template={template}
+            cols={cols}
+            chon={chon.key}
+            suaDuoc={canManage}
+            onChon={doiChon}
+            onKeo={
+              (k, dich) =>
+              doiCho(cols.findIndex((c) => c.key === k), cols.findIndex((c) => c.key === dich)) // prettier-ignore
+            }
+          />
+        </section>
+        {canManage && (
+          <>
+            <CotDangChon
+              template={template}
+              cot={chon}
+              viTri={viTri}
+              tong={cols.length}
+              batBuoc={batBuoc.has(chon.key)}
+              vuong={vuong}
+              onTen={datTen}
+              onDoi={(b) => doiCho(viTri, viTri + b)}
+              onBo={bo}
+            />
+            <ThemCot
+              conLai={conLai}
+              tenCua={tenCua}
+              sau={tenCua(chon)}
+              onThem={them}
+              onTao={() => setTaoCot(true)}
+            />
+          </>
+        )}
+        <p className="border-t border-[var(--hair)] px-4 py-3 text-[12.5px] text-[var(--ink-2)]">
+          Khi in, cột mà cả đơn không dòng nào có dữ liệu sẽ tự ẩn. Đơn USD có tỷ giá sẽ
+          tự có thêm cột đơn giá VND.
+        </p>
       </div>
+      {taoCot && (
+        <CotMoi
+          dangCo={cols.map(tenCua)}
+          themDuoc={conLai.map(tenCua)}
+          onThem={them}
+          onClose={() => setTaoCot(false)}
+        />
+      )}
       {hoi && (
         <HopThoai
           title={`Bỏ mẫu "${tenDau}"?`}
@@ -282,29 +286,5 @@ export function SuaMauScreen({
         </HopThoai>
       )}
     </Trang>
-  )
-}
-
-function NutNho({
-  label,
-  off,
-  onClick,
-  children,
-}: {
-  label: string
-  off: boolean
-  onClick: () => void
-  children: string
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={off}
-      onClick={onClick}
-      className="mr-0.5 h-[28px] w-[28px] rounded-[3px] border border-[var(--line)] bg-[var(--surface-card)] hover:border-[var(--act)] disabled:cursor-not-allowed disabled:text-[var(--ink-empty)] disabled:hover:border-[var(--line)]"
-    >
-      {children}
-    </button>
   )
 }

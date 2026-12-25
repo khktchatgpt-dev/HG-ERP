@@ -302,3 +302,17 @@ describe('planAdjustment — giá theo đơn vị 2 (kg)', () => {
     expect(p.changes[0]).toMatchObject({ by_price: 1_248_000, by_qty: 5_200_000 })
   })
 })
+
+describe('planAdjustment — cột phòng tự tạo (0334)', () => {
+  const cu = [{ ...BEFORE[0], extra: { u_aaaa: 'P1', u_bbbb: 2 } }]
+  it('khác thứ tự khoá / ô trống: không phải thay đổi', () => {
+    const p = plan([keep(cu[0], { extra: { u_bbbb: 2, u_aaaa: 'P1', u_cccc: '' } })], cu)
+    expect(p.changes).toEqual([])
+  })
+  it('sửa một ô: có thay đổi, tiền không đổi, dòng gửi đi mang ô mới', () => {
+    const p = plan([keep(cu[0], { extra: { u_aaaa: 'P2', u_bbbb: 2 } })], cu)
+    expect(p.changes[0]).toMatchObject({ fields: ['extra'], by_price: 0, by_qty: 0 })
+    expect(p.delta.total).toBe(0)
+    expect(p.updates[0].extra).toEqual({ u_aaaa: 'P2', u_bbbb: 2 })
+  })
+})

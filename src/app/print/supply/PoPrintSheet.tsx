@@ -81,6 +81,8 @@ export type PoPrintLine = {
   m3_per_unit: number | null
   warranty_text: string | null
   print_spec: string | null
+  /** Giá trị cột phòng tự tạo (0334). */
+  extra?: Record<string, string | number> | null
   /** 0234 — 'phi' = dòng phí / dịch vụ (đứng cuối bảng, không vào "Tổng số …"). */
   line_kind?: string | null
   open_style: string | null

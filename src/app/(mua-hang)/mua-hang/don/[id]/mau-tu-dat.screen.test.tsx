@@ -97,7 +97,7 @@ const luu = () => api.mock.calls.filter(([u]) => String(u).includes('/supply/pos
 type Body = {
   form_id?: string | null
   template: string
-  lines: { product_code?: string | null }[]
+  lines: { product_code?: string | null; extra?: unknown }[]
 }
 async function ctrlS(): Promise<Body> {
   const truoc = luu().length
@@ -116,6 +116,8 @@ const forms: NonNullable<Props['forms']> = [
     columns: [
       ...cotGoc(t).slice(0, 2),
       { key: 'x_masp', label: 'PO khách' },
+      { key: 'u_aaaa', label: 'Số PO', kind: 'text' },
+      { key: 'u_bbbb', label: 'Độ dày', kind: 'number' },
       ...cotGoc(t).slice(2),
     ],
   },
@@ -144,6 +146,24 @@ describe('soạn đơn với mẫu phòng tự đặt', () => {
     expect(body.form_id).toBe(forms[0].id)
     expect(body.template).toBe(t)
     expect(body.lines[1].product_code).toBe('P3-99')
+    expect(poUpdateSchema.safeParse(body).success).toBe(true)
+  })
+
+  it('cột phòng tự tạo: gõ trên lưới, gửi lên trong extra', async () => {
+    view({ ...donNhap(), forms })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Mẫu đơn' }), {
+      target: { value: `f:${forms[0].id}` },
+    })
+    const go = (ten: string, v: string) => {
+      const o = screen.getAllByRole('textbox', { name: ten })[0]
+      fireEvent.change(o, { target: { value: v } })
+      fireEvent.blur(o)
+    }
+    go('Số PO', 'PO-778')
+    go('Độ dày', '12,5')
+    const body = await ctrlS()
+    expect(body.lines[0].extra).toEqual({ u_aaaa: 'PO-778', u_bbbb: 12.5 })
+    expect(body.lines[1].extra).toBeNull()
     expect(poUpdateSchema.safeParse(body).success).toBe(true)
   })
 })

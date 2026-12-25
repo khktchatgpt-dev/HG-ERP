@@ -3,6 +3,7 @@ import {
   PO_FIELDS,
   PO_PRINT_ORDER,
   poField,
+  laCotTuTao,
   PO_EXTRA_FIELDS,
   type PoField,
 } from './po-fields'
@@ -15,7 +16,8 @@ import type { PoTemplate } from './po-template'
  * và BỘ CỘT (dữ liệu). Bộ cột là danh sách khoá theo thứ tự in, kèm tên cột nếu đổi.
  * `null` = bộ cột gốc `PO_PRINT_ORDER`.
  */
-export type FormCol = { key: string; label?: string }
+/** `kind` chỉ có ở cột phòng tự tạo (khoá `u_…`, 0334). */
+export type FormCol = { key: string; label?: string; kind?: 'text' | 'number' }
 
 export type PoForm = {
   id: string
@@ -29,6 +31,8 @@ export type PoForm = {
 export type MauGan = { id: string | null; name: string; cols: FormCol[] | null }
 
 export const FORM_LABEL_MAX = 60
+/** Trần cột tự tạo mỗi mẫu — quá số này thì tờ A4 ngang không còn đọc được. */
+export const COT_TU_TAO_MAX = 8
 
 /** Cột luôn phải có — thiếu là NCC không đọc được đơn hoặc khối tổng mất chỗ đứng. */
 const BAT_BUOC = ['@name', '@unit', '@qty', '@price', '@amount']
@@ -79,13 +83,36 @@ export function cotDungDuoc(t: PoTemplate): string[] {
   ]
 }
 
+/** So tên cột: bỏ khoảng trắng thừa, không phân biệt hoa thường. */
+export const tenSoSanh = (s: string): string =>
+  s.trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi')
+
+/** Cột tự tạo của mọi mẫu, mỗi khoá một lần — để mẫu khác dùng lại đúng cột đó. */
+export function cotTuTaoDaCo(ds: readonly (readonly FormCol[])[]): FormCol[] {
+  const out = new Map<string, FormCol>()
+  const ten = new Set<string>()
+  for (const c of ds.flat()) {
+    const n = c.label?.trim()
+    if (!laCotTuTao(c.key) || !n || out.has(c.key) || ten.has(tenSoSanh(n))) continue
+    out.set(c.key, c)
+    ten.add(tenSoSanh(n))
+  }
+  return [...out.values()]
+}
+
 /** Lỗi đầu tiên của bộ cột, hoặc null. Dùng chung màn sửa và máy chủ. */
 export function loiBoCot(t: PoTemplate, cols: readonly FormCol[]): string | null {
   const keys = cols.map((c) => c.key)
   const duoc = new Set(cotDungDuoc(t))
-  const la = keys.find((k) => !duoc.has(k))
+  const la = keys.find((k) => !duoc.has(k) && !laCotTuTao(k))
   if (la) return `Mẫu này không có cột "${la}"`
   if (new Set(keys).size !== keys.length) return 'Có cột bị lặp hai lần'
+  const tuTao = cols.filter((c) => laCotTuTao(c.key))
+  if (tuTao.length > COT_TU_TAO_MAX) return `Mỗi mẫu tối đa ${COT_TU_TAO_MAX} cột tự tạo`
+  if (tuTao.some((c) => !c.label?.trim())) return 'Có cột tự tạo chưa đặt tên'
+  const ten = cols.map((c) => tenSoSanh(c.label?.trim() || nhanGoc(t, c.key)))
+  const trung = tuTao.find((c) => ten.filter((x) => x === tenSoSanh(c.label!)).length > 1)
+  if (trung) return `Có hai cột cùng tên "${trung.label!.trim()}"`
   const thieu = cotBatBuoc(t).find((k) => !keys.includes(k))
   if (thieu) return `Thiếu cột bắt buộc "${nhanGoc(t, thieu)}"`
   const vt = (k: string) => keys.indexOf(k)
@@ -100,8 +127,9 @@ export function loiBoCot(t: PoTemplate, cols: readonly FormCol[]): string | null
 
 /** Bỏ tên trống / trùng tên gốc, cắt khoảng trắng — dạng lưu vào DB. */
 export function gonBoCot(t: PoTemplate, cols: readonly FormCol[]): FormCol[] {
-  return cols.map(({ key, label }) => {
+  return cols.map(({ key, label, kind }) => {
     const n = label?.trim()
+    if (laCotTuTao(key)) return { key, label: n ?? '', kind: kind ?? 'text' }
     return n && n !== nhanGoc(t, key) ? { key, label: n } : { key }
   })
 }
@@ -134,7 +162,7 @@ export function oNhapTheoMau(
   const goc = PO_FIELDS[t].filter((f) => !f.editHidden)
   if (!cols) return { hien: goc, an: [] }
   const hien = cols.flatMap((c) => {
-    const f = c.key.startsWith('@') ? undefined : poField(t, c.key)
+    const f = c.key.startsWith('@') ? undefined : poField(t, c.key, cols)
     return f && !f.editHidden ? [{ ...f, label: c.label?.trim() || f.label }] : []
   })
   const co = new Set(hien.map((f) => f.key))

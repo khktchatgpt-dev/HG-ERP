@@ -19,6 +19,7 @@ import {
   poField,
   prefillsFromCatalog,
   type PoField,
+  type OTuTao,
 } from '@/lib/po-fields'
 import type { PoMaterial } from '@/components/supply/MaterialPicker'
 
@@ -111,6 +112,8 @@ export type Line = {
   warranty_text: string
   // label: kiểu in / gia công — cột riêng 0233.
   print_spec: string
+  /** 0334 — ô của cột phòng tự tạo; thiếu = trống (nháp cũ, dòng mới). */
+  extra?: OTuTao
   // carton
   open_style: string
   pcs_per_ctn: Num
@@ -1011,6 +1014,7 @@ export type PoLineDto = {
   m3_per_unit: number | null
   warranty_text: string | null
   print_spec: string | null
+  extra?: OTuTao | null
   open_style: string | null
   pcs_per_ctn: number | null
   inner_l_mm: number | null
@@ -1110,6 +1114,7 @@ function lineFromPoRaw(l: PoLineDto, onHand: number | null, keepQty2: boolean): 
     m3_per_unit: n2(l.m3_per_unit),
     warranty_text: s2(l.warranty_text),
     print_spec: s2(l.print_spec),
+    extra: l.extra ?? undefined,
     open_style: s2(l.open_style),
     pcs_per_ctn: n2(l.pcs_per_ctn),
     inner_l_mm: n2(l.inner_l_mm),

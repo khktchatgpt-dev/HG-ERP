@@ -52,7 +52,7 @@ export function approvalLineCols(
       if (FIXED.has(key)) out.push({ kind: 'fixed', key: key as never })
       continue
     }
-    const f = poField(t, key)
+    const f = poField(t, key, cot)
     if (!f) continue
     // Chữ đọc CHUNG phiếu in (`poPrintFieldText`) — cột trắng mọi dòng thì bỏ, như `poPrintKeys`.
     const text = (l: ApprovalColLine) => poPrintFieldText(f, l)

@@ -41,7 +41,7 @@ import { useDangChay } from '@/lib/use-dang-chay'
 import { planAdjustment, theoBuocDon, type AdjBeforeLine } from '@/lib/po-adjust'
 import type { CatalogSuggestion } from '@/lib/po-catalog-backfill'
 import { canCarryCost } from '@/lib/po-cost'
-import { type PoField } from '@/lib/po-fields'
+import { laCotTuTao, type PoField } from '@/lib/po-fields'
 import { poFinanceView } from '@/lib/po-finance'
 import { poLineAmount } from '@/lib/po-line'
 import type { PoMaterial } from '@/lib/po-material.types'
@@ -421,8 +421,9 @@ export function useDonChungTu(p: Props) {
     setLines((ls) => nc.sauSua(ls.map((l, k) => (k === i ? withSpecDims(template, l, { ...l, qty2_saved: null, ...part }) : l)), i, part)) // prettier-ignore
 
   const setField = (i: number, f: PoField, v: string) => {
-    if (!f.field) return
     const isNum = f.kind === 'number' || f.kind === 'area'
+    if (laCotTuTao(f.key)) return patch(i, { extra: { ...lines[i]?.extra, [f.key]: isNum ? toNum(v) : v } }) // prettier-ignore
+    if (!f.field) return
     patch(i, { [f.field]: isNum ? toNum(v) : v } as Partial<Line>)
   }
 

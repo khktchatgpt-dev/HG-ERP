@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   cotDungDuoc,
   cotGoc,
+  cotTuTaoDaCo,
   ganMau,
   gonBoCot,
   laCotGoc,
@@ -11,7 +12,7 @@ import {
   type FormCol,
   type PoForm,
 } from './po-form'
-import { PO_FIELDS, poPrintKeys } from './po-fields'
+import { gonOTuTao, PO_FIELDS, poField, poPrintFieldText, poPrintKeys } from './po-fields'
 import { PO_TEMPLATES } from './po-template'
 
 const K = (...k: string[]): FormCol[] => k.map((key) => ({ key }))
@@ -67,5 +68,56 @@ describe('bộ cột mẫu đơn mua', () => {
     const l = { material_unit: 'Cái', qty_ordered: 1, product_code: null } as never
     expect(poPrintKeys('simple', [l], cot)).not.toContain('x_masp')
     expect(poPrintKeys('simple', [{ ...(l as object), product_code: 'P3' } as never], cot)).toContain('x_masp') // prettier-ignore
+  })
+})
+
+describe('cột phòng tự tạo (0334)', () => {
+  const po = { key: 'u_1a2b3c4d', label: 'Số PO', kind: 'text' as const }
+  const so = { key: 'u_9f8e7d6c', label: 'Độ dày', kind: 'number' as const }
+
+  it.each(PO_TEMPLATES)('%s: thêm cột tự tạo không đổi ô nhập và cột in có sẵn', (t) => {
+    const cot = [...cotGoc(t).slice(0, -1), po, so, ...cotGoc(t).slice(-1)]
+    expect(loiBoCot(t, cot)).toBeNull()
+    // Ô nhập của mẫu: còn nguyên từng khai báo (kiểu ô, trường DB), chỉ dư đúng hai ô mới.
+    const { hien, an } = oNhapTheoMau(t, cot)
+    const cu = [...hien, ...an].filter((f) => !f.key.startsWith('u_'))
+    const goc = PO_FIELDS[t].filter((f) => !f.editHidden)
+    const bo = (f: { key: string; kind: string; field?: string }) => `${f.key}|${f.kind}|${f.field}` // prettier-ignore
+    expect(cu.map(bo).sort()).toEqual(goc.map(bo).sort())
+    expect([...hien, ...an]).toHaveLength(goc.length + 2)
+    // Cột in: bỏ hai cột mới ra là đúng bộ cột cũ, đúng thứ tự.
+    const l = { material_unit: 'Cái', qty_ordered: 1, extra: { [po.key]: 'P3', [so.key]: 1.5 } } as never // prettier-ignore
+    const in_ = poPrintKeys(t, [l], cot)
+    expect(in_).toEqual(expect.arrayContaining([po.key, so.key]))
+    expect(in_.filter((k) => !k.startsWith('u_'))).toEqual(poPrintKeys(t, [l]))
+  })
+
+  it('chữ và số ra đúng chữ in; trống thì không in; mẫu không có cột thì không đọc', () => {
+    const f = poField('simple', so.key, [so])!
+    const l = (v: unknown) => ({ material_unit: '', extra: { [so.key]: v } }) as never
+    expect(poPrintFieldText(f, l(12.5))).toBe('12,5')
+    expect(poPrintFieldText(f, l(''))).toBe('')
+    expect(poPrintKeys('simple', [l('')], [...cotGoc('simple'), so])).not.toContain(so.key) // prettier-ignore
+    expect(poField('simple', so.key)).toBeUndefined()
+  })
+
+  it('chặn chưa đặt tên, trùng tên, quá nhiều; khoá lạ vẫn bị chặn', () => {
+    const g = cotGoc('simple')
+    expect(loiBoCot('simple', [...g, { ...po, label: ' ' }])).toContain('chưa đặt tên')
+    expect(loiBoCot('simple', [...g, { ...po, label: 'ghi  CHÚ' }])).toContain('cùng tên')
+    const nhieu = Array.from({ length: 9 }, (_, i) => ({ ...po, key: `u_aaaa${i}`, label: `C${i}` })) // prettier-ignore
+    expect(loiBoCot('simple', [...g, ...nhieu])).toContain('tối đa 8')
+    expect(loiBoCot('simple', [...g, { key: 'u_A!' }])).toContain('u_A!')
+  })
+
+  it('lưu giữ kiểu cột; gợi ý dùng lại không lặp khoá, không lặp tên', () => {
+    expect(gonBoCot('simple', [{ ...so, label: ' Độ dày ' }])).toEqual([so])
+    expect(cotTuTaoDaCo([[po, so], [po], [{ ...so, key: 'u_khac1' }]])).toEqual([po, so])
+  })
+
+  it('chỉ lưu ô còn trong mẫu và có dữ liệu', () => {
+    const e = { [po.key]: ' P3 ', [so.key]: '', u_dabo: 'x' }
+    expect(gonOTuTao(e, [po, so])).toEqual({ [po.key]: 'P3' })
+    expect(gonOTuTao(e, null)).toBeNull()
   })
 })

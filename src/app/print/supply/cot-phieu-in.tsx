@@ -175,7 +175,7 @@ export function columnsFor(
         hit,
       ]
     if (hit) return [hit]
-    const f = poField(t, key)!
+    const f = poField(t, key, ctx.cot)!
     return [
       {
         key,

@@ -13,7 +13,7 @@ import {
   type Line,
   type Num,
 } from '@/app/(mua-hang)/mua-hang/don/_lib/po-line'
-import { fmtSoVn, type PoField } from '@/lib/po-fields'
+import { fmtSoVn, giaTriO, type PoField } from '@/lib/po-fields'
 import type { PoTemplate } from '@/lib/po-template'
 import { numStr, toNum } from './don-chung-tu.shared'
 import { OChuNo } from './o-chu-no'
@@ -147,7 +147,7 @@ export function ViewCell({
     return (
       <>{f.options?.find((o) => o.value === l.carton_basis)?.label ?? l.carton_basis}</>
     )
-  const v = f.field ? (l as unknown as Record<string, Num | string>)[f.field] : ''
+  const v = giaTriO(f, l) as Num | string | null | undefined
   if (v === '' || v == null) return <span className="text-[var(--ink-empty)]">—</span>
   return typeof v === 'number' ? (
     <span className="num">{fmtSoVn(v)}</span>
@@ -247,7 +247,7 @@ export function EditCell({
       return (
         <OSo
           label={f.label}
-          value={numStr((l as unknown as Record<string, Num>)[f.field ?? ''] ?? '')}
+          value={numStr((giaTriO(f, l) as Num | undefined) ?? '')}
           onCommit={onField}
           placeholder={f.placeholder}
         />
@@ -300,9 +300,7 @@ export function EditCell({
         <OChuNo
           label={f.label}
           mono={f.kind === 'die'}
-          value={String(
-            (l as unknown as Record<string, string | Num>)[f.field ?? ''] ?? '',
-          )}
+          value={String(giaTriO(f, l) ?? '')}
           onCommit={onField}
           placeholder={f.placeholder}
         />

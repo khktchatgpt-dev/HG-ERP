@@ -38,6 +38,14 @@ describe('duplicateLinePairs — trùng dòng đơn mua', () => {
     ).toEqual([[0, 1]])
   })
 
+  it('khác cột phòng tự tạo (Số PO) → không trùng; ô trống coi như không có', () => {
+    const l = (extra?: Record<string, string | number>) => ({ material_id: A, extra })
+    expect(duplicateLinePairs([l({ u_aaaa: 'P1' }), l({ u_aaaa: 'P2' }), l()])).toEqual(
+      [],
+    )
+    expect(duplicateLinePairs([l({ u_aaaa: '', u_bbbb: 2 }), l({ u_bbbb: 2 })])).toEqual([[0, 1]]) // prettier-ignore
+  })
+
   it('dòng tự do (không vật tư) không xét', () => {
     expect(duplicateLinePairs([{ material_id: null }, { material_id: null }])).toEqual([])
     expect(poLineDupKey({ material_id: null })).toBeNull()
@@ -77,6 +85,8 @@ describe('trùng dòng — thuộc SP (14/12/2026)', () => {
   it('cùng vật tư, khác Thuộc SP → không trùng; cùng SP → trùng', () => {
     const a = { material_id: 'm1', spec: 'x', for_product: 'Imani - T1' }
     expect(duplicateLinePairs([a, { ...a, for_product: 'Imani - T2' }])).toEqual([])
-    expect(duplicateLinePairs([a, { ...a, for_product: ' imani -  t1 ' }])).toEqual([[0, 1]])
+    expect(duplicateLinePairs([a, { ...a, for_product: ' imani -  t1 ' }])).toEqual([
+      [0, 1],
+    ])
   })
 })

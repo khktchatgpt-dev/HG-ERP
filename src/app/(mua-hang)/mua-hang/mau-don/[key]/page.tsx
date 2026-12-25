@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { cotGoc } from '@/lib/po-form'
+import { cotGoc, cotTuTaoDaCo } from '@/lib/po-form'
 import { isPoTemplate, poTemplateMeta } from '@/lib/po-template'
 import { authService } from '@/modules/core/auth/auth.service'
 import { canAction } from '@/modules/core/rbac/rbac.service'
@@ -30,6 +30,7 @@ export default async function Page({ params }: { params: Promise<{ key: string }
       daSua={!!form}
       ten={goc ? poTemplateMeta(t).label : form!.name}
       cols={form?.columns ?? cotGoc(t)}
+      cotPhong={cotTuTaoDaCo(forms.map((f) => f.columns))}
       canManage={canManage}
     />
   )

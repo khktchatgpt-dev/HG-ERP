@@ -125,6 +125,8 @@ export type PoLineTemplateFields = {
   /** 0139 — cột riêng: mro bảo hành (trước mượn finish). */
   warranty_text: string | null
   print_spec: string | null
+  /** 0334 — giá trị cột phòng tự tạo, khoá theo bộ cột chụp trên đơn. */
+  extra?: Record<string, string | number> | null
   open_style: string | null
   pcs_per_ctn: number | null
   inner_l_mm: number | null
@@ -237,6 +239,8 @@ export const TEMPLATE_LINE_COLS = [
   'pack_unit',
   // 0182 — hệ số quy đổi giá tổng quát (1 ĐVT = ? đơn-vị-giá, nhãn ở unit2).
   'unit2_per_unit',
+  // 0334 — cột phòng tự tạo.
+  'extra',
 ] as const
 
 const COLS =
@@ -1221,7 +1225,7 @@ export const posRepo = {
         // Chuỗi PHẢI là literal — supabase-js suy type cột từ chính chuỗi này,
         // ghép bằng template literal thì nó trả ParserError. Giữ đồng bộ với
         // TEMPLATE_LINE_COLS ở trên (dùng cho INSERT).
-        'id, po_id, material_id, qty_ordered, unit_price, price_basis, spec, qty2, unit2, note, product_code, sort_order, line_name, line_unit, line_kind, for_product, material_grade, dm_per_sp, qty_demand, qty_on_hand, die_code, weight_per_m, bar_length_m, dimension_text, finish, weight_per_unit, m3_per_unit, warranty_text, print_spec, open_style, pcs_per_ctn, inner_l_mm, inner_w_mm, inner_h_mm, area_m2, price_per_m2, print_fee, carton_basis, pack_size, pack_unit, unit2_per_unit, material:warehouse_materials(code, name, unit)',
+        'id, po_id, material_id, qty_ordered, unit_price, price_basis, spec, qty2, unit2, note, product_code, sort_order, line_name, line_unit, line_kind, for_product, material_grade, dm_per_sp, qty_demand, qty_on_hand, die_code, weight_per_m, bar_length_m, dimension_text, finish, weight_per_unit, m3_per_unit, warranty_text, print_spec, open_style, pcs_per_ctn, inner_l_mm, inner_w_mm, inner_h_mm, area_m2, price_per_m2, print_fee, carton_basis, pack_size, pack_unit, unit2_per_unit, extra, material:warehouse_materials(code, name, unit)',
       )
       .eq('po_id', poId)
       .order('sort_order')

@@ -450,3 +450,27 @@ describe('buildPoExcel — mẫu phòng tự sửa (0333)', () => {
     expect(findCell(ws, 9_600_000)).toBeTruthy()
   })
 })
+
+describe('buildPoExcel — cột phòng tự tạo (0334)', () => {
+  it('cột chữ và cột số lên file; số là SỐ thật; tổng tiền không đổi', async () => {
+    const buf = await buildPoExcel({
+      company: COMPANY,
+      po: header({
+        cot: [
+          { key: '@name' },
+          { key: 'u_aaaa', label: 'Số PO', kind: 'text' },
+          { key: 'u_bbbb', label: 'Độ dày', kind: 'number' },
+          { key: '@unit' },
+          { key: '@qty' },
+          { key: '@price' },
+          { key: '@amount' },
+        ],
+      }),
+      supplier: { name: 'NCC', address: null, tax_no: null, phone: null },
+      lines: [line({ extra: { u_aaaa: 'PO-778', u_bbbb: 12.5 } }), line({ id: 'l2' })],
+    })
+    const ws = await load(buf)
+    for (const n of ['Số PO', 'Độ dày', 'PO-778', 12.5, 9_600_000])
+      expect(findCell(ws, n), String(n)).toBeTruthy()
+  })
+})

@@ -24,6 +24,7 @@ import {
   PO_PRICE_SUFFIX_TEMPLATES,
   poPrintKeys,
   PO_PRINT_QTY_LABEL,
+  giaTriO,
   poField,
   poLsxQty,
   poPriceSuffix,
@@ -232,9 +233,8 @@ function excelColumns(
         hit,
       ]
     if (hit) return hit
-    const f = poField(t, key)!
-    const get = (l: PoPrintLine) =>
-      f.field ? (l as unknown as Record<string, unknown>)[f.field] : null
+    const f = poField(t, key, ctx.cot)!
+    const get = (l: PoPrintLine) => giaTriO(f, l)
     const base = {
       key,
       label: nhanIn(ctx.cot, key, f.printLabel ?? f.label),
