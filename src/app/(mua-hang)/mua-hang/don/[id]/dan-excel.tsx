@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import {
   Btn,
   Grid,
@@ -16,6 +16,7 @@ import {
   Th,
 } from '@/components/kit'
 import { api, apiErrorText } from '@/lib/api'
+import { sureKey } from '@/lib/material-key'
 import type { PoMaterial } from '@/lib/po-material.types'
 import {
   PASTE_ROLE_LABEL,
@@ -39,6 +40,16 @@ import {
   lechTien,
   tienKhop,
 } from '@/app/(mua-hang)/mua-hang/don/_lib/dan-excel'
+import {
+  dvtLa,
+  maMoiTuDong,
+  thanMaMoi,
+  thieuGi,
+  type MaMoi,
+} from '@/app/(mua-hang)/mua-hang/don/_lib/ma-moi'
+import { invalidateMaterialPickCache } from '@/components/supply/MaterialPicker'
+import type { MaterialTaxonomy } from '@/modules/dept/warehouse/taxonomy.service'
+import { KhaiMaMoi, NhomPick, TAX_RONG, TimMaKhac, taoMotMa } from './dan-excel-ma-moi'
 import { money } from './don-chung-tu.shared'
 
 /**
@@ -50,12 +61,23 @@ type MatchResult = { match: PoMaterial | null; candidates: PoMaterial[]; confide
 type PasteRow = {
   pasted: PastedPoLine
   result: MatchResult
-  choice: 'skip' | 'free' | number
+  choice: Choice
+  /** Mã mới đang khai; giữ lại khi đổi qua lựa chọn khác rồi quay về. */
+  moi: MaMoi
+  loi?: string
+  /** Id mã vừa tạo từ dòng này — hiện nhãn "mã mới". */
+  vuaTao?: string
 }
+type Choice = 'skip' | 'free' | 'moi' | 'tim' | number
 
 /** Dòng đơn đã dựng xong — màn chỉ việc nối vào lưới. */
 export type PasteConfirm = { lines: Line[] }
 
+/** Cùng quy cách khi chỉ khác khoảng trắng / dấu nhân / đuôi mm. */
+const cungCo = (a: string, b: string) => {
+  const k = (s: string) => sureKey(s.replace(/[×*]/g, 'x')).replace(/mm$/, '')
+  return k(a) === k(b)
+}
 const num = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 })
 const VAI = Object.entries(PASTE_ROLE_LABEL) as [PasteRole, string][]
 
@@ -77,6 +99,8 @@ export function DanExcelSheet({
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [rows, setRows] = useState<PasteRow[] | null>(null)
+  const [tax, setTax] = useState<MaterialTaxonomy>(TAX_RONG)
+  const [daSoat, setDaSoat] = useState(false)
 
   const doc = useMemo(
     () => parsePoPaste(text, 100, { currency, giaQuyDoi: !!HAI_GIA[template], roles }),
@@ -103,13 +127,23 @@ export function DanExcelSheet({
     setBusy(true)
     setErr(null)
     try {
-      const { results } = await api<{ results: MatchResult[] }>('/api/dept/supply/po-materials/match', { method: 'POST', body: { items: doc.lines.map((l) => ({ name: l.name.slice(0, 200), code: l.code?.slice(0, 60) })) } }) // prettier-ignore
+      // Danh sách nhóm / ĐVT chỉ cần cho dòng phải mở mã: hỏng thì vẫn khớp mã được.
+      const taiNhom = api<MaterialTaxonomy>('/api/dept/warehouse/material-taxonomy').catch(() => TAX_RONG) // prettier-ignore
+      const { results } = await api<{ results: MatchResult[] }>('/api/dept/supply/po-materials/match', { method: 'POST', body: { items: doc.lines.map((l) => ({ name: l.name.slice(0, 200), code: l.code?.slice(0, 60), spec: l.spec?.slice(0, 200) })) } }) // prettier-ignore
+      const nhom = await taiNhom
+      setTax(nhom)
+      setDaSoat(false)
       setRows(
         doc.lines.map((pasted, i) => {
           const r = results[i]
           const idx = r.match ? Math.max(0, r.candidates.findIndex((c) => c.id === r.match!.id)) : -1 // prettier-ignore
           const candidates = r.match && r.candidates.length === 0 ? [r.match] : r.candidates // prettier-ignore
-          return { pasted, result: { ...r, candidates }, choice: r.match ? idx : 'skip' }
+          return {
+            pasted,
+            result: { ...r, candidates },
+            choice: r.match ? idx : 'skip',
+            moi: maMoiTuDong(template, pasted, candidates, nhom),
+          }
         }),
       )
     } catch (e) {
@@ -123,7 +157,7 @@ export function DanExcelSheet({
   const dong = useMemo(
     () =>
       (rows ?? []).map((r): Line | null => {
-        if (r.choice === 'skip') return null
+        if (r.choice === 'skip' || r.choice === 'moi' || r.choice === 'tim') return null
         if (r.choice === 'free') return dongTuDoTuDan(template, r.pasted)
         const m = r.result.candidates[r.choice]
         return m ? dongTuDan(template, newLine(template, m), r.pasted) : null
@@ -134,7 +168,59 @@ export function DanExcelSheet({
   const tienVao = vao.reduce((s, l) => s + lineAmount(template, l), 0)
   const lech = dong.filter((l, i) => l && lechTien(template, l, rows![i].pasted, currency) != null).length // prettier-ignore
   const fuzzy = (rows ?? []).filter((r) => r.result.confidence === 'fuzzy' && r.choice !== 'skip').length // prettier-ignore
-  const none = dong.length - vao.length
+  const none = (rows ?? []).filter((r, i) => !dong[i] && r.choice !== 'moi').length
+  const chuaMa = (rows ?? []).filter((r) => r.choice === 'skip' && !r.result.match && !r.vuaTao).length // prettier-ignore
+  const cho = (rows ?? []).filter((r) => r.choice === 'moi')
+  const thieu = cho.filter((r) => thieuGi(r.moi).length > 0).length
+  /** Dòng phải nhìn lại trước khi mở mã: đang có mã gần giống, hoặc ĐVT lạ. */
+  const canSoat = cho.filter((r) => r.result.candidates.length > 0 || dvtLa(r.moi, tax)).length // prettier-ignore
+
+  const sua = (i: number, patch: Partial<PasteRow>) =>
+    setRows((rs) => rs!.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+  /** Đưa một mã vào danh sách chọn của dòng rồi chọn nó. */
+  const nhanMa = (r: PasteRow, m: PoMaterial, them: Partial<PasteRow> = {}): PasteRow => {
+    const k = r.result.candidates.findIndex((c) => c.id === m.id)
+    const candidates = k < 0 ? [...r.result.candidates, m] : r.result.candidates
+    return { ...r, ...them, loi: undefined, result: { ...r.result, candidates }, choice: k < 0 ? candidates.length - 1 : k } // prettier-ignore
+  }
+  function khaiHet() {
+    setDaSoat(false)
+    setRows((rs) => rs!.map((r) => (r.choice === 'skip' && !r.result.match && !r.vuaTao ? { ...r, choice: 'moi' } : r))) // prettier-ignore
+  }
+
+  /** Tạo lần lượt — số mã cấp nối tiếp theo nhóm nên không gửi song song. */
+  async function taoMa() {
+    if (busy || !rows) return
+    setBusy(true)
+    setErr(null)
+    const xong = new Map<number, string>()
+    const hong = new Map<number, string>()
+    for (const [i, r] of rows.entries()) {
+      if (r.choice !== 'moi') continue
+      const kq = await taoMotMa(thanMaMoi(template, r.moi, r.pasted, tax))
+      if ('id' in kq) xong.set(i, kq.id)
+      else hong.set(i, kq.loi)
+    }
+    invalidateMaterialPickCache()
+    try {
+      const ids = [...new Set(xong.values())]
+      const { materials } = ids.length
+        ? await api<{ materials: PoMaterial[] }>(`/api/dept/supply/po-materials?ids=${ids.join(',')}`) // prettier-ignore
+        : { materials: [] }
+      setRows(
+        rows.map((r, i) => {
+          const m = materials.find((x) => x.id === xong.get(i))
+          return m ? nhanMa(r, m, { vuaTao: m.id }) : { ...r, loi: hong.get(i) }
+        }),
+      )
+      if (hong.size) setErr(`${hong.size} mã chưa tạo được, xem lý do ở từng dòng`)
+    } catch (e) {
+      // Mã đã nằm trong danh mục; bấm lại thì máy chủ trả đúng mã đó, không mở trùng.
+      setErr(`Đã tạo ${xong.size} mã nhưng chưa đọc lại được (${apiErrorText(e)}). Bấm lại lần nữa`) // prettier-ignore
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <Sheet
@@ -151,13 +237,20 @@ export function DanExcelSheet({
             </Btn>
             <SheetActions
               busy={busy}
-              disabled={vao.length === 0}
+              disabled={
+                cho.length ? thieu > 0 || (canSoat > 0 && !daSoat) : vao.length === 0
+              }
               onCancel={onClose}
               onConfirm={() => {
+                if (cho.length) return void taoMa()
                 onConfirm({ lines: vao })
                 onClose()
               }}
-              confirmLabel={`Thêm ${vao.length} dòng vào đơn`}
+              confirmLabel={
+                cho.length
+                  ? `Tạo ${cho.length} mã mới`
+                  : `Thêm ${vao.length} dòng vào đơn`
+              }
             />
           </>
         ) : (
@@ -211,6 +304,56 @@ export function DanExcelSheet({
               </span>
             )}
           </div>
+          {(chuaMa > 0 || cho.length > 0) && (
+            <div className="text-k-sm mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 border-y border-[var(--hair)] py-2">
+              {chuaMa > 0 && (
+                <Btn onClick={khaiHet}>Tạo mã mới cho cả {chuaMa} dòng chưa có mã</Btn>
+              )}
+              {cho.length > 0 && (
+                <>
+                  <span>
+                    Đang khai <b className="num">{cho.length}</b> mã mới
+                    {thieu > 0 && (
+                      <span className="k-t-stop">
+                        {' '}
+                        · {thieu} mã còn thiếu nhóm, tên hoặc ĐVT
+                      </span>
+                    )}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    Nhóm cho cả {cho.length} mã
+                    <NhomPick
+                      label="Nhóm cho mọi mã mới"
+                      tax={tax}
+                      value={
+                        cho.every((r) => r.moi.group === cho[0].moi.group)
+                          ? cho[0].moi.group
+                          : ''
+                      }
+                      onChange={(group) => setRows((rs) => rs!.map((r) => (r.choice === 'moi' ? { ...r, moi: { ...r.moi, group } } : r)))} // prettier-ignore
+                    />
+                  </span>
+                  {tax.groups.length === 0 && (
+                    <span className="k-t-stop">
+                      Chưa tải được danh sách nhóm. Bấm “Sửa cột / dán lại” rồi khớp mã
+                      lại
+                    </span>
+                  )}
+                  {canSoat > 0 && (
+                    <label className="k-t-warn inline-flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={daSoat}
+                        onChange={(e) => setDaSoat(e.target.checked)}
+                      />
+                      Đã xem {canSoat} dòng có mã gần giống hoặc ĐVT lạ, đúng là hàng khác
+                    </label>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          {err && <p className="k-t-stop text-k-sm mb-2">{err}</p>}
           <Grid minWidth={860}>
             <GridHead>
               <Th>Trên tờ</Th>
@@ -235,64 +378,105 @@ export function DanExcelSheet({
                 const app = l ? lechTien(template, l, p, currency) : null
                 const khacDvt = !!l && !sameUnit(p.unit, l.unit)
                 const phu = [p.product ?? p.code, p.spec, p.grade].filter(Boolean)
+                const chon = typeof r.choice === 'number' ? r.result.candidates[r.choice] : null // prettier-ignore
+                const khacCo = !!chon?.spec && !!p.spec && !cungCo(chon.spec, p.spec)
                 return (
-                  <GridRow key={i}>
-                    <Td>
-                      {p.name}
-                      {phu.length > 0 && (
-                        <span className="text-k-sm block text-[var(--ink-3)]">
-                          {phu.join(' · ')}
-                        </span>
-                      )}
-                    </Td>
-                    <Td num>
-                      {p.qty != null ? num(p.qty) : '—'}
-                      {khacDvt && (
-                        <span className="k-t-warn text-k-sm block">
-                          tờ {p.unit}, mã {l.unit}
-                        </span>
-                      )}
-                    </Td>
-                    <Td num>
-                      {p.price != null ? num(p.price) : '—'}
-                      {l && p.price != null && giaKhacDv(template, l.unit, p) && (
-                        <span className="k-t-warn text-k-sm block">
-                          giá /{p.pricePer}, chưa lấy
-                        </span>
-                      )}
-                    </Td>
-                    <Td num>
-                      {p.amount != null ? num(p.amount) : '—'}
-                      {app != null && (
-                        <span className="k-t-stop text-k-sm block">
-                          đơn tính {num(app)}
-                        </span>
-                      )}
-                    </Td>
-                    <Td>
-                      <Tag tone={tone}>{label}</Tag>
-                    </Td>
-                    <Td>
-                      <Pick
-                        width={270}
-                        label={`Chọn mã cho ${p.name}`}
-                        value={String(r.choice)}
-                        onChange={(v) => setRows((rs) => rs!.map((x, j) => (j === i ? { ...x, choice: v === 'skip' || v === 'free' ? v : Number(v) } : x)))} // prettier-ignore
-                        options={[
-                          ...r.result.candidates.map((c, k) => ({ value: String(k), label: `${c.code} · ${c.name} · ${c.unit}` })), // prettier-ignore
-                          ...(allowFree
-                            ? [
-                                {
-                                  value: 'free',
-                                  label: '— dòng tự gõ (giữ tên trên tờ) —',
-                                },
-                              ]
-                            : []),
-                          { value: 'skip', label: '— bỏ dòng này —' },
-                        ]}
-                      />
-                    </Td>
-                  </GridRow>
+                  <Fragment key={i}>
+                    <GridRow>
+                      <Td>
+                        {p.name}
+                        {phu.length > 0 && (
+                          <span className="text-k-sm block text-[var(--ink-3)]">
+                            {phu.join(' · ')}
+                          </span>
+                        )}
+                      </Td>
+                      <Td num>
+                        {p.qty != null ? num(p.qty) : '—'}
+                        {khacDvt && (
+                          <span className="k-t-warn text-k-sm block">
+                            tờ {p.unit}, mã {l.unit}
+                          </span>
+                        )}
+                      </Td>
+                      <Td num>
+                        {p.price != null ? num(p.price) : '—'}
+                        {l && p.price != null && giaKhacDv(template, l.unit, p) && (
+                          <span className="k-t-warn text-k-sm block">
+                            giá /{p.pricePer}, chưa lấy
+                          </span>
+                        )}
+                      </Td>
+                      <Td num>
+                        {p.amount != null ? num(p.amount) : '—'}
+                        {app != null && (
+                          <span className="k-t-stop text-k-sm block">
+                            đơn tính {num(app)}
+                          </span>
+                        )}
+                      </Td>
+                      <Td>
+                        {chon && chon.id === r.vuaTao ? (
+                          <Tag tone="done">mã mới</Tag>
+                        ) : (
+                          <Tag tone={tone}>{label}</Tag>
+                        )}
+                      </Td>
+                      <Td>
+                        <Pick
+                          width={270}
+                          label={`Chọn mã cho ${p.name}`}
+                          value={String(r.choice)}
+                          onChange={(v) => {
+                            setDaSoat(false)
+                            sua(i, {
+                              choice: /^\d+$/.test(v) ? Number(v) : (v as Choice),
+                            })
+                          }}
+                          options={[
+                            ...r.result.candidates.map((c, k) => ({ value: String(k), label: [c.code, c.name, c.spec, c.unit].filter(Boolean).join(' · ') })), // prettier-ignore
+                            { value: 'moi', label: '+ tạo mã mới từ dòng này' },
+                            { value: 'tim', label: '— tìm mã khác trong danh mục —' },
+                            ...(allowFree
+                              ? [
+                                  {
+                                    value: 'free',
+                                    label: '— dòng tự gõ (giữ tên trên tờ) —',
+                                  },
+                                ]
+                              : []),
+                            { value: 'skip', label: '— bỏ dòng này —' },
+                          ]}
+                        />
+                        {khacCo && (
+                          <span className="k-t-warn text-k-sm block">
+                            mã quy cách {chon!.spec}, tờ {p.spec}
+                          </span>
+                        )}
+                      </Td>
+                    </GridRow>
+                    {(r.choice === 'moi' || r.choice === 'tim') && (
+                      <GridRow>
+                        <Td colSpan={6}>
+                          {r.choice === 'moi' ? (
+                            <KhaiMaMoi
+                              moi={r.moi}
+                              tax={tax}
+                              gan={r.result.candidates}
+                              loi={r.loi}
+                              onDoi={(patch) => {
+                                setDaSoat(false)
+                                sua(i, { moi: { ...r.moi, ...patch }, loi: undefined })
+                              }}
+                              onDung={(k) => sua(i, { choice: k, loi: undefined })}
+                            />
+                          ) : (
+                            <TimMaKhac onChon={(m) => setRows((rs) => rs!.map((x, j) => (j === i ? nhanMa(x, m) : x)))} /> // prettier-ignore
+                          )}
+                        </Td>
+                      </GridRow>
+                    )}
+                  </Fragment>
                 )
               })}
             </GridBody>

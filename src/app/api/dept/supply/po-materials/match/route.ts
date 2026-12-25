@@ -11,6 +11,8 @@ const bodySchema = z.object({
       z.object({
         name: z.string().trim().min(1).max(200),
         code: z.string().trim().max(60).optional().nullable(),
+        /** Quy cách trên tờ — cùng tên khác quy cách là hai mặt hàng. */
+        spec: z.string().trim().max(200).optional().nullable(),
       }),
     )
     .min(1)

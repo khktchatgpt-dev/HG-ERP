@@ -154,6 +154,19 @@ async function hydrate(rows: Record<string, unknown>[]): Promise<PoMaterial[]> {
 /** Chuỗi trông như MÃ vật tư: không khoảng trắng, chữ-số-gạch, 3–40 ký tự. */
 const CODE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._/-]{2,39}$/
 
+/** Khoá so quy cách: "435 x 420 x 50 mm" và "435x420x50" là một. */
+const coQuyCach = (s: string | null | undefined) => sureKey(s).replace(/mm$/, '')
+
+/** Các bộ từ còn lại sau khi bỏ một, rồi bỏ hai từ. Luôn giữ ít nhất 2 từ và quá nửa tên. */
+export function boBotTu(toks: string[]): string[][][] {
+  const n = toks.length
+  const bo1 = toks.map((_, i) => toks.filter((_, j) => j !== i))
+  const bo2 = toks.flatMap((_, i) =>
+    toks.slice(i + 1).map((_, k) => toks.filter((_, j) => j !== i && j !== i + 1 + k)),
+  )
+  return [...(n >= 3 ? [bo1] : []), ...(n >= 5 ? [bo2] : [])]
+}
+
 export const poMaterialsRepo = {
   /**
    * Tìm theo mã / tên / barcode — KHÔNG dính gì tới mẫu đơn.
@@ -265,7 +278,9 @@ export const poMaterialsRepo = {
    *             UI bắt người soạn xác nhận, sai hàng là sai tiền.
    * Không bậc nào trúng → match null + ứng viên top đầu để chọn tay.
    */
-  async matchMany(items: { name: string; code?: string | null }[]): Promise<
+  async matchMany(
+    items: { name: string; code?: string | null; spec?: string | null }[],
+  ): Promise<
     {
       match: PoMaterial | null
       candidates: PoMaterial[]
@@ -333,14 +348,30 @@ export const poMaterialsRepo = {
             out[i] = { match: coded, candidates: [coded], confidence: 'code' }
             return
           }
-          const candidates = await this.search({ q: item.name, limit: 4 })
+          const candidates = await this.search({ q: item.name, limit: 6 })
+          if (candidates.length === 0) {
+            // Tên trên tờ không có nguyên trong danh mục: đưa mã GẦN GIỐNG để người
+            // soạn thấy trước khi mở mã mới. Chỉ gợi ý — không tự nhận là khớp.
+            const near = await this.gan(item.name)
+            const alike = near.find((c) => namesAlike(item.name, c.name))
+            out[i] = { match: alike ?? null, candidates: near, confidence: alike ? 'fuzzy' : null } // prettier-ignore
+            return
+          }
           const key = sureKey(item.name)
-          const sure =
+          const cungTen =
             key.length >= MIN_KEY_LEN
-              ? candidates.find((c) => sureKey(c.name) === key)
-              : undefined
-          if (sure) {
-            out[i] = { match: sure, candidates, confidence: 'sure' }
+              ? candidates.filter((c) => sureKey(c.name) === key)
+              : []
+          if (cungTen.length > 0) {
+            // Cùng tên khác quy cách là hai mặt hàng thật ("Thanh V" 50x50x300 và
+            // 50x50x95). Tờ có quy cách thì chọn đúng cỡ; không cỡ nào trùng thì chỉ ĐỀ CỬ.
+            const spec = coQuyCach(item.spec)
+            const dung = spec
+              ? cungTen.find((c) => coQuyCach(c.spec) === spec)
+              : cungTen[0]
+            const chuaKhai = cungTen.find((c) => !c.spec?.trim())
+            const chon = dung ?? chuaKhai
+            out[i] = { match: chon ?? cungTen[0], candidates, confidence: chon ? 'sure' : 'fuzzy' } // prettier-ignore
             return
           }
           const fuzzy = candidates.find((c) => namesAlike(item.name, c.name))
@@ -353,6 +384,34 @@ export const poMaterialsRepo = {
       )
     }
     return out
+  },
+
+  /**
+   * MÃ GẦN GIỐNG khi tìm đủ từ không ra (25/12/2026): bỏ bớt MỘT từ, vẫn trống thì bỏ
+   * HAI, mỗi lượt một truy vấn. "Nệm ghế Halli màu tím" → các mã Halli màu khác.
+   */
+  async gan(name: string, limit = 4): Promise<PoMaterial[]> {
+    const toks = searchTokens(name, 7).map((t) => t.replace(/["\\]/g, ''))
+    for (const to of boBotTu(toks.filter(Boolean))) {
+      const { data } = await db()
+        .from('warehouse_materials')
+        .select(COLS)
+        .eq('is_active', true)
+        .or(
+          to
+            .map((ts) => `and(${ts.map((t) => `search_text.ilike."%${t}%"`).join(',')})`)
+            .join(','),
+        )
+        .limit(60)
+      const rows = (data as Record<string, unknown>[] | null) ?? []
+      if (rows.length === 0) continue
+      const diem = (r: Record<string, unknown>) => {
+        const hay = normalizeSearch(`${r.name} ${r.spec ?? ''}`)
+        return toks.filter((t) => hay.includes(t)).length
+      }
+      return hydrate([...rows].sort((a, b) => diem(b) - diem(a)).slice(0, limit))
+    }
+    return []
   },
 
   /** Nạp lại đúng các vật tư đang nằm trên dòng (mở form sửa đơn). */
