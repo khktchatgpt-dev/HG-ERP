@@ -1,8 +1,10 @@
 import { db } from '@/server/db'
+import { docHetTheoId } from '@/server/doc-het'
 import { BadRequest, Conflict, NotFound } from '@/server/http'
 import { assertAction } from '@/modules/core/rbac/rbac.service'
 import type { User } from '@/modules/core/users/users.repo'
 import { todayVn } from '@/lib/date-vn'
+import { poLineAmount, type PoLineAmountInput } from '@/lib/po-line'
 import {
   fxDeviationPct,
   planFxAssign,
@@ -223,18 +225,17 @@ export const fxRatesService = {
     dry: boolean,
   ): Promise<{ plan: FxAssignPlan[]; assigned: number; skipped: number }> {
     await assertAction(user, 'accounting.fx.manage')
-    const [rates, docs, poAmt, soAmt] = await Promise.all([
-      fxRatesRepo.all(),
-      foreignDocs(),
-      lineTotals('supply_purchase_order_lines', 'po_id', 'qty_ordered'),
-      lineTotals('sales_order_lines', 'order_id', 'qty'),
+    const [rates, docs] = await Promise.all([fxRatesRepo.all(), foreignDocs()])
+    const pos = docs.pos.filter((p) => p.fx_rate == null)
+    const sos = docs.sos.filter((s) => s.fx_rate == null)
+    const [poAmt, soAmt] = await Promise.all([
+      poTotals(pos.map((p) => p.id)),
+      soTotals(sos.map((s) => s.id)),
     ])
     const input: FxAssignDoc[] = [
-      ...docs.pos
-        .filter((p) => p.fx_rate == null)
+      ...pos
         .map((p) => ({ id: p.id, kind: 'po' as const, code: p.code, currency: p.currency, fx_date: poFxDate(p), amount: poAmt.get(p.id) ?? 0 })), // prettier-ignore
-      ...docs.sos
-        .filter((s) => s.fx_rate == null)
+      ...sos
         .map((s) => ({ id: s.id, kind: 'so' as const, code: s.code, currency: s.currency, fx_date: soFxDate(s), amount: soAmt.get(s.id) ?? 0 })), // prettier-ignore
     ]
     const plan = planFxAssign(input, rates).sort((a, b) =>
@@ -258,27 +259,47 @@ export const fxRatesService = {
   },
 }
 
-/** Σ qty × unit_price theo chứng từ, làm tròn từng dòng (cùng luật `lib/lsx-finance`). */
-async function lineTotals(
-  table: 'supply_purchase_order_lines' | 'sales_order_lines',
-  key: 'po_id' | 'order_id',
-  qtyCol: 'qty_ordered' | 'qty',
-): Promise<Map<string, number>> {
-  // Hai bảng khác tên cột nên gọi tách để PostgREST suy kiểu được; gộp lại một
-  // vòng cộng vì luật làm tròn từng dòng là chung.
-  const q =
-    table === 'supply_purchase_order_lines'
-      ? db().from('supply_purchase_order_lines').select('po_id, qty_ordered, unit_price').limit(10000) // prettier-ignore
-      : db().from('sales_order_lines').select('order_id, qty, unit_price').limit(10000)
-  const { data, error } = await q
-  if (error) throw new Error(error.message)
+/**
+ * Tiền theo đơn mua, làm tròn từng dòng (cùng luật `lib/lsx-finance`). Tính qua
+ * `poLineAmount`: dòng giá theo kg / m² nhân với `qty2`, không phải SL đặt.
+ */
+async function poTotals(ids: string[]): Promise<Map<string, number>> {
+  const rows = await docHetTheoId(ids, (lo, from, to) =>
+    db()
+      .from('supply_purchase_order_lines')
+      .select('po_id, qty_ordered, unit_price, price_basis, qty2')
+      .in('po_id', lo)
+      .order('id')
+      .range(from, to),
+  )
+  return congTheo(
+    (rows as ({ po_id: string } & PoLineAmountInput)[]).map((r) => [
+      r.po_id,
+      poLineAmount(r),
+    ]),
+  )
+}
+
+/** Tiền theo đơn bán: Σ SL × đơn giá, làm tròn từng dòng. */
+async function soTotals(ids: string[]): Promise<Map<string, number>> {
+  const rows = await docHetTheoId(ids, (lo, from, to) =>
+    db()
+      .from('sales_order_lines')
+      .select('order_id, qty, unit_price')
+      .in('order_id', lo)
+      .order('id')
+      .range(from, to),
+  )
+  return congTheo(
+    rows.map((r) => [r.order_id, Number(r.qty ?? 0) * Number(r.unit_price ?? 0)]),
+  )
+}
+
+const r2 = (n: number) => Math.round(n * 100) / 100
+
+function congTheo(cap: [string, number][]): Map<string, number> {
   const out = new Map<string, number>()
-  for (const raw of (data ?? []) as unknown[]) {
-    const r = raw as Record<string, unknown>
-    const id = String(r[key])
-    const v = Math.round(Number(r[qtyCol] ?? 0) * Number(r.unit_price ?? 0) * 100) / 100
-    out.set(id, Math.round(((out.get(id) ?? 0) + v) * 100) / 100)
-  }
+  for (const [id, v] of cap) out.set(id, r2((out.get(id) ?? 0) + r2(v)))
   return out
 }
 
