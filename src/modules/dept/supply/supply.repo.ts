@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import { docHetTheoId } from '@/server/doc-het'
 import { tiLeChoBo, type LsxSplit } from '@/lib/po-lsx-split'
 import { poLineAmount, type PriceBasis } from '@/lib/po-line'
 import { docEventAt } from '@/lib/date-vn'
@@ -101,13 +102,17 @@ export const supplyRepo = {
     const out = new Map<string, { done: number; total: number }>()
     if (ids.length === 0) return out
     // qty_open (0154): dòng ĐÃ CHỐT THIẾU đếm là "xong" — không còn ai chờ nó về.
-    const { data } = await db()
-      .from('supply_po_line_status')
-      .select('id, po_id, qty_ordered, qty_received, qty_open, closed_short_at')
-      .in('po_id', ids.slice(0, 400))
-      .limit(10000)
     type R = { id: string; po_id: string; qty_open: number }
-    for (const r of await apKhuCho((data ?? []) as R[])) {
+    // Cột của VIEW luôn mang kiểu "có thể null" — id / po_id của dòng đơn thì không.
+    const rows = await docHetTheoId(ids, (lo, from, to) =>
+      db()
+        .from('supply_po_line_status')
+        .select('id, po_id, qty_ordered, qty_received, qty_open, closed_short_at')
+        .in('po_id', lo)
+        .order('id')
+        .range(from, to),
+    )
+    for (const r of await apKhuCho(rows as R[])) {
       const cur = out.get(r.po_id) ?? { done: 0, total: 0 }
       cur.total++
       if (Number(r.qty_open ?? 0) <= 0) cur.done++
