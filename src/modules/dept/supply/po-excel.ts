@@ -1,6 +1,7 @@
 import { nhomTheoSp } from '@/lib/po-nhom-sp'
 import { chiaLenhDong, lenhChoPhieu, tienTheoLenh } from '@/lib/po-lsx-split'
 import ExcelJS from 'exceljs'
+import { doiSangVnd, dongTyGia, tienInCua } from '@/lib/po-quy-vnd'
 import { chenLogoExcel } from '@/server/excel-logo'
 import {
   currencyDecimals,
@@ -117,6 +118,8 @@ function excelColumns(
     priceUnitOf?: ReturnType<typeof poPriceUnitPerLine>
     /** Dòng của đơn — cột khai báo trống ở mọi dòng thì không xuất (`poPrintKeys`). */
     lines: readonly PoPrintLine[]
+    /** Tờ đã đổi sang VND: cột đơn giá gốc đứng trước — cùng phiếu in. */
+    goc: { currency: string; tyGia: number } | null
   },
 ): XCol[] {
   const meta = poTemplateMeta(t)
@@ -203,8 +206,22 @@ function excelColumns(
   }
 
   // Cột trắng ở mọi dòng không xuất (12/10/2026) — cùng luật phiếu in, xem `poPrintKeys`.
-  return poPrintKeys(t, ctx.lines).map((key) => {
+  const goc = ctx.goc
+  return poPrintKeys(t, ctx.lines).flatMap((key) => {
     const hit = fixed[key]
+    if (key === '@price' && goc)
+      return [
+        {
+          label: `Đơn giá (${goc.currency})`,
+          width: 10,
+          align: 'right',
+          num: true,
+          numFmtFor: () => (goc.currency === 'USD' ? '"$"#,##0.00##' : '#,##0.00##'),
+          // Giá 0 (hàng gửi sửa) để trống như phiếu in.
+          value: (l) => l.gia_goc || '',
+        } satisfies XCol,
+        hit,
+      ]
     if (hit) return hit
     const f = poField(t, key)!
     const get = (l: PoPrintLine) =>
@@ -285,13 +302,21 @@ export async function buildPoExcel(input: {
    * nên đổi khổ chỉ đổi tỉ lệ thu, không vỡ bố cục.
    */
   orientation?: 'portrait' | 'landscape'
+  /** Đơn ngoại tệ: tiền trên file ('vnd' | 'goc'), trống = cùng mặc định phiếu in. */
+  tien?: string | null
 }): Promise<Buffer> {
-  const { company, po, supplier } = input
+  const { company, supplier } = input
+  const vnd =
+    tienInCua(input.po, supplier, input.tien) === 'vnd'
+      ? doiSangVnd(input.po, input.lines, input.shipments)
+      : null
+  const po = vnd?.po ?? input.po
+  const linesIn: PoPrintLine[] = vnd?.lines ?? input.lines
   // Dòng phí / dịch vụ (0234) xuống cuối bảng — cùng thứ tự phiếu in. Đơn ghi
   // "Thuộc SP" cho ≥ 2 SP thì gom nhóm như phiếu in (lib/po-nhom-sp).
-  const phi = input.lines.filter((l) => l.line_kind === 'phi')
-  const nhom = nhomTheoSp(input.lines.filter((l) => l.line_kind !== 'phi'))
-  const lines = nhom ? [...nhom.flatMap((g) => g.dong), ...phi] : feeLast(input.lines)
+  const phi = linesIn.filter((l) => l.line_kind === 'phi')
+  const nhom = nhomTheoSp(linesIn.filter((l) => l.line_kind !== 'phi'))
+  const lines = nhom ? [...nhom.flatMap((g) => g.dong), ...phi] : feeLast(linesIn)
   /** Dòng đầu mỗi nhóm → tiêu đề nhóm in ngay trên nó. */
   const tieuDeNhom = new Map(
     (nhom ?? []).map((g, gi) => {
@@ -309,12 +334,13 @@ export async function buildPoExcel(input: {
     }),
   )
   const tpl = input.tpl ?? DEFAULT_DOC_TEMPLATES.PO
-  const shipments = input.shipments ?? []
+  const shipments = (vnd ? vnd.shipments : input.shipments) ?? []
   const template = po.template ?? 'simple'
   const title = poPrintTitle(template, tpl)
   const d = new Date(po.created_at)
   // LSX + Đơn hàng không là cột bảng kê — nằm ở khối tham chiếu đầu file.
   const cols = excelColumns(template, po.currency, {
+    goc: vnd?.goc ?? null,
     orderDate: d,
     expectedAt: po.expected_at,
     priceUnitOf: poPriceUnitPerLine(poTemplateMeta(template).priceUnit, lines),
@@ -513,6 +539,16 @@ export async function buildPoExcel(input: {
   set(r, 1, `${company.company_name ?? ''} cần đặt hàng sản phẩm sau:`, {
     font: { size: 10 },
   })
+
+  if (vnd) {
+    r++
+    ws.mergeCells(r, rightStart, r, n)
+    set(r, rightStart, dongTyGia(vnd.goc), {
+      font: { bold: true, italic: true, size: 10 },
+      alignment: { horizontal: 'center' },
+      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: HEAD_FILL } },
+    })
+  }
 
   /* ── Bảng hàng: tiêu đề vàng, Đơn giá + Thời gian giao chữ đỏ ───────────── */
   r++
@@ -787,7 +823,7 @@ export async function buildPoExcel(input: {
           l.amount != null && l.amount > 0 ? roundMoney(l.amount, po.currency) : '',
           {
             font: { size: 9 },
-            numFmt: '#,##0',
+            numFmt: moneyTotalFmt,
             alignment: { horizontal: 'right' },
           },
         )

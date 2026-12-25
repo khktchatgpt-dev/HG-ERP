@@ -1,10 +1,11 @@
 import { CanhBaoChuaChia, PhanTheoLenhIn } from './phan-theo-lenh-in'
+import { columnsFor, fmt, type Col } from './cot-phieu-in'
+import { DoiTien } from './doi-tien-in'
 import { nhomTheoSp } from '@/lib/po-nhom-sp'
 import { chiaLenhDong, lenhChoPhieu } from '@/lib/po-lsx-split'
 import {
   feeLast,
   fmtMoney,
-  packCount,
   poLineAmount,
   poMoney,
   qtyTotals,
@@ -13,15 +14,8 @@ import {
 } from '@/lib/po-line'
 import { poPrintTitle, poTemplateMeta, type PoTemplate } from '@/lib/po-template'
 import { poPdfName } from '@/lib/print-file-name'
-import {
-  PO_PRICE_SUFFIX_TEMPLATES,
-  poPrintFieldText,
-  poPrintKeys,
-  PO_PRINT_QTY_LABEL,
-  poField,
-  poPriceSuffix,
-  poPriceUnitPerLine,
-} from '@/lib/po-fields'
+import { doiSangVnd, dongTyGia, tienInCua, tyGiaIn } from '@/lib/po-quy-vnd'
+import { PO_PRINT_QTY_LABEL, poPriceUnitPerLine } from '@/lib/po-fields'
 import {
   PrintLetterhead,
   PrintMeta,
@@ -59,6 +53,8 @@ export type PoPrintLine = {
   material_unit: string
   qty_ordered: number
   unit_price: number | null
+  /** Giá gốc ngoại tệ khi tờ in đã đổi sang VND (`doiSangVnd`). */
+  gia_goc?: number | null
   price_basis: 'unit' | 'unit2'
   qty2: number | null
   /** 0182 — quy đổi giá tổng quát: in "17,5 Lít/Thùng" để NCC hiểu phép nhân. */
@@ -104,6 +100,8 @@ export type PoPrintHeader = {
   code: string
   template: PoTemplate
   currency: string
+  /** Tỷ giá của đơn ngoại tệ — tờ in tính tiền VND được (lib/po-quy-vnd). */
+  fx_rate?: number | null
   vat_rate: number | null
   price_includes_vat: boolean
   discount_amount: number | null
@@ -142,155 +140,6 @@ export type PoPrintSupplier = {
   contact_phone?: string | null
 } | null
 
-const fmt = (n: number | null | undefined) =>
-  n == null ? '' : Number(n).toLocaleString('vi-VN')
-
-type Col = {
-  label: string
-  /** Nội dung ô — trả '' cho ô trống, KHÔNG trả '0' (phiếu gửi NCC đọc rối). */
-  cell: (l: PoPrintLine, i: number) => React.ReactNode
-  align?: 'left' | 'right'
-  /** Cột này là nơi in dòng tổng cộng ở cuối bảng. */
-  isAmount?: boolean
-}
-
-const colStt: Col = { label: 'STT', cell: (_l, i) => i + 1 }
-/*
- * NHÃN CỘT LẤY ĐÚNG CHỮ CỦA "FORM ĐẶT HÀNG MỚI".
- *
- * Đối chiếu 45 sheet đơn thật trong sổ Cung ứng: mọi sheet theo form mới đều gọi
- * cột này là "Tên sản phẩm / vật tư", và hai cột tiền luôn kèm đơn vị tiền trong
- * ngoặc — "Đơn giá (VND)", "Thành tiền (VND)". Trước đây phiếu app gọi "Tên vật
- * tư" / "Đơn giá" / "Thành tiền", lại thêm "Đơn giá / kg" riêng cho hai mẫu tính
- * theo khối lượng, nên năm mẫu in ra đọc như năm biểu mẫu khác nhau.
- *
- * Cột "Mã sản phẩm" (mã vật tư danh mục) và cột "LSX" ĐÃ BỎ khỏi bảng kê
- * (12/08/2026 — form mẫu mới): LSX + Đơn hàng nằm ở khung góc phải đầu phiếu,
- * mã nội bộ NCC không cần.
- */
-const colName: Col = {
-  label: 'Tên sản phẩm / vật tư',
-  align: 'left',
-  cell: (l) => l.material_name,
-}
-const colUnit: Col = { label: 'ĐVT', cell: (l) => l.material_unit }
-const colNote: Col = { label: 'Ghi chú', cell: (l) => l.note ?? '', align: 'left' }
-const amountCol = (currency: string): Col => ({
-  label: `Thành tiền (${currency})`,
-  align: 'right',
-  isAmount: true,
-  // Làm tròn theo TIỀN TỆ: VND về đồng, USD về cent — đơn gỗ chốt $700.21.
-  cell: (l) =>
-    l.unit_price != null ? fmtMoney(roundMoney(poLineAmount(l), currency), currency) : '',
-})
-const priceCol = (currency: string, unit: string | null): Col => ({
-  // Giữ "/kg" trong ngoặc chứ không bỏ hẳn: mẫu nhôm và inox tính tiền bằng
-  // (tổng kg × đơn giá), NCC phải thấy giá là giá theo kg mới đối chiếu được
-  // báo giá của chính họ. Dạng ngoặc giữ cho nhãn cùng khuôn với các mẫu khác.
-  label: unit ? `Đơn giá (${currency}/${unit})` : `Đơn giá (${currency})`,
-  align: 'right',
-  cell: (l) => (l.unit_price == null ? '' : fmtMoney(l.unit_price, currency)),
-})
-
-/**
- * Bộ cột của phiếu in theo MẪU ĐƠN — thứ tự và nhãn đọc từ `PO_PRINT_ORDER`
- * (`@/lib/po-fields`), chung một khai báo với form nhập. Bộ cột này là mẫu NCC
- * đang ký nên `po-fields.test.ts` khoá lại từng nhãn, đổi là test đỏ.
- *
- * Phiếu nhôm phải có kg/m + tổng kg thì NCC mới đối chiếu barem; phiếu phụ kiện
- * phải có SL đơn hàng + tồn kho thì kho NCC mới hiểu vì sao đặt con số đó.
- */
-function columnsFor(
-  t: PoTemplate,
-  currency: string,
-  /** Giá trị đầu đơn lặp xuống từng dòng (khung chuẩn 08/2026). */
-  ctx: {
-    orderDate: Date
-    expectedAt: string | null
-    /** Mẫu tính theo kg mà có dòng giá theo ĐVT — xem `poPriceUnitPerLine`. */
-    priceUnitOf?: ReturnType<typeof poPriceUnitPerLine>
-    /** Dòng của đơn — cột khai báo trống ở mọi dòng thì không in (`poPrintKeys`). */
-    lines: readonly PoPrintLine[]
-  },
-): Col[] {
-  const meta = poTemplateMeta(t)
-  const dmy = (d: Date) => d.toLocaleDateString('vi-VN')
-  const fixed: Record<string, Col> = {
-    '@stt': colStt,
-    // Mã vật tư danh mục — mẫu nào khai '@code' thì NCC đặt hàng theo mã (mây S.H.T).
-    '@code': { label: 'Mã sản phẩm', cell: (l) => l.material_code },
-    '@name': colName,
-    '@unit': colUnit,
-    '@orderdate': { label: 'Ngày đặt hàng', cell: () => dmy(ctx.orderDate) },
-    '@delivery': {
-      label: 'Thời gian giao hàng',
-      cell: () => (ctx.expectedAt ? dmy(new Date(ctx.expectedAt)) : ''),
-    },
-    '@qty': {
-      label: PO_PRINT_QTY_LABEL[t],
-      align: 'right',
-      /*
-       * SL đặt + QUY ĐỔI ĐÓNG GÓI ngay dưới (0128). NCC bán theo bì/bó chứ
-       * không theo con: in "13.596" trơ trọi thì họ phải tự chia rồi gọi lại
-       * hỏi cho chắc. Chỉ hiện khi dòng có chụp đóng gói — đơn cũ không có thì
-       * phiếu y như trước.
-       */
-      cell: (l) => {
-        // Bản xem trước từ NHÁP có dòng chưa nhập SL (qty 0) — in trống chứ
-        // không in "0" (quy tắc chung: ô trống trả '', phiếu NCC đọc rối).
-        // Đơn đã lưu không đi qua nhánh này: schema chặn qty ≤ 0.
-        if (!(l.qty_ordered > 0)) return ''
-        const packs = packCount(l.qty_ordered, l.pack_size ?? null)
-        if (packs == null || !l.pack_unit) return fmt(l.qty_ordered)
-        return (
-          <>
-            {fmt(l.qty_ordered)}
-            <div className="text-[10px] whitespace-nowrap">
-              {Number.isInteger(packs) ? '=' : '≈'} {fmt(packs)} {l.pack_unit}
-            </div>
-          </>
-        )
-      },
-    },
-    '@price': PO_PRICE_SUFFIX_TEMPLATES.includes(t)
-      ? {
-          // Mẫu chốt CƠ SỞ TÍNH TIỀN từng dòng (bao bì/kính/xốp/gia công):
-          // đơn giá in kèm /thùng, /m², /m³, /kg — NCC đối chiếu được báo giá.
-          label: `Đơn giá (${currency})`,
-          align: 'right',
-          cell: (l) =>
-            l.unit_price != null
-              ? `${fmtMoney(l.unit_price, currency)}${poPriceSuffix(t, l.carton_basis, l.material_unit)}`
-              : '',
-        }
-      : ctx.priceUnitOf
-        ? {
-            // Đơn trộn giá/kg với giá/cây: đơn vị rời nhãn cột, xuống từng ô.
-            label: `Đơn giá (${currency})`,
-            align: 'right',
-            cell: (l) =>
-              l.unit_price != null
-                ? `${fmtMoney(l.unit_price, currency)}${ctx.priceUnitOf!(l)}`
-                : '',
-          }
-        : priceCol(currency, meta.priceUnit),
-    '@amount': amountCol(currency),
-    '@note': colNote,
-  }
-
-  // Cột trắng ở mọi dòng không in (12/10/2026) — xem `poPrintKeys`.
-  return poPrintKeys(t, ctx.lines).map((key) => {
-    const hit = fixed[key]
-    if (hit) return hit
-    const f = poField(t, key)!
-    return {
-      label: f.printLabel ?? f.label,
-      align: f.align === 'right' ? 'right' : 'left',
-      cell: (l: PoPrintLine) => poPrintFieldText(f, l),
-    } satisfies Col
-  })
-}
-
 /**
  * In ĐƠN ĐẶT HÀNG gửi NCC — bộ cột, điều khoản và khối chữ ký ĐỔI THEO MẪU ĐƠN
  * (0106). Phòng Cung ứng dùng 5 mẫu khác nhau; in tất cả bằng một bảng chung thì
@@ -301,11 +150,13 @@ function columnsFor(
 export function PoPrintSheet({
   company,
   tpl = DEFAULT_DOC_TEMPLATES.PO,
-  po,
+  po: poGoc,
   supplier,
-  lines: linesIn,
-  exportHref,
-  shipments,
+  lines: linesGoc,
+  exportHref: exportGoc,
+  shipments: shipmentsGoc,
+  tien,
+  chuyenTien,
 }: {
   company: PrintCompany & { company_name?: string | null }
   /**
@@ -319,6 +170,10 @@ export function PoPrintSheet({
   lines: PoPrintLine[]
   /** Đơn ĐÃ LƯU truyền link tải .xlsx — bản xem trước từ nháp thì không có. */
   exportHref?: string
+  /** Người in chọn tiền trên tờ ('vnd' | 'goc'); trống = theo `tienInCua`. */
+  tien?: string | null
+  /** Đường dẫn trang in hiện tại, để nối `tien=` — có thì hiện nút đổi tiền. */
+  chuyenTien?: string
   /**
    * LỊCH GIAO theo đợt (0152, in từ 28/08): cam kết NCC đã chốt phải nằm TRÊN
    * TỜ GIẤY NCC ký — một dòng "Hẹn giao" không tả được "1.200 tấm chia 2 đợt".
@@ -330,6 +185,15 @@ export function PoPrintSheet({
     lines: { name: string; qty: number; unit: string; amount: number | null }[]
   }[]
 }) {
+  // Đơn ngoại tệ in theo VND: đổi MỘT LẦN ở đây, mọi khối dưới tính như đơn VND.
+  const tienIn = tienInCua(poGoc, supplier, tien)
+  const vnd = tienIn === 'vnd' ? doiSangVnd(poGoc, linesGoc, shipmentsGoc) : null
+  const po = vnd?.po ?? poGoc
+  const linesIn: PoPrintLine[] = vnd?.lines ?? linesGoc
+  const shipments = vnd ? vnd.shipments : shipmentsGoc
+  // File Excel tải ra đúng tờ đang xem.
+  const exportHref =
+    exportGoc && tyGiaIn(poGoc) != null ? `${exportGoc}?tien=${tienIn}` : exportGoc
   // Dòng phí / dịch vụ (0234) xuống cuối bảng — hàng hoá trước, khoản phí sau.
   // Đơn ghi "Thuộc SP" cho ≥ 2 SP thì dòng hàng GOM THEO SP (lib/po-nhom-sp,
   // bản vẽ KSMTZ7fhSnzuTyVyt818Uh): mỗi nhóm một dòng tiêu đề, STT vẫn liền.
@@ -344,6 +208,7 @@ export function PoPrintSheet({
   const d = new Date(po.created_at)
   // LSX + Đơn hàng KHÔNG là cột bảng kê — chúng ở khung góc phải (PrintMeta).
   const cols = columnsFor(template, po.currency, {
+    goc: vnd?.goc ?? null,
     orderDate: d,
     expectedAt: po.expected_at,
     priceUnitOf: poPriceUnitPerLine(meta.priceUnit, lines),
@@ -462,6 +327,9 @@ export function PoPrintSheet({
         exportHref ? poPdfName(po.code, supplier?.name ?? po.supplier_name) : undefined
       }
     >
+      {chuyenTien && tyGiaIn(poGoc) != null && (
+        <DoiTien href={chuyenTien} dang={tienIn} goc={poGoc.currency} />
+      )}
       <CanhBaoChuaChia lines={lines} lsxSet={lsxDon} />
       <PrintLetterhead
         company={company}
@@ -506,6 +374,11 @@ export function PoPrintSheet({
       <p className="mt-2 text-[12px]">
         {company.company_name} cần đặt hàng sản phẩm sau:
       </p>
+      {vnd && (
+        <p className="ml-auto w-fit bg-yellow-200 px-3 py-0.5 text-[12px] font-bold italic [print-color-adjust:exact]">
+          {dongTyGia(vnd.goc)}
+        </p>
+      )}
 
       {/* `print-color-adjust:exact`: nền vàng/chữ đỏ phải RA GIẤY — trình duyệt
           mặc định bỏ màu nền khi in, phiếu in ra sẽ trắng trơn khác bản mẫu. */}
@@ -518,7 +391,9 @@ export function PoPrintSheet({
               <td
                 key={c.label}
                 className={`border border-black px-1 py-0.5 ${
-                  c.label.startsWith('Đơn giá') || c.label === 'Thời gian giao hàng'
+                  (c.label.startsWith('Đơn giá') &&
+                    !(vnd && c.label === `Đơn giá (${vnd.goc.currency})`)) ||
+                  c.label === 'Thời gian giao hàng'
                     ? 'text-red-600'
                     : ''
                 }`}

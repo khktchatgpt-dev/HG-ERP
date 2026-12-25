@@ -96,6 +96,7 @@ export function previewHeaderFromDraft(
     code: opts.code,
     template: header.template,
     currency: header.currency,
+    fx_rate: Number(header.fxRate || 0) || null,
     vat_rate: header.vat === '' ? null : Number(header.vat),
     price_includes_vat: header.inclVat,
     discount_amount:
