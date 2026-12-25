@@ -70,6 +70,21 @@ export function poFinanceView(x: PoFinanceInput): PoFinanceView {
   return { ...x, waiting_invoice_net: waiting, owed, stage }
 }
 
+/**
+ * Dòng ĐÃ VỀ mà thật sự THIẾU GIÁ. Giá 0 có ghi chú là hàng không tính tiền (gửi NCC
+ * sửa, thay tem nhãn; chi tiết đã tính ở dòng bộ — chủ dự án 25/12/2026) nên không
+ * đếm; giá 0 không ghi chú vẫn nhắc, cùng luật "giá 0 phải ghi vì sao" của Kho.
+ */
+export function laDongThieuGia(x: {
+  qty_received: number
+  amount_received: number
+  unit_price: number | null | undefined
+  note: string | null | undefined
+}): boolean {
+  if (!(x.qty_received > 0) || Math.abs(x.amount_received) >= 0.005) return false
+  return !(x.unit_price === 0 && !!x.note?.trim())
+}
+
 /** Tiền một dòng hoá đơn gồm VAT của chính dòng đó. VAT trống = 0. */
 export function invoiceLineGross(amount: number, vatRate: number | null): number {
   return r2(amount * (1 + (vatRate ?? 0) / 100))
