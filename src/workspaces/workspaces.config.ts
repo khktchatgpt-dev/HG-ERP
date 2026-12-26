@@ -694,10 +694,14 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           // lsx nhưng tên đặt sai"). Trước đó menu ghi "Yêu cầu mua" mà đầu trang ghi
           // "Vật tư theo lệnh" — hai tên một màn. URL giữ `/yeu-cau` cho link cũ.
           { href: '/mua-hang/yeu-cau', label: 'Lệnh sản xuất', icon: 'factory' },
-          // NPL THEO LỆNH (20/11/2026, chủ dự án: "muốn biết NPL nào chưa đặt, còn
-          // thiếu phải vào từng LSX, từng PO") — mọi dòng NPL trên đơn mua của các
-          // lệnh đang chạy, một bảng. Không số trên menu (Q6): số trễ nằm ở tab.
-          { href: '/mua-hang/npl', label: 'NPL theo lệnh', icon: 'boxes' },
+          /*
+            MỘT CHỖ DUY NHẤT cho câu "lệnh này còn đặt gì" (bản rà 8 bước 9, 26/12/2026).
+            Bốn màn từng cùng trả lời câu đó bằng bốn cách tính: NPL theo lệnh, tab Cân đối
+            vật tư của trang lệnh, Kế hoạch mua, và khu Vật tư theo lệnh — người mua không
+            biết tin màn nào. Nay chỉ còn "Vật tư theo lệnh" trên menu; "NPL theo lệnh"
+            (`/mua-hang/npl`, 20/11/2026) và "Kế hoạch mua" (`/mua-hang/bang-ke`, nhóm Ít
+            dùng) GỠ KHỎI MENU — trang vẫn mở được bằng địa chỉ cũ, chưa xoá mã.
+          */
           // VẬT TƯ THEO LỆNH (22/12/2026, C6): từng sản phẩm của lệnh còn thiếu gì phải
           // đặt, hàng về tới đâu — theo BẢNG KÊ MUA Cung ứng giữ (0329) khi Kỹ thuật chưa
           // có định mức. Đường dẫn cố ý KHÔNG là `/mua-hang/vat-tu-…`: mục sáng theo tiền
@@ -749,10 +753,8 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
         items: [
           // Việc ngoài sản xuất gom nhiều đơn mua (0230) — Xây dựng văn phòng, Dự trữ kho…
           { href: '/mua-hang/hang-muc', label: 'Hạng mục', icon: 'folder-kanban' },
-          // BẢNG KÊ VẬT TƯ (08/10/2026, chủ dự án: "bảng kê làm trang riêng trên menu") —
-          // lệnh này còn phải mua gì, bao nhiêu, để lên đơn. Tách khỏi màn lệnh.
-          // 22/10/2026 đổi tên KẾ HOẠCH MUA: bảng kê → chọn NCC → lên đơn trên một màn.
-          { href: '/mua-hang/bang-ke', label: 'Kế hoạch mua', icon: 'clipboard-list' },
+          // "Kế hoạch mua" (`/mua-hang/bang-ke`) gỡ khỏi menu 26/12/2026 — xem chú thích
+          // "MỘT CHỖ DUY NHẤT" ở nhóm Mua hàng. Trang Soát thay đổi còn nút mở nó.
           // 02/11/2026 (T1): trang riêng "lệnh nào đổi từ lần soát" — định mức, lệnh
           // SX (và đơn hàng Sale ở T4).
           { href: '/mua-hang/soat', label: 'Soát thay đổi', icon: 'arrow-left-right' },

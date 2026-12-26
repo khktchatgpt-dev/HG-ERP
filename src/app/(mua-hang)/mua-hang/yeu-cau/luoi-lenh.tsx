@@ -4,25 +4,39 @@ import Link from 'next/link'
 import { MEETING_LEVEL, MEETING_STOP_DAYS } from '@/lib/supply-meeting'
 import { useRouterBao } from '@/lib/tai-trang'
 import type { YeuCauCtx } from './useYeuCau'
-import { conLai, lopMuc, mocCuaLenh, ngay, type YeuCauRow } from './yeu-cau.shared'
+import {
+  conLai,
+  lopMuc,
+  mocCuaLenh,
+  ngay,
+  SO_CAN,
+  type YeuCauRow,
+} from './yeu-cau.shared'
 
 /** Số cột của lưới. */
-const SO_COT = 13
+const SO_COT = 14
 
-const COT: { w?: number; label: string; r?: boolean; sr?: boolean }[] = [
+const COT: { w?: number; label: string; r?: boolean; sr?: boolean; tip?: string }[] = [
   { w: 128, label: 'Lệnh' },
   { w: 132, label: 'Mức' },
-  { w: 150, label: 'Khách · SP' },
+  // Năm cột dưới đây hẹp lại 40px (27/12/2026) để nhường chỗ cho cột "Vật tư" mà cột
+  // "Vướng gì · việc tiếp" — cột người mua đọc nhiều nhất — gần như giữ nguyên bề rộng.
+  { w: 140, label: 'Khách · SP' },
   { w: 118, label: 'Mốc vật tư' },
-  { w: 46, label: 'Đơn', r: true },
+  { w: 40, label: 'Đơn', r: true },
   { w: 62, label: 'Chưa gửi', r: true },
   { w: 62, label: 'Đang mở', r: true },
-  { w: 84, label: 'Về kho', r: true },
+  { w: 78, label: 'Về kho', r: true },
   { w: 62, label: 'Quá hẹn', r: true },
-  { w: 62, label: 'Sẽ trễ', r: true },
+  { w: 54, label: 'Sẽ trễ', r: true },
+  {
+    w: 54,
+    label: 'Vật tư',
+    tip: 'Mở Vật tư theo lệnh: cần gì, đã đặt, đã về, còn phải đặt. Chữ xám = lệnh chưa có số cần',
+  },
   { label: 'Vướng gì · việc tiếp' },
   { w: 78, label: 'Cầm bóng' },
-  { w: 110, label: 'Đảm nhận' },
+  { w: 100, label: 'Đảm nhận' },
 ]
 
 /**
@@ -42,7 +56,7 @@ export function LuoiLenh({ d, today }: { d: YeuCauCtx; today: string }) {
         <thead>
           <tr>
             {COT.map((c) => (
-              <th key={c.label} className={c.r ? 'r' : undefined}>
+              <th key={c.label} className={c.r ? 'r' : undefined} title={c.tip}>
                 {c.label}
               </th>
             ))}
@@ -66,6 +80,7 @@ export function LuoiLenh({ d, today }: { d: YeuCauCtx; today: string }) {
             </td>
             <td className="r">{d.tong.quaHen || ''}</td>
             <td className="r">{d.tong.seTre || ''}</td>
+            <td />
             <td colSpan={3}>
               <span className="sub">
                 mức rủi ro tính bằng đúng hàm của bảng họp và file Excel họp
@@ -164,6 +179,15 @@ function Lenh({ r, d, today }: { r: YeuCauRow; d: YeuCauCtx; today: string }) {
       </td>
       <td className={`r ${seTre ? 'st-w' : ''}`}>
         {seTre || <span className="em">–</span>}
+      </td>
+      <td>
+        <Link
+          className={r.soCan === 'chua' ? 'vt chua' : 'vt'}
+          href={`/mua-hang/lenh-vat-tu/${r.id}`}
+          title={`${r.soCan ? `${SO_CAN[r.soCan]}. ` : ''}Mở vật tư của lệnh ${r.code}`}
+        >
+          mở ›
+        </Link>
       </td>
       <td className="mut" title={r.action ? `${r.reason} → ${r.action}` : r.reason}>
         {r.reason}

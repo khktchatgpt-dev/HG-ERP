@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { fileImageSrcMap } from '@/server/file-image'
 import { authService } from '@/modules/core/auth/auth.service'
 import { isSupplyStaff } from '@/modules/dept/supply/suppliers.service'
@@ -10,6 +10,8 @@ import { LenhScreen } from './LenhScreen'
 import type { LenhXem } from './lenh.shared'
 
 export const dynamic = 'force-dynamic'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Tiêu đề tab mang MÃ LỆNH. Người mua mở ba bốn lệnh ra ba bốn tab để so —
@@ -44,19 +46,18 @@ export default async function Page({
   searchParams: Promise<{ xem?: string; nhap?: string }>
 }) {
   const [{ id }, sp] = await Promise.all([params, searchParams])
-  const xem: LenhXem =
-    sp.xem === 'vat-tu' || sp.xem === 'can-doi' || sp.xem === 'thay-doi' ? sp.xem : 'don'
+  // Tab "Cân đối vật tư" đã gỡ (bản rà 8 bước 9, 26/12/2026): câu "lệnh này còn đặt gì"
+  // chỉ còn MỘT nơi trả lời là khu Vật tư theo lệnh — địa chỉ cũ chuyển sang đó.
+  if (sp.xem === 'can-doi' && UUID.test(id)) redirect(`/mua-hang/lenh-vat-tu/${id}`)
+  const xem: LenhXem = sp.xem === 'vat-tu' || sp.xem === 'thay-doi' ? sp.xem : 'don'
   const user = await authService.requirePageUser()
   const today = todayVn()
   const [detail, supplyStaff, bangKe, choSoat] = await Promise.all([
     buildLsxSupplyDetail(user, id, today),
     isSupplyStaff(user),
-    // Bảng kê chỉ nạp khi cần. Theo vật tư: `?nhap=1` cộng định mức nháp. Cân đối
-    // vật tư tính cả định mức chưa kiểm, như Kế hoạch mua (0 SP được kiểm).
-    xem === 'vat-tu' || xem === 'can-doi'
-      ? loadLsxBangKe(user, id, today, xem === 'can-doi' || sp.nhap === '1').catch(
-          () => null,
-        )
+    // Bảng kê chỉ nạp khi cần (tab Đơn theo vật tư); `?nhap=1` cộng định mức nháp.
+    xem === 'vat-tu'
+      ? loadLsxBangKe(user, id, today, sp.nhap === '1').catch(() => null)
       : null,
     // Tab Thay đổi: cùng nguồn với số "chờ soát" trên menu; hỏng thì thôi, màn vẫn mở.
     xem === 'thay-doi'

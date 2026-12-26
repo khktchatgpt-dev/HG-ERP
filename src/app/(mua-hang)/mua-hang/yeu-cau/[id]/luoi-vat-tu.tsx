@@ -41,7 +41,7 @@ const lopTinh = (t: TinhTrang) =>
 /**
  * THEO VẬT TƯ — gộp dòng các đơn của lệnh theo MÃ, chia khối theo loại/nhóm (cùng
  * `groupForBangKe` với file Excel). CHỈ các mã đã có đơn mua: phần cần/thiếu/đủ
- * theo định mức vẫn tạm bỏ (03/10/2026) và sẽ về ở tab Cân đối vật tư.
+ * theo định mức KHÔNG ở đây — nó ở khu Vật tư theo lệnh (tab "Vật tư" của trang lệnh).
  */
 export function LuoiVatTu({
   bk,

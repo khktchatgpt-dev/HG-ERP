@@ -227,7 +227,8 @@
 }
 .yc.yc table.yc-g {
   width: 100%;
-  min-width: 1180px;
+  /* 1196 = 1180 cũ + phần cột "Vật tư" (54) chưa bù được bằng năm cột hẹp lại (40). */
+  min-width: 1196px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -277,6 +278,15 @@
   color: var(--y-act);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+/* Cột "Vật tư" (26/12/2026): lối sang khu Vật tư theo lệnh; chữ xám = lệnh chưa có số cần. */
+.yc.yc .yc-g a.vt {
+  color: var(--y-act);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.yc.yc .yc-g a.vt.chua {
+  color: var(--y-ink3);
 }
 .yc.yc .yc-g .mut {
   color: var(--y-ink3);

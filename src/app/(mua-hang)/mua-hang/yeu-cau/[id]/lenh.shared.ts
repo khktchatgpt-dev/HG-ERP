@@ -2,7 +2,7 @@ import type { LsxSupplyDetail } from '@/modules/dept/supply/lsx-supply.service'
 
 export type LenhSanPham = LsxSupplyDetail['products'][number]
 export type LenhDon = LsxSupplyDetail['pos'][number]
-export type LenhXem = 'don' | 'vat-tu' | 'can-doi' | 'thay-doi'
+export type LenhXem = 'don' | 'vat-tu' | 'thay-doi'
 
 export const ngay = (iso: string | null) =>
   iso ? iso.slice(0, 10).split('-').reverse().join('/') : ''

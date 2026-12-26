@@ -41,6 +41,22 @@ export type YeuCauRow = {
   /** Người phụ trách các đơn trên lệnh — "người đảm nhận". */
   buyers: string[]
   pos: YcDon[]
+  /**
+   * Số cần vật tư của lệnh lấy từ đâu — cột "Vật tư" (bản rà 8 bước 9): lối mở khu Vật tư
+   * theo lệnh, chữ xám khi lệnh chưa có số cần. Cùng hàm `dsLenhChon` với ô chọn lệnh của
+   * khu đó. `null`: không đọc được.
+   */
+  soCan: YcSoCan | null
+}
+
+/** Nguồn số cần: bảng kê mua của Cung ứng · định mức hồ sơ sản phẩm · chưa có. */
+export type YcSoCan = 'bang_ke' | 'ho_so' | 'chua'
+
+/** Câu nói rõ nguồn số cần — tooltip của ô "Vật tư". */
+export const SO_CAN: Record<YcSoCan, string> = {
+  bang_ke: 'Số cần lấy từ bảng kê mua của Cung ứng',
+  ho_so: 'Số cần lấy từ định mức vật tư mua ở hồ sơ sản phẩm',
+  chua: 'Lệnh chưa có số cần: chưa có bảng kê mua, hồ sơ sản phẩm chưa có định mức vật tư mua — mở ra vẫn xem được số đặt, số về',
 }
 
 /** Tab trên màn: tất cả · Cung ứng đang giữ · năm mức rủi ro. */

@@ -3,11 +3,9 @@
 import './lenh.css'
 import Link from 'next/link'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { KIND_THEO_DINH_MUC } from '@/lib/npl-con-phai-dat'
 import type { TrangThaiLenhDoi } from '@/modules/dept/supply/lenh-doi.service'
 import type { LsxBangKe } from '@/modules/dept/supply/lsx-bang-ke.service'
 import type { LsxSupplyDetail } from '@/modules/dept/supply/lsx-supply.service'
-import { LuoiCanDoi } from './luoi-can-doi'
 import { LuoiDon } from './luoi-don'
 import { TabThayDoi } from './tab-thay-doi'
 import { ThanhLoc } from './thanh-loc'
@@ -20,10 +18,16 @@ import { useLenh } from './useLenh'
  * MỘT LỆNH SẢN XUẤT CỦA CUNG ỨNG (/mua-hang/yeu-cau/[id]) — khuôn D · Chứng từ, lối
  * ERP KHÔNG kit (docs/erp-khong-kit.md). Dựng lại 03/12/2026 theo bản vẽ duyệt
  * https://claude.ai/artifact/V3TnMB1etmsKTkA4g1Nn36 (tầng 2), BƯỚC 2: đầu trang +
- * dữ kiện + Việc cần làm + bốn tab (Đơn mua & lịch về, Cân đối vật tư, Theo vật
- * tư, Thay đổi). BƯỚC 3: Cân đối vật tư chỉ ĐỌC; chọn NCC + lên đơn vẫn ở Kế
- * hoạch mua (`/mua-hang/bang-ke/[id]`), Thay đổi chỉ tóm tắt và trỏ sang trang
- * Soát thay đổi (nơi ghi mốc soát) — chưa gộp hai màn đó vào đây.
+ * dữ kiện + Việc cần làm + các tab (Đơn mua & lịch về, Đơn theo vật tư, Vật tư, Thay
+ * đổi). Thay đổi chỉ tóm tắt và trỏ sang trang Soát thay đổi (nơi ghi mốc soát).
+ *
+ * MỘT CHỖ DUY NHẤT cho câu "lệnh này còn đặt gì" (bản rà 8 bước 9, 26/12/2026): tab
+ * "Cân đối vật tư" và nút "Kế hoạch mua" ĐÃ GỠ khỏi trang này — bốn màn (NPL theo lệnh,
+ * Cân đối vật tư, Kế hoạch mua, khu Vật tư theo lệnh) từng cùng trả lời câu đó bằng bốn
+ * cách tính, người mua không biết tin màn nào. Nay tab "Vật tư" mở khu Vật tư theo lệnh
+ * (`/mua-hang/lenh-vat-tu/[lsx]`): cần gì, đã đặt, đã về, còn phải đặt, theo từng sản phẩm
+ * và cả lệnh. Địa chỉ cũ `?xem=can-doi` chuyển sang đó (page.tsx). Tab "Theo vật tư" đổi
+ * tên "Đơn theo vật tư" — nó gộp dòng các ĐƠN theo mã, không nói lệnh còn cần gì.
  */
 export function LenhScreen({
   lsx,
@@ -61,15 +65,6 @@ export function LenhScreen({
 
   const base = `/mua-hang/yeu-cau/${lsx.id}`
   const nVatTu = bangKe?.rows.filter((r) => r.pos.length > 0).length
-  const nCanDat =
-    xem === 'can-doi' && bangKe
-      ? bangKe.rows.filter(
-          (r) =>
-            r.suggest > 0 &&
-            r.qty_needed > 0 &&
-            (KIND_THEO_DINH_MUC as readonly string[]).includes(r.kind ?? ''),
-        ).length
-      : undefined
   const conTxt =
     d.con == null
       ? ''
@@ -90,9 +85,6 @@ export function LenhScreen({
         <span className="act">
           <Link className="nut" href={`${base}/ho-so`}>
             Hồ sơ lệnh
-          </Link>
-          <Link className="nut" href={`/mua-hang/bang-ke/${lsx.id}`}>
-            Kế hoạch mua
           </Link>
           {canEdit && (
             <Link className="nut pri" href={`/mua-hang/don/moi?lsx=${lsx.id}`}>
@@ -209,21 +201,19 @@ export function LenhScreen({
         </Link>
         <Link
           className="ln-tab"
-          href={`${base}?xem=can-doi`}
-          scroll={false}
-          aria-current={xem === 'can-doi' ? 'page' : undefined}
-          title="Còn cần · khả dụng · đã đặt · còn phải đặt (ngũ kim, bao bì)"
-        >
-          Cân đối vật tư {nCanDat != null && <span className="c">{nCanDat}</span>}
-        </Link>
-        <Link
-          className="ln-tab"
           href={`${base}?xem=vat-tu`}
           scroll={false}
           aria-current={xem === 'vat-tu' ? 'page' : undefined}
           title="Gộp dòng các đơn của lệnh theo mã vật tư"
         >
-          Theo vật tư {nVatTu != null && <span className="c">{nVatTu}</span>}
+          Đơn theo vật tư {nVatTu != null && <span className="c">{nVatTu}</span>}
+        </Link>
+        <Link
+          className="ln-tab"
+          href={`/mua-hang/lenh-vat-tu/${lsx.id}`}
+          title="Mở Vật tư theo lệnh: cần gì, đã đặt, đã về, còn phải đặt — theo từng sản phẩm và cả lệnh"
+        >
+          Vật tư ›
         </Link>
         <Link
           className="ln-tab"
@@ -238,14 +228,13 @@ export function LenhScreen({
 
       {xem === 'vat-tu' && bangKe ? (
         <LuoiVatTu bk={bangKe} canEdit={canEdit} tongDon={lsx.pos.length} />
-      ) : xem === 'can-doi' && bangKe ? (
-        <LuoiCanDoi bk={bangKe} canEdit={canEdit} soSp={lsx.products.length} />
       ) : xem === 'thay-doi' ? (
         <TabThayDoi tt={choSoat} lsxId={lsx.id} />
       ) : xem !== 'don' ? (
         <div className="ln-gw">
           <p style={{ padding: '10px 14px', margin: 0 }} className="st-w">
-            Không nạp được bảng kê của lệnh lúc này. Tải lại trang, hoặc mở Kế hoạch mua.
+            Không nạp được các dòng đơn của lệnh lúc này. Tải lại trang, hoặc mở tab Vật
+            tư.
           </p>
         </div>
       ) : (

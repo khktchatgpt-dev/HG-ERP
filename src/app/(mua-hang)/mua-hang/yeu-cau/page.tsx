@@ -5,6 +5,7 @@ import {
   loadPoReportDetails,
 } from '@/modules/dept/supply/lsx-supply.service'
 import { isSupplyStaff } from '@/modules/dept/supply/suppliers.service'
+import { dsLenhChon } from '@/modules/dept/supply/vat-tu-lenh.service'
 import { assessMeetingRisk } from '@/lib/supply-meeting'
 import { YeuCauScreen } from './YeuCauScreen'
 import { posRepo } from '@/modules/dept/supply/pos.repo'
@@ -35,12 +36,19 @@ export default async function Page({
   const sp = await searchParams
   const user = await authService.requirePageUser()
   const today = todayVn()
-  const [rows, supplyStaff, owned, canApprove] = await Promise.all([
+  const [rows, supplyStaff, owned, canApprove, dsSoCan] = await Promise.all([
     buildLsxSupplyRows(user, today),
     isSupplyStaff(user),
     posRepo.listOwnership(),
     user.role === 'admin' ? Promise.resolve(true) : canAction(user, 'supply.po.approve'),
+    // Cột "Số cần vật tư" (bản rà 8 bước 9): cùng hàm với ô chọn lệnh của khu Vật tư theo
+    // lệnh. Thông tin phụ — đọc hỏng thì cột chỉ còn lối mở, danh sách vẫn chạy.
+    dsLenhChon().catch((e) => {
+      console.error('[yeu-cau] không đọc được nguồn số cần của các lệnh', e)
+      return null
+    }),
   ])
+  const soCan = dsSoCan && new Map(dsSoCan.map((l) => [l.id, l]))
   // Lệnh của tôi = lệnh có đơn của tôi (lib/supply-scope) — gồm lệnh gộp.
   const mine = myLsxIds(owned, user.id)
   // Một đơn gộp nằm ở nhiều lệnh: nạp chi tiết MỘT lần cho mọi đơn.
@@ -79,6 +87,13 @@ export default async function Page({
           buyers: [
             ...new Set(r.pos.map((p) => p.assignee_name).filter((x): x is string => !!x)),
           ],
+          soCan: !soCan
+            ? null
+            : soCan.get(r.id)?.coBangKe
+              ? ('bang_ke' as const)
+              : soCan.get(r.id)?.coHoSo
+                ? ('ho_so' as const)
+                : ('chua' as const),
           pos: r.pos.map((p) => {
             const d = detail[p.id]
             const total = d?.line_count ?? 0
