@@ -302,7 +302,9 @@ describe('posService.submit — 0116: gửi GĐ duyệt mới notify', () => {
 
   it('draft → pending_approval + emit po.submitted cho người duyệt', async () => {
     vi.mocked(posRepo.findById).mockResolvedValue(DRAFT as never)
-    vi.mocked(posRepo.listLines).mockResolvedValue([{ id: 'l1' }] as never)
+    vi.mocked(posRepo.listLines).mockResolvedValue([
+      { id: 'l1', unit_price: 1000 },
+    ] as never)
     vi.mocked(suppliersRepo.findById).mockResolvedValue({
       id: 's1',
       name: 'Nhôm Tiến Đạt',
@@ -344,7 +346,9 @@ describe('posService.submit — 0116: gửi GĐ duyệt mới notify', () => {
   describe('05/11/2026 — trưởng phòng Cung ứng xem trước Giám đốc', () => {
     const setup = () => {
       vi.mocked(posRepo.findById).mockResolvedValue(DRAFT as never)
-      vi.mocked(posRepo.listLines).mockResolvedValue([{ id: 'l1' }] as never)
+      vi.mocked(posRepo.listLines).mockResolvedValue([
+        { id: 'l1', unit_price: 1000 },
+      ] as never)
       vi.mocked(posRepo.patch).mockResolvedValue({ ...PO, status: 'pending_approval' } as never) // prettier-ignore
       quyen({ 'supply.po.approve': ['u-boss'], 'supply.lead': ['u-lead', 'u-it'] })
       vi.mocked(usersRepo.list).mockResolvedValue([
@@ -389,6 +393,15 @@ describe('posService.submit — 0116: gửi GĐ duyệt mới notify', () => {
     await expect(posService.submit(staff, 'po1')).rejects.toMatchObject({ status: 400 })
   })
 
+  it('nháp còn dòng chưa có giá → chặn gửi duyệt (lưu nháp thì được, 27/12/2026)', async () => {
+    vi.mocked(posRepo.findById).mockResolvedValue(DRAFT as never)
+    vi.mocked(posRepo.listLines).mockResolvedValue([{ id: 'l1', unit_price: null }] as never) // prettier-ignore
+    await expect(posService.submit(staff, 'po1')).rejects.toMatchObject({
+      status: 400,
+      message: expect.stringContaining('chưa có đơn giá'),
+    })
+  })
+
   it('nháp rỗng (0 dòng) → chặn gửi duyệt', async () => {
     vi.mocked(posRepo.findById).mockResolvedValue(DRAFT as never)
     vi.mocked(posRepo.listLines).mockResolvedValue([] as never)
@@ -403,7 +416,9 @@ describe('posService.submit — 0116: gửi GĐ duyệt mới notify', () => {
       ...DRAFT,
       expected_at: null,
     } as never)
-    vi.mocked(posRepo.listLines).mockResolvedValue([{ id: 'l1' }] as never)
+    vi.mocked(posRepo.listLines).mockResolvedValue([
+      { id: 'l1', unit_price: 1000 },
+    ] as never)
     await expect(posService.submit(staff, 'po1')).rejects.toMatchObject({ status: 400 })
     expect(posRepo.patch).not.toHaveBeenCalled()
   })
@@ -1410,7 +1425,9 @@ describe('P1 (27/09/2026) — hàng rào thật cho NCC khoá đặt và huỷ �
 
   it('NCC bị khoá SAU khi soạn: gửi duyệt bị chặn', async () => {
     vi.mocked(posRepo.findById).mockResolvedValue({ ...PO, status: 'draft' } as never)
-    vi.mocked(posRepo.listLines).mockResolvedValue([{ id: 'l1' }] as never)
+    vi.mocked(posRepo.listLines).mockResolvedValue([
+      { id: 'l1', unit_price: 1000 },
+    ] as never)
     vi.mocked(suppliersRepo.findById).mockResolvedValue({ id: 's1', is_active: true, can_order: false } as never) // prettier-ignore
     await expect(posService.submit(staff, 'po1')).rejects.toThrow(/khoá đặt hàng/)
     expect(posRepo.patch).not.toHaveBeenCalled()

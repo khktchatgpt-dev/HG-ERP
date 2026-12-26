@@ -230,7 +230,7 @@ export const poCreateSchema = z.object({
     .optional(),
   lines: z
     .array(poLineInputSchema)
-    .min(1, 'Đơn đặt phải có ít nhất 1 dòng vật tư')
+    // Nháp chưa có dòng vẫn lưu được (27/12/2026) — gửi duyệt mới bắt (`assertGuiDuyetDuoc`).
     .max(200)
     // KHÔNG chặn cùng vật tư nhiều dòng (30/09/2026). Trước đây chặn mọi cặp
     // cùng material_id → đơn nhôm cắt nhiều chiều dài (GIGA anh Truyền) và đơn

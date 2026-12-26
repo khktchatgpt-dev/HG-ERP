@@ -15,8 +15,8 @@ import type { DonCtx } from './useDonChungTu'
  */
 export const THUOC_SP_COL_WIDTH = 130
 
-export function ThuocSpTh() {
-  return <Th width={THUOC_SP_COL_WIDTH}>Thuộc SP</Th>
+export function ThuocSpTh({ width = THUOC_SP_COL_WIDTH }: { width?: number }) {
+  return <Th width={width}>Thuộc SP</Th>
 }
 
 export function ThuocSpTd({ d, l, i }: { d: DonCtx; l: Line; i: number }) {

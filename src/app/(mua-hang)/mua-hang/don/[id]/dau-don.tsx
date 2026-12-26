@@ -1,11 +1,8 @@
 'use client'
 
 import { templateDefaults } from '@/app/(mua-hang)/mua-hang/don/_lib/po-draft'
-import { OThue } from './o-thue'
-import { doiTienTe, laNgoaiTe, TyGiaO } from './ty-gia-don'
 import {
   Checks,
-  Combobox,
   DateInput,
   FactKv,
   FastTab,
@@ -13,15 +10,13 @@ import {
   FieldGroup,
   GridBtn,
   NoticeBar,
-  Pick,
   TextArea,
   TextInput,
 } from '@/components/kit'
-import { PO_CURRENCIES } from '@/lib/po-line'
 import { TERM_FIELDS, dmy, dmyAt, money } from './don-chung-tu.shared'
 import type { DonCtx } from './useDonChungTu'
 import { CauHoiGd } from './cau-hoi-gd'
-import { chietKhauNhan, OChietKhau } from './o-chiet-khau'
+import { chietKhauNhan } from './o-chiet-khau'
 
 /** Khối `nccBody` của màn chứng từ đơn mua. */
 export function NhaCungCapTomTat({ d }: { d: DonCtx }) {
@@ -118,12 +113,9 @@ export function DauDon({ d }: { d: DonCtx }) {
     header,
     today,
     meta,
-    toggleExtraLsx,
     p,
-    lsxOptions,
     setHeader,
     termsEdit,
-    markDirty,
     termsEditing,
     tplTerms,
     tplSigner,
@@ -134,304 +126,197 @@ export function DauDon({ d }: { d: DonCtx }) {
     setEditReason,
     totals,
   } = d
-  const termsDiff = TERM_FIELDS.filter(([k]) => header.terms[k] !== tplTerms[k]).length
+  // Lúc SOẠN mọi ô đã lên đầu đơn (`DauDonSoan`, 27/12/2026) — ở đây chỉ còn câu hỏi của GĐ.
+  if (drafting)
+    return po ? <CauHoiGd poId={po.id} status={po.status} canAnswer={d.perms.canEdit} /> : null // prettier-ignore
   return (
     <>
       {/* Câu hỏi của Giám đốc còn mở + ô trả lời (0218) — rỗng thì không vẽ gì. */}
       {po && <CauHoiGd poId={po.id} status={po.status} canAnswer={d.perms.canEdit} />}
       {/* ══ 2. ĐẦU ĐƠN — gấp, nhóm có tên, 3 cột ═══════════════════════ */}
       <FastTab
-        key={headOpen ? 'dau-don-mo' : drafting ? 'dau-don-sua' : 'dau-don-xem'}
+        key={headOpen ? 'dau-don-mo' : 'dau-don-xem'}
         id="dau-don"
-        /*
-            Lúc SỬA, khối này chỉ còn điều khoản + ghi chú (mọi ô đầu đơn đã lên
-            dải trên), nên gọi nó "Đầu đơn" là sai tên và dải tóm tắt NCC/Lệnh/
-            Hạn giao lặp y nguyên thứ vừa hiện cách đó hai dòng. Lúc ĐỌC thì khối
-            này đúng là cả đầu đơn, giữ nguyên tên và tóm tắt.
-          */
-        title={drafting ? 'Điều khoản & ghi chú' : 'Đầu đơn'}
-        /* Lúc soạn GẬP SẴN (duyệt 30/09/2026) — 5 điều khoản đã theo mẫu, mở sẵn là
-           351px chắn giữa lưới và đáy trang; tóm tắt nói đủ để biết có cần mở không.
-           Nút "Điều khoản" ở thanh chốt đáy mở đúng khối này (headOpen). */
+        title="Đầu đơn"
         defaultOpen={headOpen}
         flush
-        summary={
-          drafting
-            ? [
-                ['Điều khoản', termsDiff > 0 ? `${termsDiff} ô khác mẫu` : `theo mẫu ${meta.label}`], // prettier-ignore
-                ['Ghi chú đơn', header.note.trim() ? <span key="g" className="block max-w-[320px] truncate">{header.note.trim()}</span> : 'chưa có'], // prettier-ignore
-              ]
-            : [
-                ['NCC', po?.supplier_name ?? supplierOpt?.name ?? '—'],
-                ['Lệnh', <span key="l" className="num">{po?.lsx_code ?? lsx?.code ?? 'ngoài LSX'}</span>], // prettier-ignore
-                ['Hạn giao', header.expectedAt ? <span key="h" className={`num ${header.expectedAt < today ? 'k-t-stop' : ''}`}>{dmy(header.expectedAt)}</span> : <span key="h" className="k-t-warn">chưa có</span>], // prettier-ignore
-                ['Mẫu', meta.label],
-                // Gia công B1 (Màn 4): đơn gia công nói nó làm cho phương án nào của lệnh.
-                ...(p.phuongAn?.length ? [['Phương án', <span key="pa" className="block max-w-[360px] truncate">{p.phuongAn.map((x) => (x.lsx_code === po?.lsx_code ? x.text : `${x.lsx_code} · ${x.text}`)).join(' | ')}</span>] as [string, React.ReactNode]] : []), // prettier-ignore
-              ]
-        }
+        summary={[
+          ['NCC', po?.supplier_name ?? supplierOpt?.name ?? '—'],
+          ['Lệnh', <span key="l" className="num">{po?.lsx_code ?? lsx?.code ?? 'ngoài LSX'}</span>], // prettier-ignore
+          ['Hạn giao', header.expectedAt ? <span key="h" className={`num ${header.expectedAt < today ? 'k-t-stop' : ''}`}>{dmy(header.expectedAt)}</span> : <span key="h" className="k-t-warn">chưa có</span>], // prettier-ignore
+          ['Mẫu', meta.label],
+          // Gia công B1 (Màn 4): đơn gia công nói nó làm cho phương án nào của lệnh.
+          ...(p.phuongAn?.length ? [['Phương án', <span key="pa" className="block max-w-[360px] truncate">{p.phuongAn.map((x) => (x.lsx_code === po?.lsx_code ? x.text : `${x.lsx_code} · ${x.text}`)).join(' | ')}</span>] as [string, React.ReactNode]] : []), // prettier-ignore
+        ]}
       >
-        {/* Ba nhom nay CHI hien khi DOC don: luc sua, moi o cua chung
-              da nam tren DAI DAU DON o dau luoi. Hai cho sua cung mot o
-              la nguoi dung phai tu hoi cho nao moi that. */}
-        {!drafting && (
-          <>
-            <FieldGroup title="Chung">
-              {drafting ? (
-                <>
-                  {/* Mẫu đơn / Loại đơn / Lệnh / NCC KHÔNG lặp lại ở đây khi đang
-                    sửa — chúng đã ở DẢI QUYẾT ĐỊNH trên đầu lưới. Hai chỗ sửa
-                    cùng một ô là người dùng phải tự hỏi chỗ nào mới thật. Lúc
-                    ĐỌC (không sửa) thì vẫn hiện đủ ở đây, vì khi đó không có
-                    dải nào cả. */}
-                  {header.poType === 'lsx' && (
-                    <Field label="Gộp thêm lệnh">
-                      <span className="flex flex-wrap items-center gap-1">
-                        {header.extraLsxIds.map((id) => (
-                          <GridBtn
-                            key={id}
-                            title="Bỏ lệnh này khỏi đơn"
-                            onClick={() => toggleExtraLsx(id, false)}
-                          >
-                            {p.lsxs.find((l) => l.id === id)?.code ?? '?'} ×
-                          </GridBtn>
-                        ))}
-                        <span className="min-w-[180px]">
-                          <Combobox
-                            label="Gộp thêm lệnh"
-                            value=""
-                            onChange={(v) => v && toggleExtraLsx(v, true)}
-                            emptyLabel={header.extraLsxIds.length ? '+ thêm lệnh nữa' : '— một đơn mua cho nhiều lệnh —'} // prettier-ignore
-                            placeholder="Gõ số lệnh hoặc tên khách…"
-                            options={lsxOptions.filter((o) => o.value !== header.lsxId && !header.extraLsxIds.includes(o.value))} // prettier-ignore
-                          />
-                        </span>
-                      </span>
-                    </Field>
-                  )}
-                  <Field label="Số hợp đồng">
-                    <TextInput
-                      label="Số hợp đồng"
-                      value={header.contractNo}
-                      onCommit={(v) => setHeader((h) => ({ ...h, contractNo: v }))}
-                      mono
-                    />
-                  </Field>
-                </>
-              ) : (
-                <>
-                  <Field label="Mẫu đơn">{meta.label}</Field>
-                  <Field label="Nhà cung cấp">{po?.supplier_name}</Field>
-                  <Field label="Lệnh sản xuất">
-                    <span className="num">{po?.lsx_code ?? 'Ngoài LSX'}</span>
-                  </Field>
-                  {/* Gia công B1 (Màn 4): phương án làm ngoài trỏ tới đơn này. */}
-                  {!!p.phuongAn?.length && (
-                    <Field label="Phương án">
-                      {p.phuongAn.map((x) => (
-                        <a
-                          key={x.lsx_id}
-                          href={`/thongke/lsx/${x.lsx_id}?tab=lam_ngoai`}
-                          className="block hover:underline"
-                        >
-                          <span className="num">{x.lsx_code}</span> · {x.text}
-                        </a>
-                      ))}
-                    </Field>
-                  )}
-                  <Field label="Người phụ trách">
-                    {po?.assignee_name ?? 'chưa giao ai'}
-                  </Field>
-                  <Field label="Ngày đặt">
-                    <span className="num">{dmy(po?.created_at)}</span>
-                  </Field>
-                  {/* Số hợp đồng in lên phiếu nên nó thuộc bộ "chữ trên phiếu",
-                    sửa được cả khi đơn đã gửi — kế toán hay đòi ghi số HĐ sau. */}
-                  <Field label="Số hợp đồng">
-                    {termsEdit ? (
-                      <TextInput
-                        label="Số hợp đồng"
-                        value={header.contractNo}
-                        onCommit={(v) => setHeader((h) => ({ ...h, contractNo: v }))}
-                        mono
-                      />
-                    ) : (
-                      <span className="num">{po?.contract_no ?? '—'}</span>
-                    )}
-                  </Field>
-                </>
+        <>
+          <FieldGroup title="Chung">
+            <>
+              <Field label="Mẫu đơn">{meta.label}</Field>
+              <Field label="Nhà cung cấp">{po?.supplier_name}</Field>
+              <Field label="Lệnh sản xuất">
+                <span className="num">{po?.lsx_code ?? 'Ngoài LSX'}</span>
+              </Field>
+              {/* Gia công B1 (Màn 4): phương án làm ngoài trỏ tới đơn này. */}
+              {!!p.phuongAn?.length && (
+                <Field label="Phương án">
+                  {p.phuongAn.map((x) => (
+                    <a
+                      key={x.lsx_id}
+                      href={`/thongke/lsx/${x.lsx_id}?tab=lam_ngoai`}
+                      className="block hover:underline"
+                    >
+                      <span className="num">{x.lsx_code}</span> · {x.text}
+                    </a>
+                  ))}
+                </Field>
               )}
-            </FieldGroup>
-            <FieldGroup title="Giao hàng">
-              {drafting /* Hạn giao nằm trên DẢI QUYẾT ĐỊNH ở đầu lưới — không lặp ở đây. */ ? null : termsEditing &&
-                dateEdit.ok ? (
-                /*
+              <Field label="Người phụ trách">{po?.assignee_name ?? 'chưa giao ai'}</Field>
+              <Field label="Ngày đặt">
+                <span className="num">{dmy(po?.created_at)}</span>
+              </Field>
+              {/* Số hợp đồng in lên phiếu nên nó thuộc bộ "chữ trên phiếu",
+                    sửa được cả khi đơn đã gửi — kế toán hay đòi ghi số HĐ sau. */}
+              <Field label="Số hợp đồng">
+                {termsEdit ? (
+                  <TextInput
+                    label="Số hợp đồng"
+                    value={header.contractNo}
+                    onCommit={(v) => setHeader((h) => ({ ...h, contractNo: v }))}
+                    mono
+                  />
+                ) : (
+                  <span className="num">{po?.contract_no ?? '—'}</span>
+                )}
+              </Field>
+            </>
+          </FieldGroup>
+          <FieldGroup title="Giao hàng">
+            {termsEditing && dateEdit.ok ? (
+              /*
                   HẸN GIAO SỬA TẠI CHỖ (B1, 28/09/2026) — trước đó là mục "Đổi hẹn giao"
                   ở tầng 3 của "⋯" kèm hộp bắt lý do, và 0/85 đơn có vết đổi hẹn.
                   Lý do để trống được; máy tự ghi "cũ → mới · ai".
                 */
-                <>
-                  <Field label="Hạn giao">
-                    <span className="flex flex-col gap-1">
-                      <DateInput
-                        label="Hạn giao"
-                        value={header.expectedAt}
-                        onChange={(v) => setHeader((h) => ({ ...h, expectedAt: v }))}
-                      />
-                      {dateEdit.changed && (
-                        <span className="text-k-sm text-[var(--ink-2)]">
-                          đang là <s>{dmy(dateEdit.current) || 'chưa hẹn'}</s> → máy ghi
-                          vết “Dời hẹn {dmy(dateEdit.current) || 'chưa hẹn'} →{' '}
-                          {dmy(header.expectedAt)}”, đợt chưa giao trượt theo
-                        </span>
-                      )}
-                    </span>
-                  </Field>
-                  {dateEdit.changed && (
-                    <Field label="Lý do dời">
-                      <TextInput
-                        label="Lý do dời hẹn"
-                        value={editReason}
-                        onCommit={setEditReason}
-                        placeholder="để trống được — ghi nếu NCC có nói vì sao"
-                      />
-                    </Field>
-                  )}
-                </>
-              ) : (
-                <Field
-                  label="Hạn giao"
-                  tone={
-                    po?.expected_at && po.expected_at.slice(0, 10) < today
-                      ? 'stop'
-                      : undefined
-                  }
-                >
-                  <span className="num">{dmy(po?.expected_at) || '—'}</span>
-                  {termsEditing && !dateEdit.ok && (
-                    <span className="text-k-sm ml-2 text-[var(--ink-3)]">
-                      · {dateEdit.why}
-                    </span>
-                  )}
+              <>
+                <Field label="Hạn giao">
+                  <span className="flex flex-col gap-1">
+                    <DateInput
+                      label="Hạn giao"
+                      value={header.expectedAt}
+                      onChange={(v) => setHeader((h) => ({ ...h, expectedAt: v }))}
+                    />
+                    {dateEdit.changed && (
+                      <span className="text-k-sm text-[var(--ink-2)]">
+                        đang là <s>{dmy(dateEdit.current) || 'chưa hẹn'}</s> → máy ghi vết
+                        “Dời hẹn {dmy(dateEdit.current) || 'chưa hẹn'} →{' '}
+                        {dmy(header.expectedAt)}”, đợt chưa giao trượt theo
+                      </span>
+                    )}
+                  </span>
                 </Field>
-              )}
-              <Field label="Thời gian giao của NCC" inherited>
+                {dateEdit.changed && (
+                  <Field label="Lý do dời">
+                    <TextInput
+                      label="Lý do dời hẹn"
+                      value={editReason}
+                      onCommit={setEditReason}
+                      placeholder="để trống được — ghi nếu NCC có nói vì sao"
+                    />
+                  </Field>
+                )}
+              </>
+            ) : (
+              <Field
+                label="Hạn giao"
+                tone={
+                  po?.expected_at && po.expected_at.slice(0, 10) < today
+                    ? 'stop'
+                    : undefined
+                }
+              >
+                <span className="num">{dmy(po?.expected_at) || '—'}</span>
+                {termsEditing && !dateEdit.ok && (
+                  <span className="text-k-sm ml-2 text-[var(--ink-3)]">
+                    · {dateEdit.why}
+                  </span>
+                )}
+              </Field>
+            )}
+            <Field label="Thời gian giao của NCC" inherited>
+              <span className="num">
+                {supplierOpt?.lead_time_days != null
+                  ? `${supplierOpt.lead_time_days} ngày`
+                  : '—'}
+              </span>
+            </Field>
+          </FieldGroup>
+          <FieldGroup title="Giá &amp; thuế">
+            <>
+              <Field label="Tiền tệ">
+                <span className="num">{po?.currency}</span>
+              </Field>
+              <Field label="Thuế suất">
                 <span className="num">
-                  {supplierOpt?.lead_time_days != null
-                    ? `${supplierOpt.lead_time_days} ngày`
-                    : '—'}
+                  {po?.vat_rate ?? 0}%{po?.price_includes_vat ? ' · giá đã gồm' : ''}
                 </span>
               </Field>
-            </FieldGroup>
-            <FieldGroup title="Giá &amp; thuế">
-              {drafting ? (
-                <>
-                  <Field label="Tiền tệ">
-                    <Pick
-                      label="Tiền tệ"
-                      value={header.currency}
-                      onChange={(v) => {
-                        markDirty('currency')
-                        setHeader((h) => doiTienTe(h, v))
-                      }}
-                      options={PO_CURRENCIES.map((c) => ({ value: c, label: c }))}
-                    />
-                  </Field>
-                  {laNgoaiTe(header) && (
-                    <Field label="Tỷ giá của đơn">
-                      <TyGiaO header={header} setHeader={setHeader} />
-                    </Field>
-                  )}
-                  <Field label="Thuế">
-                    <OThue
-                      vat={header.vat}
-                      inclVat={header.inclVat}
-                      onChon={d.chonThue}
-                      macDinh={d.thueMd}
-                      dem={d.p.thueDem}
-                    />
-                  </Field>
-                  <Field label="Chiết khấu">
-                    <OChietKhau
-                      header={header}
-                      amount={d.totals.discountAmount}
-                      onChange={(p) => setHeader((h) => ({ ...h, ...p }))}
-                    />
-                  </Field>
-                </>
-              ) : (
-                <>
-                  <Field label="Tiền tệ">
-                    <span className="num">{po?.currency}</span>
-                  </Field>
-                  <Field label="Thuế suất">
-                    <span className="num">
-                      {po?.vat_rate ?? 0}%{po?.price_includes_vat ? ' · giá đã gồm' : ''}
-                    </span>
-                  </Field>
-                  <Field label="Chiết khấu">
-                    <span className="num">
-                      {po?.discount_amount ? money(po.discount_amount, po.currency) : '—'}
-                    </span>
-                    {po?.discount_amount ? (
-                      <span className="text-[var(--ink-3)]"> · {chietKhauNhan(po)}</span>
-                    ) : null}
-                  </Field>
-                  {/*
+              <Field label="Chiết khấu">
+                <span className="num">
+                  {po?.discount_amount ? money(po.discount_amount, po.currency) : '—'}
+                </span>
+                {po?.discount_amount ? (
+                  <span className="text-[var(--ink-3)]"> · {chietKhauNhan(po)}</span>
+                ) : null}
+              </Field>
+              {/*
                     TỶ GIÁ CHỐT (0219) — chỉ đơn ngoại tệ. Quy VND tính lúc đọc
                     từ tổng hiện tại × tỷ giá: dòng hàng đổi thì số đổi, tỷ giá
                     thì không. Chưa có tỷ giá: nói rõ ai gỡ (Kế toán), không
                     bày "0 đ".
                   */}
-                  {po && po.currency !== 'VND' && (
-                    <>
-                      <Field label={po.fx_date ? 'Tỷ giá chốt' : 'Tỷ giá'}>
-                        {po.fx_rate ? (
-                          <span className="num">
-                            {Number(po.fx_rate).toLocaleString('vi-VN')}
-                            <span className="text-[var(--ink-3)]">
-                              {' '}
-                              ·{' '}
-                              {po.fx_date
-                                ? `ngày duyệt ${dmy(po.fx_date)}`
-                                : 'nhập cho đơn này'}
-                            </span>
-                          </span>
-                        ) : po.approved_at ? (
-                          <span className="k-t-warn">
-                            chưa có — Kế toán thêm tỷ giá ≤{' '}
-                            {dmy(po.approved_at.slice(0, 10))} ở{' '}
-                            <a className="underline" href="/finance/ty-gia">
-                              Tỷ giá
-                            </a>{' '}
-                            rồi gán
-                          </span>
-                        ) : (
-                          <span className="text-[var(--ink-3)]">
-                            chốt lúc Giám đốc duyệt
-                          </span>
-                        )}
-                      </Field>
-                      <Field label="Quy VND">
-                        <span className="num">
-                          {po.fx_rate
-                            ? money(
-                                Math.round(totals.grandTotal * Number(po.fx_rate)),
-                                'VND',
-                              )
-                            : '—'}
+              {po && po.currency !== 'VND' && (
+                <>
+                  <Field label={po.fx_date ? 'Tỷ giá chốt' : 'Tỷ giá'}>
+                    {po.fx_rate ? (
+                      <span className="num">
+                        {Number(po.fx_rate).toLocaleString('vi-VN')}
+                        <span className="text-[var(--ink-3)]">
+                          {' '}
+                          ·{' '}
+                          {po.fx_date
+                            ? `ngày duyệt ${dmy(po.fx_date)}`
+                            : 'nhập cho đơn này'}
                         </span>
-                      </Field>
-                    </>
-                  )}
+                      </span>
+                    ) : po.approved_at ? (
+                      <span className="k-t-warn">
+                        chưa có — Kế toán thêm tỷ giá ≤ {dmy(po.approved_at.slice(0, 10))}{' '}
+                        ở{' '}
+                        <a className="underline" href="/finance/ty-gia">
+                          Tỷ giá
+                        </a>{' '}
+                        rồi gán
+                      </span>
+                    ) : (
+                      <span className="text-[var(--ink-3)]">chốt lúc Giám đốc duyệt</span>
+                    )}
+                  </Field>
+                  <Field label="Quy VND">
+                    <span className="num">
+                      {po.fx_rate
+                        ? money(Math.round(totals.grandTotal * Number(po.fx_rate)), 'VND')
+                        : '—'}
+                    </span>
+                  </Field>
                 </>
               )}
-              <Field label="Điều khoản TT của NCC" inherited>
-                {supplierOpt?.payment_terms ?? '—'}
-              </Field>
-            </FieldGroup>
-          </>
-        )}
+            </>
+            <Field label="Điều khoản TT của NCC" inherited>
+              {supplierOpt?.payment_terms ?? '—'}
+            </Field>
+          </FieldGroup>
+        </>
 
         {/* ══ ĐIỀU KHOẢN — nhóm RIÊNG, có tên ═══════════════════════════════
               Năm điều khoản này in nguyên văn lên phiếu gửi NCC, nên chúng là

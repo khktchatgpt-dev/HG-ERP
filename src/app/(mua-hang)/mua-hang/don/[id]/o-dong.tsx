@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import {
   docTongGo,
   laM3MotTam,
@@ -17,44 +17,12 @@ import { fmtSoVn, giaTriO, type PoField } from '@/lib/po-fields'
 import type { PoTemplate } from '@/lib/po-template'
 import { numStr, toNum } from './don-chung-tu.shared'
 import { OChuNo } from './o-chu-no'
+import { OSo } from './o-so'
 
 /**
  * Ô THÔNG SỐ của dòng hàng — tách khỏi `don-chung-tu.shared` và viết tay, không qua
  * kit (26/12/2026, chủ dự án: thay dần kit ở chỗ đang sửa).
  */
-const O_NHAP =
-  'h-[28px] w-full rounded-[3px] border border-[var(--line)] bg-[var(--surface-card)] px-2 text-[13px] outline-none hover:border-[var(--ink-3)] focus:border-[var(--act)] focus:shadow-[0_0_0_2px_var(--act-line)]'
-
-/** Ô số: giữ bản nháp khi gõ, chốt lúc rời ô; lăn chuột không đổi số. */
-function OSo({
-  label,
-  value,
-  onCommit,
-  placeholder,
-}: {
-  label: string
-  value: string
-  onCommit: (v: string) => void
-  placeholder?: string
-}) {
-  const [nhap, setNhap] = useState<string | null>(null)
-  return (
-    <input
-      aria-label={label}
-      inputMode="decimal"
-      value={nhap ?? value}
-      placeholder={placeholder}
-      onChange={(e) => setNhap(e.target.value)}
-      onBlur={() => {
-        if (nhap != null) onCommit(nhap)
-        setNhap(null)
-      }}
-      onWheel={(e) => e.currentTarget.blur()}
-      className={`num ${O_NHAP} text-right`}
-    />
-  )
-}
-
 function OChon({
   label,
   value,
@@ -67,12 +35,7 @@ function OChon({
   options: readonly { value: string; label: string }[]
 }) {
   return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={O_NHAP}
-    >
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
@@ -94,9 +57,8 @@ function GoiY({
   onClick?: () => void
   children: ReactNode
 }) {
-  const cls =
-    'mt-px block w-full text-right text-[11.5px] leading-[1.3] whitespace-nowrap'
-  const mau = tone === 'warn' ? 'text-[var(--warn)]' : onClick ? 'text-[var(--act-text)]' : 'text-[var(--ink-3)]' // prettier-ignore
+  const cls = 'bdh-nhac block w-full text-right'
+  const mau = tone === 'warn' ? '!text-[var(--warn)]' : onClick ? '!text-[var(--act-text)]' : '' // prettier-ignore
   return onClick ? (
     <button
       type="button"
@@ -190,6 +152,13 @@ export function EditCell({
             value={numStr(manual)}
             onCommit={(v) => onPatch({ qty2_manual: docTongGo(template, l, v) })}
             placeholder={shown == null ? '—' : shown.toLocaleString('vi-VN')}
+            // Ô trống = máy đang tự tính (số nghiêng). Chị Nga 09/10/2026 tưởng ô chưa có gì
+            // nên gõ đè — lời giải khi rê chuột + câu ở chân bảng.
+            title={
+              shown != null && shown > 0
+                ? 'Máy tự tính từ kích thước × SL đặt — không cần gõ. Chỉ gõ khi tờ NCC ghi tổng khác.'
+                : undefined
+            }
           />
           {/* Xốp (05/10/2026, đơn THL): hai lỗi đắt nhất bày NGAY tại ô — gõ m³
               MỘT tấm vào ô tổng, và dòng có số khối mà tiền vẫn tính theo tấm. */}
@@ -215,12 +184,6 @@ export function EditCell({
               onClick={() => onPatch({ qty2_manual: '' })}
             >
               tự tính {auto == null ? '—' : auto.toLocaleString('vi-VN')} ↩
-            </GoiY>
-          ) : shown != null && shown > 0 ? (
-            // Ô trống = máy đang tự tính; số chỉ là placeholder mờ nên nhìn tưởng
-            // ô chưa có gì và người soạn gõ đè (chị Nga 09/10/2026) — nói rõ ra.
-            <GoiY title="Máy tự tính từ kích thước × SL đặt — không cần gõ. Chỉ gõ khi tờ NCC ghi tổng khác.">
-              ✓ tự tính
             </GoiY>
           ) : null}
           {template === 'foam' &&
@@ -280,13 +243,13 @@ export function EditCell({
         <span className="flex gap-1">
           <OSo
             label={`${f.label} số`}
-            placeholder="17.5"
+            placeholder="vd 17,5"
             value={numStr(l.unit2_per_unit)}
             onCommit={(v) => onPatch({ unit2_per_unit: toNum(v) })}
           />
           <OChuNo
             label={`${f.label} đơn vị`}
-            placeholder="Lít"
+            placeholder="vd Lít"
             value={l.unit2_label}
             onCommit={(v) => onPatch({ unit2_label: v })}
           />

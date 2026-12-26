@@ -1,3 +1,4 @@
+import { dauDonRepo } from '@/modules/dept/supply/dau-don.repo'
 import { redirect } from 'next/navigation'
 import { projectsService } from '@/modules/dept/supply/projects.service'
 import { authService } from '@/modules/core/auth/auth.service'
@@ -108,20 +109,22 @@ export default async function Page({
   const activeIds = new Set(lsxs.map((l) => l.id))
   // Một lượt song song (không chờ nối tiếp). Hạng mục giữ cả cái của đơn nguồn /
   // `?hm=` dù đã đóng — để ô "Cho việc" đọc ra tên và nói "đã đóng" ngay, không đợi lúc lưu.
-  const [offRaw, lastTemplates, hangMuc, thueNcc, shops, forms] = await Promise.all([
-    src
-      ? Promise.all(
-          [src.po.production_order_id, ...src.extra_lsx.map((x) => x.id)]
-            .filter((id): id is string => !!id && !activeIds.has(id))
-            .map((id) => productionRepo.findById(id)),
-        )
-      : Promise.resolve([]),
-    posRepo.lastTemplateBySupplier(),
-    projectsService.options(seedHeader?.projectId || sp.hm || null),
-    posRepo.taxBySupplier(),
-    posRepo.marketplaceShops(),
-    poFormsService.list(),
-  ])
+  const [offRaw, lastTemplates, hangMuc, thueNcc, shops, forms, mauTheoNcc] =
+    await Promise.all([
+      src
+        ? Promise.all(
+            [src.po.production_order_id, ...src.extra_lsx.map((x) => x.id)]
+              .filter((id): id is string => !!id && !activeIds.has(id))
+              .map((id) => productionRepo.findById(id)),
+          )
+        : Promise.resolve([]),
+      posRepo.lastTemplateBySupplier(),
+      projectsService.options(seedHeader?.projectId || sp.hm || null),
+      posRepo.taxBySupplier(),
+      posRepo.marketplaceShops(),
+      poFormsService.list(),
+      dauDonRepo.mauTheoNcc(),
+    ])
   // Nhân bản: đơn mới theo mẫu của đơn nguồn, bộ cột lấy bản HIỆN HÀNH của mẫu.
   if (seedHeader) {
     const t = seedHeader.template
@@ -147,6 +150,7 @@ export default async function Page({
       shipmentReceipts={{}}
       receiptBatches={[]}
       lastTemplates={lastTemplates}
+      mauTheoNcc={mauTheoNcc}
       forms={forms}
       hangMuc={hangMuc}
       thueNcc={thueNcc.ncc}

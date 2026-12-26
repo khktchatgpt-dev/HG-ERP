@@ -54,7 +54,8 @@ import { DanExcelSheet } from './dan-excel'
 import { TaiChinhPanel } from './TaiChinhPanel'
 import { NguyenNhanField } from './nguyen-nhan'
 import { DongSuCoSheet, GhiSuCoSheet } from './TheoDoiPanel'
-import { ChanDonSoan, DauDonSoan } from './dau-don-soan'
+import { ChanDonSoan } from './chan-don-soan'
+import { DauDonSoan } from './dau-don-soan'
 import { OChietKhau } from './o-chiet-khau'
 import { nhanNgoaiLenh } from '@/lib/po-muc-dich'
 import { BangKiem, ChuaGuiNcc, DauDon, NhaCungCapTomTat } from './dau-don'
@@ -80,7 +81,7 @@ import { ChiPhi, PhatSinh } from './tai-chinh-khoi'
 import { TongQuanSo } from './tong-quan'
 import { TraoDoiKhung } from './trao-doi'
 import { useDonChungTu } from './useDonChungTu'
-import './soan-don.css'
+import './bang-dong.css'
 
 export type { AdjustmentLite, PoDoc, StatusLineLite } from './don-chung-tu.shared'
 
@@ -485,8 +486,7 @@ export function DonChungTuScreen(p: Props) {
 
       {!viewMode && (
         <>
-          {/* SOẠN: đầu đơn theo bản vẽ "Đầu đơn mua" (12/10/2026, viết tay) — dòng tên có
-              Xem trước · Tạo đơn ở góc phải + hàng ô Cho việc · NCC · Mẫu · Hạn giao · Thuế. */}
+          {/* SOẠN: đầu đơn viết tay, bản vẽ "A gọn" 27/12/2026 — xem `dau-don-soan.tsx`. */}
           {drafting && <DauDonSoan d={d} />}
           {!drafting && (
             <DocHead
@@ -645,7 +645,7 @@ export function DonChungTuScreen(p: Props) {
           }
         >
           {/* Lúc SOẠN chỉ còn việc soạn (duyệt 30/09/2026): dòng hàng → nhu cầu lệnh (khi còn
-              thiếu) → chia đợt (khi bấm) → điều khoản & ghi chú. Khối chỉ để XEM thì ẩn. */}
+              thiếu) → chia đợt (khi bấm). Khối chỉ để XEM thì ẩn. */}
           {blkLines}
           {blkChiaLenh}
           {blkNhuCau}

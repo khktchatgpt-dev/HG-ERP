@@ -1,5 +1,6 @@
 'use client'
 
+import type { MauTungDung } from './theo-ncc'
 import { type PoHeader } from '@/app/(mua-hang)/mua-hang/don/_lib/po-draft'
 import type { ProjectOption } from '@/modules/dept/supply/projects.service'
 import type { ThueNcc } from '@/lib/po-thue'
@@ -242,6 +243,8 @@ export type Props = {
   lsxLastChange?: Record<string, LsxLastChange>
   /** Mẫu của đơn gần nhất theo NCC — chỉ GỢI Ý đầu danh sách chọn mẫu, không tự áp (12/10/2026). */
   lastTemplates?: Record<string, PoTemplate>
+  /** Các mẫu mỗi NCC từng dùng (chỉ màn tạo) — NCC một mẫu thì chọn sẵn. */
+  mauTheoNcc?: Record<string, MauTungDung[]>
   /** Mẫu đơn phòng tự sửa / tự đặt (0333) — ô chọn mẫu. */
   forms?: PoForm[]
   /** Hạng mục đang mở cho ô "Cho việc" (0230) — projectsService.options. */

@@ -36,7 +36,7 @@ export const draftKeyFor = (poId: string | null, ctx: (string | undefined)[] = [
 
 const valid = (d: unknown): d is SavedDraft => {
   const x = d as SavedDraft | null
-  return !!x && !!x.header && Array.isArray(x.lines) && x.lines.length > 0
+  return !!x && !!x.header && Array.isArray(x.lines)
 }
 
 /** Các bản gõ dở của khoá, MỚI NHẤT trước. Đọc được cả bản 1 (một object trơn). */
@@ -73,7 +73,8 @@ export function upsertDraft(
   now = new Date(),
 ): void {
   const rest = readDrafts(key, now.getTime()).filter((d) => d.id !== id)
-  if (snap.lines.length === 0) return writeAll(key, rest)
+  // Chưa có dòng hàng vẫn giữ (27/12/2026): trước đó đầu đơn gõ dở bị bỏ trong khi hộp
+  // rời trang nói "đã được giữ". Nơi gọi chỉ ghi khi đơn đã khác bản gốc.
   const mine: SavedDraft = { ...snap, id, at: now.toISOString() }
   writeAll(key, [mine, ...rest].slice(0, DRAFT_MAX))
 }
@@ -96,6 +97,7 @@ export function draftLabel(d: SavedDraft): string {
   const codes = d.lines.map((l) => l.code || l.name).filter(Boolean)
   const head = codes.slice(0, 2).join(', ')
   const more = codes.length > 2 ? `, +${codes.length - 2}` : ''
+  if (d.lines.length === 0) return 'mới có đầu đơn, chưa có dòng hàng'
   return `${d.lines.length} dòng${head ? ` · ${head}${more}` : ''}`
 }
 

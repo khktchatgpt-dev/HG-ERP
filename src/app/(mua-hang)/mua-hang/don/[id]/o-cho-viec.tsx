@@ -15,7 +15,7 @@ const MOI = '@moi'
 const LENH_HIEN = 3
 
 /** "128,4 tr" — số gọn cho dòng gợi ý. */
-const gon = (n: number, cur: string) =>
+export const gon = (n: number, cur: string) =>
   cur !== 'VND'
     ? `${fmtMoney(n, cur)} ${cur}`
     : n >= 1e6
@@ -49,6 +49,7 @@ export function OChoViec({
   onHangMucMoi,
   doiDuoc,
   toi,
+  onXong,
 }: {
   header: Pick<PoHeader, 'poType' | 'lsxId' | 'projectId'>
   setHeader: (f: (h: PoHeader) => PoHeader) => void
@@ -61,6 +62,8 @@ export function OChoViec({
   doiDuoc: boolean
   /** Tên người đang soạn — người phụ trách hạng mục tạo mới. */
   toi: string
+  /** Vừa chọn xong — sang ô kế. */
+  onXong?: () => void
 }) {
   const [tao, setTao] = useState<string | null>(null)
   const ngoai = header.poType === 'standalone'
@@ -69,8 +72,6 @@ export function OChoViec({
   const hm = ngoai ? hangMuc.find((h) => h.id === header.projectId) : undefined
   const lsx = !ngoai ? lsxOptions.find((o) => o.value === header.lsxId) : undefined
   const value = ngoai ? (header.projectId ? HM + header.projectId : '') : header.lsxId
-  const pct =
-    hm?.budget && hm.ordered > 0 ? Math.round((hm.ordered / hm.budget) * 100) : null
 
   const nhom = (q: string): NhomChon[] => {
     const out: NhomChon[] = []
@@ -110,60 +111,31 @@ export function OChoViec({
   const chon = (v: string, q: string) => {
     if (v === MOI) return setTao(q.trim())
     if (v.startsWith(HM))
-      return setHeader((h) => ({ ...h, poType: 'standalone', projectId: v.slice(HM.length), lsxId: '', extraLsxIds: [] })) // prettier-ignore
-    setHeader((h) => ({ ...h, poType: 'lsx', lsxId: v, projectId: '' }))
+      setHeader((h) => ({ ...h, poType: 'standalone', projectId: v.slice(HM.length), lsxId: '', extraLsxIds: [] })) // prettier-ignore
+    else setHeader((h) => chonLenhCho(h, v))
+    onXong?.()
   }
 
   return (
     <>
-      <span
-        className={`inline-flex min-h-[34px] items-center rounded-[3px] border bg-[var(--surface-card)] pl-2 ${value ? 'border-[var(--line)]' : 'border-[var(--stop-line)]'}`}
-      >
-        <span className="pr-2 text-[10.5px] font-bold tracking-[.05em] whitespace-nowrap text-[var(--ink-3)] uppercase">
-          Cho việc<span className="text-[var(--stop)]"> *</span>
-          <span className="sr-only"> (bắt buộc)</span>
-        </span>
-        <span className="flex items-center border-l border-[var(--hair)] pl-1.5">
-          <ChonNhom
-            label="Cho việc"
-            value={value}
-            text={hm ? `${hm.code} · ${hm.name}` : (lsx?.label ?? '')}
-            nhom={nhom}
-            onPick={chon}
-            placeholder={
-              doiDuoc
-                ? 'Gõ số lệnh, tên khách, hạng mục…'
-                : ngoai
-                  ? 'Gõ tên hạng mục…'
-                  : 'Gõ số lệnh…'
-            }
-            width={ngoai ? 230 : 170}
-            listWidth={560}
-            prefix={
-              value ? (
-                <span className="rounded-[3px] bg-[#eceff3] px-1.5 py-[2px] text-[10px] font-bold whitespace-nowrap text-[var(--ink-2)]">
-                  {ngoai ? 'HẠNG MỤC' : 'LỆNH SX'}
-                </span>
-              ) : null
-            }
-          />
-        </span>
-      </span>
-      {hm && (
-        <span
-          className={`text-[11px] whitespace-nowrap ${pct != null && pct >= NGUONG_DU_TOAN ? 'text-[var(--warn)]' : 'text-[var(--ink-3)]'}`}
-          title={`${hm.n} đơn (kể cả nháp) · đã đặt ${fmtMoney(hm.ordered, hm.currency)} ${hm.currency} (gồm VAT, trừ nháp + huỷ)${hm.budget ? ` · dự toán ${fmtMoney(hm.budget, hm.currency)}` : ''}`}
-        >
-          {tienHm(hm)}
-          {pct != null ? ` (${pct}%)` : ''}
-        </span>
-      )}
-      {hm && hm.status !== 'open' && (
-        // Đơn nhân bản / ?hm= trỏ hạng mục ĐÃ ĐÓNG: nói ngay, đừng đợi lúc lưu mới báo.
-        <span className="text-[11px] whitespace-nowrap text-[var(--warn)]">
-          {hm.code} đã đóng — chọn hạng mục khác
-        </span>
-      )}
+      <ChonNhom
+        label="Cho việc"
+        value={value}
+        text={hm ? `${hm.code} · ${hm.name}` : (lsx?.label ?? '')}
+        nhom={nhom}
+        onPick={chon}
+        placeholder={
+          doiDuoc ? 'Số lệnh, khách, hạng mục' : ngoai ? 'Tên hạng mục' : 'Số lệnh'
+        }
+        listWidth={560}
+        prefix={
+          hm ? (
+            <span className="mr-1.5 rounded-[3px] bg-[var(--surface-card)] px-1.5 py-[1px] text-[10px] font-bold whitespace-nowrap text-[var(--ink-2)]">
+              HẠNG MỤC
+            </span>
+          ) : null
+        }
+      />
       {tao != null && (
         <HangMucSheet
           tenSan={tao}
@@ -175,6 +147,43 @@ export function OChoViec({
             setHeader((h) => ({ ...h, poType: 'standalone', projectId: p.id, lsxId: '', extraLsxIds: [] })) // prettier-ignore
           }}
         />
+      )}
+    </>
+  )
+}
+
+/** Chọn lệnh chính — lệnh đó đang nằm trong nhóm gộp thì rút ra, không để hiện hai lần. */
+export const chonLenhCho = <
+  T extends Pick<PoHeader, 'poType' | 'lsxId' | 'projectId' | 'extraLsxIds'>,
+>(
+  h: T,
+  id: string,
+): T => ({ ...h, poType: 'lsx', lsxId: id, projectId: '', extraLsxIds: h.extraLsxIds.filter((x) => x !== id) }) // prettier-ignore
+
+/** Hạng mục đang chọn: đã đặt bao nhiêu trên dự toán, còn mở hay đã đóng. */
+export function TinHangMuc({
+  header,
+  hangMuc,
+}: {
+  header: Pick<PoHeader, 'projectId'>
+  hangMuc: readonly ProjectOption[]
+}) {
+  const hm = hangMuc.find((h) => h.id === header.projectId)
+  if (!hm) return <span>Chưa chọn hạng mục.</span>
+  const pct = hm.budget && hm.ordered > 0 ? Math.round((hm.ordered / hm.budget) * 100) : null // prettier-ignore
+  return (
+    <>
+      <span>{hm.budget ? 'Đã đặt / dự toán' : 'Đã đặt'}</span>
+      <b
+        className={pct != null && pct >= NGUONG_DU_TOAN ? 'text-[var(--warn)]' : ''}
+        title={`${hm.n} đơn (kể cả nháp) · đã đặt ${fmtMoney(hm.ordered, hm.currency)} ${hm.currency} (gồm VAT, trừ nháp + huỷ)${hm.budget ? ` · dự toán ${fmtMoney(hm.budget, hm.currency)}` : ''}`}
+      >
+        {tienHm(hm)}
+        {pct != null ? ` (${pct}%)` : ''}
+      </b>
+      {hm.status !== 'open' && (
+        // Đơn nhân bản / ?hm= trỏ hạng mục ĐÃ ĐÓNG: nói ngay, đừng đợi lúc lưu mới báo.
+        <span className="text-[var(--warn)]">{hm.code} đã đóng — chọn hạng mục khác</span>
       )}
     </>
   )

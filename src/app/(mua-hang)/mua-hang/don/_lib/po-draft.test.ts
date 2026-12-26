@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PO_TEMPLATES, poTemplateMeta } from '@/lib/po-template'
 import {
   buildPoPayload,
+  conThieu,
   draftProblem,
   poTotals,
   templateDefaults,
@@ -154,6 +155,32 @@ describe('draftProblem — chặn gửi khi đơn chưa đủ', () => {
     expect(
       draftProblem(header(), [line({ price: '' }), line({ material_id: 'm2', qty: '' })]),
     ).toBe('dòng 1 thiếu đơn giá (và 1 dòng nữa)')
+  })
+})
+
+describe('lưu nháp chỉ cần việc và NCC (27/12/2026)', () => {
+  it('chưa có dòng, chưa có giá → lưu nháp được; thiếu SL thì vẫn chặn', () => {
+    expect(draftProblem(header(), [], true)).toBeNull()
+    expect(draftProblem(header(), [line({ price: '' })], true)).toBeNull()
+    expect(draftProblem(header(), [line({ price: '' }), line({ qty: '' })], true)).toBe(
+      'dòng 2 thiếu SL đặt',
+    )
+    expect(draftProblem(header({ supplierId: '' }), [], true)).toMatch(/nhà cung cấp/)
+  })
+
+  it('conThieu: xếp theo thứ tự điền, tách cái chặn lưu với cái chỉ chặn gửi duyệt', () => {
+    const x = { mauDaChon: false, san: true, coDotGiao: false }
+    const trong = conThieu(header({ lsxId: '', supplierId: '', expectedAt: '' }), [], x)
+    expect(trong.map((t) => [t.o, !!t.chanLuu])).toEqual([
+      ['Cho việc', true],
+      ['Nhà cung cấp', true],
+      ['Mẫu đơn', false],
+      ['Hạn giao', false],
+      ['dong', false],
+    ])
+    const san = conThieu(header({ expectedAt: '' }), [line({ price: '' })], { mauDaChon: true, san: true, coDotGiao: true }) // prettier-ignore
+    expect(san.map((t) => t.ten)).toEqual(['tên shop', 'đơn giá 1 dòng'])
+    expect(san.some((t) => t.chanLuu)).toBe(false)
   })
 })
 

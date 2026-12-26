@@ -1,0 +1,463 @@
+/*
+  ĐẦU ĐƠN MUA LÚC SOẠN — bản vẽ "A gọn" (27/12/2026): bảng ô + một dòng thông tin.
+  Chủ dự án chê "chưa gọn và đồng bộ, chữ xám khó nhìn, thích kiểu chữ dưới hơn" → ô liền nhau
+  sáu cột chung, sát mép như lưới dòng hàng; nhãn đúng kiểu tiêu đề cột của lưới (11px
+  đậm), nội dung 13px đen trên nền TRẮNG. Đừng trả lại nền xám cho ô. Không dùng kit;
+  màu lấy biến của khu. Lớp gốc `.ddm` — ô bên trong mượn lại từ các file dùng chung nên
+  phải đè cỡ chữ và viền ở đây.
+*/
+.ddm {
+  /* danh sách mở ra phải nằm TRÊN tiêu đề dính của lưới dòng hàng */
+  position: relative;
+  z-index: 20;
+  background: var(--surface-card);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 14px;
+}
+.ddm-ten {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.ddm-ten h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.ddm-ten h1 span {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.ddm-nut {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.ddm-nut button {
+  min-height: 32px;
+}
+.ddm-thieu {
+  border: 1px solid var(--warn-line);
+  border-radius: 4px;
+  background: var(--warn-wash);
+  color: var(--warn);
+  padding: 3px 9px;
+  font-size: 12.5px;
+  text-align: left;
+}
+.ddm-thieu:hover b {
+  text-decoration: underline;
+}
+.ddm-du {
+  color: var(--done);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ddm-luoi {
+  display: grid;
+  grid-template-columns: 1.2fr 1.2fr 1.1fr 0.85fr 1.1fr 0.9fr;
+}
+.ddm-luoi.san {
+  grid-template-columns: 1.2fr 1.1fr 1fr 1.1fr 0.85fr 1.1fr 0.75fr;
+}
+/* các hàng chỉ để đọc mã — ô của mọi hàng nằm chung MỘT lưới nên cột luôn thẳng */
+.ddm-h {
+  display: contents;
+}
+.ddm-h2 > :nth-child(2),
+.ddm-h2 > :nth-child(4),
+.ddm-h3 > :first-child {
+  grid-column: span 2;
+}
+.san .ddm-h2 > :nth-child(4),
+.san .ddm-h3 > :first-child,
+.ddm-h3.ck > :first-child {
+  grid-column: span 3;
+}
+.san .ddm-h3.ck > :first-child {
+  grid-column: span 4;
+}
+.ddm-h3.ck > .ddm-ck {
+  grid-column: 1 / -1;
+}
+
+/* ── một ô ── */
+.ddm-o {
+  position: relative;
+  height: 42px;
+  min-width: 0;
+  padding: 4px 12px 3px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-card);
+}
+.ddm-o:hover {
+  background: var(--act-wash);
+}
+.ddm-o:focus-within {
+  z-index: 5;
+  background: var(--surface-card);
+  box-shadow: inset 0 0 0 2px var(--act);
+}
+.ddm-o.thieu {
+  box-shadow: inset 0 0 0 2px var(--stop);
+}
+.ddm-nhan {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 14px;
+  color: #3a4252;
+  white-space: nowrap;
+}
+.ddm-nhan > label,
+.ddm-nhan > span:first-child {
+  flex: none;
+}
+.ddm-nhan em {
+  color: var(--stop);
+  font-style: normal;
+}
+.ddm-phai {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.ddm-phai.ok {
+  color: var(--done);
+  font-weight: 600;
+}
+.ddm-phai.tre {
+  color: var(--stop);
+  font-weight: 600;
+}
+.ddm-tra {
+  margin-left: auto;
+  padding: 0 4px;
+  color: var(--act);
+  line-height: 14px;
+}
+.ddm-gt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 21px;
+  min-width: 0;
+}
+.ddm-gt > span {
+  min-width: 0;
+  flex: 1;
+}
+.ddm-gt input,
+.ddm-gt select {
+  width: 100%;
+  min-width: 0;
+  height: 21px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.ddm-gt span:has(> [role='combobox']) {
+  flex: 1;
+  width: 100%;
+}
+.ddm-gt select {
+  margin-left: -4px;
+}
+.ddm-gt input::placeholder,
+.ddm-cau textarea::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+  font-weight: 400;
+}
+.ddm-gt input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+}
+.ddm-lich {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 21px;
+  color: var(--ink-2);
+}
+.ddm-lich svg {
+  margin: 2px;
+}
+
+/* cả ô đã viền xanh khi đang gõ — bỏ khung focus thứ hai bên trong */
+.ddm .ddm-o :is(input, select, textarea):focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* ── ô câu nhiều dòng: thường một dòng, đang gõ thì nở ra đè lên dưới ── */
+.ddm-cau textarea {
+  display: block;
+  width: 100%;
+  height: 21px;
+  resize: none;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 21px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ddm-cau.mo textarea {
+  height: auto;
+  field-sizing: content;
+  min-height: 42px;
+  max-height: 252px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.ddm-cau.mo .ddm-no {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  width: max(100%, min(400px, 100vw - 32px));
+  padding: 2px 10px 8px;
+  border: 2px solid var(--act);
+  background: var(--surface-card);
+  box-shadow: 0 8px 22px rgba(15, 20, 28, 0.16);
+}
+.ddm-o.mep.ddm-cau.mo .ddm-no {
+  left: auto;
+  right: 0;
+}
+.ddm-goi {
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 6px -10px 0;
+  border-top: 1px solid var(--hair);
+}
+.ddm-goi button {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  padding: 6px 9px;
+  text-align: left;
+  font-size: 13px;
+  line-height: 18px;
+}
+.ddm-goi button:hover,
+.ddm-goi button:focus {
+  outline: 0;
+  background: var(--act-wash);
+}
+.ddm-goi button span:first-child {
+  flex: 1;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ddm-goi button span:last-child {
+  flex: none;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+/* tỷ giá đứng cạnh loại tiền: ô chọn tiền chỉ cần ba chữ, còn lại cho số */
+.ddm-tygia .ddm-gt > span:first-child {
+  flex: none;
+  width: 58px;
+}
+.ddm-tygia .ddm-gt input {
+  flex: 1;
+  width: auto !important;
+  font-family: inherit;
+}
+
+/* chiết khấu mượn ô dùng chung */
+.ddm-ck .ddm-gt button {
+  line-height: 20px;
+}
+.ddm-ck .ddm-gt > span {
+  flex-wrap: nowrap;
+}
+.ddm-ck .ddm-gt input[aria-label='Chiết khấu'] {
+  width: 84px;
+  flex: 0 1 84px;
+}
+.ddm-ck .ddm-gt input[aria-label='Lý do chiết khấu'] {
+  flex: 1;
+}
+.ddm-ck:not(.co) .ddm-gt > span > span:not(:nth-of-type(1)) {
+  display: none;
+}
+
+/* ── dòng thông tin ── */
+.ddm-tin {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ddm-tin > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.ddm-tin > div + div {
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+}
+.ddm-tin > .ddm-lk:last-child {
+  margin-left: auto;
+}
+.ddm-tin b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.ddm-dai {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ddm-lk {
+  flex: none;
+  color: var(--act);
+  font-weight: 600;
+}
+.ddm-lk:hover {
+  text-decoration: underline;
+}
+.ddm-nhanh {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-card);
+  color: var(--act-text);
+  font-weight: 600;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ddm-nhanh:hover {
+  border-color: var(--act);
+  background: var(--act-wash);
+}
+.ddm-tin [role='combobox'] {
+  width: 130px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.ddm-tomtat {
+  padding: 8px 12px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.ddm-tomtat b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+@media (max-width: 1080px) {
+  .ddm-luoi.ddm-luoi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ddm-luoi .ddm-h.ddm-h > * {
+    grid-column: auto;
+  }
+  /* ô lẻ cuối cùng kéo hết bề ngang, không để nửa hàng trống */
+  .ddm-luoi .ddm-h.ddm-h3 > :last-child,
+  .ddm-luoi.san .ddm-h.ddm-h1 > :last-child {
+    grid-column: 1 / -1;
+  }
+  .ddm-tin,
+  .ddm-tin > div {
+    flex-wrap: wrap;
+  }
+  .ddm-tin {
+    gap: 8px 20px;
+    padding: 6px 12px 10px;
+  }
+}
+@media (max-width: 520px) {
+  .ddm-luoi.ddm-luoi {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ddm-o {
+    height: 58px;
+  }
+  .ddm-gt,
+  .ddm-gt input,
+  .ddm-gt select,
+  .ddm-cau textarea {
+    height: 32px;
+    line-height: 32px;
+    font-size: 16px;
+  }
+  .ddm-cau.mo textarea {
+    line-height: 24px;
+  }
+  .ddm-ck.co {
+    height: auto;
+  }
+  .ddm-ck.co .ddm-gt {
+    height: auto;
+  }
+  .ddm-ck.co .ddm-gt > span {
+    flex-wrap: wrap;
+  }
+  .ddm-tin {
+    display: grid;
+    white-space: normal;
+  }
+  .ddm-tin > div + div {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .ddm-tin > .ddm-lk:last-child {
+    justify-self: start;
+    margin-left: 0;
+    min-height: 36px;
+  }
+  .ddm-nhanh {
+    height: 36px;
+  }
+}
+
+/* lịch là một <table> — gỡ kẻ ô và nền tiêu đề mà kiểu bảng chung của app gắn vào */
+.ddm-hoplich.ddm-hoplich.ddm-hoplich.ddm-hoplich :is(table, tr, th, td) {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.ddm-hoplich.ddm-hoplich.ddm-hoplich.ddm-hoplich th {
+  padding: 4px 0;
+  color: var(--ink-2);
+}

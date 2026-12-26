@@ -114,8 +114,14 @@ export async function assertGuiDuyetDuoc(before: Po): Promise<void> {
   if (before.status !== 'draft') {
     throw BadRequest('Chỉ đơn nháp mới gửi duyệt được')
   }
-  if ((await posRepo.listLines(before.id)).length === 0) {
+  const lines = await posRepo.listLines(before.id)
+  if (lines.length === 0) {
     throw BadRequest('Đơn chưa có dòng vật tư nào — thêm hàng rồi hãy gửi duyệt')
+  }
+  // Nháp lưu được khi chưa có giá (27/12/2026) nên cửa này phải chặn: Giám đốc ký theo tiền.
+  const thieuGia = lines.filter((l) => l.unit_price == null).length
+  if (thieuGia > 0) {
+    throw BadRequest(`${thieuGia} dòng chưa có đơn giá — nhập giá rồi mới gửi duyệt được`)
   }
   // NCC bị khoá SAU khi đơn đã soạn: chặn ở cửa gửi duyệt, không để lên bàn GĐ.
   const sup = await assertSupplierCanOrder(before.supplier_id)
@@ -385,8 +391,10 @@ export async function leadIds(): Promise<string[]> {
 /** Điều khoản/chữ ký bỏ trống → lấy mặc định của mẫu, để phiếu in không rỗng. */
 function withTemplateDefaults(input: PoInput, template: PoTemplate) {
   const meta = poTemplateMeta(template)
+  // Không gửi ô (client cũ) → câu của mẫu. Gửi ô TRỐNG = người soạn đã xoá câu đó: giữ
+  // trống (27/12/2026) — trước đó xoá câu thanh toán rồi Lưu là câu mẫu tự hiện lại.
   const pick = (v: string | null | undefined, fallback: string) =>
-    v != null && v.trim() !== '' ? v.trim() : fallback || null
+    v === undefined ? fallback || null : v?.trim() || null
   return {
     terms_quality: pick(input.terms_quality, meta.terms.quality),
     terms_delivery_place: pick(input.terms_delivery_place, meta.terms.delivery_place),

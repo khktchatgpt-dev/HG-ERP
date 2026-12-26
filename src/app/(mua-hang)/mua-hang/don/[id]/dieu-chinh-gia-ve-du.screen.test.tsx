@@ -72,9 +72,9 @@ describe('Màn đơn về đủ — điều chỉnh giá', () => {
     expect(p.po!.status).toBe('received')
     moSua(p)
     const first = p.lines[0]
-    // Đơn USD: ô giá hiện số Anh (2.15) — tìm theo nhãn ô, không theo giá trị.
+    // Đơn USD: ô giá hiện số Việt (2,15) — tìm theo nhãn ô, không theo giá trị.
     const gia = screen.getAllByLabelText('Đơn giá')[0] as HTMLInputElement
-    expect(Number(gia.value)).toBe(Number(first.unit_price))
+    expect(Number(gia.value.replace(',', '.'))).toBe(Number(first.unit_price))
     go(gia, '2.05')
     fireEvent.click(screen.getAllByRole('button', { name: /^Lưu/ })[0])
 

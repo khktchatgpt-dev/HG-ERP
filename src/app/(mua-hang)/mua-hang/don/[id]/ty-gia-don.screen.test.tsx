@@ -105,7 +105,9 @@ describe('giá quy đổi VND theo tỷ giá của đơn (đơn GIẢ)', () => {
 
   it('đổi tiền tệ thì bỏ tỷ giá cũ', async () => {
     render(view(donNhap('wood', go, { currency: 'USD', fx_rate: 25_000 })))
-    fireEvent.change(screen.getAllByLabelText('Tiền tệ').find((e) => e.tagName === 'SELECT')!, { target: { value: 'EUR' } }) // prettier-ignore
+    const tien = screen.getByRole('combobox', { name: 'Tiền tệ' })
+    fireEvent.change(tien, { target: { value: 'EUR' } })
+    fireEvent.keyDown(tien, { key: 'Enter' })
     expect(oTyGia().value).toBe('')
   })
 

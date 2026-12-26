@@ -1,0 +1,814 @@
+/*
+  BẢNG DÒNG HÀNG LÚC SOẠN / SỬA (27/12/2026) — cùng kiểu với đầu đơn: ô liền nhau, nền trắng,
+  tiêu đề cột 11px đậm, nội dung 13px đen. Ô gõ KHÔNG có hộp viền riêng: cả ô bảng là chỗ gõ,
+  rê chuột thì sáng, đang gõ thì viền xanh — như Excel. Thay `soan-don.css` (đã hết chỗ bám
+  từ khi màn soạn bỏ thanh chốt của kit). Lớp gốc `.bdh` chỉ có lúc soạn / sửa.
+*/
+.bdh {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-card);
+  color: var(--ink);
+}
+
+/* ── thanh tên + công cụ ── */
+.bdh-dau {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 44px;
+  padding: 6px 12px;
+}
+.bdh-dau h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.bdh-dem {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.bdh-dem.thieu {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--warn-wash);
+  color: var(--warn);
+  font-weight: 600;
+}
+.bdh-cc {
+  flex: 1 1 700px;
+  justify-content: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.bdh-nut {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface-card);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bdh-nut:hover,
+.bdh-nut[data-state='open'] {
+  border-color: var(--act);
+  background: var(--act-wash);
+  color: var(--act-text);
+}
+.bdh-nut svg {
+  flex: none;
+}
+/* XOÁ: đỏ rõ, tách khỏi các nút thêm */
+.bdh-nut.xoa {
+  border-color: var(--stop);
+  background: var(--stop-wash);
+  color: var(--stop);
+}
+.bdh-nut.xoa:hover {
+  background: var(--stop);
+  color: #fff;
+}
+.bdh-tim {
+  position: relative;
+  flex: 1 1 230px;
+  max-width: 360px;
+}
+.bdh-tim > svg {
+  position: absolute;
+  top: 7px;
+  left: 9px;
+  z-index: 1;
+  color: var(--act);
+  pointer-events: none;
+}
+.bdh.bdh .bdh-tim input {
+  height: 30px;
+  padding-left: 32px;
+  border: 1px solid var(--act-line);
+  border-radius: 5px;
+  font-size: 13px;
+}
+.bdh.bdh .bdh-tim input::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+.bdh.bdh .bdh-tim input:focus {
+  border-color: var(--act);
+  box-shadow: 0 0 0 1px var(--act);
+  outline: 0;
+}
+
+/* ── lưới ── */
+/* bảng dài cuộn trong khung nên tiêu đề cột và dòng cộng luôn thấy */
+.bdh .k-gridwrap {
+  max-height: max(300px, calc(100dvh - 350px));
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+.bdh .k-grid {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+.bdh .k-grid th {
+  height: 30px;
+  padding: 0 8px;
+  overflow: hidden;
+  border-right-color: var(--line);
+  color: #3a4252;
+  text-overflow: ellipsis;
+}
+.bdh .k-grid td {
+  height: 34px;
+  padding: 0;
+  border-right-color: var(--hair);
+  white-space: normal;
+}
+.bdh .k-grid :is(th, td):last-child {
+  border-right: 0;
+}
+.bdh .k-grid tbody td {
+  background: var(--surface-card);
+}
+.bdh .k-grid tbody tr:hover > td {
+  background: #f7f9fd;
+}
+.bdh .k-grid tbody tr.k-on > td {
+  background: var(--act-wash);
+}
+.bdh .k-grid tbody tr.k-on > td:first-child {
+  box-shadow: inset 3px 0 0 var(--act);
+}
+.bdh .k-grid tbody tr:focus-visible {
+  outline: 2px solid var(--act);
+  outline-offset: -2px;
+}
+/* dòng đã tích: nền đỏ nhạt để thấy đúng thứ sắp xoá trước khi bấm nút đỏ */
+.bdh .k-grid tbody tr:has(td.k-c-k input:checked) > td {
+  background: var(--stop-wash);
+}
+/* ô chỉ đọc: chữ nằm thẳng trong ô bảng nên tự giữ lề */
+.bdh .k-grid td:not(:has(input, textarea, select)) {
+  padding: 0 8px;
+}
+.bdh .k-grid td.num {
+  font-family: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.bdh .k-grid td.k-c-k {
+  width: auto;
+  padding: 0;
+  text-align: center;
+}
+.bdh input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  vertical-align: middle;
+  accent-color: var(--act);
+}
+.bdh .k-grid tbody tr > td.k-t-warn {
+  background: var(--warn-wash);
+  box-shadow: inset 0 0 0 1px var(--warn-line);
+}
+.bdh .k-grid tfoot td {
+  white-space: nowrap;
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky);
+  height: 34px;
+  padding: 0 8px;
+  background: var(--surface-raised);
+  border-right-color: transparent;
+}
+
+/* ── chỗ gõ trong lưới ── */
+.bdh.bdh .k-grid td :is(input:not([type='checkbox']), select),
+.bdh.bdh .k-grid td textarea:not(.no) {
+  width: 100%;
+  height: 34px;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+}
+.bdh.bdh .k-grid td :is(input:not([type='checkbox']), select) {
+  padding: 0 8px;
+}
+.bdh.bdh .bdh-so {
+  text-align: right;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.bdh.bdh .k-grid td :is(input:not([type='checkbox']), select, textarea:not(.no)):hover {
+  box-shadow: inset 0 0 0 1px var(--act-line);
+}
+.bdh.bdh .k-grid td :is(input:not([type='checkbox']), select):focus {
+  background: var(--surface-card);
+  box-shadow: inset 0 0 0 2px var(--act);
+}
+.bdh.bdh .bdh-so.may {
+  font-style: italic;
+}
+.bdh-chu-thich {
+  margin-left: 12px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.bdh .bdh-chu {
+  height: 34px;
+}
+.bdh.bdh .bdh-chu > span {
+  padding: 0 8px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 34px;
+}
+/* thông tin quan trọng: SL đặt · Thành tiền — chữ đỏ đậm (chủ dự án 27/12/2026) */
+.bdh .bdh-do,
+.bdh .k-grid td.k-t-stop,
+.bdh.bdh .k-grid td input[aria-label='SL đặt'] {
+  color: var(--stop);
+  font-weight: 700;
+}
+/* nằm yên thì lớp chữ phía trên vẽ thay (cắt “…”) — chữ thật phải trong suốt, không là chồng hai lớp */
+.bdh.bdh .bdh-chu.bdh-chu textarea:not(.no) {
+  color: transparent;
+}
+/* chữ gợi ý chỉ hiện ở dòng đang đứng — lặp ở mọi dòng thì rối như có dữ liệu */
+.bdh.bdh ::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+.bdh.bdh :is(input, textarea)::placeholder,
+.bdh .bdh-chu > span.goi {
+  font-style: italic;
+}
+.bdh.bdh .bdh-chu textarea.no {
+  font-size: 13px;
+}
+.bdh .k-grid tbody tr:not(.k-on):not(:hover) .bdh-chu > span.goi {
+  visibility: hidden;
+}
+
+/* ── dòng nhắc dưới ô: xuống dòng, không đẩy cột ── */
+.bdh .k-cellhint,
+.bdh .bdh-nhac {
+  margin: -3px 0 0;
+  padding: 0 8px 5px;
+  font-family: inherit;
+  font-size: 11.5px;
+  line-height: 14px;
+  white-space: normal;
+  color: var(--ink-2);
+}
+.bdh .k-cellhint {
+  font-weight: 400;
+}
+.bdh .k-cellhint-w {
+  font-weight: 600;
+  color: var(--warn);
+}
+.bdh .k-cellhint-b {
+  padding-left: 0;
+  white-space: nowrap;
+  color: var(--act-text);
+}
+.bdh .k-grid td:not(:has(input, textarea, select)) .k-cellhint {
+  margin: 0;
+  padding: 0;
+}
+.bdh .k-flag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--warn-wash);
+  color: var(--warn);
+  font-weight: 600;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+/* ── kết quả tìm vật tư (danh sách thả nằm ngoài .bdh) ── */
+.tvt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.tvt-trai {
+  flex: 1;
+  min-width: 0;
+}
+.tvt-ten,
+.tvt-qc {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tvt-ten > b {
+  margin-right: 4px;
+  color: var(--act-text);
+}
+.tvt-qc {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.tvt-qc > b {
+  color: var(--ink);
+}
+.tvt-co {
+  display: block;
+  font-size: 12px;
+  color: var(--warn);
+}
+.tvt-so {
+  flex: 0 0 68px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tvt-so small {
+  display: block;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--ink-2);
+}
+.tvt-so.co b {
+  color: var(--done);
+}
+.tvt-so.het b {
+  color: var(--stop);
+}
+.tvt-chua {
+  flex: 0 0 146px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.tvt-dvt {
+  flex: 0 0 34px;
+  font-size: 12px;
+}
+@media (max-width: 800px) {
+  .tvt {
+    flex-wrap: wrap;
+  }
+  .tvt-trai {
+    flex-basis: 100%;
+  }
+}
+
+/* ── chi tiết dòng: cùng bảng ô với đầu đơn ── */
+.bdh .k-linedet {
+  border-top: 1px solid var(--line);
+  background: var(--surface-card);
+}
+.bdh .k-linedet-h {
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.bdh .k-linedet-h:hover {
+  background: var(--act-wash);
+}
+.bdh .k-linedet-h b {
+  font-family: inherit;
+  font-size: 13px;
+}
+.bdh .k-linedet-s,
+.bdh .k-linedet-c {
+  color: var(--ink-2);
+}
+.bdh .k-fgrp {
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.bdh .k-fgrp-h {
+  margin: 0;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-raised);
+  color: #3a4252;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  line-height: 15px;
+  text-transform: none;
+}
+.bdh .k-fgrp .k-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 0;
+}
+.bdh .k-f {
+  display: block;
+  min-height: 44px;
+  padding: 5px 0 3px;
+  border-right: 1px solid var(--hair);
+}
+.bdh .k-f:focus-within:has(input, textarea, select) {
+  box-shadow: inset 0 0 0 2px var(--act);
+}
+.bdh .k-f dt {
+  padding: 0 12px;
+  color: #3a4252;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 14px;
+}
+.bdh .k-f dd {
+  font-size: 13px;
+  line-height: 22px;
+}
+.bdh .k-f dd:not(:has(input, textarea, select)) {
+  padding: 0 12px;
+}
+.bdh .k-f dd .num {
+  font-family: inherit;
+}
+.bdh.bdh .k-f :is(input, select),
+.bdh.bdh .k-f textarea:not(.no) {
+  width: 100%;
+  height: 22px;
+  padding: 0 12px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+.bdh.bdh .k-f select {
+  padding: 0 8px;
+}
+.bdh .k-f .bdh-chu {
+  height: 22px;
+}
+.bdh.bdh .k-f .bdh-chu > span {
+  padding: 0 12px;
+  line-height: 22px;
+}
+.bdh .k-f .bdh-nhac {
+  margin: 0;
+  padding: 0 12px;
+  text-align: left;
+}
+.bdh .k-f:has(.k-gb) {
+  grid-column: 1 / -1;
+  min-height: 0;
+  padding: 7px 0;
+  border-right: 0;
+}
+.bdh .k-f:has(.k-gb) dt {
+  display: none;
+}
+.bdh .bdh-trong {
+  padding: 26px 12px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  font-size: 13px;
+}
+
+/* ── các bảng đứng dưới lúc soạn (Nhu cầu của lệnh · Chia lệnh · Chia đợt giao) — cùng kiểu ── */
+.k-screen:has(> .ddm) .k-ft {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-card);
+}
+.k-screen:has(> .ddm) .k-ft .k-ft-h {
+  min-height: 40px;
+  padding: 4px 12px;
+  color: var(--ink);
+}
+.k-screen:has(> .ddm) .k-ft .k-ft-t {
+  font-size: 14px;
+  font-weight: 600;
+}
+.k-screen:has(> .ddm) .k-ft .k-ft-act {
+  padding-right: 12px;
+}
+.k-screen:has(> .ddm) .k-ft .k-grid :is(td, input, .num) {
+  font-family: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.k-screen:has(> .ddm) .k-ft .k-grid tbody tr:nth-child(even) {
+  background: transparent;
+}
+.k-screen:has(> .ddm) .k-ft .k-grid td:has(> input:not([type='checkbox'])) {
+  padding: 0;
+}
+.k-screen:has(> .ddm) .k-ft .k-grid td > input:not([type='checkbox']) {
+  height: 34px;
+  border-color: transparent transparent var(--act-line);
+  border-radius: 0;
+  background: transparent;
+}
+.k-screen:has(> .ddm) .k-ft .k-grid td > input:not([type='checkbox']):hover {
+  border-color: var(--act-line);
+}
+.k-screen:has(> .ddm) .k-ft .k-grid td > input:not([type='checkbox']):focus {
+  border-color: var(--act);
+  box-shadow: inset 0 0 0 1px var(--act);
+  outline: 0;
+}
+.k-screen:has(> .ddm) .k-ft .k-grid .k-cellhint {
+  padding: 0 8px 4px;
+  font-family: inherit;
+  font-size: 11.5px;
+}
+
+/* mẫu nhiều cột phải cuộn ngang: ô chọn · # · Thuộc SP · tên vật tư đứng yên */
+@media (min-width: 1081px) {
+  .bdh .k-grid :is(thead th, tbody td):nth-child(-n + 4) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .bdh .k-grid thead th:nth-child(-n + 4) {
+    z-index: calc(var(--z-sticky) + 1);
+  }
+  .bdh .k-grid :is(th, tbody td):nth-child(2) {
+    left: 32px;
+  }
+  .bdh .k-grid :is(th, tbody td):nth-child(3) {
+    left: 64px;
+  }
+  .bdh .k-grid :is(th, tbody td):nth-child(4) {
+    left: 164px;
+    border-right-color: var(--line);
+  }
+}
+
+@media (max-width: 800px) {
+  .bdh-cc,
+  .bdh-tim {
+    flex-basis: 100%;
+    max-width: none;
+    justify-content: flex-start;
+    width: 100%;
+    margin-left: 0;
+  }
+  .bdh-nut {
+    height: 36px;
+  }
+  .bdh.bdh .bdh-tim input {
+    height: 38px;
+    font-size: 16px;
+  }
+  .bdh-tim > svg {
+    top: 11px;
+  }
+  .bdh .k-gridwrap {
+    max-height: 70dvh;
+  }
+}
+
+/* ── ô ĐVT bấm được + khung sửa nhanh quy đổi, cách tính ── */
+.bdh .k-grid td:has(> .qdd-o) {
+  padding: 0;
+}
+.qdd-o {
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 4px 0 6px;
+  text-align: left;
+  line-height: 15px;
+}
+.qdd-o:hover,
+.qdd-o[data-state='open'] {
+  box-shadow: inset 0 0 0 1px var(--act);
+  color: var(--act-text);
+}
+.qdd-o > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+}
+.qdd-o svg {
+  flex: none;
+  color: var(--act);
+}
+.qdd-o small {
+  display: block;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bdh.qdd {
+  z-index: var(--z-pop);
+  width: min(420px, calc(100vw - 24px));
+  max-height: var(--radix-popover-content-available-height);
+  margin: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(15, 20, 28, 0.16);
+  font-size: 13px;
+  line-height: 18px;
+}
+.qdd-dau {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 8px 9px 12px;
+}
+.qdd-dau button {
+  flex: none;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.qdd-dau button:hover {
+  background: var(--act-wash);
+}
+.qdd section {
+  border-top: 1px solid var(--line);
+}
+.qdd h3 {
+  margin: 0;
+  padding: 6px 12px 4px;
+  color: #3a4252;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 15px;
+}
+.qdd p {
+  margin: 0;
+  padding: 6px 12px 8px;
+}
+.qdd h3 + p {
+  padding-top: 0;
+}
+.qdd p.loi {
+  color: var(--stop);
+  font-weight: 600;
+}
+.qdd-luoi {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  border-block: 1px solid var(--hair);
+  background: var(--hair);
+}
+.qdd-luoi > label {
+  min-width: 0;
+  padding: 4px 0 2px;
+  background: var(--surface-card);
+}
+.qdd-luoi > label.rong,
+.qdd-luoi > label:nth-child(odd):not(.rong):has(+ label.rong),
+.qdd-luoi > label:last-child:nth-child(odd):not(.rong) {
+  grid-column: 1 / -1;
+}
+.qdd-luoi > label:focus-within {
+  box-shadow: inset 0 0 0 2px var(--act);
+}
+.qdd-luoi > label > span:first-child {
+  display: block;
+  padding: 0 12px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  color: #3a4252;
+}
+.bdh.bdh .qdd-luoi :is(input, textarea:not(.no)) {
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  padding: 0 12px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+.qdd-luoi .bdh-chu {
+  height: 24px;
+}
+.bdh.bdh .qdd-luoi .bdh-chu > span {
+  padding: 0 12px;
+  line-height: 24px;
+}
+.qdd-goi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 12px 0;
+}
+.qdd-goi:last-child,
+.qdd-goi.ke {
+  padding-bottom: 8px;
+}
+.qdd-goi button {
+  padding: 2px 8px;
+  border: 1px solid var(--act-line);
+  border-radius: 4px;
+  background: var(--act-wash);
+  color: var(--act-text);
+  font-size: 12px;
+  text-align: left;
+}
+.qdd-goi button:hover {
+  border-color: var(--act);
+}
+.qdd-theo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 2px 12px 10px;
+}
+.qdd-theo button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.qdd-theo button:hover:enabled {
+  border-color: var(--act);
+}
+.qdd-theo button b {
+  font-weight: 400;
+}
+.qdd-theo button[aria-checked='true'] {
+  border-color: var(--act);
+  box-shadow: inset 0 0 0 1px var(--act);
+  background: var(--act-wash);
+  font-weight: 600;
+}
+.qdd-theo button[aria-checked='true'] b {
+  font-weight: 700;
+}
+.qdd-theo button:disabled {
+  background: var(--surface-raised);
+  color: var(--ink-2);
+}
+.qdd .qdd-phep {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-raised);
+}
+.qdd-phep b {
+  margin-left: auto;
+  color: var(--stop);
+}
+.qdd-muc {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 2px 12px;
+}
+.qdd-muc input {
+  margin-top: 2px;
+}
+.qdd-chan {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px 12px;
+}
+.bdh-nut.chinh:enabled {
+  border-color: var(--act);
+  background: var(--act);
+  color: #fff;
+}
+.bdh-nut:disabled {
+  background: var(--surface-raised);
+  color: var(--ink-2);
+}

@@ -2,6 +2,7 @@ import { db } from '@/server/db'
 import { normalizeSearch, searchTokens } from '@/lib/search-text'
 import { matchScore, rankMaterials } from '@/lib/material-search-rank'
 import { namesAlike, sureKey, MIN_KEY_LEN } from '@/lib/material-key'
+import { gopDongCu, type DongCu } from '@/lib/nho-dong-cu'
 import type { PoLastLine, PoMaterial } from '@/lib/po-material.types'
 
 /**
@@ -24,7 +25,7 @@ const COLS =
 
 function toMaterial(
   r: Record<string, unknown>,
-  onHand: number | null,
+  ton: Ton | null,
   lastLine: PoLastLine | null,
 ): PoMaterial {
   return {
@@ -53,84 +54,70 @@ function toMaterial(
     open_style: (r.open_style as string | null) ?? null,
     pcs_per_ctn: r.pcs_per_ctn == null ? null : Number(r.pcs_per_ctn),
     finish: (r.finish as string | null) ?? null,
-    on_hand: onHand,
+    on_hand: ton?.on_hand ?? null,
+    qty_ok: ton?.qty_ok ?? null,
     last_line: lastLine,
   }
 }
 
+type Ton = { on_hand: number; qty_ok: number }
+
 /** Tồn hiện tại của các vật tư — 1 truy vấn cho cả trang kết quả, không N+1. */
-async function onHandMany(ids: string[]): Promise<Map<string, number>> {
+async function onHandMany(ids: string[]): Promise<Map<string, Ton>> {
   if (ids.length === 0) return new Map()
   const { data } = await db()
     .from('warehouse_stock')
-    .select('material_id, on_hand')
+    .select('material_id, on_hand, qty_ok')
     .in('material_id', ids)
-  const m = new Map<string, number>()
-  for (const r of (data ?? []) as { material_id: string; on_hand: unknown }[]) {
-    m.set(r.material_id, Number(r.on_hand ?? 0))
+  const m = new Map<string, Ton>()
+  for (const r of (data ?? []) as {
+    material_id: string
+    on_hand: unknown
+    qty_ok: unknown
+  }[]) {
+    m.set(r.material_id, {
+      on_hand: Number(r.on_hand ?? 0),
+      qty_ok: Number(r.qty_ok ?? r.on_hand ?? 0),
+    })
   }
   return m
 }
 
 /**
- * Ô mô tả của dòng đơn GẦN NHẤT theo từng vật tư — 1 truy vấn cho cả trang.
- *
- * Bảng dòng không có created_at nên độ mới lấy theo NGÀY TẠO ĐƠN (embed
- * supply_purchase_orders.created_at) rồi chọn dòng mới nhất trong JS. Kéo dư
- * (limit 400) vì một vật tư có thể nằm trên nhiều đơn; thiếu lịch sử thì trả
- * null — dòng mới để trống như cũ, không chặn gì.
+ * Thông tin đã ghi ở các đơn trước theo từng vật tư — 1 truy vấn cho cả trang, gộp ở
+ * `gopDongCu`. Đơn đã huỷ không tính. Xếp mới nhất trước để trần 1.000 dòng chỉ cắt
+ * phần cũ. Đọc hỏng thì trả rỗng: dòng mới để trống, không chặn gì.
  */
-async function lastLinesMany(ids: string[]): Promise<Map<string, PoLastLine>> {
-  if (ids.length === 0) return new Map()
+async function lastLinesMany(
+  vatTu: Record<string, unknown>[],
+): Promise<Map<string, PoLastLine>> {
+  if (vatTu.length === 0) return new Map()
   const { data } = await db()
     .from('supply_purchase_order_lines')
     .select(
-      'material_id, material_grade, dimension_text, finish, pcs_per_ctn, open_style, dm_per_sp, area_m2, inner_l_mm, inner_w_mm, inner_h_mm, price_per_m2, print_fee, carton_basis, supply_purchase_orders!inner(created_at)',
+      'material_id, line_unit, material_grade, dimension_text, finish, pcs_per_ctn, open_style, dm_per_sp, area_m2, inner_l_mm, inner_w_mm, inner_h_mm, price_per_m2, print_fee, carton_basis, spec, warranty_text, weight_per_m, bar_length_m, weight_per_unit, m3_per_unit, unit2_per_unit, unit2, unit_price, price_basis, pack_size, pack_unit, supply_purchase_orders!inner(created_at, status, template, currency)',
     )
-    .in('material_id', ids)
-    .limit(400)
-  type Row = {
+    .in(
+      'material_id',
+      vatTu.map((r) => r.id as string),
+    )
+    .neq('supply_purchase_orders.status', 'cancelled')
+    .order('supply_purchase_orders(created_at)', { ascending: false })
+    .limit(1000)
+  type Row = Omit<DongCu, 'created_at' | 'template' | 'currency'> & {
     material_id: string
-    material_grade: string | null
-    dimension_text: string | null
-    finish: string | null
-    pcs_per_ctn: unknown
-    open_style: string | null
-    dm_per_sp: unknown
-    area_m2: unknown
-    inner_l_mm: unknown
-    inner_w_mm: unknown
-    inner_h_mm: unknown
-    price_per_m2: unknown
-    print_fee: unknown
-    carton_basis: string | null
-    supply_purchase_orders: { created_at: string }
+    supply_purchase_orders: Pick<DongCu, 'created_at' | 'template' | 'currency'>
   }
-  const rows = ((data ?? []) as unknown as Row[]).sort((a, b) =>
-    (b.supply_purchase_orders?.created_at ?? '').localeCompare(
-      a.supply_purchase_orders?.created_at ?? '',
-    ),
-  )
+  const theoMa = new Map<string, DongCu[]>()
+  for (const { supply_purchase_orders: po, ...r } of (data ?? []) as unknown as Row[]) {
+    const ds = theoMa.get(r.material_id) ?? []
+    ds.push({ ...r, created_at: po.created_at, template: po.template, currency: po.currency }) // prettier-ignore
+    theoMa.set(r.material_id, ds)
+  }
   const m = new Map<string, PoLastLine>()
-  for (const r of rows) {
-    if (m.has(r.material_id)) continue
-    // PostgREST trả numeric dạng CHUỖI — ép về number như numericLineFields.
-    const num = (v: unknown) => (v == null ? null : Number(v))
-    m.set(r.material_id, {
-      material_grade: r.material_grade ?? null,
-      dimension_text: r.dimension_text ?? null,
-      finish: r.finish ?? null,
-      pcs_per_ctn: num(r.pcs_per_ctn),
-      open_style: r.open_style ?? null,
-      dm_per_sp: num(r.dm_per_sp),
-      area_m2: num(r.area_m2),
-      inner_l_mm: num(r.inner_l_mm),
-      inner_w_mm: num(r.inner_w_mm),
-      inner_h_mm: num(r.inner_h_mm),
-      price_per_m2: num(r.price_per_m2),
-      print_fee: num(r.print_fee),
-      carton_basis: r.carton_basis ?? null,
-    })
+  for (const v of vatTu) {
+    const g = gopDongCu(theoMa.get(v.id as string) ?? [], (v.unit as string) ?? '')
+    if (g) m.set(v.id as string, g)
   }
   return m
 }
@@ -141,7 +128,7 @@ async function lastLinesMany(ids: string[]): Promise<Map<string, PoLastLine>> {
  */
 async function hydrate(rows: Record<string, unknown>[]): Promise<PoMaterial[]> {
   const ids = rows.map((r) => r.id as string)
-  const [onHand, lastLines] = await Promise.all([onHandMany(ids), lastLinesMany(ids)])
+  const [onHand, lastLines] = await Promise.all([onHandMany(ids), lastLinesMany(rows)])
   return rows.map((r) =>
     toMaterial(
       r,
@@ -315,7 +302,7 @@ export const poMaterialsRepo = {
       const rowIds = rows.map((r) => r.id as string)
       const [onHand, lastLines] = await Promise.all([
         onHandMany(rowIds),
-        lastLinesMany(rowIds),
+        lastLinesMany(rows),
       ])
       for (const r of rows) {
         const m = toMaterial(
@@ -425,7 +412,7 @@ export const poMaterialsRepo = {
     const rowIds = rows.map((r) => r.id as string)
     const [onHand, lastLines] = await Promise.all([
       onHandMany(rowIds),
-      lastLinesMany(rowIds),
+      lastLinesMany(rows),
     ])
     return rows.map((r) =>
       toMaterial(

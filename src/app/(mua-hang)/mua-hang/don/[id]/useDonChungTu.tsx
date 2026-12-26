@@ -9,6 +9,7 @@ import { useNguyenNhan } from './useNguyenNhan'
 import { causeText } from './nguyen-nhan'
 import {
   buildPoPayload,
+  conThieu,
   draftProblem,
   poTotals,
   templateDefaults,
@@ -58,6 +59,10 @@ import { costShareOf, type CostRow } from './ChiPhiPanel'
 import { type PasteConfirm } from './dan-excel'
 import { type TrackLine } from './TheoDoiPanel'
 // prettier-ignore
+import { chonLenhCho } from './o-cho-viec'
+import { toiODauDon } from './toi-o'
+import { daCoMau, khoiTaoTheoNcc, tuChinhCua } from './khoi-tao'
+import { mauDuyNhat, theoNcc, tienCua } from './theo-ncc'
 import { headerFromPo, lineIssues, newHeader, poChecks, retemplate } from './chung-tu'
 import { useChonMau } from './useChonMau'
 import { useOTheoMau } from './useOTheoMau'
@@ -176,7 +181,7 @@ export function useDonChungTu(p: Props) {
 
   const [header, setHeader] = useState<PoHeader>(
     () =>
-    po ? headerFromPo(po, p.extraLsx.map((x) => x.id)) : (p.seedHeader ?? newHeader({ supplierId: p.seed?.supplierId, lsxId: p.seed?.lsxId, fromStock: !!p.seedCodes, projectId: p.seed?.projectId ?? (p.seedCodes ? p.hangMuc?.find((x) => x.kind === 'Dự trữ kho')?.id : undefined) })), // prettier-ignore
+    po ? headerFromPo(po, p.extraLsx.map((x) => x.id)) : p.seedHeader ?? khoiTaoTheoNcc(p, newHeader({ supplierId: p.seed?.supplierId, lsxId: p.seed?.lsxId, fromStock: !!p.seedCodes, projectId: p.seed?.projectId ?? (p.seedCodes ? p.hangMuc?.find((x) => x.kind === 'Dự trữ kho')?.id : undefined) })), // prettier-ignore
   )
 
   /*
@@ -252,11 +257,7 @@ export function useDonChungTu(p: Props) {
   const [enrichBusy, setEnrichBusy] = useState(false)
 
   /** Người dùng đã tự chỉnh VAT / tiền tệ — đổi mẫu / đổi NCC không áp đè lại. */
-  const dirty = useRef({
-    vat: !!po || !!p.seedHeader,
-    currency: !!po || !!p.seedHeader,
-    template: !!po || !!p.seedHeader,
-  })
+  const dirty = useRef(tuChinhCua(p, header))
   // Khối giao diện nhận `dirty` qua props nên không được ghi thẳng ref (react-hooks/immutability).
   const markDirty = (k: keyof typeof dirty.current) => {
     dirty.current[k] = true
@@ -275,7 +276,7 @@ export function useDonChungTu(p: Props) {
   const dense = denseRaw !== '0'
 
   const template = header.template
-  const mau = useChonMau({ daChon: !!po || !!p.seedHeader, template, changeTemplate: (t) => changeTemplate(t), markDirty: () => markDirty('template'), bao: () => toast.info('Chọn mẫu đơn trước', 'Mỗi mẫu có bộ cột riêng — chọn ở ô "Mẫu đơn" trên thanh dòng hàng.'), supplierId: header.supplierId, lastTemplates: p.lastTemplates, forms: p.forms, gan: (m) => setHeader((h) => ({ ...h, mau: m, mauMoi: true })) }) // prettier-ignore
+  const mau = useChonMau({ daChon: daCoMau(p, header), tuDong: !po && !p.seedHeader && !!header.mauMoi, template, changeTemplate: (t) => changeTemplate(t), bao: () => toast.info('Chọn mẫu đơn trước', 'Mỗi mẫu có bộ cột riêng — chọn ở ô "Mẫu đơn" trên thanh dòng hàng.'), supplierId: header.supplierId, lastTemplates: p.lastTemplates, forms: p.forms, gan: (m) => setHeader((h) => ({ ...h, mau: m, mauMoi: true })) }) // prettier-ignore
   const { mauDaChon, chuaChonMau } = mau
 
   const meta = poTemplateMeta(template)
@@ -307,12 +308,15 @@ export function useDonChungTu(p: Props) {
 
   const totals = poTotals(header, lines)
 
+  /** Còn thiếu gì để lưu / để gửi duyệt — nhãn đầu đơn và chân đơn cùng đọc. */
+  const thieu = drafting ? conThieu(header, lines, { mauDaChon, san: !!p.suppliers.find((s) => s.id === header.supplierId)?.is_marketplace, coDotGiao: shipCols.some((c) => c.date) }) : [] // prettier-ignore
+
   const issues = lineIssues(template, lines, (t, l) => lineProblem(t, l) ?? loiChia(l))
 
   /** Ô chữ-trên-phiếu mở ra khi sửa đầy đủ (nháp) HOẶC sửa hẹp (đơn đã gửi). */
   const termsEditing = drafting || termsEdit
 
-  const problem = editing ? draftProblem(header, lines) : null
+  const problem = editing ? draftProblem(header, lines, drafting) : null
 
   /**
    * Ghi chú vượt trần của `poTermsPatchSchema` bao nhiêu ký tự (0 = còn trong
@@ -441,7 +445,7 @@ export function useDonChungTu(p: Props) {
   const addMaterial = (m: PoMaterial) => {
     if (chuaChonMau()) return
     const cu = lines.findIndex((l) => l.material_id === m.id)
-    setLines((ls) => [...ls, newLine(template, m)])
+    setLines((ls) => [...ls, newLine(template, m, header.currency)])
     setPick(lines.length)
     focusQty(lines.length)
     if (cu >= 0) toast.info(`${m.code} đã có ở dòng ${cu + 1} — đã thêm dòng ${lines.length + 1}`, 'Ghi quy cách / chiều dài / ghi chú (SP, lệnh) cho dòng mới. Chỉ muốn tăng số lượng thì sửa dòng cũ rồi xoá dòng này.') // prettier-ignore
@@ -462,7 +466,9 @@ export function useDonChungTu(p: Props) {
     const next = all[all.indexOf(t) + 1]
     if (next) return void requestAnimationFrame(() => next.focus())
     requestAnimationFrame(() =>
-      document.querySelector<HTMLInputElement>('#dong-hang .k-gbar input')?.focus(),
+      document
+        .querySelector<HTMLInputElement>('#dong-hang [aria-label="Thêm vật tư"]')
+        ?.focus(),
     )
   }
 
@@ -488,8 +494,12 @@ export function useDonChungTu(p: Props) {
   /** Thuế theo NCC (B1 11/10): đơn gần nhất của NCC → hồ sơ NCC; null = theo mẫu đơn như trước. */
   const thueCua = (sid: string) => thueMacDinh({ ncc: p.thueNcc?.[sid], nccVat: p.suppliers.find((s) => s.id === sid)?.vat_rate }) // prettier-ignore
   const chonThue = (k: KieuThue) => (markDirty('vat'), setHeader((h) => ({ ...h, vat: k.rate, inclVat: k.incl }))) // prettier-ignore
-  /** Đơn MỚI vừa chọn NCC, chưa tự chỉnh thuế → ô Thuế theo NCC. Gọi SAU đổi mẫu (mẫu cũng áp thuế). */
-  const apThueNcc = (sid: string) => { const t = !dirty.current.vat && !po ? thueCua(sid) : null; if (t) setHeader((h) => ({ ...h, vat: t.rate, inclVat: t.incl })) } // prettier-ignore
+  /** Chọn NCC: mẫu (NCC một mẫu) rồi tới tiền tệ + thuế — ô đã tự chỉnh thì giữ (`theo-ncc`). */
+  const chonNcc = (sid: string) => {
+    if (!po) mau.mauTheoNcc(mauDuyNhat(p.mauTheoNcc?.[sid], p.forms), lines.length > 0)
+    const s = { id: sid, currency: tienCua(p.suppliers.find((x) => x.id === sid)) }
+    setHeader((h) => theoNcc(h, s, thueCua(sid), dirty.current))
+  }
   const changeTemplate = (t: PoTemplate) => {
     setLines((ls) => remapLinesForTemplate(template, t, ls))
     // VAT chỉ áp mặc định của mẫu khi người dùng CHƯA tự chỉnh — phòng CƯ
@@ -524,7 +534,7 @@ export function useDonChungTu(p: Props) {
           body,
         })
       nhap.forget()
-      toast.success(isNew ? `Đã tạo ${r.po.code}` : `Đã lưu ${r.po.code}`, isNew ? 'Kiểm tra lại rồi bấm "Gửi Giám đốc duyệt"' : undefined) // prettier-ignore
+      toast.success(isNew ? `Đã tạo ${r.po.code}` : `Đã lưu ${r.po.code}`, thieu.length ? `Muốn gửi duyệt còn thiếu ${thieu.map((x) => x.ten).join(', ')}` : isNew ? 'Kiểm tra lại rồi bấm "Gửi Giám đốc duyệt"' : undefined) // prettier-ignore
       const dest = `/mua-hang/don/${r.po.id}`
       if (!isNew) setEditing(false)
       // Có thông số gõ trên dòng mà danh mục đang trống → hỏi trước khi rời.
@@ -975,7 +985,7 @@ export function useDonChungTu(p: Props) {
     setLines((ls) => [
       ...ls,
       ...items.map(({ m, qty, price, note }) => {
-        const l = newLine(t, m)
+        const l = newLine(t, m, header.currency)
         return { ...l, qty: (qty ?? l.qty) as Line['qty'], price: (price ?? l.price) as Line['price'], note: note ?? l.note } // prettier-ignore
       }),
     ])
@@ -1006,7 +1016,7 @@ export function useDonChungTu(p: Props) {
           const m = byId.get(n.material_id)
           if (!m || have.has(n.material_id)) continue
           // SL đặt để trống cho người mua quyết; nhu cầu và phân bổ theo SP đổ sẵn.
-          add.push(lineFromNeed(t, m, n))
+          add.push(lineFromNeed(t, m, n, header.currency))
         }
         return [...ls, ...add]
       })
@@ -1046,6 +1056,8 @@ export function useDonChungTu(p: Props) {
   function toggleExtraLsx(id: string, on: boolean) {
     setHeader((h) => ({ ...h, extraLsxIds: on ? [...h.extraLsxIds.filter((e) => e !== id), id] : h.extraLsxIds.filter((e) => e !== id) })) // prettier-ignore
   }
+
+  const chonLenh = (id: string) => setHeader((h) => chonLenhCho(h, id))
 
   // MỒI DÒNG TỪ URL (?vt=A,B&sl=10,20): mở từ dòng tồn hoặc bảng kê vật tư.
   const seeded = useRef(false)
@@ -1103,9 +1115,9 @@ export function useDonChungTu(p: Props) {
     setHeader(d.header)
     setLines(d.lines.map((l) => migrateDraftLine(d.header.template ?? template, l)))
     setShipCols(d.shipCols ?? [])
-    dirty.current = { vat: true, currency: true, template: true }
+    dirty.current = tuChinhCua(p, d.header)
     seeded.current = true // nháp đã gồm dòng mồi từ URL — chọn mẫu xong đừng đổ lần nữa (12/10)
-    mau.setMauDaChon(true)
+    mau.setMauDaChon(d.lines.length > 0 || !!d.header.mauMoi || !!po)
   }
 
   async function confirmEnrich(picked: CatalogSuggestion[]) {
@@ -1146,19 +1158,13 @@ export function useDonChungTu(p: Props) {
     document.getElementById(id)?.scrollIntoView({ block: 'start' })
   }
 
-  /** "Chưa lưu được: …" BẤM ĐƯỢC — đưa thẳng tới chỗ phải sửa, không bắt tự cuộn tìm. */
-  function goToProblem(why: string) {
-    const field = /nhà cung cấp/i.test(why) ? 'Nhà cung cấp' : /lệnh|LSX/i.test(why) ? 'Lệnh sản xuất' : /mẫu/i.test(why) ? 'Mẫu đơn' : null // prettier-ignore
-    if (field) {
-      setHeadOpen(true)
-      goTo('dau-don')
-      requestAnimationFrame(() => document.querySelector<HTMLSelectElement>(`#dau-don select[aria-label="${field}"]`)?.focus()) // prettier-ignore
-      return
-    }
+  /** Câu "còn thiếu …" BẤM ĐƯỢC — đưa con trỏ tới đúng ô; 'dong' = ô trống đầu tiên của lưới. */
+  function toiO(o: string) {
+    if (o !== 'dong') return toiODauDon(o)
     goTo('dong-hang')
     requestAnimationFrame(() => {
-      const empty = [...document.querySelectorAll<HTMLInputElement>('#dong-hang tbody input[aria-label="SL đặt"], #dong-hang tbody input[aria-label="Đơn giá"]')].find((i) => i.value === '') // prettier-ignore
-      empty?.focus()
+      const o1 = [...document.querySelectorAll<HTMLInputElement>('#dong-hang tbody input[aria-label="SL đặt"], #dong-hang tbody input[aria-label="Đơn giá"]')].find((i) => i.value === '') // prettier-ignore
+      ;(o1 ?? document.querySelector<HTMLElement>('#dong-hang [aria-label="Thêm vật tư"]'))?.focus() // prettier-ignore
     })
   }
 
@@ -1401,12 +1407,12 @@ export function useDonChungTu(p: Props) {
     enrichBusy,
     setEnrichBusy,
     nhap,
-    dirty,
     markDirty,
     ...mau,
     thueMd: thueCua(header.supplierId),
     chonThue,
-    apThueNcc,
+    chonNcc,
+    thieu,
     hangMuc,
     themHangMuc,
     askCancel,
@@ -1522,10 +1528,11 @@ export function useDonChungTu(p: Props) {
     saveToCatalog,
     dangLuuDm: (materialId: string, field: 'kgm' | 'kgunit' | 'spec') => dangDm(`${materialId}:${field}`), // prettier-ignore
     toggleExtraLsx,
+    chonLenh,
     seeded,
     confirmEnrich,
     goTo,
-    goToProblem,
+    toiO,
     trackLines,
     trackById,
     openIssues,

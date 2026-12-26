@@ -1,6 +1,6 @@
 'use client'
 
-import { CellHint, NumInput } from '@/components/kit'
+import { CellHint } from '@/components/kit'
 import {
   HAI_GIA,
   dv2MotDv,
@@ -11,6 +11,7 @@ import {
 import { roundMoney } from '@/lib/po-line'
 import type { PoTemplate } from '@/lib/po-template'
 import { numStr, toNum } from './don-chung-tu.shared'
+import { OSo } from './o-so'
 
 /**
  * MỘT Ô GIÁ CỦA MẪU CÓ HAI CỘT GIÁ (xốp 09/10/2026; nhôm · sắt/inox · gỗ · kính
@@ -49,32 +50,24 @@ export function HaiGiaO({
     return <CellHint title={`Điền số quy đổi của dòng (${cfg?.thieu?.replace('cần ', '')}) — khi đó mới nhập được giá theo ${cfg?.dv}`}>{cfg?.thieu}</CellHint> // prettier-ignore
   }
   return (
-    <>
-      <NumInput
-        aria-label={label}
-        value={
-          active
-            ? numStr(l.price)
-            : mine == null
-              ? ''
-              : String(roundMoney(mine, currency))
-        }
-        onCommit={(v) => onPatch(haiGiaPatch(template, theo, toNum(v)))}
-        // .kit thắng lớp Tailwind (bẫy đã dính) — màu nhạt đặt bằng style.
-        style={active ? undefined : { color: 'var(--ink-3)' }}
-      />
-      {!active && mine != null && (
-        <CellHint
-          title={
-            theo === 'dv2'
-              ? `Quy đổi từ giá theo ĐVT ÷ ${cfg?.dv} của một ĐVT — gõ số vào đây để tính tiền theo ${cfg?.dv}`
-              : `Quy đổi từ giá/${cfg?.dv} × ${cfg?.dv} của một ĐVT — gõ số vào đây để tính tiền theo ĐVT`
-          }
-        >
-          quy đổi
-        </CellHint>
-      )}
-    </>
+    <OSo
+      label={label}
+      nghin={currency === 'VND'}
+      value={
+        active ? numStr(l.price) : mine == null ? '' : String(roundMoney(mine, currency))
+      }
+      onCommit={(v) => onPatch(haiGiaPatch(template, theo, toNum(v)))}
+      // Số quy đổi: chữ nghiêng + lời giải khi rê chuột, không thêm một dòng "quy đổi" dưới
+      // mọi ô — dòng ấy làm hàng cao gấp rưỡi (27/12/2026).
+      may={!active && mine != null}
+      title={
+        active || mine == null
+          ? undefined
+          : theo === 'dv2'
+            ? `Quy đổi từ giá theo ĐVT ÷ ${cfg?.dv} của một ĐVT — gõ số vào đây để tính tiền theo ${cfg?.dv}`
+            : `Quy đổi từ giá/${cfg?.dv} × ${cfg?.dv} của một ĐVT — gõ số vào đây để tính tiền theo ĐVT`
+      }
+    />
   )
 }
 

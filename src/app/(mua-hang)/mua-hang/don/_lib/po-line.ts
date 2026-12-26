@@ -13,6 +13,7 @@ import {
 import { kgPerM, kgPerOrderUnit, kgPerUnitOf, rhoFor } from '@/lib/metal-weight'
 import { parseInnerDims } from '@/lib/dims'
 import { nod } from '@/lib/material-key'
+import { HAI_GIA } from '@/lib/po-hai-gia'
 import { allocationNote, type MaterialAllocation } from '@/lib/po-allocation'
 import {
   PO_SHARED_FIELD_MEANING,
@@ -298,12 +299,15 @@ export function docTongGo(t: PoTemplate, l: Line, raw: string): Num {
   return Math.abs(chia - auto) / auto <= 0.3 ? chia : v
 }
 
+/** Câu của dòng chưa có giá — lưu nháp bỏ qua đúng câu này. */
+export const THIEU_GIA = 'thiếu đơn giá'
+
 export function lineProblem(t: PoTemplate, l: Line): string | null {
   // Dòng tự do (0134): tên hàng là danh tính duy nhất — trống thì phiếu in rỗng.
   if (l.is_free && !l.name.trim())
     return l.fee ? 'thiếu tên phí / dịch vụ' : 'thiếu tên hàng'
   if (l.qty === '' || Number(l.qty) <= 0) return 'thiếu SL đặt'
-  if (l.price === '') return 'thiếu đơn giá'
+  if (l.price === '') return THIEU_GIA
   // Dòng phí / dịch vụ (0234): SL × giá — không đòi thông số dẫn xuất của mẫu.
   if (l.fee) return null
   const lech = tongLechBac(t, l)
@@ -611,9 +615,10 @@ export function lineFromNeed(
   t: PoTemplate,
   m: PoMaterial,
   n: { qty_needed: number; breakdown?: MaterialAllocation[] },
+  currency = 'VND',
 ): Line {
   return {
-    ...newLine(t, m),
+    ...newLine(t, m, currency),
     ...(LSX_DEMAND_TEMPLATES.has(t)
       ? { qty_demand: n.qty_needed, ...lsxFromNeed(t, n) }
       : demandFromNeed(t, n)),
@@ -633,7 +638,7 @@ export function xopM3MoiTam(l: Line): number | null {
 }
 
 /** Hai cột giá (ĐVT + kg/m³/m²) — cấu hình chung với màn ký, xem `@/lib/po-hai-gia`. */
-export { HAI_GIA } from '@/lib/po-hai-gia'
+export { HAI_GIA }
 
 /**
  * Lượng quy đổi của MỘT ĐVT đặt (kg/cây, kg/đơn vị, m³/SP, m²/tấm, m³/tấm). Tổng
@@ -730,7 +735,45 @@ function dualPriceOf(m: {
   return { unit2_per_unit: Number(m.unit2_factor), unit2_label: label }
 }
 
-export function newLine(t: PoTemplate, m: PoMaterial): Line {
+/** Cặp quy đổi tự khai: danh mục trước, chưa có thì lấy của đơn cũ. */
+function dv2ChoDongMoi(t: PoTemplate, m: PoMaterial) {
+  const dm = dualPriceOf(m)
+  const cu = m.last_line
+  // Mẫu có công thức riêng tự ra số quy đổi — chỉ mẫu tự khai mới mượn của đơn cũ.
+  if (dm.unit2_label || HAI_GIA[t] || t === 'carton' || !cu?.unit2_per_unit || !cu.unit2)
+    return dm
+  return { unit2_per_unit: cu.unit2_per_unit, unit2_label: cu.unit2 }
+}
+
+/**
+ * GIÁ ĐIỀN SẴN cho dòng mới: giá của lần đặt gần nhất, rồi mới tới giá ở danh mục.
+ * Khác tiền tệ thì bỏ (giá danh mục ngầm là VND — đổ vào đơn USD là sai bậc). Giá tính theo
+ * kg / m³ / m² chỉ dùng lại đúng mẫu đã đặt; ở mẫu khác con số ấy thành giá của một ĐVT.
+ */
+export function giaLanTruoc(
+  t: PoTemplate,
+  m: Pick<PoMaterial, 'last_purchase_price' | 'last_line'>,
+  currency = 'VND',
+): { so: number; theo: 'unit' | 'unit2' | null } | null {
+  const g = m.last_line?.gia
+  if (g && g.currency === currency && (g.theo === 'unit' || g.template === t))
+    return { so: g.so, theo: g.theo }
+  if (currency !== 'VND' || m.last_purchase_price == null) return null
+  return { so: m.last_purchase_price, theo: null }
+}
+
+export function newLine(t: PoTemplate, m: PoMaterial, currency = 'VND'): Line {
+  const gia = giaLanTruoc(t, m, currency)
+  const l = dongMoi(t, m, gia?.so ?? null)
+  // Lần trước báo giá theo cây hay theo kg, theo tấm hay theo m³ thì lần này hiểu con số ấy
+  // y như thế — giữ số mà đổi cách nhân là sai tiền cả chục lần.
+  if (!gia?.theo || lineBasis(t, l) === gia.theo) return l
+  if (t === 'foam') return { ...l, carton_basis: gia.theo === 'unit2' ? 'm3' : 'ctn' }
+  if (t === 'glass') return { ...l, carton_basis: gia.theo === 'unit2' ? 'm2' : 'ctn' }
+  return t === 'carton' ? l : { ...l, price_per: gia.theo }
+}
+
+function dongMoi(t: PoTemplate, m: PoMaterial, gia: number | null): Line {
   /*
    * Quy cách danh mục TỰ BÓC vào ba ô số cho các mẫu tính theo kích thước —
    * người soạn không phải nhìn quy cách gõ lại từng số:
@@ -781,20 +824,21 @@ export function newLine(t: PoTemplate, m: PoMaterial): Line {
     name: m.name,
     unit: m.unit,
     on_hand: m.on_hand,
-    spec: m.spec ?? '',
+    spec: m.spec?.trim() ? m.spec : (last?.spec ?? ''),
     note: '',
     qty: '',
     // Giá mua lần trước là GỢI Ý, điền sẵn để đơn lặp lại hàng tháng khỏi gõ lại.
-    price: m.last_purchase_price ?? '',
-    last_price: m.last_purchase_price ?? null,
+    price: gia ?? '',
+    last_price: gia,
     material_grade: grade,
     dm_per_sp: last?.dm_per_sp ?? '',
     qty_demand: '',
     // Chưa có sổ kho (null) → ô tồn ĐỂ TRỐNG, không chụp số 0 giả vào phiếu in.
     qty_on_hand: m.on_hand ?? '',
     die_code: '',
-    weight_per_m: m.kg_per_m ?? '',
-    bar_length_m: m.default_bar_length_m ?? '',
+    // Số cân: danh mục là số đã chốt nên đứng trước, chưa khai thì lấy của đơn cũ.
+    weight_per_m: m.kg_per_m || (last?.weight_per_m ?? ''),
+    bar_length_m: m.default_bar_length_m || (last?.bar_length_m ?? ''),
     // Quy cách danh mục là nguồn CHỐT; chưa khai thì lấy kích thước ghi ở đơn trước.
     // Lỗi 03/09/2026: thùng carton thêm vào đơn GỖ thì "950×620×135 mm" chui vào
     // cột "KH GIAO HÀNG" — mẫu gỗ mượn dimension_text cho một nghĩa khác hẳn.
@@ -810,10 +854,9 @@ export function newLine(t: PoTemplate, m: PoMaterial): Line {
      * lên bàn duyệt Giám đốc, không ai đối chiếu. Không suy được thì vẫn để
      * trống — nhân viên nhập theo phiếu cân NCC, không đoán hộ.
      */
-    weight_per_unit: kgPerUnitOf(m).kg ?? '',
-    // Gỗ đặt theo dòng tự do là chính; chọn từ danh mục thì m³/SP vẫn gõ tay.
-    m3_per_unit: '',
-    warranty_text: '',
+    weight_per_unit: kgPerUnitOf(m).kg ?? last?.weight_per_unit ?? '',
+    m3_per_unit: last?.m3_per_unit ?? '',
+    warranty_text: last?.warranty_text ?? '',
     print_spec: '',
     open_style: openStyle,
     pcs_per_ctn: last?.pcs_per_ctn ?? m.pcs_per_ctn ?? '',
@@ -829,11 +872,11 @@ export function newLine(t: PoTemplate, m: PoMaterial): Line {
       t === 'foam'
         ? foamBasisMacDinh(last?.carton_basis, m.unit, inner)
         : recallBasis(t, last?.carton_basis),
-    pack_size: m.pack_size ?? null,
-    pack_unit: m.pack_unit ?? '',
+    pack_size: m.pack_size ?? last?.pack_size ?? null,
+    pack_unit: m.pack_size ? (m.pack_unit ?? '') : (last?.pack_unit ?? ''),
     // 0182: danh mục khai "giá theo đv khác" (sơn lít/thùng…) thì điền sẵn cặp
     // quy đổi. Trùng ĐVT đặt thì thôi — hệ số 1 chỉ là nhiễu trên phiếu.
-    ...dualPriceOf(m),
+    ...dv2ChoDongMoi(t, m),
     catalog_kg_m: m.kg_per_m ?? null,
     catalog_kg_unit: kgPerUnitOf(m).kg,
   }

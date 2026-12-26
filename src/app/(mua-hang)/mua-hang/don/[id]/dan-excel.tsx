@@ -160,9 +160,9 @@ export function DanExcelSheet({
         if (r.choice === 'skip' || r.choice === 'moi' || r.choice === 'tim') return null
         if (r.choice === 'free') return dongTuDoTuDan(template, r.pasted)
         const m = r.result.candidates[r.choice]
-        return m ? dongTuDan(template, newLine(template, m), r.pasted) : null
+        return m ? dongTuDan(template, newLine(template, m, currency), r.pasted) : null
       }),
-    [rows, template],
+    [rows, template, currency],
   )
   const vao = dong.filter((l): l is Line => l != null)
   const tienVao = vao.reduce((s, l) => s + lineAmount(template, l), 0)

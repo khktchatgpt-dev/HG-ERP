@@ -123,6 +123,12 @@ const forms: NonNullable<Props['forms']> = [
   },
 ]
 
+const chonMau = (ten: string) => {
+  const o = screen.getByRole('combobox', { name: 'Mẫu đơn' })
+  fireEvent.change(o, { target: { value: ten } })
+  fireEvent.keyDown(o, { key: 'Enter' })
+}
+
 describe('soạn đơn với mẫu phòng tự đặt', () => {
   it('không đụng ô Mẫu → không gửi form_id (giữ bộ cột đã chụp)', async () => {
     view({ ...donNhap(), forms })
@@ -135,9 +141,7 @@ describe('soạn đơn với mẫu phòng tự đặt', () => {
   it('chọn mẫu tự đặt → có cột mới trên lưới, gõ được, gửi form_id', async () => {
     view({ ...donNhap(), forms })
     expect(screen.queryAllByRole('textbox', { name: 'PO khách' })).toHaveLength(0)
-    fireEvent.change(screen.getByRole('combobox', { name: 'Mẫu đơn' }), {
-      target: { value: `f:${forms[0].id}` },
-    })
+    chonMau(forms[0].name)
     const o = screen.getAllByRole('textbox', { name: 'PO khách' })
     expect((o[0] as HTMLInputElement).value).toBe('21610-217')
     fireEvent.change(o[1], { target: { value: 'P3-99' } })
@@ -151,9 +155,7 @@ describe('soạn đơn với mẫu phòng tự đặt', () => {
 
   it('cột phòng tự tạo: gõ trên lưới, gửi lên trong extra', async () => {
     view({ ...donNhap(), forms })
-    fireEvent.change(screen.getByRole('combobox', { name: 'Mẫu đơn' }), {
-      target: { value: `f:${forms[0].id}` },
-    })
+    chonMau(forms[0].name)
     const go = (ten: string, v: string) => {
       const o = screen.getAllByRole('textbox', { name: ten })[0]
       fireEvent.change(o, { target: { value: v } })

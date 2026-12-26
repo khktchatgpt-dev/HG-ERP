@@ -141,11 +141,11 @@ describe('đơn xốp — gõ quy cách 580x540x60, 250 tấm, 1.000.000đ/m³',
     expect((o('Tính theo') as unknown as HTMLSelectElement).value).toBe('ctn')
     expect(chu()).toContain('5.000.000') // 250 × 20.000
     // 20.000 ÷ 0,018792 m³/tấm ≈ 1.064.283 đ/m³ — cột kia hiện số quy đổi.
-    expect(o('Đơn giá /m³').value).toBe('1064283')
+    expect(o('Đơn giá /m³').value).toBe('1.064.283')
     expect(chu()).not.toContain('đổi m³')
   })
 
-  it('Đm/sp: SL đơn hàng 240 × 2 → nhu cầu 480 (dòng có sẵn 250 → thiếu 230); Tổng m³ trống thì nói rõ "tự tính"', () => {
+  it('Đm/sp: SL đơn hàng 240 × 2 → nhu cầu 480 (dòng có sẵn 250 → thiếu 230); Tổng m³ trống thì ô nói rõ máy tự tính', () => {
     render(view(donXop()))
     go('Quy cách', '580x540x60')
     go('SL đơn hàng', '240')
@@ -153,6 +153,6 @@ describe('đơn xốp — gõ quy cách 580x540x60, 250 tấm, 1.000.000đ/m³',
     expect(chu()).toContain('thiếu 230 so với cần 240 × Đm 2')
     go('SL đặt', '480')
     expect(o('Tổng m³').placeholder).toBe('9,02') // 480 × 0,018792 = 9,02016 m³
-    expect(chu()).toContain('✓ tự tính')
+    expect(o('Tổng m³').title).toContain('Máy tự tính') // lời giải nằm ở ô, không thêm dòng (27/12)
   })
 })

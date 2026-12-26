@@ -819,7 +819,11 @@ export const supplyRepo = {
    * `materialIds` rỗng = mọi vật tư (dùng cho KPI); có danh sách thì lọc luôn
    * ở SQL để trang chỉ kéo phần mình hiện.
    */
-  async openOrderInfoByMaterial(materialIds?: string[]): Promise<
+  async openOrderInfoByMaterial(
+    materialIds?: string[],
+    /** Bỏ qua đơn này (đơn đang sửa không là hàng đang về của chính nó). */
+    truPoId?: string,
+  ): Promise<
     Map<
       string,
       {
@@ -849,7 +853,9 @@ export const supplyRepo = {
       .in('status', [...RECEIVABLE, 'pending_approval'])
       .limit(2000)
     type Po = { id: string; code: string; status: string; expected_at: string | null }
-    const poById = new Map(((pos as Po[] | null) ?? []).map((p) => [p.id, p]))
+    const poById = new Map(
+      ((pos as Po[] | null) ?? []).filter((p) => p.id !== truPoId).map((p) => [p.id, p]),
+    )
     const committed = [...poById.values()]
       .filter((p) => p.status !== 'pending_approval')
       .map((p) => p.id)
