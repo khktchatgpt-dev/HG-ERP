@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newHeader } from './chung-tu'
 import type { PoForm } from '@/lib/po-form'
-import { daTuChinh, mauDuyNhat, theoNcc, tienCua } from './theo-ncc'
+import { chanViecNcc, daTuChinh, mauDuyNhat, theoNcc, tienCua } from './theo-ncc'
 
 const TRANG = { vat: false, currency: false }
 const h0 = newHeader({})
@@ -34,5 +34,20 @@ describe('mauDuyNhat', () => {
     expect(mauDuyNhat([{ t: 'wood', form_id: null }, { t: 'label', form_id: null }])).toBeNull() // prettier-ignore
     expect(mauDuyNhat([{ t: 'wood', form_id: 'da-bo' }], [f])).toBeNull()
     expect(mauDuyNhat(undefined)).toBeNull()
+  })
+})
+
+describe('chanViecNcc', () => {
+  const p = {
+    po: null as { supplier_id: string; project_id: string | null } | null,
+    suppliers: [{ id: 'khoa', can_order: false }, { id: 'mo', can_order: true }], // prettier-ignore
+    hangMuc: [{ id: 'dong', status: 'closed' }, { id: 'mo', status: 'open' }], // prettier-ignore
+  }
+  const h = (supplierId: string, projectId: string) => ({ poType: 'standalone' as const, supplierId, projectId }) // prettier-ignore
+  it('NCC khoá, hạng mục đóng: vừa chọn thì chặn lưu; đơn cũ giữ nguyên thì vẫn lưu được', () => {
+    expect(chanViecNcc(p, h('khoa', 'dong'))).toMatchObject({ nccKhoa: 'luu', hangMucDong: true }) // prettier-ignore
+    expect(chanViecNcc(p, h('mo', 'mo'))).toMatchObject({ nccKhoa: null, hangMucDong: false }) // prettier-ignore
+    const cu = { ...p, po: { supplier_id: 'khoa', project_id: 'dong' } }
+    expect(chanViecNcc(cu, h('khoa', 'dong'))).toMatchObject({ nccKhoa: 'gui', hangMucDong: false }) // prettier-ignore
   })
 })

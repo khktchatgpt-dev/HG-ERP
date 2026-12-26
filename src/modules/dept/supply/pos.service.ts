@@ -565,12 +565,10 @@ export const posService = {
      */
     currency?: string,
   ): Promise<CatalogSuggestion[]> {
-    const wanted = linesByMaterial(catalogLines(lines))
-    const materials = []
-    for (const id of wanted.keys()) {
-      const m = await materialsRepo.findById(id)
-      if (m) materials.push(m)
-    }
+    // MỘT lượt đọc cho cả đơn: hỏi từng mã nối đuôi nhau là 11 dòng mất thêm 2 giây (đo 27/12/2026).
+    const materials = await materialsRepo.findByIds([
+      ...linesByMaterial(catalogLines(lines)).keys(),
+    ])
     return buildCatalogSuggestions(
       catalogLines(lines),
       materials,
@@ -899,7 +897,10 @@ export const posService = {
 
   async update(user: User, id: string, input: PoInput): Promise<Po> {
     await assertAction(user, 'supply.po.manage')
-    const before = await posRepo.findById(id)
+    const [before, ncc] = await Promise.all([
+      posRepo.findById(id),
+      suppliersRepo.findById(input.supplier_id),
+    ])
     if (!before) throw NotFound('Đơn đặt không tồn tại')
     await assertPoOwner(user, before)
     if (before.status !== 'draft') {
@@ -939,7 +940,9 @@ export const posService = {
     const supplier =
       input.supplier_id !== before.supplier_id
         ? await assertSupplierCanOrder(input.supplier_id)
-        : await suppliersRepo.findById(input.supplier_id)
+        : ncc
+    // Kiểm hết rồi mới ghi — phần chia sai mà đầu đơn đã ghi là lưu nửa chừng.
+    assertSplits(input.lines, [lsxId, ...extraLsxIds])
     const po = await posRepo.patch(id, {
       supplier_id: input.supplier_id,
       template,
@@ -976,10 +979,12 @@ export const posService = {
         before.invoice_waived_reason,
       ),
     })
-    assertSplits(input.lines, [lsxId, ...extraLsxIds])
-    await posRepo.replaceLines(id, withDerived(template, input.lines))
-    if (doiMau) await poFormsService.luuChup(id, mau)
-    await posRepo.replaceExtraLsx(id, extraLsxIds)
+    // Ba bảng riêng, không cái nào chờ cái nào; đợt giao bên dưới thì phải chờ dòng mới.
+    await Promise.all([
+      posRepo.replaceLines(id, withDerived(template, input.lines)),
+      doiMau ? poFormsService.luuChup(id, mau) : null,
+      posRepo.replaceExtraLsx(id, extraLsxIds),
+    ])
     /*
      * Đợt giao ghi lại CẢ BỘ mỗi lần sửa — replaceLines vừa xoá/chèn lại dòng
      * nên po_line_id đổi hết, đợt cũ trỏ vào dòng không còn tồn tại. Mảng RỖNG

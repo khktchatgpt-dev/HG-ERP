@@ -70,3 +70,26 @@ export function mauDuyNhat(
   }
   return by.size === 1 ? [...by.values()][0] : null
 }
+
+/**
+ * NCC đang khoá / hạng mục đã đóng — máy chủ từ chối nên nhãn đầu đơn không được nói "Đủ
+ * thông tin". Đơn cũ giữ nguyên NCC, hạng mục của nó thì vẫn lưu được (luật ở pos.service).
+ */
+export function chanViecNcc(
+  p: {
+    po: { supplier_id: string; project_id?: string | null } | null
+    suppliers: readonly { id: string; can_order?: boolean; is_marketplace?: boolean }[]
+    hangMuc?: readonly { id: string; status: string }[]
+  },
+  h: Pick<PoHeader, 'poType' | 'supplierId' | 'projectId'>,
+) {
+  const s = p.suppliers.find((x) => x.id === h.supplierId)
+  const hm = h.poType === 'standalone' ? p.hangMuc?.find((x) => x.id === h.projectId) : undefined // prettier-ignore
+  const nccKhoa: 'luu' | 'gui' | null =
+    s?.can_order !== false ? null : p.po?.supplier_id === h.supplierId ? 'gui' : 'luu'
+  return {
+    san: !!s?.is_marketplace,
+    nccKhoa,
+    hangMucDong: !!hm && hm.status !== 'open' && p.po?.project_id !== hm.id,
+  }
+}

@@ -160,6 +160,19 @@ describe('đầu đơn mua lúc soạn', () => {
     expect(screen.queryByTitle('Bỏ lệnh này khỏi đơn')).toBeNull()
   })
 
+  it('NCC đang khoá: không nói "đủ thông tin", và vẫn thấy hồ sơ giao / thanh toán', () => {
+    const p = donMoi()
+    p.suppliers = [{ ...p.suppliers[1], can_order: false, lead_time_days: 15, payment_terms: 'Công nợ 30 ngày' }] // prettier-ignore
+    p.seed = { ...p.seed, supplierId: SON, lsxId: L1 }
+    view(p)
+    expect(screen.queryByText('Đủ thông tin để gửi duyệt')).toBeNull()
+    expect(screen.getByText(/nhà cung cấp khác \(đang khoá\)/)).toBeTruthy()
+    cleanup()
+    p.suppliers = [{ ...p.suppliers[0], can_order: true }]
+    view(p)
+    expect(screen.getByText('Hồ sơ: giao 15 ngày, thanh toán Công nợ 30 ngày')).toBeTruthy() // prettier-ignore
+  })
+
   it('thu gọn rồi bấm câu còn thiếu → tự mở và tới ô', async () => {
     view(donMoi())
     fireEvent.click(screen.getByRole('button', { name: 'Thu gọn' }))

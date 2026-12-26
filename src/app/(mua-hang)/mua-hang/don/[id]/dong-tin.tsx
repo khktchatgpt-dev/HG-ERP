@@ -164,7 +164,17 @@ function Ncc({ d, info }: { d: DonCtx; info: DauDonInfo | null }) {
         cấp khác
       </div>
     )
-  if (!info?.ncc) return null
+  // Hồ sơ NCC — trước 27/12/2026 nằm ở hàng "Tiền tệ · Số HĐ", dựng lại đầu đơn thì rơi mất.
+  const hoSo = [
+    supplierOpt?.lead_time_days != null && `giao ${supplierOpt.lead_time_days} ngày`,
+    supplierOpt?.payment_terms && `thanh toán ${supplierOpt.payment_terms}`,
+  ].filter(Boolean)
+  const tinHoSo = hoSo.length > 0 && (
+    <span className="ddm-dai" title={`Hồ sơ NCC: ${hoSo.join(', ')}`}>
+      Hồ sơ: {hoSo.join(', ')}
+    </span>
+  )
+  if (!info?.ncc) return tinHoSo ? <div>{tinHoSo}</div> : null
   const { mo, cuoi } = info.ncc
   const tien = mo.tien.map((t) => gon(t.v, t.currency)).join(' + ')
   return (
@@ -181,6 +191,7 @@ function Ncc({ d, info }: { d: DonCtx; info: DauDonInfo | null }) {
           'Không còn đơn nào chưa về'
         )}
       </span>
+      {tinHoSo}
       {cuoi &&
         (giongDonTruoc(header, cuoi) ? (
           <span className="text-[var(--done)]">Điều khoản giống {cuoi.code}</span>

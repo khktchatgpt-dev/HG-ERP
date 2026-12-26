@@ -144,12 +144,24 @@ export type ThieuO = { ten: string; o: string; chanLuu?: boolean }
 export function conThieu(
   h: PoHeader,
   lines: Line[],
-  x: { mauDaChon: boolean; san: boolean; coDotGiao: boolean },
+  x: {
+    mauDaChon: boolean
+    san: boolean
+    coDotGiao: boolean
+    /** NCC đang khoá đặt hàng: 'luu' = chặn cả lưu (vừa chọn), 'gui' = chỉ chặn gửi duyệt. */
+    nccKhoa?: 'luu' | 'gui' | null
+    /** Vừa chọn (hay nhân bản) một hạng mục đã đóng. */
+    hangMucDong?: boolean
+  },
 ): ThieuO[] {
   const out: ThieuO[] = []
   if (h.poType === 'lsx' ? !h.lsxId : !h.projectId)
     out.push({ ten: 'việc cần mua', o: 'Cho việc', chanLuu: h.poType === 'lsx' })
+  else if (x.hangMucDong)
+    out.push({ ten: 'hạng mục khác (đã đóng)', o: 'Cho việc', chanLuu: true })
   if (!h.supplierId) out.push({ ten: 'nhà cung cấp', o: 'Nhà cung cấp', chanLuu: true })
+  else if (x.nccKhoa)
+    out.push({ ten: 'nhà cung cấp khác (đang khoá)', o: 'Nhà cung cấp', chanLuu: x.nccKhoa === 'luu' }) // prettier-ignore
   if (h.supplierId && x.san && !h.marketplaceShop?.trim())
     out.push({ ten: 'tên shop', o: 'Tên shop' })
   if (!x.mauDaChon) out.push({ ten: 'mẫu đơn', o: 'Mẫu đơn' })

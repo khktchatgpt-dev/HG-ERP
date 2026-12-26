@@ -62,7 +62,7 @@ import { type TrackLine } from './TheoDoiPanel'
 import { chonLenhCho } from './o-cho-viec'
 import { toiODauDon } from './toi-o'
 import { daCoMau, khoiTaoTheoNcc, tuChinhCua } from './khoi-tao'
-import { mauDuyNhat, theoNcc, tienCua } from './theo-ncc'
+import { chanViecNcc, mauDuyNhat, theoNcc, tienCua } from './theo-ncc'
 import { headerFromPo, lineIssues, newHeader, poChecks, retemplate } from './chung-tu'
 import { useChonMau } from './useChonMau'
 import { useOTheoMau } from './useOTheoMau'
@@ -309,7 +309,7 @@ export function useDonChungTu(p: Props) {
   const totals = poTotals(header, lines)
 
   /** Còn thiếu gì để lưu / để gửi duyệt — nhãn đầu đơn và chân đơn cùng đọc. */
-  const thieu = drafting ? conThieu(header, lines, { mauDaChon, san: !!p.suppliers.find((s) => s.id === header.supplierId)?.is_marketplace, coDotGiao: shipCols.some((c) => c.date) }) : [] // prettier-ignore
+  const thieu = drafting ? conThieu(header, lines, { mauDaChon, ...chanViecNcc(p, header), coDotGiao: shipCols.some((c) => c.date) }) : [] // prettier-ignore
 
   const issues = lineIssues(template, lines, (t, l) => lineProblem(t, l) ?? loiChia(l))
 
