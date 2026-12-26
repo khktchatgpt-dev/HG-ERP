@@ -46,7 +46,8 @@ import { productionRepo } from './production.repo'
 /** Xem trước = người sửa được bảng chi tiết của lệnh (thống kê, kế hoạch, giám đốc). */
 export const QUYEN_XEM_KHUNG_VE_HO_SO = 'production.shaping.manage'
 
-const soHoacNull = (v: unknown): number | null => (v == null || v === '' ? null : Number(v))
+const soHoacNull = (v: unknown): number | null =>
+  v == null || v === '' ? null : Number(v)
 const laKhung = (g: string | null | undefined) =>
   (g ?? '').trim().toUpperCase() === NHOM_KHUNG
 
@@ -99,7 +100,7 @@ async function napLenh(lsxId: string): Promise<KhungCuaLenh> {
   if (!lsx) throw NotFound('Lệnh sản xuất này không còn — tải lại trang.')
 
   // Dòng cụm (`assembly`) không lấy: định mức hồ sơ ở cấp chi tiết, cụm đi theo tên cụm
-  // trên từng dòng chi tiết — cùng cách với tờ Khung của Cung ứng.
+  // trên từng dòng chi tiết.
   const theoDong = new Map<string, KvLenh[]>()
   for (const c of comps) {
     if (c.kind !== 'part' || !laKhung(c.group_code)) continue
@@ -203,9 +204,11 @@ export async function tinhKhungVeHoSo(
 }
 
 /** Tổng quan cả lệnh: mỗi sản phẩm có khung một dòng. Không gác quyền. */
-export async function tinhKhungLenh(
-  lsxId: string,
-): Promise<{ lenh: { id: string; code: string }; dong: KhungVeHoSoDong[]; khongHoSo: number }> {
+export async function tinhKhungLenh(lsxId: string): Promise<{
+  lenh: { id: string; code: string }
+  dong: KhungVeHoSoDong[]
+  khongHoSo: number
+}> {
   const nap = await napLenh(lsxId)
   const dong = await Promise.all(
     [...nap.theoSp.keys()].map(async (productId): Promise<KhungVeHoSoDong> => {

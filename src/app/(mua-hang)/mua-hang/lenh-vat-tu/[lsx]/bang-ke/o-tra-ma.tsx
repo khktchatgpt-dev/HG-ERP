@@ -13,6 +13,9 @@ import { lop } from '../../vtl.shared'
  *
  * Bảng xổ đặt `position: fixed` theo ô nhập: ngăn sửa nằm sát đáy màn và tự cuộn, bảng
  * `absolute` sẽ bị cắt. Thiếu chỗ phía dưới thì lật lên trên.
+ *
+ * Dùng lại ở dải Gắn mã của màn Vật tư (bản rà 8 bước 2) — ở đó ô nhập nằm giữa màn nên
+ * bảng xổ căn mép TRÁI ô nhập (`can="trai"`); ngăn sửa nằm sát phải nên căn mép phải.
  */
 
 const TRE = 250
@@ -26,6 +29,7 @@ export function OTraMa({
   dat,
   daGan,
   onChon,
+  can = 'phai',
 }: {
   /** Mã máy gợi ý cho dòng — xếp đầu bảng. */
   goiY: ReadonlySet<string>
@@ -34,6 +38,8 @@ export function OTraMa({
   /** Mã dòng đang có — bày "đã gắn", không chọn lại được. */
   daGan: ReadonlySet<string>
   onChon: (m: TraMaKq) => void
+  /** Bảng xổ căn theo mép nào của ô nhập. Mặc định mép phải (ngăn sửa sát phải màn). */
+  can?: 'phai' | 'trai'
 }) {
   const [q, setQ] = useState('')
   const [mo, setMo] = useState(false)
@@ -69,14 +75,15 @@ export function OTraMa({
     }
   }, [tu, du])
 
-  // Chỗ của bảng xổ: dưới ô nhập, căn mép phải; thiếu chỗ thì lật lên trên.
+  // Chỗ của bảng xổ: dưới ô nhập, căn theo `can`; thiếu chỗ thì lật lên trên.
   useLayoutEffect(() => {
     if (!hien) return
     const dat = () => {
       const r = o.current?.getBoundingClientRect()
       if (!r) return
       const rong = Math.min(RONG, window.innerWidth - 16)
-      const left = Math.max(8, Math.min(r.right - rong, window.innerWidth - rong - 8))
+      const goc = can === 'trai' ? r.left : r.right - rong
+      const left = Math.max(8, Math.min(goc, window.innerWidth - rong - 8))
       const duoi = window.innerHeight - r.bottom
       setVi(
         duoi < 240 && r.top > duoi
@@ -96,7 +103,7 @@ export function OTraMa({
       window.removeEventListener('resize', dat)
       window.removeEventListener('scroll', dat, true)
     }
-  }, [hien])
+  }, [hien, can])
 
   /** Đang chờ kết quả của chữ vừa gõ — bảng còn bày kết quả cũ, Enter tạm không gắn. */
   const dangTim = du && kq?.q !== tu

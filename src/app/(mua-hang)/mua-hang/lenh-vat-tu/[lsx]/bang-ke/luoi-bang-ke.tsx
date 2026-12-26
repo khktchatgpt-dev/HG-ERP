@@ -35,7 +35,8 @@ const HS_LO_GHI =
 const RONG_CO_HS = 'Số cần của sản phẩm này đang lấy từ định mức hồ sơ'
 const RONG_CO_HS_TIEP =
   'Loại vật tư hồ sơ chưa có định mức thì lập bảng kê mua, từng loại một.'
-const RONG_HS_DU = 'Mọi loại vật tư mua của sản phẩm đã có định mức hồ sơ. Thêm, sửa ở hồ sơ sản phẩm.'
+const RONG_HS_DU =
+  'Mọi loại vật tư mua của sản phẩm đã có định mức hồ sơ. Thêm, sửa ở hồ sơ sản phẩm.'
 const RONG_CHUA = 'Sản phẩm này chưa có bảng kê mua'
 const RONG_CHUA_TIEP =
   'Hồ sơ sản phẩm cũng chưa có định mức vật tư mua. Lập bảng kê mua cho từng loại vật tư.'
@@ -292,40 +293,40 @@ export function LuoiBangKe({ d }: { d: BangKeCtx }) {
             {d.locSp.map(([ten, ds]) => {
               const loai = loaiCuaNhom(ten)
               return (
-              <Fragment key={ten}>
-                <tr className="nh">
-                  <td colSpan={COT}>
-                    <span className="dinh">
-                      {ten}
-                      <span className="sl">{ghiNhom(d.demNhom.get(ten))}</span>
-                      {/* Nhóm tên lạ không thuộc loại nào của định mức, và khung / gỗ
+                <Fragment key={ten}>
+                  <tr className="nh">
+                    <td colSpan={COT}>
+                      <span className="dinh">
+                        {ten}
+                        <span className="sl">{ghiNhom(d.demNhom.get(ten))}</span>
+                        {/* Nhóm tên lạ không thuộc loại nào của định mức, và khung / gỗ
                           (Thống kê định hình trên lệnh): không có lối này. */}
-                      {d.duocVeHoSo && !loai.startsWith('ten:') && laLoaiMua(loai) && (
-                        <button
-                          type="button"
-                          className="lk pc"
-                          aria-pressed={d.veHoSo === loai}
-                          disabled={d.ban}
-                          title={`Xem trước rồi cập nhật ${nhanLoai(loai)} của ${sp.code} vào định mức hồ sơ sản phẩm`}
-                          onClick={() => d.moVeHoSo(loai)}
-                        >
-                          {VE_HS}
-                        </button>
-                      )}
-                    </span>
-                  </td>
-                </tr>
-                {ds.map((r) => (
-                  <DongBk
-                    key={r.id}
-                    r={r}
-                    v={d.vtBy.get(r.vt)}
-                    tienTo={d.tienTo}
-                    dangChon={d.chon === r.id}
-                    onChon={() => d.setChon(d.chon === r.id ? null : r.id)}
-                  />
-                ))}
-              </Fragment>
+                        {d.duocVeHoSo && !loai.startsWith('ten:') && laLoaiMua(loai) && (
+                          <button
+                            type="button"
+                            className="lk pc"
+                            aria-pressed={d.veHoSo === loai}
+                            disabled={d.ban}
+                            title={`Xem trước rồi cập nhật ${nhanLoai(loai)} của ${sp.code} vào định mức hồ sơ sản phẩm`}
+                            onClick={() => d.moVeHoSo(loai)}
+                          >
+                            {VE_HS}
+                          </button>
+                        )}
+                      </span>
+                    </td>
+                  </tr>
+                  {ds.map((r) => (
+                    <DongBk
+                      key={r.id}
+                      r={r}
+                      v={d.vtBy.get(r.vt)}
+                      tienTo={d.tienTo}
+                      dangChon={d.chon === r.id}
+                      onChon={() => d.setChon(d.chon === r.id ? null : r.id)}
+                    />
+                  ))}
+                </Fragment>
               )
             })}
           </tbody>

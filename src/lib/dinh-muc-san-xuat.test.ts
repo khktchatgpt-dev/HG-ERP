@@ -15,19 +15,24 @@ describe('coDinhMucSanXuat — hồ sơ SP đã có định mức để xưởng
   })
 
   it('dòng chưa xếp nhóm coi như vật tư mua — không đủ để gọi là có định mức', () => {
-    expect(coDinhMucSanXuat({ nhom: [null, undefined, 'OTHER'], bomStatus: 'drawing' })).toBe(
-      false,
-    )
+    expect(
+      coDinhMucSanXuat({ nhom: [null, undefined, 'OTHER'], bomStatus: 'drawing' }),
+    ).toBe(false)
   })
 
   it('có một dòng khung hoặc gỗ → có, dù cờ chưa done (bản xưởng khởi tạo là drawing)', () => {
-    expect(coDinhMucSanXuat({ nhom: ['NGU_KIM', 'FRAME'], bomStatus: 'drawing' })).toBe(true)
+    expect(coDinhMucSanXuat({ nhom: ['NGU_KIM', 'FRAME'], bomStatus: 'drawing' })).toBe(
+      true,
+    )
     expect(coDinhMucSanXuat({ nhom: ['WOOD'], bomStatus: 'none' })).toBe(true)
   })
 
   it('SP không có khung (nệm rời) do người có quyền định mức khai, cờ done → có', () => {
     expect(
-      coDinhMucSanXuat({ nhom: ['CUSHION', 'FABRIC', 'ZIPPER', 'LABEL'], bomStatus: 'done' }),
+      coDinhMucSanXuat({
+        nhom: ['CUSHION', 'FABRIC', 'ZIPPER', 'LABEL'],
+        bomStatus: 'done',
+      }),
     ).toBe(true)
   })
 })

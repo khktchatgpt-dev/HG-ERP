@@ -6396,6 +6396,54 @@ export type Database = {
           },
         ]
       }
+      supply_lsx_material_notes: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          material_name: string
+          production_order_id: string
+          vt_key: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          material_name?: string
+          production_order_id: string
+          vt_key: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          material_name?: string
+          production_order_id?: string
+          vt_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supply_lsx_material_notes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supply_lsx_material_notes_production_order_id_fkey"
+            columns: ["production_order_id"]
+            isOneToOne: false
+            referencedRelation: "production_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       supply_lsx_material_plan: {
         Row: {
           created_at: string

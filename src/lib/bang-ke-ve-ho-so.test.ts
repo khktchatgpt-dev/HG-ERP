@@ -53,7 +53,15 @@ const ma = (need_id: string, code: string, unit: string | null = 'Cái'): BkMa =
   unit,
 })
 
-const MA_HOP_LE = ['FRAME', 'WOOD', 'CUSHION', 'HARDWARE', 'NGU_KIM', 'PACKAGING', 'OTHER']
+const MA_HOP_LE = [
+  'FRAME',
+  'WOOD',
+  'CUSHION',
+  'HARDWARE',
+  'NGU_KIM',
+  'PACKAGING',
+  'OTHER',
+]
 
 const xem = (
   loai: string,
@@ -121,8 +129,10 @@ describe('xemVeHoSo — hồ sơ chưa có dòng nào của loại: thêm tất 
     const dong = [
       bk('n1', 'SƠN', 'Bột sơn tĩnh điện', { unit: 'kg', qty_per_product: 0.114552 }),
     ]
-    const [g] = xem('SON_HC', dong, [ma('n1', 'SO-0001', 'Kg'), ma('n1', 'SO-0007', 'Kg')])
-      .ghi.them
+    const [g] = xem('SON_HC', dong, [
+      ma('n1', 'SO-0001', 'Kg'),
+      ma('n1', 'SO-0007', 'Kg'),
+    ]).ghi.them
     expect(g.material_code).toBe('SO-0001')
     expect(g.note).toBe('Mã kho dùng được: SO-0001, SO-0007')
     // Các mã cùng đơn vị → ghi đơn vị của mã.
@@ -133,8 +143,10 @@ describe('xemVeHoSo — hồ sơ chưa có dòng nào của loại: thêm tất 
 
   it('nhiều mã khác đơn vị nhau → giữ đơn vị của dòng', () => {
     const dong = [bk('n1', 'BAO BÌ', 'Dây đai', { unit: 'm' })]
-    const [g] = xem('PACKAGING', dong, [ma('n1', 'BB-0001', 'Cuộn'), ma('n1', 'BB-0002', 'Kg')])
-      .ghi.them
+    const [g] = xem('PACKAGING', dong, [
+      ma('n1', 'BB-0001', 'Cuộn'),
+      ma('n1', 'BB-0002', 'Kg'),
+    ]).ghi.them
     expect(g.unit).toBe('m')
   })
 
@@ -228,7 +240,11 @@ describe('xemVeHoSo — hồ sơ đã có dòng: sửa tại chỗ, không xoá'
     const d = [bk('n1', 'SƠN', 'Bột sơn', { unit: 'kg', qty_per_product: 0.114552 })]
     const m = [ma('n1', 'SO-0001', 'Kg'), ma('n1', 'SON0341', 'Kg')]
     const h = [
-      hs('p1', 'SON_HC', 'Bột sơn', { qty: 0.1146, unit: 'Kg', material_code: 'SON0341' }),
+      hs('p1', 'SON_HC', 'Bột sơn', {
+        qty: 0.1146,
+        unit: 'Kg',
+        material_code: 'SON0341',
+      }),
     ]
     const x = xem('SON_HC', d, m, h)
     expect(x.dong[0]).toEqual({ ten: 'Bột sơn', kieu: 'dien', doi: ['thêm ghi chú'] })

@@ -1,15 +1,14 @@
 import { xuatTruoc, type NplLenh } from '@/lib/npl-theo-lenh'
-import { laNhomKimLoai } from '@/lib/khung-quy-cach'
 import {
   dongCuaLenh,
-  gomDonTheoMa,
   tinhVatTuLenh,
+  VTL_LOC_LABEL,
   type VtlDongDon,
   type VtlDongRaw,
+  type VtlGhiLenh,
   type VtlKetQua,
   type VtlMat,
   type VtlNeed,
-  type VtlNgoai,
   type VtlSp,
 } from '@/lib/vat-tu-theo-lenh'
 import {
@@ -21,9 +20,24 @@ import {
   type HoSoPart,
 } from '@/lib/vat-tu-lenh-ho-so'
 import type { LichSuDong } from '@/lib/bang-ke-mua-sua'
+import type { ToiHenLai } from '@/lib/hen-lai-don'
+import { canAction } from '@/modules/core/rbac/rbac.service'
+import type { User } from '@/modules/core/users/users.repo'
+import {
+  chuLocVeXuat,
+  chuLocXuat,
+  kqXuatTheoMua,
+  ngoaiXuatVtl,
+  toVeXuatVtl,
+  toXuatVtl,
+  yeuCauXuat,
+  type ThamSoXuat,
+} from '@/lib/vat-tu-xuat'
 import { bangKeMuaRepo } from './bang-ke-mua.repo'
 import { bangKeMuaService } from './bang-ke-mua.service'
 import { nplTheoLenhRepo } from './npl-theo-lenh.repo'
+import type { VatTuLenhExcel } from './vat-tu-lenh-excel'
+import { vatTuLenhGhiRepo } from './vat-tu-lenh-ghi.repo'
 import { vatTuLenhRepo, type VtlLenhRaw } from './vat-tu-lenh.repo'
 
 /**
@@ -67,12 +81,6 @@ export type VtlData = {
   kq: VtlKetQua
   /** Lịch sử sửa theo id dòng bảng kê (mới trước); null = không đọc được nhật ký. */
   lichSu: Record<string, LichSuDong[]> | null
-  /**
-   * Sắt, nhôm, inox đã đặt cho lệnh, gom theo mã — tờ Khung của trang Theo dõi bày cạnh
-   * tổng khung theo quy cách. Cùng tập đơn, cùng hàm gom với "Đơn ngoài bảng kê"; dòng
-   * đơn tự gõ không mã thì không biết nhóm nên không nằm ở đây.
-   */
-  donKhung: VtlNgoai[]
 }
 
 const DANG_CHAY = new Set(['approved', 'in_progress'])
@@ -174,10 +182,15 @@ async function donCuaLenh(
   const them = (await nplTheoLenhRepo.donCuaDong(dongChia)).filter((id) => !coRoi.has(id))
   const dons = [...donChinh, ...(await vatTuLenhRepo.donTheoId(them))]
   const poIds = dons.map((d) => d.id)
-  const [dongRaw, daVe] = await Promise.all([
+  // Ba thứ không cần nhau: dòng đơn, số đã về, tên người phụ trách đơn ("người mua").
+  const [dongRaw, daVe, tenNguoi] = await Promise.all([
     vatTuLenhRepo.dongCuaDon(poIds),
     nplTheoLenhRepo.daVe(poIds),
+    bangKeMuaRepo.tenNguoi([
+      ...new Set(dons.map((d) => d.nguoi_id).filter((x): x is string => !!x)),
+    ]),
   ])
+  for (const d of dons) d.nguoi = d.nguoi_id ? tenNguoi.get(d.nguoi_id) || null : null
   const dongIds = new Set(dongRaw.map((d) => d.id))
   const phanCuaDon = phans.filter((p) => dongIds.has(p.line_id))
   const lenhById = new Map<string, NplLenh>([
@@ -228,6 +241,8 @@ export async function loadVatTuLenh(
 ): Promise<VtlData | null> {
   // Danh sách lệnh cho ô chọn không cần cho phép tính — chạy song song, lấy ở cuối.
   const dsLenhP = dsLenhChon()
+  // Ghi chú + dấu "không phải đặt" của lệnh (0332) cũng không cần gì khác — chạy song song.
+  const ghiLenhP = ghiCuaLenh(lsxId)
   const lenh = (await vatTuLenhRepo.lenhTheoId([lsxId]))[0]
   if (!lenh || lenh.status === 'cancelled') return null
 
@@ -312,11 +327,6 @@ export async function loadVatTuLenh(
     sps: bangKe.sps,
     dongKhongSp: bangKe.dongKhongSp,
     lichSu: bangKe.lichSu,
-    donKhung: gomDonTheoMa({
-      dongDon: don.dongDon.filter((d) => laNhomKimLoai(d.nhomLon)),
-      matById,
-      ton,
-    }),
     kq: tinhVatTuLenh({
       sps: bangKe.sps,
       needs: bangKe.needs,
@@ -325,6 +335,109 @@ export async function loadVatTuLenh(
       dongDon: don.dongDon,
       lanVe,
       ton,
+      ghiLenh: await ghiLenhP,
     }),
+  }
+}
+
+/**
+ * Người đang xem ghi hẹn lại được những đơn nào (bản rà 8 bước 5) — để màn nói TRƯỚC. Cùng
+ * hai cổng với route dời hẹn của đơn mua: `supply.po.manage` (là người soạn đơn của Cung
+ * ứng) và "đơn của ai" (trưởng phòng Cung ứng `supply.po.manage_any`, quản trị dời được
+ * mọi đơn). Quyền thật vẫn do `posService.reschedule` kiểm lúc ghi.
+ */
+export async function quyenHenLai(user: User): Promise<ToiHenLai> {
+  if (user.role === 'admin') return { id: user.id, duoc: true, moiDon: true }
+  const [duoc, moiDon] = await Promise.all([
+    canAction(user, 'supply.po.manage'),
+    canAction(user, 'supply.po.manage_any'),
+  ])
+  return { id: user.id, duoc, moiDon: duoc && moiDon }
+}
+
+export type NccCuaDon = NonNullable<Awaited<ReturnType<typeof vatTuLenhRepo.nccCuaDon>>>
+
+/**
+ * Nhà cung cấp của một đơn mua — ô thông tin của trang Một vật tư. Đọc hỏng thì trả null
+ * (ô chỉ còn tên trên đơn): thông tin phụ, không được làm sập trang.
+ */
+export async function nccCuaDonMua(poId: string): Promise<NccCuaDon | null> {
+  try {
+    return await vatTuLenhRepo.nccCuaDon(poId)
+  } catch (e) {
+    console.error('[vat-tu-lenh] không đọc được nhà cung cấp của đơn', poId, e)
+    return null
+  }
+}
+
+/** Ghi chú + dấu "không phải đặt" của một lệnh, đã đổi id người ghi ra tên; mới trước. */
+async function ghiCuaLenh(lsxId: string): Promise<VtlGhiLenh[]> {
+  const goc = await vatTuLenhGhiRepo.theoLenh(lsxId)
+  if (goc.length === 0) return []
+  const ten = await bangKeMuaRepo.tenNguoi([
+    ...new Set(goc.map((g) => g.created_by).filter((x): x is string => !!x)),
+  ])
+  return goc.map((g) => ({
+    id: g.id,
+    khoa: g.vt_key,
+    loai: g.kind,
+    noiDung: g.body,
+    tenVt: g.material_name,
+    aiId: g.created_by,
+    ai: g.created_by ? ten.get(g.created_by) || null : null,
+    luc: g.created_at,
+  }))
+}
+
+/**
+ * Dữ liệu cho FILE EXCEL của một lệnh (bản vẽ 7, tính năng 13): tờ Cả lệnh, mỗi sản phẩm
+ * có số cần một tờ, rồi các mã có đơn mà không dòng nào chọn. Cùng `loadVatTuLenh` và
+ * cùng hàm dựng hàng với màn Vật tư — file không tính lại số nào. null = lệnh không có.
+ */
+export async function xuatVatTuLenh(
+  lsxId: string,
+  homNay: string,
+  capNhat: string,
+  /** Tham số lọc của màn Vật tư (xuất theo chế độ xem); bỏ trống = bản đủ của cả lệnh. */
+  q: ThamSoXuat = {},
+): Promise<VatTuLenhExcel | null> {
+  const data = await loadVatTuLenh(lsxId, { tuHoSo: true })
+  if (!data) return null
+  const { sp, ngoai } = data.kq
+  const coTo = sp.some((s) => s.soDong > 0)
+  const yc = yeuCauXuat(q, data.kq.vatTu)
+  if (yc.coLoc && coTo) {
+    // ĐÚNG thứ đang xem: một tờ (sản phẩm đang chọn, không thì Cả lệnh), đúng bộ lọc.
+    const chon = q.sp && sp.some((s) => s.id === q.sp) ? q.sp : 'lenh'
+    const cuaAi = yc.tenMua ? `người mua: ${yc.tenMua}` : ''
+    const chung = { lenh: { code: data.lenh.code, khach: null }, capNhat, ngoai: [] }
+    if (yc.ve)
+      return {
+        ...chung,
+        to: [],
+        tenNgoai: '',
+        ve: toVeXuatVtl(data.kq, homNay, chon, yc.locVe, yc.mua),
+        loc: [chuLocVeXuat(yc.locVe), cuaAi].filter(Boolean).join(' · '),
+      }
+    return {
+      ...chung,
+      // Tờ không còn hàng nào sau khi lọc thì bỏ — file nói "không khớp" thay vì bảng trống.
+      to: toXuatVtl(kqXuatTheoMua(data.kq, yc.mua), homNay, chon, yc.loc).filter(
+        (t) => t.n > 0,
+      ),
+      tenNgoai: '',
+      loc: [chuLocXuat(yc.loc, VTL_LOC_LABEL), cuaAi].filter(Boolean).join(' · '),
+    }
+  }
+  return {
+    lenh: { code: data.lenh.code, khach: null },
+    capNhat,
+    to: coTo ? toXuatVtl(data.kq, homNay, 'tat_ca') : [],
+    ngoai: ngoaiXuatVtl(ngoai),
+    tenNgoai: !coTo
+      ? 'Đơn đã đặt cho lệnh'
+      : sp.some((s) => s.soBk > 0)
+        ? 'Đơn ngoài bảng kê'
+        : 'Đơn ngoài định mức',
   }
 }

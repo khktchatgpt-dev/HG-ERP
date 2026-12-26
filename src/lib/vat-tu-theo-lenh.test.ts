@@ -2,25 +2,33 @@ import { describe, expect, it } from 'vitest'
 import { buildNpl, type NplDon, type NplDong, type NplLenh } from './npl-theo-lenh'
 import {
   conPhaiDat,
+  conViec,
+  demViecVtl,
   demVtl,
   dmVtl,
   dongCuaLenh,
   dongXemVtl,
   gomVatTu,
+  khoaGhiVtl,
   locCua,
   ngayVtl,
   soQc,
   soVtl,
   tenGonVtl,
+  tenTabVtl,
   tienToChung,
   tinhCanVtl,
   tinhVatTuLenh,
   trangThaiVtl,
+  viecCua,
+  VTL_TT,
+  VTL_VIEC,
   xemTruocVtl,
   xepVatTu,
   type VtlDongDon,
   type VtlDongRaw,
   type VtlDonRaw,
+  type VtlGhiLenh,
   type VtlLink,
   type VtlNeed,
 } from './vat-tu-theo-lenh'
@@ -101,25 +109,49 @@ describe('trangThaiVtl', () => {
     expect(trangThaiVtl(0, 0, 0, 0, 0)).toBe('du')
     expect(trangThaiVtl(0, 0, 5, 0, 9)).toBe('du')
   })
-  it('bốn ô lọc: mỗi tình trạng nằm đúng một ô; còn phải đặt gồm bốn tình trạng', () => {
+  it('chưa gắn mã: chưa có đơn nào thì là "chưa gắn mã", không phải chưa đặt hay kho có tồn', () => {
+    // Đơn chỉ dò được theo mã đã chọn — không có mã thì "đã đặt = 0" chỉ là chưa biết.
+    expect(trangThaiVtl(10, 0, 0, 0, 0, false)).toBe('chua_ma')
+    // Tồn của mã máy gợi ý không làm dòng thành "kho có tồn".
+    expect(trangThaiVtl(10, 0, 0, 0, 60, false)).toBe('chua_ma')
+    // Không so được, hay bảng kê ghi 0, vẫn nói như cũ dù chưa có mã.
+    expect(trangThaiVtl(null, 0, 0, 0, 0, false)).toBe('khong_so')
+    expect(trangThaiVtl(0, 0, 0, 0, 0, false)).toBe('du')
+    // Bỏ trống tham số = đã có mã (các chỗ gọi cũ không đổi nghĩa).
+    expect(trangThaiVtl(10, 0, 0, 0, 0)).toBe('chua_don')
+  })
+  it('ô lọc: mỗi tình trạng nằm đúng một ô; còn phải đặt gồm bốn tình trạng CÓ MÃ', () => {
     expect(locCua('chua_don_co_ton')).toBe('con')
     expect(locCua('don_nhap')).toBe('con')
+    expect(locCua('chua_ma')).toBe('chua_ma')
     expect(locCua('cho_ve')).toBe('cho_ve')
     expect(locCua('du')).toBe('du')
     expect(locCua('khong_so')).toBe('khong_so')
-    expect(
-      (
-        [
-          'chua_don',
-          'chua_don_co_ton',
-          'don_nhap',
-          'dat_thieu',
-          'cho_ve',
-          'du',
-          'khong_so',
-        ] as const
-      ).filter(conPhaiDat),
-    ).toEqual(['chua_don', 'chua_don_co_ton', 'don_nhap', 'dat_thieu'])
+    expect(locCua('khong_dat')).toBe('khong_dat')
+    expect(VTL_TT.filter(conPhaiDat)).toEqual([
+      'chua_don',
+      'chua_don_co_ton',
+      'don_nhap',
+      'dat_thieu',
+    ])
+  })
+  it('ba việc trong ô Còn phải đặt: mỗi tình trạng còn phải đặt thuộc đúng một việc', () => {
+    expect(viecCua('dat_thieu')).toBe('dat_them')
+    expect(viecCua('chua_don')).toBe('dat_them')
+    expect(viecCua('don_nhap')).toBe('gui_nhap')
+    expect(viecCua('chua_don_co_ton')).toBe('xem_ton')
+    // Có việc ⇔ còn phải đặt — chưa gắn mã, chờ về, đủ… không thuộc việc nào.
+    for (const tt of VTL_TT) expect(viecCua(tt) != null).toBe(conPhaiDat(tt))
+    expect(new Set(VTL_TT.map(viecCua).filter(Boolean))).toEqual(new Set(VTL_VIEC))
+  })
+  it('còn việc = còn phải đặt hoặc chưa gắn mã — tập đánh dấu "không phải đặt" được', () => {
+    expect(VTL_TT.filter(conViec)).toEqual([
+      'chua_don',
+      'chua_don_co_ton',
+      'don_nhap',
+      'dat_thieu',
+      'chua_ma',
+    ])
   })
 })
 
@@ -619,6 +651,11 @@ describe('tinhVatTuLenh', () => {
         ve: 32316,
         nhap: false,
         ncc: null,
+        hen: null,
+        gia: null,
+        // Người phụ trách đơn (bản rà 8 bước 4) — đơn mẫu không ghi ai.
+        nguoiId: null,
+        nguoi: null,
       },
     ])
   })
@@ -650,24 +687,24 @@ describe('tinhVatTuLenh', () => {
     expect(vt('Foam quấn').lanVe).toEqual([{ ngay: '2026-10-10', qty: 60, luyKe: 60 }])
   })
 
-  it('tên gom nối dòng chưa có mã của hai sản phẩm; không mã thì không có tồn để bày', () => {
+  it('tên gom nối dòng chưa có mã của hai sản phẩm; không mã thì không có tồn, tình trạng là chưa gắn mã', () => {
     const v = vt('Bì kít')
     expect([v.can, v.dat, v.con, v.ton, v.tt, v.soSp]).toEqual([
       2126 * 6 + 5628,
       0,
       18384,
       null,
-      'chua_don',
+      'chua_ma',
       2,
     ])
   })
 
-  it('quy đổi sang đơn vị mua: làm tròn LÊN; mã gợi ý chỉ góp tồn kho', () => {
+  it('quy đổi sang đơn vị mua: làm tròn LÊN; mã gợi ý chỉ góp tồn kho, không tính là đã gắn mã', () => {
     const v = vt('Dây rút 5x400')
     expect(v.tongGoc).toBe(6378)
     expect(v.can).toBe(62) // 6.378 sợi ÷ 104 = 61,33 → 62 bì
     expect(v.dvtCan).toBe('Bì (104 sợi)')
-    expect([v.dat, v.ton, v.tt]).toEqual([0, 60, 'chua_don_co_ton'])
+    expect([v.dat, v.ton, v.tt]).toEqual([0, 60, 'chua_ma'])
     expect(v.ma).toEqual([])
     expect(v.goiY).toEqual([{ id: 'dayrut', code: 'BB-0119' }])
   })
@@ -728,10 +765,25 @@ describe('tinhVatTuLenh', () => {
   it('tóm tắt sản phẩm đếm DÒNG theo trạng thái của vật tư', () => {
     const ban = kq.sp.find((s) => s.id === 'ban')!
     expect(ban.soDong).toBe(5)
-    expect(ban.loc).toEqual({ con: 4, cho_ve: 0, du: 0, khong_so: 1 })
+    // Bì kít, Dây rút chưa gắn mã: đứng ô riêng, không tính là còn phải đặt.
+    expect(ban.loc).toEqual({
+      con: 2,
+      chua_ma: 2,
+      cho_ve: 0,
+      du: 0,
+      khong_so: 1,
+      khong_dat: 0,
+    })
     expect(ban.thieu).toBe(4)
     const sofa = kq.sp.find((s) => s.id === 'sofa')!
-    expect(sofa.loc).toEqual({ con: 2, cho_ve: 1, du: 1, khong_so: 0 })
+    expect(sofa.loc).toEqual({
+      con: 2,
+      chua_ma: 0,
+      cho_ve: 1,
+      du: 1,
+      khong_so: 0,
+      khong_dat: 0,
+    })
     // Bulong + nẹp V (đặt thiếu) + hộp chèn số 1 (chờ về) = 3 dòng chưa về đủ.
     expect(sofa.thieu).toBe(3)
     expect(sofa.daRa).toBe(1)
@@ -741,9 +793,25 @@ describe('tinhVatTuLenh', () => {
 
   it('đếm cả lệnh bằng cùng hàm với tab và ô lọc', () => {
     const d = demVtl(kq.vatTu)
-    expect(d.loc).toEqual({ con: 5, cho_ve: 1, du: 1, khong_so: 1 })
-    expect([d.thieu, d.phaiDat]).toEqual([6, 5])
+    expect(d.loc).toEqual({
+      con: 3,
+      chua_ma: 2,
+      cho_ve: 1,
+      du: 1,
+      khong_so: 1,
+      khong_dat: 0,
+    })
+    // "Phải đặt" đếm bằng cùng vị từ với ô Còn phải đặt — hai dòng chưa gắn mã đứng ngoài.
+    expect([d.thieu, d.phaiDat]).toEqual([6, 3])
     expect(Object.values(d.loc).reduce((a, b) => a + b, 0)).toBe(kq.vatTu.length)
+  })
+
+  it('ba việc cộng lại bằng ô Còn phải đặt', () => {
+    const viec = demViecVtl(kq.vatTu)
+    // Bulong, Nẹp V (đặt thiếu) → đặt thêm; Hướng dẫn lắp ráp (mới có đơn nháp) → gửi đơn nháp.
+    expect(viec).toEqual({ dat_them: 2, gui_nhap: 1, xem_ton: 0 })
+    expect(vt('Hướng dẫn lắp ráp').tt).toBe('don_nhap')
+    expect(Object.values(viec).reduce((a, b) => a + b, 0)).toBe(demVtl(kq.vatTu).loc.con)
   })
 
   it('dòng của lưới mang số cần của riêng sản phẩm và trỏ về vật tư mức lệnh', () => {
@@ -877,13 +945,133 @@ describe('tinhVatTuLenh', () => {
     expect(vt('Bulong m8x20').daRa).toBe(1)
   })
 
-  it('xếp tab Cả lệnh: chưa có đơn trước, dùng ở nhiều sản phẩm trước', () => {
+  const ghi = (p: Partial<VtlGhiLenh> & { id: string; khoa: string }): VtlGhiLenh => ({
+    loai: 'note',
+    noiDung: 'x',
+    tenVt: '',
+    aiId: 'u1',
+    ai: 'Nga',
+    luc: '2026-12-25T03:00:00Z',
+    ...p,
+  })
+
+  it('ghi chú và dấu không phải đặt của lệnh (0332) về đúng vật tư; dấu chỉ đổi tình trạng khi còn phải đặt', () => {
+    const kq2 = tinhVatTuLenh({
+      sps,
+      needs,
+      links,
+      mats,
+      dongDon,
+      lanVe,
+      ton,
+      ghiLenh: [
+        ghi({ id: 'g1', khoa: 'ma:hdlr', loai: 'skip', noiDung: 'Khách cấp' }),
+        // Hộp chèn số 1 đã đặt đủ, đang chờ về: mang dấu nhưng tình trạng vẫn là chờ về.
+        ghi({
+          id: 'g2',
+          khoa: 'ma:hop:165x190x660',
+          loai: 'skip',
+          noiDung: 'Dùng tồn kho',
+        }),
+        // Bì kít gom hai dòng n2 + n7: ghi theo dòng thứ hai vẫn về đúng vật tư.
+        ghi({ id: 'g3', khoa: 'dong:n7', noiDung: 'NCC hẹn lại 05/01' }),
+        ghi({ id: 'g4', khoa: 'ma:bul', noiDung: 'Đợi báo giá' }),
+        ghi({ id: 'g5', khoa: 'ma:khong-co', noiDung: 'lạc' }),
+      ],
+    })
+    const v2 = (ten: string) => kq2.vatTu.find((v) => v.ten === ten)!
+    const hd = v2('Hướng dẫn lắp ráp')
+    expect([hd.tt, hd.khongDat?.noiDung, hd.con]).toEqual([
+      'khong_dat',
+      'Khách cấp',
+      2126,
+    ])
+    expect([v2('Hộp chèn số 1').tt, v2('Hộp chèn số 1').khongDat?.id]).toEqual([
+      'cho_ve',
+      'g2',
+    ])
+    expect(v2('Hộp chèn số 2').khongDat).toBeNull()
+    expect(v2('Bì kít').ghiLenh.map((g) => g.id)).toEqual(['g3'])
+    expect(v2('Bulong m8x20').ghiLenh.map((g) => g.id)).toEqual(['g4'])
+    // Dấu không lẫn vào danh sách ghi chú; ghi chú không khớp vật tư nào thì không hiện ở đâu.
+    expect(hd.ghiLenh).toEqual([])
+    expect(kq2.vatTu.flatMap((v) => v.ghiLenh.map((g) => g.id)).sort()).toEqual([
+      'g3',
+      'g4',
+    ])
+
+    const d = demVtl(kq2.vatTu)
+    expect(d.loc).toEqual({
+      con: 2,
+      chua_ma: 2,
+      cho_ve: 1,
+      du: 1,
+      khong_so: 1,
+      khong_dat: 1,
+    })
+    expect(d.phaiDat).toBe(2)
+    expect(Object.values(d.loc).reduce((a, b) => a + b, 0)).toBe(kq2.vatTu.length)
+    // Tóm tắt sản phẩm đếm theo cùng tình trạng: dòng HDLR của Bàn vuông rời ô Còn phải đặt.
+    const ban = (k: typeof kq) => k.sp.find((s) => s.id === 'ban')!
+    expect(ban(kq2).loc.con).toBe(ban(kq).loc.con - 1)
+    expect(ban(kq2).loc.khong_dat).toBe(1)
+    // Vật tư mang dấu xếp cuối tab Cả lệnh.
+    expect([...kq2.vatTu].sort(xepVatTu).at(-1)?.ten).toBe('Hướng dẫn lắp ráp')
+    // Xem trước khi sửa bảng kê giữ nguyên dấu.
+    const dongCua = (v: (typeof kq2.vatTu)[number]) =>
+      v.phepTinh.map((p) => dongXemVtl(kq2.dong.find((d) => d.id === p.need_id)!))
+    const xem = kq2.vatTu.map((v) => xemTruocVtl(v, dongCua(v)))
+    expect(xem.map((v) => v.tt)).toEqual(kq2.vatTu.map((v) => v.tt))
+    // Và đúng là đã tính lại chứ không trả nguyên vật tư cũ.
+    expect(xem.some((v, i) => v !== kq2.vatTu[i])).toBe(true)
+  })
+
+  it('không có ghi chú của lệnh: mảng rỗng, không dấu', () => {
+    expect(kq.vatTu.every((v) => v.ghiLenh.length === 0 && v.khongDat == null)).toBe(true)
+  })
+
+  it('khoá ghi: theo mã kho đã chọn (kèm quy cách khi mã dùng cho nhiều cỡ), chưa gắn mã thì theo dòng đầu', () => {
+    expect(khoaGhiVtl(vt('Bulong m8x20'))).toBe('ma:bul')
+    expect(khoaGhiVtl(vt('Hộp chèn số 1'))).toBe('ma:hop:165x190x660')
+    // Bì kít chưa gắn mã; Dây rút chỉ có mã GỢI Ý — cả hai khoá theo dòng.
+    expect(khoaGhiVtl(vt('Bì kít'))).toBe('dong:n2')
+    expect(khoaGhiVtl(vt('Dây rút 5x400'))).toBe('dong:n3')
+  })
+
+  it('ghi chú khoá theo dòng định mức hồ sơ phải khớp cả tên lúc ghi (id dòng đó theo thứ tự)', () => {
+    const tinh = (tenVt: string) =>
+      tinhVatTuLenh({
+        sps,
+        needs: [
+          need({
+            id: 'hs-ban-1',
+            product_id: 'ban',
+            name: 'Ốc chụp',
+            qty_per_product: 2,
+          }),
+        ],
+        links: [],
+        mats: [],
+        dongDon: [],
+        lanVe: [],
+        ton: new Map(),
+        ghiLenh: [ghi({ id: 'g1', khoa: 'dong:hs-ban-1', loai: 'skip', tenVt })],
+      }).vatTu[0]
+    expect([tinh('Ốc chụp').tt, tinh('Ốc chụp').khongDat?.id]).toEqual([
+      'khong_dat',
+      'g1',
+    ])
+    // Dòng chưa gắn mã: dấu khớp tên thì thành "không đặt", không khớp thì vẫn chưa gắn mã.
+    expect([tinh('Long đền').tt, tinh('Long đền').khongDat]).toEqual(['chua_ma', null])
+  })
+
+  it('xếp tab Cả lệnh: việc đặt trước, chưa gắn mã sau, rồi chờ về; dùng ở nhiều sản phẩm trước', () => {
     expect([...kq.vatTu].sort(xepVatTu).map((v) => v.ten)).toEqual([
-      'Bì kít',
-      'Dây rút 5x400',
       'Hướng dẫn lắp ráp',
       'Bulong m8x20',
       'Nẹp V carton',
+      'Bì kít',
+      'Dây rút 5x400',
       'Hộp chèn số 1',
       'Hộp chèn số 2',
       'Foam quấn',
@@ -945,6 +1133,35 @@ describe('tên gọn trên tab', () => {
     expect(tienToChung(['Bàn tròn', 'Ghế xoay'])).toBe('')
     expect(tienToChung(['IBIZA Sofa'])).toBe('')
     expect(tenGonVtl('IBIZAR Sofa', 'IBIZA')).toBe('IBIZAR Sofa')
+  })
+
+  it('tên dài: bỏ từ mà sản phẩm nào của lệnh cũng có, để hai tab không cùng chữ', () => {
+    // Lệnh 01 GIGA: tab cắt đuôi nên hai màu của một ghế từng hiện y như nhau.
+    expect(
+      tenTabVtl([
+        'Bàn khung nhôm (25x50) · Sơn đen',
+        'Ghế bank I khung nhôm (20x80) · Sơn đen',
+        'Ghế bank III khung nhôm (20x80) · Dán giấy BHA-78810',
+      ]),
+    ).toEqual([
+      'Bàn (25x50) · Sơn đen',
+      'Ghế bank I (20x80) · Sơn đen',
+      'Ghế bank III (20x80) · Dán giấy BHA-78810',
+    ])
+  })
+
+  it('tên vừa tab thì giữ nguyên; bỏ từ mà hết chữ thì giữ tên cũ', () => {
+    const ibiza = ['IBIZA Ghế xoay', 'IBIZA Sofa', 'IBIZA Bàn vuông có thùng nhựa']
+    expect(tenTabVtl(ibiza)).toEqual(['Ghế xoay', 'Sofa', 'Bàn vuông có thùng nhựa'])
+    expect(tenTabVtl(['Bàn tròn'])).toEqual(['Bàn tròn'])
+    const a = 'bàn ghế khung nhôm sơn tĩnh điện đen'
+    expect(tenTabVtl([a, 'ghế bàn khung nhôm sơn tĩnh điện đen nhám'])).toEqual([
+      a,
+      'nhám',
+    ])
+    expect(
+      tenTabVtl(['Ghế khung nhôm sơn tĩnh điện · Màu đen', 'Bàn khung nhôm']),
+    ).toEqual(['Ghế sơn tĩnh điện · Màu đen', 'Bàn khung nhôm'])
   })
 })
 

@@ -12,7 +12,7 @@
  * máy chủ ghi đúng bản đó (`phien`).
  *
  * Luật:
- *  · Chỉ nhóm KHUNG (`FRAME`) ở cả hai phía — cùng tập dòng với tờ Khung của Cung ứng.
+ *  · Chỉ nhóm KHUNG (`FRAME`) ở cả hai phía.
  *    Gỗ, ngũ kim, bao bì của hồ sơ không bị đụng.
  *  · Ghép theo (tên, cụm) trước, còn lại mới ghép theo tên (= chi tiết đổi cụm), như
  *    `lechKetCau` nhưng làm HAI LƯỢT: lượt ghép theo tên không lấy mất dòng mà một dòng
@@ -171,8 +171,12 @@ const nhanVatLieu = (ma: string) => (ma ? (NHAN_VAT_LIEU.get(ma) ?? ma) : TRONG)
 const tietDien = (a: number | null, b: number | null, day: number | null) =>
   [a, b, day].map((v) => (co(v) ? so(v) : '·')).join('×')
 
+/** Tiết diện và dài cắt của một dòng; ô nào bảng chi tiết chưa ghi thì nói bằng chữ. */
 const quyCach = (d: Pick<KvLenh, 'a' | 'b' | 'day' | 'dai'>) =>
-  `${tietDien(d.a, d.b, d.day)} · dài ${co(d.dai) ? so(d.dai) : '·'}`
+  [
+    [d.a, d.b, d.day].some(co) ? tietDien(d.a, d.b, d.day) : 'chưa ghi tiết diện',
+    co(d.dai) ? `dài ${so(d.dai)}` : 'chưa ghi dài',
+  ].join(' · ')
 
 /** Dòng lệnh khớp một dòng hồ sơ → ô nào sửa, và câu ngắn cho từng ô. */
 function dongSua(l: KvLenh, h: KvHoSo): { patch: KvSua; doi: string[] } {

@@ -1,7 +1,18 @@
 'use client'
 
+import type { VtlNgoai } from '@/lib/vat-tu-theo-lenh'
 import { HangRong, OSo, OTim } from '../o-luoi'
-import type { LenhCtx } from './useLenh'
+
+/** Phần của màn Vật tư mà tờ này dùng. */
+export type NgoaiCtx = {
+  /** Lệnh có sản phẩm nào có số cần. */
+  coTo: boolean
+  lenh: { coBangKe: boolean }
+  ngoai: VtlNgoai[]
+  locNgoai: VtlNgoai[]
+  qNgoai: string
+  setQNgoai: (s: string) => void
+}
 
 // Chuỗi, không phải chữ JSX: bản dựng của Next làm rơi dấu cách đầu của khối chữ JSX
 // nhiều dòng đứng sau một thẻ.
@@ -21,7 +32,7 @@ const BAO_CHUA_BK =
  * là thứ duy nhất màn bày: mọi mã đã đặt cho lệnh. Lệnh lấy số cần từ định mức hồ sơ
  * (24/12/2026) thì "ngoài" = mã mà định mức vật tư mua của hồ sơ không có.
  */
-export function TabNgoai({ d }: { d: LenhCtx }) {
+export function TabNgoai({ d }: { d: NgoaiCtx }) {
   const co = d.coTo
   const coBk = d.lenh.coBangKe
   return (

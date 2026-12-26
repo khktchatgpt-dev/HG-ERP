@@ -26,14 +26,13 @@ const DUONG = '/api/dept/supply/bang-ke-mua/ve-ho-so'
 // Chuỗi, không phải chữ JSX: bản dựng làm rơi dấu cách đầu của khối chữ JSX nhiều dòng.
 const DANG_TAI = 'Đang đối chiếu với định mức hồ sơ…'
 const GIU_BK = 'Bảng kê mua giữ nguyên và vẫn là nguồn số cần của loại này.'
-const KHONG_QUYEN = 'Tài khoản này chưa được cấp quyền cập nhật định mức vào hồ sơ sản phẩm.'
+const KHONG_QUYEN =
+  'Tài khoản này chưa được cấp quyền cập nhật định mức vào hồ sơ sản phẩm.'
 
 const THU_TU = ['moi', 'doi', 'dien'] as const
 
 type Tai =
-  | { buoc: 'tai' }
-  | { buoc: 'loi'; chu: string }
-  | { buoc: 'xong'; kq: XemVeHoSoKq }
+  { buoc: 'tai' } | { buoc: 'loi'; chu: string } | { buoc: 'xong'; kq: XemVeHoSoKq }
 
 export function NganHoSo({ d, loai }: { d: BangKeCtx; loai: string }) {
   const sp = d.spDang
@@ -72,9 +71,7 @@ export function NganHoSo({ d, loai }: { d: BangKeCtx; loai: string }) {
   /** Một loại có thể gồm vài nhóm của bảng kê (Bao bì = BAO BÌ, XỐP…). */
   const nhomCua = d.dsNhom.filter((x) => loaiCuaNhom(x) === loai)
   // Dòng thêm mới và dòng đổi số / mã đứng trước; dòng chỉ điền thêm chữ xuống dưới.
-  const doiDs = kq
-    ? THU_TU.flatMap((k) => kq.dong.filter((r) => r.kieu === k))
-    : []
+  const doiDs = kq ? THU_TU.flatMap((k) => kq.dong.filter((r) => r.kieu === k)) : []
   const ghiVao = kq
     ? [
         kq.nhieuMa > 0 && `${kq.nhieuMa} dòng nhiều mã`,
@@ -211,7 +208,9 @@ export function NganHoSo({ d, loai }: { d: BangKeCtx; loai: string }) {
                       <tr key={`${i}${r.ten}`}>
                         <td title={r.ten}>{r.ten}</td>
                         <td className={lop(r.kieu === 'dien' && 'l')}>
-                          {r.kieu === 'moi' ? ['thêm dòng', ...r.doi].join(' · ') : r.doi.join(' · ')}
+                          {r.kieu === 'moi'
+                            ? ['thêm dòng', ...r.doi].join(' · ')
+                            : r.doi.join(' · ')}
                         </td>
                       </tr>
                     ))}

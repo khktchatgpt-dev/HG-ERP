@@ -22,8 +22,7 @@ export const GET = handle(async (req: Request, { params }: Params) => {
   const user = await authService.requireUser()
   const { id } = await params
   const q = parseQuery(new URL(req.url), xemKhungVeHoSoSchema)
-  if (!q.product_id)
-    return NextResponse.json(await khungVeHoSoService.tongQuan(user, id))
+  if (!q.product_id) return NextResponse.json(await khungVeHoSoService.tongQuan(user, id))
   return NextResponse.json(
     await khungVeHoSoService.xemTruoc(user, {
       lsx_id: id,

@@ -198,7 +198,13 @@ describe('nhuCauTuHoSo — dòng dựng từ định mức hồ sơ', () => {
       parts,
       // Bảng kê mua của sp1 có nhóm NGŨ KIM; sp2 chưa có bảng kê.
       daCo: bangKeLo([
-        { id: 'b1', product_id: 'sp1', group_name: 'NGŨ KIM', name: 'Ốc', source: 'file_bom' },
+        {
+          id: 'b1',
+          product_id: 'sp1',
+          group_name: 'NGŨ KIM',
+          name: 'Ốc',
+          source: 'file_bom',
+        },
       ]),
     })
     expect(kq.needs.map((n) => [n.product_id, n.group_name])).toEqual([
@@ -245,10 +251,24 @@ describe('loại vật tư — khoá chung của bảng kê mua và định mứ
 
   it('tên nhóm chữ tự do của bảng kê quy về mã loại của định mức', () => {
     expect(
-      ['BAO BÌ', 'Xốp', 'BỘ SỬA  MẶT BÀN', 'NGŨ KIM', 'Mặt bàn', 'SƠN', 'Sơn & hoá chất'].map(
-        loaiCuaNhom,
-      ),
-    ).toEqual(['PACKAGING', 'PACKAGING', 'PACKAGING', 'NGU_KIM', 'PANEL', 'SON_HC', 'SON_HC'])
+      [
+        'BAO BÌ',
+        'Xốp',
+        'BỘ SỬA  MẶT BÀN',
+        'NGŨ KIM',
+        'Mặt bàn',
+        'SƠN',
+        'Sơn & hoá chất',
+      ].map(loaiCuaNhom),
+    ).toEqual([
+      'PACKAGING',
+      'PACKAGING',
+      'PACKAGING',
+      'NGU_KIM',
+      'PANEL',
+      'SON_HC',
+      'SON_HC',
+    ])
     expect(['NỆM', 'Vải', 'DÂY ĐAN', 'PHÔI', 'packaging', ''].map(loaiCuaNhom)).toEqual([
       'CUSHION',
       'FABRIC',
@@ -266,9 +286,27 @@ describe('loại vật tư — khoá chung của bảng kê mua và định mứ
   it('bangKeLo: gom loại, mã đã chọn, tên theo sản phẩm; bỏ dòng dựng từ hồ sơ', () => {
     const lo = bangKeLo(
       [
-        { id: 'b1', product_id: 'a', group_name: 'BAO BÌ', name: 'Thùng  Carton', source: 'file_bom' },
-        { id: 'b2', product_id: 'a', group_name: 'XỐP', name: 'Xốp 20x30', source: 'manual' },
-        { id: 'h1', product_id: 'a', group_name: 'Ngũ kim', name: 'Ốc', source: NGUON_HO_SO },
+        {
+          id: 'b1',
+          product_id: 'a',
+          group_name: 'BAO BÌ',
+          name: 'Thùng  Carton',
+          source: 'file_bom',
+        },
+        {
+          id: 'b2',
+          product_id: 'a',
+          group_name: 'XỐP',
+          name: 'Xốp 20x30',
+          source: 'manual',
+        },
+        {
+          id: 'h1',
+          product_id: 'a',
+          group_name: 'Ngũ kim',
+          name: 'Ốc',
+          source: NGUON_HO_SO,
+        },
         { id: 'b3', product_id: 'b', group_name: 'NỆM', name: 'Nệm', source: null },
       ],
       [
@@ -290,7 +328,12 @@ describe('loại vật tư — khoá chung của bảng kê mua và định mứ
       mats: MATS,
       parts: [
         // Bảng kê xếp bu lông này ở nhóm MẶT BÀN và đã chọn đúng mã → không đếm đôi.
-        part({ product_id: 'sp1', part_name: 'Bu lông', material_code: 'BUL0102', qty: 4 }),
+        part({
+          product_id: 'sp1',
+          part_name: 'Bu lông',
+          material_code: 'BUL0102',
+          qty: 4,
+        }),
         // Chưa mã, trùng tên dòng bảng kê.
         part({
           product_id: 'sp1',
@@ -307,8 +350,20 @@ describe('loại vật tư — khoá chung của bảng kê mua và định mứ
       ],
       daCo: bangKeLo(
         [
-          { id: 'b1', product_id: 'sp1', group_name: 'MẶT BÀN', name: 'Mặt bàn tròn Cemboard', source: 'file_bom' },
-          { id: 'b2', product_id: 'sp1', group_name: 'MẶT BÀN', name: 'Ốc mặt bàn', source: 'file_bom' },
+          {
+            id: 'b1',
+            product_id: 'sp1',
+            group_name: 'MẶT BÀN',
+            name: 'Mặt bàn tròn Cemboard',
+            source: 'file_bom',
+          },
+          {
+            id: 'b2',
+            product_id: 'sp1',
+            group_name: 'MẶT BÀN',
+            name: 'Ốc mặt bàn',
+            source: 'file_bom',
+          },
         ],
         [{ need_id: 'b2', material_id: 'm-bl', is_suggestion: false }],
       ),
@@ -497,8 +552,18 @@ describe('định mức hồ sơ đi cùng phép tính với bảng kê mua', ()
       spIds: ['ghe'],
       mats: MATS,
       parts: [
-        part({ product_id: 'ghe', part_name: 'Tay vịn', material_code: 'BUL0102', qty: 4 }),
-        part({ product_id: 'ghe', sort_order: 2, part_name: 'Nệm cũ', group_code: 'CUSHION' }),
+        part({
+          product_id: 'ghe',
+          part_name: 'Tay vịn',
+          material_code: 'BUL0102',
+          qty: 4,
+        }),
+        part({
+          product_id: 'ghe',
+          sort_order: 2,
+          part_name: 'Nệm cũ',
+          group_code: 'CUSHION',
+        }),
       ],
       daCo: bangKeLo([bk]),
     })

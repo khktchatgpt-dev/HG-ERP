@@ -28,7 +28,8 @@ export function useKhungHoSo(d: DinhHinhCtx) {
   const coKhung =
     !!dong &&
     (d.byLine.get(dong.id) ?? []).some(
-      (r) => r.kind === 'part' && (r.group_code ?? '').trim().toUpperCase() === NHOM_KHUNG,
+      (r) =>
+        r.kind === 'part' && (r.group_code ?? '').trim().toUpperCase() === NHOM_KHUNG,
     )
   /** Có lối vào: người được ghi hồ sơ + mã đang mở đã có định mức + bảng có dòng khung. */
   const coLoi =

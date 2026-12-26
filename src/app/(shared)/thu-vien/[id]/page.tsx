@@ -39,14 +39,14 @@ export default async function HoSoSanPhamPage({
   const [{ id }, sp] = await Promise.all([params, searchParams])
   const [canEdit, canBom, canBomMua, canPrice, canRemove, canLock, canStatus] =
     await Promise.all([
-    canEditProducts(user),
-    canEditBom(user),
-    canEditBomMua(user),
-    canAction(user, 'technical.plan_cost.view'),
-    canAction(user, 'technical.product.remove'),
-    canLockProducts(user),
-    canSetLifecycle(user),
-  ])
+      canEditProducts(user),
+      canEditBom(user),
+      canEditBomMua(user),
+      canAction(user, 'technical.plan_cost.view'),
+      canAction(user, 'technical.product.remove'),
+      canLockProducts(user),
+      canSetLifecycle(user),
+    ])
   let data
   // Nhân sự đang làm (ô Người phụ trách, chỉ cần khi sửa được) — chép cách trang
   // /products cũ nạp, B2 20/11/2026. "Danh mục SP" KHÔNG đưa sang: danh mục

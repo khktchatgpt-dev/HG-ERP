@@ -27,7 +27,7 @@ const ngay = (v: unknown): string => String(v ?? '').slice(0, 10)
 const NEED_COLS =
   'id, product_id, sort_order, group_name, name, spec, unit, qty_per_product, buy_unit, per_buy_unit, shared_name, no_compare, no_compare_reason, uncertain, source, source_note, note, question, question_to, reviewed_at, reviewed_by, created_at, updated_at'
 const DON_COLS =
-  'id, code, status, production_order_id, ordered_at, approved_at, created_at, supplier:supply_suppliers(name)'
+  'id, code, status, production_order_id, expected_at, ordered_at, approved_at, created_at, assigned_to, created_by, supplier:supply_suppliers(name)'
 
 export type VtlLenhRaw = {
   id: string
@@ -56,6 +56,9 @@ const donTu = (r: Row): VtlDonRaw => ({
   ngay: ngay(r.ordered_at ?? r.approved_at ?? r.created_at),
   production_order_id: (r.production_order_id as string) ?? null,
   ncc: str(first(r.supplier as One<Row>)?.name),
+  hen: r.expected_at ? ngay(r.expected_at) : null,
+  // Cùng luật "đơn của ai" với trang đơn mua: người được giao, đơn cũ thì người lập.
+  nguoi_id: str(r.assigned_to ?? r.created_by),
 })
 
 /**
@@ -368,6 +371,36 @@ export const vatTuLenhRepo = {
     return rows.map(donTu)
   },
 
+  /**
+   * Nhà cung cấp của MỘT đơn: tên, điện thoại, người liên hệ — ô thông tin của trang Một
+   * vật tư (bản rà 8 bước 7). Đơn không có nhà cung cấp thì null.
+   */
+  async nccCuaDon(poId: string): Promise<{
+    id: string
+    ten: string
+    dienThoai: string | null
+    lienHe: string | null
+    dtLienHe: string | null
+  } | null> {
+    const { data, error } = await db()
+      .from('supply_purchase_orders')
+      .select(
+        'id, supplier:supply_suppliers(id, name, phone, contact_name, contact_phone)',
+      )
+      .eq('id', poId)
+      .maybeSingle()
+    if (error) throw error
+    const n = first((data as Row | null)?.supplier as One<Row>)
+    if (!n) return null
+    return {
+      id: String(n.id),
+      ten: String(n.name ?? ''),
+      dienThoai: str(n.phone),
+      lienHe: str(n.contact_name),
+      dtLienHe: str(n.contact_phone),
+    }
+  },
+
   /** Đơn theo id — đơn của lệnh khác có dòng chia sang lệnh đang xem. */
   async donTheoId(poIds: string[]): Promise<VtlDonRaw[]> {
     const rows = await theoLo<Row>(poIds, (lo) =>
@@ -392,7 +425,7 @@ export const vatTuLenhRepo = {
       db()
         .from('supply_purchase_order_lines')
         .select(
-          'id, po_id, material_id, qty_ordered, line_unit, line_name, line_kind, spec, mat:warehouse_materials(code, name, unit, group_name, sub_group)',
+          'id, po_id, material_id, qty_ordered, unit_price, line_unit, line_name, line_kind, spec, mat:warehouse_materials(code, name, unit, group_name, sub_group)',
         )
         .in('po_id', lo)
         .order('id'),
@@ -409,17 +442,18 @@ export const vatTuLenhRepo = {
           ten: String(mat?.name ?? r.line_name ?? '(dòng không tên)'),
           dvt: String(r.line_unit || mat?.unit || ''),
           nhom: str(mat?.sub_group) ?? str(mat?.group_name),
-          nhomLon: str(mat?.group_name),
           spec: str(r.spec),
           qty: num(r.qty_ordered),
+          gia: numOrNull(r.unit_price),
         }
       })
   },
 
   /**
-   * Các lần hàng về của dòng đơn: cộng RÒNG theo (dòng, ngày phiếu) — nhập cộng,
-   * xuất trả / đảo phiếu trừ. Dòng sổ ở khu chờ (blocked) không tính là đã về
-   * (`lib/po-khu-cho`).
+   * Các lần hàng về của dòng đơn: cộng RÒNG theo (dòng, phiếu) — nhập cộng, xuất trả /
+   * đảo phiếu trừ; dòng sổ không gắn phiếu thì cộng theo ngày. Dòng sổ ở khu chờ
+   * (blocked) không tính là đã về (`lib/po-khu-cho`). Mang theo số phiếu để trang một
+   * vật tư kể được "về theo phiếu nào".
    */
   async lanVe(lineIds: string[]): Promise<VtlLanVe[]> {
     const mv = await theoLo<Row>(lineIds, (lo) =>
@@ -431,17 +465,19 @@ export const vatTuLenhRepo = {
     )
     const docIds = mv.map((m) => m.doc_id).filter((x): x is string => !!x)
     const docs = await theoLo<Row>(docIds, (lo) =>
-      db().from('warehouse_docs').select('id, doc_date').in('id', lo).order('id'),
+      db().from('warehouse_docs').select('id, code, doc_date').in('id', lo).order('id'),
     )
     const ngayPhieu = new Map(docs.map((d) => [String(d.id), ngay(d.doc_date)]))
+    const soPhieu = new Map(docs.map((d) => [String(d.id), str(d.code)]))
     const cong = new Map<string, VtlLanVe>()
     for (const m of mv) {
       if (m.stock_status === 'blocked') continue
       const line = String(m.po_line_id)
       const d =
         (m.doc_id ? ngayPhieu.get(String(m.doc_id)) : undefined) || ngay(m.created_at)
-      const k = `${line}|${d}`
-      const cu = cong.get(k) ?? { line_id: line, ngay: d, qty: 0 }
+      const phieu = m.doc_id ? (soPhieu.get(String(m.doc_id)) ?? null) : null
+      const k = `${line}|${phieu ?? d}`
+      const cu = cong.get(k) ?? { line_id: line, ngay: d, qty: 0, phieu }
       cu.qty += m.direction === 'in' ? num(m.qty) : -num(m.qty)
       cong.set(k, cu)
     }

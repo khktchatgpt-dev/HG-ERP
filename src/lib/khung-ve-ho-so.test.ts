@@ -38,8 +38,29 @@ const xem = (l: KvLenh[], h: KvHoSo[], khoa = false) =>
 describe('xemKhungVeHoSo', () => {
   it('hai phía giống nhau thì không ghi gì', () => {
     const kq = xem(
-      [lenh({ ten: 'Chân trước', cum: 'Cụm chân', a: 40, b: 40, day: 1.2, dai: 625, sl: 2 })],
-      [hoSo({ id: 'p1', ten: 'chân  trước', cum: 'cụm chân', a: 40, b: 40, day: 1.2, dai: 625, sl: 2 })],
+      [
+        lenh({
+          ten: 'Chân trước',
+          cum: 'Cụm chân',
+          a: 40,
+          b: 40,
+          day: 1.2,
+          dai: 625,
+          sl: 2,
+        }),
+      ],
+      [
+        hoSo({
+          id: 'p1',
+          ten: 'chân  trước',
+          cum: 'cụm chân',
+          a: 40,
+          b: 40,
+          day: 1.2,
+          dai: 625,
+          sl: 2,
+        }),
+      ],
     )
     expect(kq.dem).toEqual({ moi: 0, doi: 0, giu: 1, chiHoSo: 0 })
     expect(kq.ghi).toEqual({ them: [], sua: [] })
@@ -66,7 +87,18 @@ describe('xemKhungVeHoSo', () => {
   it('dòng khớp chỉ sửa ô lệch, câu nói rõ từ đâu sang đâu', () => {
     const kq = xem(
       [lenh({ ten: 'Giằng chân', a: 20, b: 40, day: 1, dai: 447, sl: 2, vatLieu: 'ir' })],
-      [hoSo({ id: 'p1', ten: 'Giằng chân', a: 20, b: 40, day: 0.9, dai: 450, sl: 2, vatLieu: 'IR' })],
+      [
+        hoSo({
+          id: 'p1',
+          ten: 'Giằng chân',
+          a: 20,
+          b: 40,
+          day: 0.9,
+          dai: 450,
+          sl: 2,
+          vatLieu: 'IR',
+        }),
+      ],
     )
     expect(kq.ghi.sua).toEqual([
       { id: 'p1', patch: { wall_thickness_mm: 1, cut_length_mm: 447 } },
@@ -80,7 +112,18 @@ describe('xemKhungVeHoSo', () => {
   it('ô lệnh để trống hoặc bằng 0 thì không đụng ô hồ sơ', () => {
     const kq = xem(
       [lenh({ ten: 'Bịt chân', sl: 4 })],
-      [hoSo({ id: 'p1', ten: 'Bịt chân', a: 1, b: 40, day: 1, dai: 40, sl: 4, vatLieu: 'IR' })],
+      [
+        hoSo({
+          id: 'p1',
+          ten: 'Bịt chân',
+          a: 1,
+          b: 40,
+          day: 1,
+          dai: 40,
+          sl: 4,
+          vatLieu: 'IR',
+        }),
+      ],
     )
     expect(kq.dem.giu).toBe(1)
     expect(kq.ghi.sua).toEqual([])
@@ -138,7 +181,10 @@ describe('xemKhungVeHoSo', () => {
     expect(kq.dong.map((d) => d.kieu)).toEqual(['moi', 'doi'])
     expect(kq.ghi.sua).toEqual([{ id: 'tay', patch: { qty: 2 } }])
     expect(kq.ghi.them).toHaveLength(1)
-    expect(kq.ghi.them[0]).toMatchObject({ part_name: 'Chân sau', cluster_name: 'Cụm tựa' })
+    expect(kq.ghi.them[0]).toMatchObject({
+      part_name: 'Chân sau',
+      cluster_name: 'Cụm tựa',
+    })
   })
 
   it('cùng tên khác cụm thì sửa cụm của dòng hồ sơ, không thêm dòng', () => {
@@ -159,11 +205,27 @@ describe('xemKhungVeHoSo', () => {
         lenh({ ten: 'Chân trước', a: 40, b: 40, day: 1.2, dai: 624, sl: 2, dvt: 'cái' }),
         lenh({ ten: 'Chân sau', a: 20, b: 30, day: 1, dai: 624, sl: 2 }),
       ],
-      [hoSo({ id: 'gop', ten: 'Chân trước + chân sau', a: 40, b: 40, day: 1.2, dai: 625, sl: 4 })],
+      [
+        hoSo({
+          id: 'gop',
+          ten: 'Chân trước + chân sau',
+          a: 40,
+          b: 40,
+          day: 1.2,
+          dai: 625,
+          sl: 4,
+        }),
+      ],
     )
     expect(kq.dem).toEqual({ moi: 2, doi: 0, giu: 0, chiHoSo: 1 })
     expect(kq.chiHoSo).toEqual([
-      { id: 'gop', ten: 'Chân trước + chân sau', cum: null, quyCach: '40×40×1,2 · dài 625', sl: 4 },
+      {
+        id: 'gop',
+        ten: 'Chân trước + chân sau',
+        cum: null,
+        quyCach: '40×40×1,2 · dài 625',
+        sl: 4,
+      },
     ])
     expect(kq.ghi.them[0]).toEqual({
       part_name: 'Chân trước',
@@ -213,8 +275,12 @@ describe('xemKhungVeHoSo', () => {
 
 describe('chanKhungVeHoSo', () => {
   it('nói vướng gì theo thứ tự: chưa gắn hồ sơ → chưa có khung → hồ sơ khoá', () => {
-    expect(chanKhungVeHoSo({ soDong: 0, coHoSo: false, khoa: true })).toMatch(/chưa gắn hồ sơ/)
-    expect(chanKhungVeHoSo({ soDong: 0, coHoSo: true, khoa: true })).toMatch(/chưa có dòng khung/)
+    expect(chanKhungVeHoSo({ soDong: 0, coHoSo: false, khoa: true })).toMatch(
+      /chưa gắn hồ sơ/,
+    )
+    expect(chanKhungVeHoSo({ soDong: 0, coHoSo: true, khoa: true })).toMatch(
+      /chưa có dòng khung/,
+    )
     expect(chanKhungVeHoSo({ soDong: 3, coHoSo: true, khoa: true })).toMatch(/đã khoá/)
     expect(chanKhungVeHoSo({ soDong: 3, coHoSo: true, khoa: false })).toBeNull()
   })
@@ -237,11 +303,17 @@ describe('boHopLe', () => {
 
 describe('vetKhung', () => {
   it('không phụ thuộc thứ tự dòng, hoa thường, khoảng trắng; đổi số thì khác', () => {
-    const a = [lenh({ ten: 'Chân trước', cum: 'Cụm chân', dai: 600 }), lenh({ ten: 'Tay', sl: 2 })]
-    const b = [lenh({ ten: 'tay', sl: 2 }), lenh({ ten: 'chân  trước', cum: 'cụm chân', dai: 600 })]
+    const a = [
+      lenh({ ten: 'Chân trước', cum: 'Cụm chân', dai: 600 }),
+      lenh({ ten: 'Tay', sl: 2 }),
+    ]
+    const b = [
+      lenh({ ten: 'tay', sl: 2 }),
+      lenh({ ten: 'chân  trước', cum: 'cụm chân', dai: 600 }),
+    ]
     expect(vetKhung(a)).toBe(vetKhung(b))
-    expect(vetKhung([lenh({ ten: 'Chân trước', cum: 'Cụm chân', dai: 601 }), a[1]])).not.toBe(
-      vetKhung(a),
-    )
+    expect(
+      vetKhung([lenh({ ten: 'Chân trước', cum: 'Cụm chân', dai: 601 }), a[1]]),
+    ).not.toBe(vetKhung(a))
   })
 })

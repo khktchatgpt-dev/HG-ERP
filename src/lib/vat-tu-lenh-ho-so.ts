@@ -78,9 +78,10 @@ const NHOM_RIENG: [string, string][] = [
   ['PHOI', 'OTHER'],
 ]
 const LOAI_THEO_NHAN = new Map<string, string>([
-  ...Object.entries(PART_GROUP_LABEL).map(
-    ([ma, nhan]): [string, string] => [khoaNhom(nhan), loaiCuaMa(ma)],
-  ),
+  ...Object.entries(PART_GROUP_LABEL).map(([ma, nhan]): [string, string] => [
+    khoaNhom(nhan),
+    loaiCuaMa(ma),
+  ]),
   ...NHOM_RIENG,
 ])
 
@@ -221,7 +222,10 @@ const LOAI_MUA: string[] = [...new Set(PART_GROUP_ORDER.map(loaiCuaMa))].filter(
  * sách là các nhãn chuẩn. Không thêm nhãn cho loại đã có nhóm: "SƠN" và "Sơn & hoá chất"
  * cùng một loại, bày cả hai là mời người gõ tách một loại thành hai nhóm.
  */
-export function nhomDeThem(nhomSp: readonly string[], nhomLenh: readonly string[]): string[] {
+export function nhomDeThem(
+  nhomSp: readonly string[],
+  nhomLenh: readonly string[],
+): string[] {
   const ds = [...new Set([...nhomSp, ...nhomLenh])].filter(Boolean)
   const coLoai = new Set(ds.map(loaiCuaNhom))
   return [...ds, ...LOAI_MUA.filter((l) => !coLoai.has(l)).map(nhanLoai)]

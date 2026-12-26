@@ -274,7 +274,8 @@ export function chanVeHoSo(input: {
     return 'Nhóm này không thuộc loại vật tư nào của định mức — đổi nhóm của các dòng trước.'
   if (KHONG_MUA.has(input.loai))
     return 'Khung, gỗ không cập nhật vào hồ sơ từ bảng kê mua.'
-  if (input.soDong === 0) return 'Bảng kê mua của sản phẩm chưa có dòng nào thuộc loại này.'
+  if (input.soDong === 0)
+    return 'Bảng kê mua của sản phẩm chưa có dòng nào thuộc loại này.'
   if (input.khoa)
     return 'Hồ sơ sản phẩm đã khoá — mở khoá ở hồ sơ sản phẩm rồi mới cập nhật được.'
   if (input.soThem > 0 && !input.maNhom)
@@ -329,7 +330,9 @@ export function xemVeHoSo(input: {
         ten: m.ten,
         kieu: 'moi',
         doi: [
-          g.qty != null ? `định mức ${so(g.qty)} ${g.unit ?? ''}`.trim() : 'chưa có định mức',
+          g.qty != null
+            ? `định mức ${so(g.qty)} ${g.unit ?? ''}`.trim()
+            : 'chưa có định mức',
           g.material_code ? `mã ${g.material_code}` : 'chưa gắn mã',
         ],
       }

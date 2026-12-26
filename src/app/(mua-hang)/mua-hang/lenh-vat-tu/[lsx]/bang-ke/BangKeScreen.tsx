@@ -3,9 +3,9 @@
 import '../../vtl.css'
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
-import { tenGonVtl, type VtlDong } from '@/lib/vat-tu-theo-lenh'
+import { tenTabVtl, type VtlDong } from '@/lib/vat-tu-theo-lenh'
 import { useCao } from '../../o-luoi'
-import { GOC, lop, TO_HOI } from '../../vtl.shared'
+import { duongTo, GOC, lop, TO_HOI } from '../../vtl.shared'
 import { BangCanHoi } from './bang-can-hoi'
 import { LuoiBangKe } from './luoi-bang-ke'
 import { NganHoSo } from './ngan-ho-so'
@@ -22,7 +22,7 @@ import { useBangKe, type BangKeCtx, type BangKeProps } from './useBangKe'
  * có mã kho, trống định mức, còn phải hỏi ai. Đây là nơi Cung ứng SỬA (định mức, đơn
  * vị, quy đổi, mã kho, không so, đã rà); phòng khác vào chỉ xem. Dữ liệu là của SẢN
  * PHẨM, dùng cho mọi lệnh có mã đó — nên trang không bày số đặt, số về: đó là trang
- * Theo dõi của từng lệnh (`../LenhScreen.tsx`), tách ra vì chủ dự án thấy gộp một trang
+ * Vật tư của từng lệnh (`../vat-tu/VatTuScreen.tsx`), tách ra vì chủ dự án thấy gộp một trang
  * "các phần đảm nhận công việc khác nhau mà không phân biệt".
  *
  * Mỗi sản phẩm một tờ; "Cần hỏi" (chỗ máy chưa tự quyết được, của cả lệnh) là nút ở góc
@@ -32,6 +32,7 @@ import { useBangKe, type BangKeCtx, type BangKeProps } from './useBangKe'
  */
 export function BangKeScreen(props: BangKeProps) {
   const d = useBangKe(props)
+  const tenTab = tenTabVtl(d.sp.map((s) => s.ten))
   const { goc, cao } = useCao()
   const dai = useRef<HTMLDivElement>(null)
 
@@ -54,7 +55,7 @@ export function BangKeScreen(props: BangKeProps) {
   ]
     .filter(Boolean)
     .join(' · ')
-  const theoDoi = `${GOC}/${d.lenh.id}${sp ? `?sp=${sp.id}` : ''}`
+  const theoDoi = sp ? duongTo(d.lenh.id, { sp: sp.id }) : `${GOC}/${d.lenh.id}`
 
   return (
     <div className="vtl vtl" ref={goc} style={{ height: cao }}>
@@ -101,7 +102,7 @@ export function BangKeScreen(props: BangKeProps) {
             if (e.deltaY) e.currentTarget.scrollLeft += e.deltaY
           }}
         >
-          {d.sp.map((s) => {
+          {d.sp.map((s, i) => {
             const chuaRa = s.soDong - s.daRa
             return (
               <button
@@ -113,7 +114,7 @@ export function BangKeScreen(props: BangKeProps) {
                 title={`${s.ten} · ${s.code}`}
                 onClick={() => d.setTo(s.id)}
               >
-                <span className="tn">{tenGonVtl(s.ten, d.tienTo)}</span>
+                <span className="tn">{tenTab[i]}</span>
                 <span className={lop('th', s.soDong === 0 && 'z')}>
                   {s.soDong === 0
                     ? 'chưa có'

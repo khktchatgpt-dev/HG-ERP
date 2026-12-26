@@ -23,6 +23,12 @@ import { chiaHangVe, type NplLenh, type NplPhan } from './npl-theo-lenh'
  *
  * Bản vẽ 3 (duyệt 23/12/2026): mỗi sản phẩm một tờ, mỗi vật tư một dòng kể đủ —
  * thêm "Còn thiếu" (cần − đã về), số lần đặt / về và ngày gần nhất, bốn ô lọc.
+ *
+ * Bản rà 8 bước 1 (duyệt 25/12/2026, https://claude.ai/artifact/MX2ddoNwuoPuRqWy1Gnraj):
+ * "còn phải đặt" tách theo VIỆC. Dòng CHƯA GẮN MÃ không dò được đơn nên trước đây luôn
+ * hiện là chưa đặt — đo trên lệnh 02/26-27 ROSCO: 21 trên 45 dòng "còn phải đặt" là loại
+ * này. Nay nó là tình trạng riêng `chua_ma`, đứng NGOÀI "còn phải đặt"; phần còn lại chia
+ * ba việc (`viecCua`): đặt thêm · gửi đơn nháp · xem tồn kho.
  */
 
 // ── trạng thái ───────────────────────────────────────────────────────────────
@@ -32,9 +38,13 @@ export const VTL_TT = [
   'chua_don_co_ton',
   'don_nhap',
   'dat_thieu',
+  // Dòng chưa gắn mã kho: không dò được đơn nên chưa biết đã đặt hay chưa (bản rà 8).
+  'chua_ma',
   'cho_ve',
   'du',
   'khong_so',
+  // Cung ứng đánh dấu "không phải đặt" cho vật tư này trong lệnh này (0332).
+  'khong_dat',
 ] as const
 export type VtlTT = (typeof VTL_TT)[number]
 
@@ -43,45 +53,112 @@ export const VTL_TT_LABEL: Record<VtlTT, string> = {
   chua_don_co_ton: 'Kho có tồn',
   don_nhap: 'Đơn nháp',
   dat_thieu: 'Đặt thiếu',
+  chua_ma: 'Chưa gắn mã',
   cho_ve: 'Chờ về',
   du: 'Đủ',
   khong_so: 'Không so',
+  // Nhãn của cột Tình trạng (cột 96px) — ô lọc và nút ghi đủ "Không phải đặt".
+  khong_dat: 'Không đặt',
 }
 
-/** Bốn tình trạng làm nên "Còn phải đặt" — người mua còn việc phải làm. */
-export const conPhaiDat = (tt: VtlTT): boolean =>
-  tt === 'chua_don' || tt === 'chua_don_co_ton' || tt === 'dat_thieu' || tt === 'don_nhap'
+/**
+ * Ba VIỆC của người mua trong ô "Còn phải đặt" (bản rà 8 bước 1) — mỗi tình trạng còn
+ * phải đặt thuộc đúng MỘT việc, nên ba số cộng lại bằng số của ô:
+ *  · `dat_them` — đã đặt nhưng thiếu, hoặc có mã mà chưa có đơn nào: lên đơn;
+ *  · `gui_nhap` — mới có đơn nháp: gửi duyệt đơn đó;
+ *  · `xem_ton`  — chưa đặt nhưng kho đang có hàng: quyết dùng tồn hay đặt.
+ */
+export const VTL_VIEC = ['dat_them', 'gui_nhap', 'xem_ton'] as const
+export type VtlViec = (typeof VTL_VIEC)[number]
 
-/** Bốn ô lọc của hai tờ (bản vẽ 3) — mỗi vật tư nằm đúng MỘT ô. */
-export const VTL_LOC = ['con', 'cho_ve', 'du', 'khong_so'] as const
+export const VTL_VIEC_LABEL: Record<VtlViec, string> = {
+  dat_them: 'Đặt thêm',
+  gui_nhap: 'Gửi đơn nháp',
+  xem_ton: 'Xem tồn kho',
+}
+
+/** Việc của một tình trạng; null = không nằm trong "Còn phải đặt". */
+export const viecCua = (tt: VtlTT): VtlViec | null =>
+  tt === 'dat_thieu' || tt === 'chua_don'
+    ? 'dat_them'
+    : tt === 'don_nhap'
+      ? 'gui_nhap'
+      : tt === 'chua_don_co_ton'
+        ? 'xem_ton'
+        : null
+
+/**
+ * "Còn phải đặt" — vật tư ĐÃ CÓ MÃ mà số đặt trên đơn đã gửi chưa đủ số cần. Dòng chưa
+ * gắn mã (`chua_ma`) đứng ngoài: chưa so được với đơn thì chưa nói được là phải đặt.
+ */
+export const conPhaiDat = (tt: VtlTT): boolean => viecCua(tt) != null
+
+/** Người mua còn việc với vật tư này: còn phải đặt, hoặc còn phải gắn mã. */
+export const conViec = (tt: VtlTT): boolean => conPhaiDat(tt) || tt === 'chua_ma'
+
+/**
+ * Các ô lọc của màn Vật tư — mỗi vật tư nằm đúng MỘT ô. Ô "Chưa gắn mã" và ô "Không phải
+ * đặt" (0332) chỉ hiện khi lệnh có vật tư thuộc ô đó.
+ */
+export const VTL_LOC = [
+  'con',
+  'chua_ma',
+  'cho_ve',
+  'du',
+  'khong_so',
+  'khong_dat',
+] as const
 export type VtlLoc = (typeof VTL_LOC)[number]
+
+/** Ô lọc chỉ hiện khi có vật tư (hoặc đang được chọn) — đỡ một ô "0" đứng thường trực. */
+export const VTL_LOC_AN_KHI_0: readonly VtlLoc[] = ['chua_ma', 'khong_dat']
 
 export const VTL_LOC_LABEL: Record<VtlLoc, string> = {
   con: 'Còn phải đặt',
+  chua_ma: 'Chưa gắn mã',
   cho_ve: 'Chờ hàng về',
   du: 'Đủ',
   khong_so: 'Không so',
+  khong_dat: 'Không phải đặt',
 }
 
+/**
+ * Tình trạng sau khi tính dấu "không phải đặt" của lệnh: dấu chỉ thắng khi người mua còn
+ * việc với vật tư (còn phải đặt, hoặc chưa gắn mã) — đã đặt đủ thì vẫn nói thật là chờ
+ * về / đủ.
+ */
+export const ttTheoDau = (tt: VtlTT, coDau: boolean): VtlTT =>
+  coDau && conViec(tt) ? 'khong_dat' : tt
+
 export const locCua = (tt: VtlTT): VtlLoc =>
-  conPhaiDat(tt) ? 'con' : tt === 'cho_ve' ? 'cho_ve' : tt === 'du' ? 'du' : 'khong_so'
+  conPhaiDat(tt)
+    ? 'con'
+    : tt === 'chua_ma' || tt === 'cho_ve' || tt === 'du' || tt === 'khong_dat'
+      ? tt
+      : 'khong_so'
 
 const EPS = 1e-9
 export const tron6 = (x: number) => Math.round(x * 1e6) / 1e6
 
-/** Trạng thái của một vật tư. `can` null = không so. */
+/**
+ * Trạng thái của một vật tư. `can` null = không so. `coMa` = dòng đã có mã kho ĐÃ CHỌN
+ * (mã máy gợi ý không tính): chưa có thì đơn không dò được, nên "chưa có đơn" ở đây là
+ * "chưa biết" — trả `chua_ma`, không trả chưa đặt / kho có tồn.
+ */
 export function trangThaiVtl(
   can: number | null,
   dat: number,
   nhap: number,
   ve: number,
   ton: number,
+  coMa = true,
 ): VtlTT {
   if (can == null) return 'khong_so'
   // Bảng kê ghi 0: không có gì phải đặt, không có gì phải chờ.
   if (can <= EPS) return 'du'
   if (dat <= EPS) {
     if (nhap > EPS) return 'don_nhap'
+    if (!coMa) return 'chua_ma'
     return ton > EPS ? 'chua_don_co_ton' : 'chua_don'
   }
   if (dat < can - EPS) return 'dat_thieu'
@@ -111,6 +188,12 @@ export type VtlDonRaw = {
   production_order_id: string | null
   /** Tên nhà cung cấp của đơn. */
   ncc: string | null
+  /** Ngày hẹn giao của đơn (yyyy-mm-dd); trống = đơn chưa ghi ngày hẹn. */
+  hen?: string | null
+  /** Người phụ trách đơn (người được giao, đơn cũ thì người lập) — "người mua" của đơn. */
+  nguoi_id?: string | null
+  /** Tên người phụ trách — service điền. */
+  nguoi?: string | null
 }
 
 export type VtlDongRaw = {
@@ -121,12 +204,12 @@ export type VtlDongRaw = {
   ten: string
   dvt: string
   nhom: string | null
-  /** Nhóm LỚN của mã trong danh mục (`nhom` ưu tiên nhóm con) — để lọc đơn kim loại. */
-  nhomLon?: string | null
   spec: string | null
   qty: number
   received: number
   closed: boolean
+  /** Đơn giá ghi trên dòng đơn. */
+  gia?: number | null
 }
 
 /** Phần của MỘT dòng đơn tính cho lệnh đang xem. */
@@ -141,14 +224,16 @@ export type VtlDongDon = {
   ten: string
   dvt: string
   nhom: string | null
-  /** Nhóm LỚN của mã trong danh mục; dòng tự gõ không mã thì null. */
-  nhomLon?: string | null
   spec: string | null
   /** Số đặt tính cho lệnh này (dòng chia nhiều lệnh: phần của lệnh). */
   qty: number
   /** Số đã về tính cho lệnh này. */
   ve: number
   closed: boolean
+  hen?: string | null
+  gia?: number | null
+  nguoi_id?: string | null
+  nguoi?: string | null
 }
 
 /**
@@ -184,11 +269,14 @@ export function dongCuaLenh(input: {
       ten: dong.ten,
       dvt: dong.dvt,
       nhom: dong.nhom,
-      nhomLon: dong.nhomLon ?? null,
       spec: dong.spec,
       qty,
       ve,
       closed: dong.closed,
+      hen: don.hen ?? null,
+      gia: dong.gia ?? null,
+      nguoi_id: don.nguoi_id ?? null,
+      nguoi: don.nguoi ?? null,
     })
   for (const dong of input.dongs) {
     const don = donById.get(dong.po_id)
@@ -291,7 +379,13 @@ export type VtlMat = {
 }
 
 /** Một lần hàng về của một dòng đơn (đã cộng ròng theo ngày phiếu). */
-export type VtlLanVe = { line_id: string; ngay: string; qty: number }
+export type VtlLanVe = {
+  line_id: string
+  ngay: string
+  qty: number
+  /** Số phiếu nhập của lần về này (kho ghi sổ theo phiếu). */
+  phieu?: string | null
+}
 
 /**
  * Gom các dòng bảng kê thành vật tư ở mức lệnh: chung một mã ĐÃ CHỌN (cùng quy
@@ -388,6 +482,41 @@ export function tinhCanVtl(ds: VtlDongCan[]): {
 
 export type VtlMaChon = { id: string; code: string; spec: string | null }
 
+/**
+ * GHI CHÚ / dấu "KHÔNG PHẢI ĐẶT" của Cung ứng cho MỘT vật tư trong MỘT lệnh (bảng
+ * `supply_lsx_material_notes`, 0332). Bảng kê mua là của sản phẩm, dùng chung mọi lệnh —
+ * lời hẹn lại của nhà cung cấp hay quyết định "lệnh này dùng tồn kho" thì chỉ của một lệnh.
+ */
+export type VtlGhiLenh = {
+  id: string
+  /** Khoá vật tư lúc ghi — `khoaGhiVtl`. */
+  khoa: string
+  /** `note` = ghi chú; `skip` = dấu không phải đặt (`noiDung` là lý do). */
+  loai: 'note' | 'skip'
+  noiDung: string
+  /** Tên vật tư lúc ghi. */
+  tenVt: string
+  aiId: string | null
+  ai: string | null
+  /** Lúc ghi (ISO). */
+  luc: string
+}
+
+/** Khoá của một mã đã chọn: mã dùng cho nhiều cỡ thì kèm quy cách đã chuẩn hoá. */
+export function khoaMaVtl(m: Pick<VtlMaChon, 'id' | 'spec'>): string {
+  const qc = m.spec ? soQc(m.spec) : ''
+  return qc ? `ma:${m.id}:${qc}` : `ma:${m.id}`
+}
+
+/**
+ * Khoá để GHI một ghi chú cho vật tư: theo MÃ KHO đã chọn khi có (bền qua việc xoá, thêm
+ * lại dòng bảng kê và qua thứ tự dòng định mức hồ sơ), chưa gắn mã thì theo dòng bảng kê
+ * đứng đầu. Lúc đọc, vật tư nhận mọi ghi chú có khoá trùng MỘT trong các mã hoặc dòng của
+ * nó — gắn mã sau khi ghi thì ghi chú không lạc.
+ */
+export const khoaGhiVtl = (v: Pick<VtlVatTu, 'ma' | 'key'>): string =>
+  v.ma.length > 0 ? khoaMaVtl(v.ma[0]) : `dong:${v.key}`
+
 /** Một dòng của phép tính "Cần cả lệnh": sản phẩm × định mức. */
 export type VtlPhepTinh = {
   sp_id: string
@@ -408,6 +537,23 @@ export type VtlDonCuaVt = {
   ve: number
   nhap: boolean
   ncc: string | null
+  /** Ngày hẹn giao của đơn (yyyy-mm-dd); null = đơn chưa ghi ngày hẹn. */
+  hen: string | null
+  /** Đơn giá của vật tư trên đơn; null khi các dòng của đơn ghi nhiều giá hoặc chưa có giá. */
+  gia: number | null
+  /** Người phụ trách đơn (id + tên) — "người mua" (bản rà 8 bước 4); trống = đơn không ghi. */
+  nguoiId?: string | null
+  nguoi?: string | null
+}
+
+/** Một phiếu nhập của vật tư: số về của MỘT phiếu theo MỘT đơn (đã cộng ròng). */
+export type VtlPhieuVe = {
+  /** Số phiếu nhập; null = dòng sổ không gắn phiếu. */
+  code: string | null
+  ngay: string
+  po_id: string
+  po_code: string
+  qty: number
 }
 
 export type VtlVatTu = {
@@ -449,6 +595,8 @@ export type VtlVatTu = {
   don: VtlDonCuaVt[]
   tenDon: string[]
   lanVe: { ngay: string; qty: number; luyKe: number }[]
+  /** Phiếu nhập của các đơn đã đặt, cũ trước. */
+  phieu: VtlPhieuVe[]
   hoi: { cau: string; ai: string | null }[]
   ghiChu: string[]
   nguon: string[]
@@ -458,6 +606,13 @@ export type VtlVatTu = {
   soDong: number
   /** Trong `soDong`, bao nhiêu dòng dựng từ định mức hồ sơ (không phải bảng kê mua). */
   hoSo: number
+  /** Ghi chú của Cung ứng cho vật tư này TRONG LỆNH NÀY (0332), mới trước. */
+  ghiLenh: VtlGhiLenh[]
+  /**
+   * Dấu "không phải đặt" của lệnh này; null = không đánh dấu. Còn dấu mà vật tư đã đặt đủ
+   * thì `tt` vẫn là tình trạng thật — dấu chỉ đổi tình trạng khi còn phải đặt.
+   */
+  khongDat: VtlGhiLenh | null
 }
 
 /** Một mã gắn với MỘT dòng bảng kê — hàng của danh sách mã trong ngăn sửa. */
@@ -549,6 +704,11 @@ export type VtlSpTom = VtlSp & {
   /** Số dòng mà vật tư chưa về đủ (còn thiếu > 0) — con số trên tab của tờ. */
   thieu: number
   daRa: number
+  /**
+   * Chỉ có khi kết quả đã thu về phần của một người mua (`kqTheoNguoiMua`): số dòng của
+   * sản phẩm TRƯỚC khi lọc — `soDong` lúc đó là số dòng của riêng người ấy.
+   */
+  soDongGoc?: number
 }
 
 export type VtlKetQua = {
@@ -595,7 +755,10 @@ export function xemTruocVtl(v: VtlVatTu, ds: VtlDongXem[]): VtlVatTu {
     can,
     con: can == null ? null : Math.max(tron6(can - v.dat), 0),
     thieu: can == null ? null : Math.max(tron6(can - v.ve), 0),
-    tt: trangThaiVtl(can, v.dat, v.nhap, v.ve, v.ton ?? 0),
+    tt: ttTheoDau(
+      trangThaiVtl(can, v.dat, v.nhap, v.ve, v.ton ?? 0, v.ma.length > 0),
+      !!v.khongDat,
+    ),
     khongSo: tc.khongSo,
   }
 }
@@ -612,12 +775,14 @@ export function xepVatTu(a: VtlVatTu, b: VtlVatTu): number {
 
 export const locTrong = (): Record<VtlLoc, number> => ({
   con: 0,
+  chua_ma: 0,
   cho_ve: 0,
   du: 0,
   khong_so: 0,
+  khong_dat: 0,
 })
 
-/** Đếm vật tư theo bốn ô lọc + số chưa về đủ — MỘT hàm cho tab, ô lọc và chân lưới. */
+/** Đếm vật tư theo ô lọc + số chưa về đủ — MỘT hàm cho tab, ô lọc và chân lưới. */
 export function demVtl(ds: VtlVatTu[]): {
   loc: Record<VtlLoc, number>
   thieu: number
@@ -629,17 +794,37 @@ export function demVtl(ds: VtlVatTu[]): {
   for (const v of ds) {
     loc[locCua(v.tt)] += 1
     if ((v.thieu ?? 0) > EPS) thieu += 1
-    if ((v.con ?? 0) > EPS) phaiDat += 1
+    // Cùng vị từ với ô lọc: vật tư đã đánh dấu "không phải đặt" hay chưa gắn mã còn số
+    // chưa đặt trên giấy nhưng không nằm trong "còn phải đặt".
+    if (conPhaiDat(v.tt)) phaiDat += 1
   }
   return { loc, thieu, phaiDat }
 }
 
+export const viecTrong = (): Record<VtlViec, number> => ({
+  dat_them: 0,
+  gui_nhap: 0,
+  xem_ton: 0,
+})
+
+/**
+ * Đếm theo VIỆC trong ô "Còn phải đặt" — MỘT hàm cho dải việc của màn Tổng quan và hàng
+ * việc của màn Vật tư. Ba số cộng lại bằng `demVtl(ds).loc.con`.
+ */
+export function demViecVtl(ds: readonly Pick<VtlVatTu, 'tt'>[]): Record<VtlViec, number> {
+  const out = viecTrong()
+  for (const v of ds) {
+    const k = viecCua(v.tt)
+    if (k) out[k] += 1
+  }
+  return out
+}
+
 /**
  * Gom dòng đơn của lệnh theo MÃ (dòng tự gõ không mã: theo tên) — đã đặt, đơn nháp, đã
- * về, tồn kho. Dùng cho "Đơn ngoài bảng kê" và danh sách đơn sắt / nhôm của tờ Khung:
- * hai nơi cùng một cách đếm. Xếp theo nhóm rồi tên.
+ * về, tồn kho. Dùng cho "Đơn ngoài bảng kê". Xếp theo nhóm rồi tên.
  */
-export function gomDonTheoMa(input: {
+function gomDonTheoMa(input: {
   dongDon: readonly VtlDongDon[]
   matById: ReadonlyMap<string, VtlMat>
   ton: ReadonlyMap<string, number>
@@ -700,6 +885,8 @@ export function tinhVatTuLenh(input: {
   dongDon: VtlDongDon[]
   lanVe: VtlLanVe[]
   ton: Map<string, number>
+  /** Ghi chú + dấu không phải đặt của lệnh (0332), mới trước. Bỏ trống = không có. */
+  ghiLenh?: VtlGhiLenh[]
 }): VtlKetQua {
   const spById = new Map(input.sps.map((s) => [s.id, s]))
   const matById = new Map(input.mats.map((m) => [m.id, m]))
@@ -789,6 +976,8 @@ export function tinhVatTuLenh(input: {
     let ve = 0
     const theoDon = new Map<string, VtlDonCuaVt>()
     const veNgay = new Map<string, number>()
+    const vePhieu = new Map<string, VtlPhieuVe>()
+    const giaDon = new Map<string, Set<number>>()
     const tenDon: string[] = []
     for (const d of dongs.values()) {
       const laNhap = d.status === 'draft'
@@ -797,8 +986,25 @@ export function tinhVatTuLenh(input: {
       else {
         dat += hieuLuc
         ve += d.ve
-        for (const v of veTheoDong.get(d.line_id) ?? [])
+        for (const v of veTheoDong.get(d.line_id) ?? []) {
           veNgay.set(v.ngay, (veNgay.get(v.ngay) ?? 0) + v.qty)
+          const k = `${v.phieu ?? v.ngay}|${d.po_id}`
+          const cu = vePhieu.get(k)
+          if (cu) cu.qty += v.qty
+          else
+            vePhieu.set(k, {
+              code: v.phieu ?? null,
+              ngay: v.ngay,
+              po_id: d.po_id,
+              po_code: d.po_code,
+              qty: v.qty,
+            })
+        }
+      }
+      if (d.gia != null && d.gia > 0) {
+        const gs = giaDon.get(d.po_id) ?? new Set<number>()
+        gs.add(d.gia)
+        giaDon.set(d.po_id, gs)
       }
       const veDon = laNhap ? 0 : d.ve
       const cu = theoDon.get(d.po_id)
@@ -815,6 +1021,10 @@ export function tinhVatTuLenh(input: {
           ve: tron6(veDon),
           nhap: laNhap,
           ncc: d.ncc,
+          hen: d.hen ?? null,
+          gia: null,
+          nguoiId: d.nguoi_id ?? null,
+          nguoi: d.nguoi ?? null,
         })
       const ten = gon(d.ten)
       if (ten && !tenDon.includes(ten)) tenDon.push(ten)
@@ -822,6 +1032,19 @@ export function tinhVatTuLenh(input: {
     dat = tron6(dat)
     nhap = tron6(nhap)
     ve = tron6(ve)
+    for (const [po, gs] of giaDon) {
+      const don = theoDon.get(po)
+      if (don && gs.size === 1) don.gia = [...gs][0]
+    }
+    const phieu = [...vePhieu.values()]
+      .filter((p) => Math.abs(p.qty) > EPS)
+      .map((p) => ({ ...p, qty: tron6(p.qty) }))
+      .sort(
+        (a, b) =>
+          a.ngay.localeCompare(b.ngay) ||
+          (a.code ?? '').localeCompare(b.code ?? '') ||
+          a.po_code.localeCompare(b.po_code),
+      )
 
     let luyKe = 0
     const lanVe = [...veNgay.entries()]
@@ -857,9 +1080,20 @@ export function tinhVatTuLenh(input: {
     }
 
     const donDat = [...theoDon.values()].filter((d) => !d.nhap)
+    const ten = dau.shared_name || dau.name
+    // Ghi chú của lệnh thuộc vật tư này: khoá trùng một mã đã chọn hoặc một dòng của nó.
+    // Dòng dựng từ định mức hồ sơ mang id theo THỨ TỰ (hs-<sp>-<i>) — hồ sơ thêm bớt dòng
+    // là id trượt sang vật tư khác, nên khoá loại đó phải khớp cả tên lúc ghi.
+    const ungVien = new Set([...ma.map(khoaMaVtl), ...ds.map((n) => `dong:${n.id}`)])
+    const ghiCuaVt = (input.ghiLenh ?? []).filter(
+      (g) =>
+        ungVien.has(g.khoa) &&
+        (!g.khoa.startsWith('dong:hs-') || gon(g.tenVt) === gon(ten)),
+    )
+    const khongDat = ghiCuaVt.find((g) => g.loai === 'skip') ?? null
     const v: VtlVatTu = {
       key: dau.id,
-      ten: dau.shared_name || dau.name,
+      ten,
       nhom: dau.group_name || 'Khác',
       ma,
       goiY,
@@ -882,13 +1116,17 @@ export function tinhVatTuLenh(input: {
       ),
       ngayVe: lanVe.length ? lanVe[lanVe.length - 1].ngay : null,
       ton,
-      tt: trangThaiVtl(can, dat, nhap, ve, ton ?? 0),
+      tt: ttTheoDau(
+        trangThaiVtl(can, dat, nhap, ve, ton ?? 0, ma.length > 0),
+        !!khongDat,
+      ),
       khongSo,
       don: [...theoDon.values()].sort(
         (a, b) => a.ngay.localeCompare(b.ngay) || a.po_code.localeCompare(b.po_code),
       ),
       tenDon,
       lanVe,
+      phieu,
       hoi,
       ghiChu,
       nguon,
@@ -896,6 +1134,8 @@ export function tinhVatTuLenh(input: {
       daRa: ds.filter((n) => n.reviewed_at).length,
       soDong: ds.length,
       hoSo: ds.filter((n) => n.source === NGUON_HO_SO).length,
+      ghiLenh: ghiCuaVt.filter((g) => g.loai === 'note'),
+      khongDat,
     }
     vatTu.push(v)
     for (const n of ds) vtCuaDong.set(n.id, v)
@@ -984,9 +1224,7 @@ export function tinhVatTuLenh(input: {
 
   // Đơn ngoài bảng kê: mã có đơn trong lệnh mà không dòng bảng kê nào chọn.
   const ngoai = gomDonTheoMa({
-    dongDon: input.dongDon.filter(
-      (d) => !(d.material_id && maDaChon.has(d.material_id)),
-    ),
+    dongDon: input.dongDon.filter((d) => !(d.material_id && maDaChon.has(d.material_id))),
     matById,
     ton: input.ton,
   })
@@ -1061,6 +1299,33 @@ export const tenGonVtl = (ten: string, tienTo: string): string =>
     ? ten.trim().slice(tienTo.length).trim()
     : ten.trim()
 
+/**
+ * Tên trên TAB của các sản phẩm cùng một lệnh. Bỏ phần đầu chung (`tienToChung`); tên
+ * nào còn dài hơn `toiDa` ký tự thì bỏ nốt những TỪ mà sản phẩm nào của lệnh cũng có
+ * ("khung nhôm"). Tab cắt đuôi tên dài, nên lệnh 01 GIGA từng có hai tab cùng chữ
+ * "Ghế bank I khung nhôm (20x…" — phần phân biệt "· Sơn đen" / "· Dán giấy" nằm ở đuôi.
+ * Tên đầy đủ vẫn ở `title` của tab và ở dải thông tin sản phẩm.
+ */
+export function tenTabVtl(ten: string[], toiDa = 26): string[] {
+  const tienTo = tienToChung(ten)
+  const gon = ten.map((t) => tenGonVtl(t, tienTo))
+  if (gon.length < 2 || gon.every((t) => t.length <= toiDa)) return gon
+  const tu = gon.map((t) => t.split(/\s+/))
+  const chung = new Set(
+    tu[0].filter((w) => w !== '·' && tu.every((ds) => ds.includes(w))),
+  )
+  if (chung.size === 0) return gon
+  return gon.map((t, i) => {
+    if (t.length <= toiDa) return t
+    const con = tu[i].filter((w) => !chung.has(w))
+    // Dấu "·" không đứng đầu, đứng cuối hay đứng đôi sau khi bỏ từ.
+    const sach = con.filter(
+      (w, k) => w !== '·' || (k > 0 && k < con.length - 1 && con[k - 1] !== '·'),
+    )
+    return sach.length > 0 ? sach.join(' ') : t
+  })
+}
+
 /** Bỏ dấu, chữ thường — cho ô tìm. */
 export function khongDauVtl(s: string): string {
   return s
@@ -1070,7 +1335,7 @@ export function khongDauVtl(s: string): string {
     .toLowerCase()
 }
 
-/** Chuỗi để tìm một vật tư: tên, mã, mã gợi ý, số đơn. */
+/** Chuỗi để tìm một vật tư: tên, mã, mã gợi ý, số đơn, nhà cung cấp, tên trên đơn. */
 export function khoaTimVtl(v: VtlVatTu): string {
   return khongDauVtl(
     [
@@ -1078,6 +1343,7 @@ export function khoaTimVtl(v: VtlVatTu): string {
       ...v.ma.map((m) => m.code),
       ...v.goiY.map((m) => m.code),
       ...v.don.map((d) => d.po_code),
+      ...v.don.map((d) => d.ncc ?? ''),
       ...v.tenDon,
     ].join(' '),
   )

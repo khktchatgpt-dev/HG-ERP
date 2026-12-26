@@ -225,10 +225,7 @@ export function useBangKe(p: BangKeProps) {
    * Loại mà định mức hồ sơ của sản phẩm đang lo (bảng kê chưa có dòng nào) — bảng kê
    * không mở các loại này: mỗi loại vật tư của sản phẩm chỉ một nguồn số cần.
    */
-  const hsLo = useMemo(
-    () => loaiHoSoLo(spDang?.hsLoai, dsNhom),
-    [spDang?.hsLoai, dsNhom],
-  )
+  const hsLo = useMemo(() => loaiHoSoLo(spDang?.hsLoai, dsNhom), [spDang?.hsLoai, dsNhom])
   /** Nhóm bị khoá trong ô chọn của ngăn Thêm vật tư — cùng luật `chanLapLoai` của máy chủ. */
   const nhomKhoa = useMemo(
     () => new Set(dsNhomThem.filter((x) => hsLo.includes(loaiCuaNhom(x)))),

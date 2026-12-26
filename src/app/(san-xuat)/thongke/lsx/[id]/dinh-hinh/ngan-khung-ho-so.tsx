@@ -156,7 +156,9 @@ export function NganKhungHoSo({ k }: { k: KhungHoSoCtx }) {
                   <tr className="nh">
                     <td colSpan={4}>
                       Sửa {so(sua.length)} dòng đang có ở hồ sơ{' '}
-                      <span className="mut">— chỉ ô ghi dưới đây đổi, ô khác giữ nguyên</span>
+                      <span className="mut">
+                        — chỉ ô ghi dưới đây đổi, ô khác giữ nguyên
+                      </span>
                     </td>
                   </tr>
                 )}
@@ -188,8 +190,8 @@ export function NganKhungHoSo({ k }: { k: KhungHoSoCtx }) {
                     <td colSpan={4}>
                       Chỉ hồ sơ có {so(xem.chiHoSo.length)} dòng{' '}
                       <span className="mut">
-                        — bảng chi tiết không có. Không tick thì giữ nguyên; tick dòng nào thì
-                        bỏ dòng đó khỏi hồ sơ.
+                        — bảng chi tiết không có. Không tick thì giữ nguyên; tick dòng nào
+                        thì bỏ dòng đó khỏi hồ sơ.
                       </span>
                     </td>
                   </tr>
@@ -223,7 +225,8 @@ export function NganKhungHoSo({ k }: { k: KhungHoSoCtx }) {
                 {khop.length > 0 && (
                   <tr className="nh">
                     <td colSpan={4}>
-                      Đã khớp {so(khop.length)} dòng <span className="mut">— không đổi</span>{' '}
+                      Đã khớp {so(khop.length)} dòng{' '}
+                      <span className="mut">— không đổi</span>{' '}
                       <button
                         type="button"
                         className="lnk"
