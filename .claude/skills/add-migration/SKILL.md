@@ -5,7 +5,7 @@ description: Tạo file SQL migration mới trong supabase/migrations đúng con
 
 # add-migration
 
-Tạo migration theo đúng "Migration conventions" trong CLAUDE.md.
+Tạo migration theo đúng "Migration conventions" trong `.claude/rules/migration.md`.
 
 ## Các bước
 

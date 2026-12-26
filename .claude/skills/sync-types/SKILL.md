@@ -43,5 +43,5 @@ description: Gen TypeScript types từ Supabase schema vào src/lib/database.typ
 ## Lưu ý
 
 - File `database.types.ts` thường rất lớn → ghi bằng Write, không Edit.
-- Nếu MCP supabase chưa connect (`mcp__supabase__*` không có trong tool list), báo user: "Cần connect MCP Supabase trước — xem CLAUDE.md section MCP."
+- Nếu MCP supabase chưa connect (`mcp__supabase__*` không có trong tool list), báo user: "Cần connect MCP Supabase trước — xem `.claude/rules/moi-truong.md`."
 - Không commit `database.types.ts` vào cùng PR với migration nếu user chưa apply migration lên remote — types sẽ stale so với DB thật.

@@ -18,7 +18,7 @@ Dự án này là hệ thống **Phần mềm Quản trị Doanh nghiệp Sản 
 
 - ❌ **CẤM giả lập vật thể thực (Skeuomorphism)**: Tuyệt đối không dựng màn hình thành "tờ phiếu in", "tờ giấy A4", "con dấu mộc xoay nghiêng `-rotate-3`", hay chia lề giấy kỳ dị. Đây là giao diện ứng dụng web SaaS ERP trên màn hình máy tính.
 - ❌ **CẤM chia layout bất đối xứng hẹp**: Không tạo sidebar ghim dính 200px chèn ép bảng dữ liệu. Bảng dữ liệu lớn phải được ưu tiên không gian hiển thị rộng rãi, rõ ràng.
-- ❌ **CẤM đặt thanh hành động nổi dính đáy màn hình (Sticky floating bottom bar)** một cách đơn độc. Action Toolbar phải luôn đặt ở **Góc trên bên phải của Header** theo chuẩn ERP (nút chính nổi bật + dropdown menu ⋯ cho tác vụ phụ).
+- ❌ **CẤM đặt thanh hành động nổi dính đáy màn hình (Sticky floating bottom bar)** một cách đơn độc. Action Toolbar phải luôn đặt ở **Góc trên bên phải của Header** theo chuẩn ERP (nút chính nổi bật + dropdown menu ⋯ cho tác vụ phụ). **Ngoại lệ duy nhất**: màn khuôn F (bảng nhập liệu) có thanh chốt đáy, nói vì sao chưa lưu được bằng một câu bấm được.
 - ⚠️ **Ưu tiên token hệ thống** cho màu: `var(--primary)`, `var(--warn)`, `var(--done)`, `var(--stop)`, `bg-card`, `bg-muted`, `text-foreground`, `text-muted-foreground` — để một màu hành động, ba màu vòng đời còn có nghĩa. Không còn lint chặn màu cứng (gỡ 30/09/2026), nên đây là kỷ luật, không phải hàng rào.
 
 ---

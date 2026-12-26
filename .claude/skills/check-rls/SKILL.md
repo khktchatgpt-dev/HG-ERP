@@ -20,7 +20,7 @@ Kiểm tra posture bảo mật của database theo mô hình dự án: **RLS b�
    Cảnh báo: bật RLS mà chưa có policy sẽ chặn hết — đúng ý đồ dự án (server bypass bằng secret key), nhưng phải chắc bảng đó chỉ truy cập server-side.
 6. Nếu có bảng cần cho anon đọc (hiếm trong dự án này) → nêu rõ và để user tự quyết policy.
 
-## Ngữ cảnh dự án (đọc CLAUDE.md để chắc)
+## Ngữ cảnh dự án (đọc `.claude/rules/migration.md` để chắc)
 
 - Mọi truy cập đi qua API route + `src/server/permissions.ts`, KHÔNG dựa vào RLS policy.
 - Secret key (`sb_secret_*`) bypass RLS; publishable/anon key bị chặn hoàn toàn.
