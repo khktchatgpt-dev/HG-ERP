@@ -70,7 +70,7 @@ async function chon(go: string) {
 describe('ô Cho việc — lệnh SX hoặc hạng mục, hai nhóm (dữ liệu GIẢ)', () => {
   it('chưa gõ: nhóm lệnh chỉ 3 dòng + "… lệnh nữa", nhóm hạng mục THẤY NGAY; chọn hạng mục → thẻ HẠNG MỤC + đã đặt / dự toán', async () => {
     view(donMoi())
-    expect(screen.getAllByText('+ gộp lệnh').length).toBeGreaterThan(0)
+    expect(screen.queryAllByText('+ gộp lệnh')).toHaveLength(0) // chưa có lệnh thì chưa có gì để gộp
     await userEvent.click(choViec())
     const ds = within(screen.getByRole('listbox'))
     expect(ds.getByRole('group', { name: 'Lệnh sản xuất đang chạy' })).toBeTruthy()

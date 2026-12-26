@@ -7494,6 +7494,99 @@ export type Database = {
           },
         ]
       }
+      supply_po_form_snapshots: {
+        Row: {
+          columns: Json
+          created_at: string
+          form_id: string | null
+          form_name: string
+          po_id: string
+        }
+        Insert: {
+          columns: Json
+          created_at?: string
+          form_id?: string | null
+          form_name: string
+          po_id: string
+        }
+        Update: {
+          columns?: Json
+          created_at?: string
+          form_id?: string | null
+          form_name?: string
+          po_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'supply_po_form_snapshots_form_id_fkey'
+            columns: ['form_id']
+            isOneToOne: false
+            referencedRelation: 'supply_po_forms'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'supply_po_form_snapshots_po_id_fkey'
+            columns: ['po_id']
+            isOneToOne: true
+            referencedRelation: 'supply_purchase_orders'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      supply_po_forms: {
+        Row: {
+          base_template: string
+          columns: Json
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          is_base: boolean
+          name: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          base_template: string
+          columns: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          is_base?: boolean
+          name: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          base_template?: string
+          columns?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          is_base?: boolean
+          name?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'supply_po_forms_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'supply_po_forms_updated_by_fkey'
+            columns: ['updated_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       supply_product_need_log: {
         Row: {
           actor_id: string | null
@@ -7840,6 +7933,7 @@ export type Database = {
           unit_price: number | null
           unit2: string | null
           unit2_per_unit: number | null
+          extra: Json | null
           warranty_text: string | null
           waste_pct: number | null
           weight_per_m: number | null
@@ -7896,6 +7990,7 @@ export type Database = {
           unit_price?: number | null
           unit2?: string | null
           unit2_per_unit?: number | null
+          extra?: Json | null
           warranty_text?: string | null
           waste_pct?: number | null
           weight_per_m?: number | null
@@ -7952,6 +8047,7 @@ export type Database = {
           unit_price?: number | null
           unit2?: string | null
           unit2_per_unit?: number | null
+          extra?: Json | null
           warranty_text?: string | null
           waste_pct?: number | null
           weight_per_m?: number | null

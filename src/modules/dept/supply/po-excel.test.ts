@@ -385,3 +385,92 @@ describe('buildPoExcel — gom dòng theo SP', () => {
     expect(ws.getCell(Number(h2!.row) + 1, 1).value).toBe(3)
   })
 })
+
+describe('buildPoExcel — giá gốc USD, tính tiền VND (25/12/2026, cùng phiếu in)', () => {
+  const ve = async (tien: string) =>
+    load(
+      await buildPoExcel({
+        company: COMPANY,
+        po: header({ currency: 'USD', vat_rate: 10, fx_rate: 25_900 }),
+        supplier: null,
+        lines: [line({ qty_ordered: 6, unit_price: 3.1 })],
+        shipments: [{ seq: 1, expected_date: '2027-01-30', lines: [{ name: 'Nệm', qty: 1, unit: 'Cái', amount: 3.1 }] }], // prettier-ignore
+        tien,
+      }),
+    )
+  it('VND: hai cột giá là số thật, thành tiền + tổng VND, có dòng tỷ giá', async () => {
+    const ws = await ve('vnd')
+    const usd = findCell(ws, 'Đơn giá (USD)')!
+    expect(Number(findCell(ws, 'Đơn giá (VND)')!.col)).toBe(Number(usd.col) + 1)
+    expect(findCell(ws, 3.1)!.col).toBe(usd.col)
+    expect(findCell(ws, 3.1)!.numFmt).toContain('$')
+    for (const v of [
+      'Thành tiền (VND)',
+      'Tỷ giá: 1 USD = 25.900đ',
+      80_290,
+      481_740,
+      48_174,
+      529_914,
+    ])
+      // prettier-ignore
+      expect(findCell(ws, v), String(v)).toBeTruthy()
+  })
+  it('USD: như cũ; Tạm tính theo đợt giữ phần xu', async () => {
+    const ws = await ve('goc')
+    expect(findCell(ws, 'Đơn giá (VND)')).toBeNull()
+    expect(findCell(ws, 'Thành tiền (USD)')).toBeTruthy()
+    const dong: string[] = []
+    ws.eachRow((row) => row.eachCell((c) => c.value === 3.1 && dong.push(c.numFmt)))
+    expect(dong).toEqual(['#,##0.00', '#,##0.00'])
+  })
+})
+
+describe('buildPoExcel — mẫu phòng tự sửa (0333)', () => {
+  it('đổi tên, thêm cột, Thành tiền ở cuối: nhãn mới có, tổng vẫn đúng', async () => {
+    const buf = await buildPoExcel({
+      company: COMPANY,
+      po: header({
+        cot: [
+          { key: '@name', label: 'Tên nệm' },
+          { key: 'x_masp' },
+          { key: '@unit' },
+          { key: '@qty', label: 'SL' },
+          { key: '@price', label: 'Giá' },
+          { key: '@amount' },
+        ],
+      }),
+      supplier: { name: 'NCC', address: null, tax_no: null, phone: null },
+      lines: [line({ product_code: '1705777.P3' }), line({ id: 'l2' })],
+    })
+    const ws = await load(buf)
+    for (const n of ['Tên nệm', 'Mã sản phẩm', 'SL', 'Giá (VND)', '1705777.P3'])
+      expect(findCell(ws, n), n).toBeTruthy()
+    expect(findCell(ws, 'STT')).toBeNull()
+    expect(findCell(ws, 'Ghi chú')).toBeNull()
+    expect(findCell(ws, 9_600_000)).toBeTruthy()
+  })
+})
+
+describe('buildPoExcel — cột phòng tự tạo (0334)', () => {
+  it('cột chữ và cột số lên file; số là SỐ thật; tổng tiền không đổi', async () => {
+    const buf = await buildPoExcel({
+      company: COMPANY,
+      po: header({
+        cot: [
+          { key: '@name' },
+          { key: 'u_aaaa', label: 'Số PO', kind: 'text' },
+          { key: 'u_bbbb', label: 'Độ dày', kind: 'number' },
+          { key: '@unit' },
+          { key: '@qty' },
+          { key: '@price' },
+          { key: '@amount' },
+        ],
+      }),
+      supplier: { name: 'NCC', address: null, tax_no: null, phone: null },
+      lines: [line({ extra: { u_aaaa: 'PO-778', u_bbbb: 12.5 } }), line({ id: 'l2' })],
+    })
+    const ws = await load(buf)
+    for (const n of ['Số PO', 'Độ dày', 'PO-778', 12.5, 9_600_000])
+      expect(findCell(ws, n), String(n)).toBeTruthy()
+  })
+})

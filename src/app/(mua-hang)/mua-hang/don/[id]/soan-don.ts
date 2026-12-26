@@ -3,6 +3,7 @@
  * test. Chuyển từ `PoCreateForm.tsx` (bản cũ, 1.562 dòng trộn UI và logic)
  * những gì màn mới cần: cột đợt giao, nhu cầu còn thiếu.
  */
+import { giaTriO } from '@/lib/po-fields'
 
 /* ── ĐỢT GIAO KHAI LÚC SOẠN — mỗi đợt một CỘT, khoá theo chỉ số dòng ───── */
 export type PlanColumn = { date: string; qty: Record<number, number | ''> }
@@ -123,6 +124,8 @@ export const GRID_MAX = 3
 
 export function splitLineFields<T extends { kind: string; compact?: boolean }>(
   all: T[],
+  /** Trần ô thường trên lưới — mẫu có thêm cột chung thì nới (0333). */
+  max = GRID_MAX,
 ): { grid: T[]; detail: T[] } {
   /*
     Ô GỌN (`compact`, 26/09/2026): ô số hẹp (Đm/sp 64px) KHÔNG tính vào trần 3
@@ -138,7 +141,7 @@ export function splitLineFields<T extends { kind: string; compact?: boolean }>(
     if (ok && f.compact) {
       // Đi theo ô đứng trước: ô đó lên lưới thì ô gọn lên theo, không thì xuống khay.
       if (prevIn) grid.push(f)
-    } else if (ok && normal < GRID_MAX) {
+    } else if (ok && normal < max) {
       grid.push(f)
       normal++
       prevIn = true
@@ -153,13 +156,12 @@ export function splitLineFields<T extends { kind: string; compact?: boolean }>(
    gấp là hộp kín và người dùng mở ở mọi dòng để kiểm, tệ hơn lúc chưa gấp. */
 export function lineDetailSummary(
   line: Record<string, unknown> | null,
-  fields: { field?: string }[],
+  fields: { key?: string; field?: string }[],
 ): string {
   if (fields.length === 0) return 'mẫu này không có thông số riêng'
   if (!line) return ''
   const filled = fields.filter((f) => {
-    if (!f.field) return false
-    const v = line[f.field]
+    const v = giaTriO(f, line)
     return v !== null && v !== undefined && v !== ''
   }).length
   return `${filled}/${fields.length} thông số đã điền`

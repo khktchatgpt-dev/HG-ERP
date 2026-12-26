@@ -393,3 +393,85 @@ describe('phiếu in đơn mua — gom theo SP bỏ cột Ghi chú trắng', () 
     expect(heads('giao trước')).toContain('Ghi chú')
   })
 })
+
+describe('phiếu in đơn mua — giá gốc USD, tính tiền VND (tờ 1/2026- HG/TN, 25/12/2026)', () => {
+  const TN = { name: 'Trung Nam', tax_no: '4101657430' }
+  // [SL, giá USD] đúng tờ chị Nga gửi.
+  const TO = [[20, 0], [6, 3.1], [20, 3.1], [3, 77], [2, 33], [4, 7.1], [2, 13.2], [4, 9.4], [2, 29.8]] // prettier-ignore
+  const ve = (o: {
+    po?: Partial<PoPrintHeader>
+    supplier?: typeof TN | { name: string; tax_no: null }
+    tien?: string
+    t?: PoTemplate
+    lines?: PoPrintLine[]
+  }) => {
+    const t = o.t ?? 'outsourcing'
+    return render(
+      <PoPrintSheet
+        company={company}
+        po={{ ...header(t), currency: 'USD', fx_rate: 25_900, vat_rate: 10, created_at: '2026-12-25T04:00:00Z', ...o.po }} // prettier-ignore
+        supplier={o.supplier ?? TN}
+        lines={o.lines ?? TO.map(([q, g], i) => ({ ...line(t), id: `d${i}`, qty_ordered: q, unit_price: g, price_basis: 'unit' as const, qty2: null }))} // prettier-ignore
+        tien={o.tien}
+      />,
+    ).container
+  }
+
+  it('khớp từng con số của tờ: đơn giá, thành tiền, cộng, thuế, tổng', () => {
+    const c = ve({})
+    const rows = [...c.querySelectorAll('table.border-collapse tbody tr')].map((r) => [...r.children].map((x) => x.textContent)) // prettier-ignore
+    const heads = [...c.querySelectorAll('table.border-collapse thead td')].map((x) => x.textContent) // prettier-ignore
+    const u = heads.indexOf('Đơn giá (USD)')
+    expect(heads.slice(u, u + 3)).toEqual(['Đơn giá (USD)', 'Đơn giá (VND)', 'Thành tiền (VND)']) // prettier-ignore
+    expect(rows[0].slice(u, u + 3)).toEqual(['', '0', '0'])
+    expect(rows[1].slice(u, u + 3)).toEqual(['$3.10', '80.290', '481.740'])
+    expect(rows[3].slice(u, u + 3)).toEqual(['$77.00', '1.994.300', '5.982.900'])
+    for (const s of ['Tỷ giá: 1 USD = 25.900đ', '13.716.640', '1.371.664', '15.088.304'])
+      expect(c.textContent).toContain(s)
+  })
+
+  it.each(PO_TEMPLATES)('mẫu %s: hàng nào cũng đủ số ô, không chữ lạ', (t) => {
+    const c = ve({ t, lines: [line(t)] })
+    const main = c.querySelector('table.border-collapse')!
+    const n = main.querySelectorAll('thead td').length
+    expect(n).toBe(PO_PRINT_ORDER[t].length + 1)
+    for (const tr of main.querySelectorAll('tr'))
+      expect([...tr.children].reduce((s, x) => s + (x as HTMLTableCellElement).colSpan, 0)).toBe(n) // prettier-ignore
+    expect(c.textContent).not.toMatch(/\b(NaN|undefined|null)\b/)
+  })
+
+  it('giữ tờ USD cũ: đơn lập trước 25/12, NCC nước ngoài, chưa có tỷ giá; người in đổi được', () => {
+    const laUsd = (c: HTMLElement) => c.textContent!.includes('Thành tiền (USD)') && !c.textContent!.includes('VND') // prettier-ignore
+    expect(laUsd(ve({ po: { created_at: '2026-11-11T00:00:00Z' } }))).toBe(true)
+    expect(laUsd(ve({ supplier: { name: 'Taizhou', tax_no: null } }))).toBe(true)
+    expect(laUsd(ve({ po: { fx_rate: null }, tien: 'vnd' }))).toBe(true)
+    expect(laUsd(ve({ tien: 'goc' }))).toBe(true)
+    expect(laUsd(ve({ po: { created_at: '2026-11-11T00:00:00Z' }, tien: 'vnd' }))).toBe(false) // prettier-ignore
+  })
+})
+
+describe('phiếu in — mẫu phòng tự sửa (0333)', () => {
+  it.each(PO_TEMPLATES)(
+    '%s: Thành tiền ở cột cuối, đổi tên — hàng nào cũng đủ ô',
+    (t) => {
+      const goc = PO_PRINT_ORDER[t].filter((k) => k !== '@note' && k !== '@amount')
+      const cot = [
+        ...goc.map((key) => ({ key, label: key === '@qty' ? 'SL mua' : undefined })),
+        { key: '@amount' },
+      ]
+      const { container } = render(
+        <PoPrintSheet
+          company={company}
+          po={{ ...header(t), cot }}
+          supplier={{ name: 'NCC', address: null, tax_no: null, phone: null }}
+          lines={[line(t)]}
+        />,
+      )
+      const main = container.querySelector('table.border-collapse')!
+      const n = main.querySelectorAll('thead td').length
+      expect(main.textContent).toContain('SL mua')
+      for (const tr of main.querySelectorAll('tr'))
+      expect([...tr.children].reduce((s, c) => s + (c as HTMLTableCellElement).colSpan, 0)).toBe(n) // prettier-ignore
+    },
+  )
+})

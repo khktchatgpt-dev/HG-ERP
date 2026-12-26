@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { poTemplateMeta } from '@/lib/po-template'
+import { PO_TEMPLATES, poTemplateMeta } from '@/lib/po-template'
 import {
   buildPoPayload,
+  conThieu,
   draftProblem,
   poTotals,
   templateDefaults,
   type PoHeader,
 } from './po-draft'
-import type { Line } from './po-line'
+import { lineFromPo, type Line } from './po-line'
 
 const line = (over: Partial<Line> = {}): Line => ({
   price_per: '',
@@ -157,6 +158,32 @@ describe('draftProblem — chặn gửi khi đơn chưa đủ', () => {
   })
 })
 
+describe('lưu nháp chỉ cần việc và NCC (27/12/2026)', () => {
+  it('chưa có dòng, chưa có giá → lưu nháp được; thiếu SL thì vẫn chặn', () => {
+    expect(draftProblem(header(), [], true)).toBeNull()
+    expect(draftProblem(header(), [line({ price: '' })], true)).toBeNull()
+    expect(draftProblem(header(), [line({ price: '' }), line({ qty: '' })], true)).toBe(
+      'dòng 2 thiếu SL đặt',
+    )
+    expect(draftProblem(header({ supplierId: '' }), [], true)).toMatch(/nhà cung cấp/)
+  })
+
+  it('conThieu: xếp theo thứ tự điền, tách cái chặn lưu với cái chỉ chặn gửi duyệt', () => {
+    const x = { mauDaChon: false, san: true, coDotGiao: false }
+    const trong = conThieu(header({ lsxId: '', supplierId: '', expectedAt: '' }), [], x)
+    expect(trong.map((t) => [t.o, !!t.chanLuu])).toEqual([
+      ['Cho việc', true],
+      ['Nhà cung cấp', true],
+      ['Mẫu đơn', false],
+      ['Hạn giao', false],
+      ['dong', false],
+    ])
+    const san = conThieu(header({ expectedAt: '' }), [line({ price: '' })], { mauDaChon: true, san: true, coDotGiao: true }) // prettier-ignore
+    expect(san.map((t) => t.ten)).toEqual(['tên shop', 'đơn giá 1 dòng'])
+    expect(san.some((t) => t.chanLuu)).toBe(false)
+  })
+})
+
 describe('buildPoPayload', () => {
   it('đơn ngoài LSX gửi production_order_id = null', () => {
     const p = buildPoPayload(header({ poType: 'standalone', lsxId: 'lsx-1' }), [line()])
@@ -269,5 +296,21 @@ describe('chiết khấu % · trừ sau VAT (0292, PO-2026-0242)', () => {
     expect(p.discount_percent).toBeNull()
     expect(p.discount_after_vat).toBe(false)
     expect(p.discount_amount).toBe(50_000)
+  })
+})
+
+describe('cột phòng tự tạo (0334) — không đụng cách tính của mẫu nào', () => {
+  it.each(PO_TEMPLATES)('%s: thân gửi lên và tổng tiền y nguyên, chỉ thêm extra', (t) => {
+    const l = line({ qty: 12, price: 5000, weight_per_m: 0.5, bar_length_m: 6, weight_per_unit: 2.5, m3_per_unit: 0.02, inner_l_mm: 600, inner_w_mm: 400, inner_h_mm: 300, area_m2: 1.2 }) // prettier-ignore
+    const cot = [{ key: 'u_aaaa', label: 'Số PO', kind: 'text' as const }]
+    const hMoi = header({ template: t, mau: { id: null, name: '', cols: cot } })
+    const co = { ...l, extra: { u_aaaa: '999' } }
+    const cu = buildPoPayload(header({ template: t }), [l])
+    const moi = buildPoPayload(hMoi, [co])
+    expect(cu.lines[0].extra).toBeNull()
+    expect(moi.lines[0].extra).toEqual({ u_aaaa: '999' })
+    expect({ ...moi, lines: [{ ...moi.lines[0], extra: null }] }).toEqual(cu)
+    expect(poTotals(hMoi, [co])).toEqual(poTotals(header({ template: t }), [l]))
+    expect(lineFromPo({ ...moi.lines[0], extra: moi.lines[0].extra } as never).extra).toEqual({ u_aaaa: '999' }) // prettier-ignore
   })
 })

@@ -41,12 +41,11 @@ describe('nháp đơn mua — nhiều phiên một khoá (02/10/2026)', () => {
     expect(readDrafts(K, at(3).getTime())[0].lines).toHaveLength(2)
   })
 
-  it('đơn chưa có dòng không giữ; xoá trắng dòng là bỏ bản của phiên', () => {
+  it('chưa có dòng hàng vẫn giữ đầu đơn gõ dở (27/12/2026)', () => {
     upsertDraft(K, 'A', snap(), at(1))
-    expect(readDrafts(K)).toEqual([])
-    upsertDraft(K, 'A', snap('VT-1'), at(1))
-    upsertDraft(K, 'A', snap(), at(2))
-    expect(readDrafts(K, at(3).getTime())).toEqual([])
+    const ds = readDrafts(K, at(3).getTime())
+    expect(ds).toHaveLength(1)
+    expect(draftLabel(ds[0])).toBe('mới có đầu đơn, chưa có dòng hàng')
   })
 
   it(`giữ tối đa ${DRAFT_MAX} bản, rơi bản cũ nhất`, () => {

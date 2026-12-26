@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import {
   Btn,
   Consequence,
@@ -12,18 +12,12 @@ import {
   GridHead,
   GridRow,
   NumInput,
-  Pick,
   Sheet,
-  SheetActions,
   Tag,
   Td,
-  TextArea,
   Th,
   Tick,
 } from '@/components/kit'
-import { api, apiErrorText } from '@/lib/api'
-import { parsePoPaste, type PastedPoLine } from '@/lib/po-paste'
-import type { PoMaterial } from '@/lib/po-material.types'
 import type { CatalogSuggestion } from '@/lib/po-catalog-backfill'
 import { validateShipments } from '@/lib/po-shipments'
 import type { Line } from '@/app/(mua-hang)/mua-hang/don/_lib/po-line'
@@ -31,9 +25,9 @@ import { columnsToShipments, planLeft, type Need, type PlanColumn } from './soan
 
 /**
  * KHỐI SOẠN ĐƠN dựng bằng kit — chuyển từ bản cũ (`NeedsPanel`,
- * `PasteLinesDialog`, `ShipmentPlanPanel`, hộp cập nhật danh mục sau lưu) sang
+ * `ShipmentPlanPanel`, hộp cập nhật danh mục sau lưu) sang
  * ngôn ngữ ERP: lưới + Sheet, không Modal/Card của hệ cũ. Logic thuần dùng
- * chung với bản cũ: `lib/po-paste` (đọc vùng dán), route khớp mã, `lib/po-
+ * chung với bản cũ: `lib/po-
  * shipments` (kiểm đợt), `soan-don.ts` (cột đợt, nhu cầu còn thiếu).
  */
 
@@ -113,208 +107,6 @@ export function NhuCauGrid({
         })}
       </GridBody>
     </Grid>
-  )
-}
-
-/* ══ 2. DÁN TỪ EXCEL — vùng bảng (tên/mã · SL · giá) → khớp mã → soát → vào đơn ══
-   Ba bậc khớp: mã/chắc (tự chọn), mờ (máy đề cử, người soát), không khớp (bỏ ·
-   chọn tay · dòng tự gõ nếu mẫu cho phép). Không nuốt dòng nào im lặng. */
-type MatchResult = { match: PoMaterial | null; candidates: PoMaterial[]; confidence: 'code' | 'sure' | 'fuzzy' | null } // prettier-ignore
-type PasteRow = {
-  pasted: PastedPoLine
-  result: MatchResult
-  choice: 'skip' | 'free' | number
-}
-
-export type PasteConfirm = {
-  matched: { material: PoMaterial; qty: number | null; price: number | null; note: string | null }[] // prettier-ignore
-  free: { name: string; qty: number | null; price: number | null; note: string | null }[]
-}
-
-export function DanExcelSheet({
-  allowFree,
-  onClose,
-  onConfirm,
-}: {
-  /** Mẫu gỗ/gia công: dòng không khớp được chuyển thành dòng tự gõ. */
-  allowFree: boolean
-  onClose: () => void
-  onConfirm: (picked: PasteConfirm) => void
-}) {
-  const [text, setText] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
-  const [rows, setRows] = useState<PasteRow[] | null>(null)
-  const [skipped, setSkipped] = useState(0)
-
-  async function analyze() {
-    const parsed = parsePoPaste(text)
-    if (parsed.lines.length === 0) {
-      setErr('Không đọc được dòng nào. Dán vùng bảng từ Excel có cột tên hàng (SL, giá nếu có).') // prettier-ignore
-      return
-    }
-    setBusy(true)
-    setErr(null)
-    try {
-      const { results } = await api<{ results: MatchResult[] }>('/api/dept/supply/po-materials/match', { method: 'POST', body: { items: parsed.lines.map((l) => ({ name: l.name, code: l.code })) } }) // prettier-ignore
-      setSkipped(parsed.skipped)
-      setRows(
-        parsed.lines.map((pasted, i) => {
-          const r = results[i]
-          const idx = r.match ? Math.max(0, r.candidates.findIndex((c) => c.id === r.match!.id)) : -1 // prettier-ignore
-          const candidates = r.match && idx === -1 && r.candidates.length === 0 ? [r.match] : r.candidates // prettier-ignore
-          return { pasted, result: { ...r, candidates }, choice: r.match ? (idx === -1 ? 0 : idx) : 'skip' } // prettier-ignore
-        }),
-      )
-    } catch (e) {
-      setErr(`Khớp mã thất bại: ${apiErrorText(e)}`)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const picked = useMemo((): PasteConfirm => {
-    const out: PasteConfirm = { matched: [], free: [] }
-    for (const r of rows ?? []) {
-      if (r.choice === 'skip') continue
-      if (r.choice === 'free') {
-        out.free.push({ name: r.pasted.name, qty: r.pasted.qty, price: r.pasted.price, note: r.pasted.note }) // prettier-ignore
-        continue
-      }
-      const m = r.result.candidates[r.choice]
-      if (m) out.matched.push({ material: m, qty: r.pasted.qty, price: r.pasted.price, note: r.pasted.note }) // prettier-ignore
-    }
-    return out
-  }, [rows])
-  const total = picked.matched.length + picked.free.length
-  const fuzzy = (rows ?? []).filter((r) => r.result.confidence === 'fuzzy').length
-  const none = (rows ?? []).filter((r) => r.choice === 'skip').length
-
-  return (
-    <Sheet
-      open
-      onClose={onClose}
-      width={860}
-      title="Dán từ Excel"
-      subtitle="Dán vùng bảng từ sổ (tên hàng hoặc mã · số lượng · đơn giá). Máy khớp mã, bạn soát dòng máy đề cử, rồi vào đơn một lượt."
-      footer={
-        rows ? (
-          <>
-            <Btn icon="quayLai" onClick={() => setRows(null)}>
-              ‹ Dán lại
-            </Btn>
-            <SheetActions
-              busy={busy}
-              disabled={total === 0}
-              onCancel={onClose}
-              onConfirm={() => {
-                onConfirm(picked)
-                onClose()
-              }}
-              confirmLabel={`Thêm ${total} dòng vào đơn`}
-            />
-          </>
-        ) : (
-          <SheetActions busy={busy} disabled={!text.trim()} onCancel={onClose} onConfirm={() => void analyze()} confirmLabel="Đọc & khớp mã" /> // prettier-ignore
-        )
-      }
-    >
-      {!rows ? (
-        <>
-          <TextArea
-            value={text}
-            onChange={setText}
-            rows={12}
-            placeholder={'Thép hộp 40x40x1.2\t2000\t18000\nSơn tĩnh điện đen\t120\t80000'}
-          />{' '}
-          {/* prettier-ignore */}
-          <p className="mt-2 text-k-sm text-[var(--ink-3)]">
-            Nhận cả bảng có tiêu đề lẫn không; số kiểu Việt (1.234,5) và Excel Anh (1,234.5)
-            đều đọc được. Dòng “Cộng”, dòng trống tên bị bỏ và được đếm.
-          </p>
-          {err && <p className="k-t-stop text-k-sm mt-2">{err}</p>}
-        </>
-      ) : (
-        <>
-          <div className="text-k-sm mb-2 flex flex-wrap gap-x-4 text-[var(--ink-2)]">
-            <span>
-              Đọc được <b className="num">{rows.length}</b> dòng
-            </span>
-            {fuzzy > 0 && (
-              <span className="k-t-warn">
-                <b className="num">{fuzzy}</b> dòng máy đề cử — soát lại
-              </span>
-            )}
-            {none > 0 && (
-              <span>
-                <b className="num">{none}</b> dòng chưa chọn mã
-              </span>
-            )}
-            {skipped > 0 && (
-              <span>
-                bỏ <b className="num">{skipped}</b> dòng tổng / trống
-              </span>
-            )}
-          </div>
-          <Grid minWidth={720}>
-            <GridHead>
-              <Th>Trong sổ</Th>
-              <Th num width={80}>
-                SL
-              </Th>
-              <Th num width={90}>
-                Giá
-              </Th>
-              <Th width={90}>Khớp</Th>
-              <Th>Vật tư trong danh mục</Th>
-            </GridHead>
-            <GridBody>
-              {rows.map((r, i) => {
-                const tone = r.result.confidence === 'fuzzy' ? 'warn' : r.result.confidence ? 'done' : 'neutral' // prettier-ignore
-                const label = r.result.confidence === 'code' ? 'theo mã' : r.result.confidence === 'sure' ? 'chắc' : r.result.confidence === 'fuzzy' ? 'đề cử' : 'không' // prettier-ignore
-                return (
-                  <GridRow key={i}>
-                    <Td>
-                      {r.pasted.name}
-                      {r.pasted.code && (
-                        <span className="num text-[var(--ink-3)]">
-                          {' '}
-                          · {r.pasted.code}
-                        </span>
-                      )}
-                    </Td>
-                    <Td num>{r.pasted.qty != null ? num(r.pasted.qty) : '—'}</Td>
-                    <Td num>{r.pasted.price != null ? num(r.pasted.price) : '—'}</Td>
-                    <Td>
-                      <Tag tone={tone}>{label}</Tag>
-                    </Td>
-                    <Td>
-                      <Pick
-                        label={`Chọn mã cho ${r.pasted.name}`}
-                        value={String(r.choice)}
-                        onChange={(v) => setRows((rs) => rs!.map((x, j) => (j === i ? { ...x, choice: v === 'skip' || v === 'free' ? v : Number(v) } : x)))} // prettier-ignore
-                        options={[
-                          ...r.result.candidates.map((c, k) => ({ value: String(k), label: `${c.code} · ${c.name} · ${c.unit}` })), // prettier-ignore
-                          ...(allowFree
-                            ? [
-                                {
-                                  value: 'free',
-                                  label: '— dòng tự gõ (giữ tên trong sổ) —',
-                                },
-                              ]
-                            : []),
-                          { value: 'skip', label: '— bỏ dòng này —' },
-                        ]}
-                      />
-                    </Td>
-                  </GridRow>
-                )
-              })}
-            </GridBody>
-          </Grid>
-        </>
-      )}
-    </Sheet>
   )
 }
 

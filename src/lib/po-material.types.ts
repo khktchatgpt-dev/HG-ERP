@@ -37,6 +37,25 @@ export type PoLastLine = {
   price_per_m2?: number | null
   print_fee?: number | null
   carton_basis?: string | null
+  /** Gộp từ mọi đơn cũ, mỗi ô lấy số mới nhất có ghi (`lib/nho-dong-cu`, 27/12/2026). */
+  spec?: string | null
+  warranty_text?: string | null
+  weight_per_m?: number | null
+  bar_length_m?: number | null
+  weight_per_unit?: number | null
+  m3_per_unit?: number | null
+  unit2_per_unit?: number | null
+  unit2?: string | null
+  pack_size?: number | null
+  pack_unit?: string | null
+  /** Giá của lần đặt gần nhất có giá, kèm tiền tệ và cách tính để không dùng nhầm bậc. */
+  gia?: {
+    so: number
+    currency: string
+    template: string | null
+    theo: 'unit' | 'unit2'
+    ngay: string
+  } | null
 }
 
 export type PoMaterial = {
@@ -75,6 +94,8 @@ export type PoMaterial = {
    * khác hẳn "tồn 0 thật".
    */
   on_hand: number | null
+  /** Phần DÙNG ĐƯỢC của tồn (trừ hàng chờ kiểm / đang khoá). Thiếu = coi như bằng tồn. */
+  qty_ok?: number | null
   /** null = vật tư chưa từng lên đơn nào. */
   last_line: PoLastLine | null
 }

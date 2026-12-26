@@ -1,10 +1,14 @@
 'use client'
 
-import { Combobox, GridBtn, Menu } from '@/components/kit'
+import { ChevronDown, ClipboardPaste, PackagePlus, Plus, Search, Split, Trash2 } from 'lucide-react' // prettier-ignore
+import { DropdownMenu as M } from 'radix-ui'
+import { Combobox } from '@/components/kit'
 import { api } from '@/lib/api'
 import type { PoMaterial } from '@/lib/po-material.types'
+import type { TonKhiMua } from '@/lib/ton-khi-mua'
 import { FREE_LINE_TEMPLATES } from '@/lib/po-template'
-import { ChonMau } from './chon-mau'
+import { giaLanTruoc } from '@/app/(mua-hang)/mua-hang/don/_lib/po-line'
+import { DongTimVatTu } from './ton-vat-tu'
 import type { DonCtx } from './useDonChungTu'
 
 /**
@@ -14,39 +18,37 @@ import type { DonCtx } from './useDonChungTu'
  * khi chưa chọn, "Thêm còn thiếu" khi lệnh không còn gì) — chủ dự án chấm "rất
  * rối". Nay: ô tìm vật tư là việc chính nên đứng đầu; nút chỉ HIỆN khi dùng được
  * (xoá khi đã chọn dòng, thêm còn thiếu khi lệnh còn mã, chia đợt khi chưa chia);
- * ba thao tác ít dùng gom vào menu "Thêm ▾".
+ * thao tác ít dùng gom vào menu "Thêm". 27/12/2026: bỏ kit cho nút và menu, "Dán từ Excel"
+ * ra ngoài thanh vì đơn dài đều nhập bằng đường đó.
  */
-export function ThanhLuoi({ d }: { d: DonCtx }) {
+export function ThanhLuoi({ d, ton }: { d: DonCtx; ton: TonKhiMua | null }) {
   const { sel, addMaterial, addFree, removeSel, setPaste, setQuickAdd, usedIds } = d
   const { drafting, pending, addFromNeeds, goTo, shipCols, dotMo, setDotMo } = d
-  // Đơn mới chưa chọn mẫu (12/10/2026): CHỖ thêm dòng nói lý do + cho chọn ngay tại đây —
+  // Đơn mới chưa chọn mẫu (12/10/2026): CHỖ thêm dòng nói lý do, bấm là tới ô Mẫu đơn —
   // mọi đường thêm dòng đều chặn ở `chuaChonMau` cho tới khi chọn.
   if (!d.mauDaChon)
     return (
-      <span className="flex flex-wrap items-center gap-2 text-[13px]">
-        <span className="text-[var(--ink-2)]">
-          Chọn mẫu đơn để thêm dòng — mỗi mẫu có bộ cột riêng (tem nhãn, carton, nhôm…)
-          {d.p.seedCodes
-            ? ` · ${d.p.seedCodes.codes.length} vật tư đang chờ đổ vào lưới`
-            : ''}
-        </span>
-        <ChonMau
-          value={null}
-          goiY={d.mauGoiY}
-          nccTen={d.supplierOpt?.name}
-          onChon={d.chonMau}
-          className="h-[28px] rounded-[3px] border border-[var(--stop-line)] bg-[var(--surface-card)] px-1.5 text-[13px]"
-        />
-      </span>
+      <button type="button" className="bdh-nut" onClick={() => d.toiO('Mẫu đơn')}>
+        Chọn mẫu đơn để thêm dòng
+        {d.p.seedCodes
+          ? ` · ${d.p.seedCodes.codes.length} vật tư đang chờ đổ vào lưới`
+          : ''}
+      </button>
     )
+  const viec = [
+    // Dòng HÀNG không mã chỉ mẫu gỗ (đặt theo mã SP) — mẫu khác service chặn khi lưu.
+    ...(FREE_LINE_TEMPLATES.includes(d.template)
+      ? [{ label: 'Dòng tự do (mã SP, không gắn vật tư)', onClick: () => addFree() }]
+      : []),
+    { label: 'Khai vật tư mới vào danh mục', onClick: () => setQuickAdd(true) },
+  ]
   return (
-    // Nằm trong hàng tiêu đề khối "Dòng đơn hàng" (actions của FastTab) — không còn hàng riêng.
-    <span className="flex flex-wrap items-center gap-1">
-      <>
+    <>
+      <div className="bdh-tim">
+        <Search size={16} strokeWidth={1.8} aria-hidden />
         <Combobox<PoMaterial>
           label="Thêm vật tư"
-          placeholder="Gõ mã, tên hoặc quy cách (50x50, 8x15…) rồi Enter"
-          width={360}
+          placeholder="Thêm vật tư: gõ mã, tên hoặc quy cách"
           search={async (q) =>
             (
               await api<{ materials: PoMaterial[] }>(
@@ -55,97 +57,90 @@ export function ThanhLuoi({ d }: { d: DonCtx }) {
             ).materials
           }
           keyOf={(m) => m.id}
-          /*
-            HAI DÒNG, QUY CÁCH ĐỨNG RIÊNG — quy cách là thứ người mua dùng để
-            phân biệt (8 mã "Inox hộp 50x50" khác nhau ở độ dày, 131 mã "Nút
-            chân" khác nhau ở kích thước). Tồn kho đi kèm: biết còn 2.000 cái
-            thì người mua đặt 500 chứ không đặt 2.500.
-          */
+          listMin={720}
           render={(m) => (
-            <>
-              <span className="flex items-baseline gap-2">
-                <span className="num shrink-0 font-semibold text-[var(--act)]">
-                  {m.code}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{m.name}</span>
-              </span>
-              <span className="text-k-label flex flex-wrap items-baseline gap-x-2.5">
-                {m.spec ? (
-                  <span className="num font-semibold text-[var(--ink-2)]">{m.spec}</span>
-                ) : (
-                  <span className="text-[var(--ink-empty)]">chưa có quy cách</span>
-                )}
-                <span className="text-[var(--ink-3)]">{m.unit}</span>
-                {m.on_hand != null && m.on_hand !== 0 && (
-                  <span className="num text-[var(--ink-3)]">tồn {m.on_hand}</span>
-                )}
-                {m.last_purchase_price != null && (
-                  <span className="num text-[var(--ink-3)]">
-                    giá gần nhất {m.last_purchase_price.toLocaleString('vi-VN')}
-                  </span>
-                )}
-                {m.group_name && (
-                  <span className="truncate text-[var(--ink-3)]">{m.group_name}</span>
-                )}
-              </span>
-              {/* Cùng mã nhiều dòng là hợp lệ (07/10/2026) — nói trước khi chọn. */}
-              {usedIds.has(m.id) && (
-                <span className="text-k-label block font-semibold text-[var(--ink-2)]">
-                  Đã có trên đơn — chọn sẽ thêm một dòng mới
-                </span>
-              )}
-            </>
+            <DongTimVatTu
+              m={m}
+              ton={ton}
+              daCo={usedIds.has(m.id)}
+              gia={giaLanTruoc(d.template, m, d.header.currency)?.so ?? null}
+            />
           )}
           onPick={addMaterial}
         />
-        {sel.length > 0 && (
-          <GridBtn onClick={removeSel}>Xoá {sel.length} dòng đã chọn</GridBtn>
-        )}
-        {drafting && pending.length > 0 && (
-          <GridBtn
-            title="Thêm mọi mã lệnh còn thiếu vào đơn"
-            onClick={() => void addFromNeeds(pending)}
-          >
-            Thêm {pending.length} mã lệnh còn thiếu
-          </GridBtn>
-        )}
-        {drafting && shipCols.length === 0 && !dotMo && (
-          <GridBtn
-            title="Chia SL từng dòng theo nhiều ngày giao — đơn giao một lần thì bỏ qua"
-            onClick={() => {
-              setDotMo(true)
-              requestAnimationFrame(() => goTo('dot-giao'))
-            }}
-          >
-            Chia đợt giao
-          </GridBtn>
-        )}
-        {/* PHÍ / DỊCH VỤ (0234) — công dán, phí in bản, phí giao hàng NCC thu chung
-            hoá đơn… Không khai vật tư cho từng khoản phí; mọi mẫu dùng được. */}
-        <GridBtn
-          title="Khoản phí / dịch vụ NCC tính trên đơn này (công dán, phí in bản, phí giao hàng…) — gõ tên, không cần mã vật tư, không nhập kho"
-          onClick={() => addFree(true)}
+      </div>
+      {sel.length > 0 && (
+        <button type="button" className="bdh-nut xoa" onClick={removeSel}>
+          <Trash2 size={15} strokeWidth={1.8} aria-hidden />
+          Xoá {sel.length} dòng đã chọn
+        </button>
+      )}
+      {drafting && pending.length > 0 && (
+        <button
+          type="button"
+          className="bdh-nut"
+          title="Thêm mọi mã lệnh còn thiếu vào đơn"
+          onClick={() => void addFromNeeds(pending)}
         >
-          + Phí / dịch vụ
-        </GridBtn>
-        <Menu
-          label="Thêm ▾"
-          ariaLabel="Thêm cách nhập dòng"
-          items={[
-            // Dòng HÀNG không mã chỉ mẫu gỗ (đặt theo mã SP) — mẫu khác service chặn khi lưu.
-            ...(FREE_LINE_TEMPLATES.includes(d.template)
-              ? [
-                  {
-                    label: 'Dòng tự do (mã SP, không gắn vật tư)',
-                    onClick: () => addFree(),
-                  },
-                ]
-              : []),
-            { label: 'Dán từ Excel', onClick: () => setPaste(true) },
-            { label: 'Khai vật tư mới vào danh mục', onClick: () => setQuickAdd(true) },
-          ]}
-        />
-      </>
-    </span>
+          <PackagePlus size={15} strokeWidth={1.8} aria-hidden />
+          Thêm {pending.length} mã lệnh còn thiếu
+        </button>
+      )}
+      {drafting && shipCols.length === 0 && !dotMo && (
+        <button
+          type="button"
+          className="bdh-nut"
+          title="Chia SL từng dòng theo nhiều ngày giao — đơn giao một lần thì bỏ qua"
+          onClick={() => {
+            setDotMo(true)
+            requestAnimationFrame(() => goTo('dot-giao'))
+          }}
+        >
+          <Split size={15} strokeWidth={1.8} aria-hidden />
+          Chia đợt giao
+        </button>
+      )}
+      {/* PHÍ / DỊCH VỤ (0234) — công dán, phí in bản, phí giao hàng NCC thu chung
+            hoá đơn… Không khai vật tư cho từng khoản phí; mọi mẫu dùng được. */}
+      <button
+        type="button"
+        className="bdh-nut"
+        title="Khoản phí / dịch vụ NCC tính trên đơn này (công dán, phí in bản, phí giao hàng…) — gõ tên, không cần mã vật tư, không nhập kho"
+        onClick={() => addFree(true)}
+      >
+        <Plus size={15} strokeWidth={1.8} aria-hidden />
+        Phí / dịch vụ
+      </button>
+      <button type="button" className="bdh-nut" onClick={() => setPaste(true)}>
+        <ClipboardPaste size={15} strokeWidth={1.8} aria-hidden />
+        Dán từ Excel
+      </button>
+      <M.Root>
+        <M.Trigger className="bdh-nut" aria-label="Thêm cách nhập dòng">
+          Thêm
+          <ChevronDown size={15} strokeWidth={1.8} aria-hidden />
+        </M.Trigger>
+        <M.Portal>
+          <div className="kit contents">
+            <M.Content
+              align="end"
+              sideOffset={6}
+              collisionPadding={12}
+              className="z-[var(--z-pop)] min-w-[240px] rounded-[8px] border border-[var(--line)] bg-[var(--surface-card)] p-1 text-[13px] text-[var(--ink)] shadow-[0_10px_28px_rgba(15,20,28,.16)]"
+            >
+              {viec.map((v) => (
+                <M.Item
+                  key={v.label}
+                  onSelect={v.onClick}
+                  className="cursor-pointer rounded-[5px] px-2.5 py-2 outline-none data-[highlighted]:bg-[var(--act-wash)]"
+                >
+                  {v.label}
+                </M.Item>
+              ))}
+            </M.Content>
+          </div>
+        </M.Portal>
+      </M.Root>
+    </>
   )
 }

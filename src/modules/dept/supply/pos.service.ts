@@ -2,6 +2,7 @@ import { chiaLenhDong, splitProblem, type LsxSplit } from '@/lib/po-lsx-split'
 import { projectsRepo } from './projects.repo'
 import { loiHangMuc, thieuViec } from '@/lib/hang-muc'
 import { posRepo, TEMPLATE_LINE_COLS, type Po, type PoLineInput } from './pos.repo'
+import { poFormsService } from './po-forms.service'
 import { PoAdjustDbError, poAdjustmentsRepo } from './po-adjustments.repo'
 import {
   canAdjust,
@@ -113,8 +114,14 @@ export async function assertGuiDuyetDuoc(before: Po): Promise<void> {
   if (before.status !== 'draft') {
     throw BadRequest('Chỉ đơn nháp mới gửi duyệt được')
   }
-  if ((await posRepo.listLines(before.id)).length === 0) {
+  const lines = await posRepo.listLines(before.id)
+  if (lines.length === 0) {
     throw BadRequest('Đơn chưa có dòng vật tư nào — thêm hàng rồi hãy gửi duyệt')
+  }
+  // Nháp lưu được khi chưa có giá (27/12/2026) nên cửa này phải chặn: Giám đốc ký theo tiền.
+  const thieuGia = lines.filter((l) => l.unit_price == null).length
+  if (thieuGia > 0) {
+    throw BadRequest(`${thieuGia} dòng chưa có đơn giá — nhập giá rồi mới gửi duyệt được`)
   }
   // NCC bị khoá SAU khi đơn đã soạn: chặn ở cửa gửi duyệt, không để lên bàn GĐ.
   const sup = await assertSupplierCanOrder(before.supplier_id)
@@ -147,7 +154,10 @@ type PoInput = {
   extra_lsx_ids?: string[]
   supplier_id: string
   template?: PoTemplate
+  /** Mẫu phòng tự đặt (0333) — xem poCreateSchema. */
+  form_id?: string | null
   currency: string
+  fx_rate?: number | null
   vat_rate?: number | null
   price_includes_vat: boolean
   discount_amount?: number | null
@@ -381,8 +391,10 @@ export async function leadIds(): Promise<string[]> {
 /** Điều khoản/chữ ký bỏ trống → lấy mặc định của mẫu, để phiếu in không rỗng. */
 function withTemplateDefaults(input: PoInput, template: PoTemplate) {
   const meta = poTemplateMeta(template)
+  // Không gửi ô (client cũ) → câu của mẫu. Gửi ô TRỐNG = người soạn đã xoá câu đó: giữ
+  // trống (27/12/2026) — trước đó xoá câu thanh toán rồi Lưu là câu mẫu tự hiện lại.
   const pick = (v: string | null | undefined, fallback: string) =>
-    v != null && v.trim() !== '' ? v.trim() : fallback || null
+    v === undefined ? fallback || null : v?.trim() || null
   return {
     terms_quality: pick(input.terms_quality, meta.terms.quality),
     terms_delivery_place: pick(input.terms_delivery_place, meta.terms.delivery_place),
@@ -590,12 +602,13 @@ export const posService = {
     // Bốn truy vấn dưới chỉ cần MÃ đơn, không cần đầu đơn — chạy CÙNG LÚC với
     // findById thay vì chờ nó (bớt một lượt đi–về Supabase, ~150 ms, 28/09/2026).
     // Đơn không tồn tại thì chúng trả rỗng, vô hại.
-    const [po, lines, rawStatus, extra_lsx, warehouse_docs] = await Promise.all([
+    const [po, lines, rawStatus, extra_lsx, warehouse_docs, chup] = await Promise.all([
       posRepo.findById(id),
       posRepo.listLines(id),
       supplyRepo.lineStatus(id), // đặt / đã nhận / còn thiếu (BR-08, FR-SUP-05)
       posRepo.listExtraLsx(id), // LSX phụ gộp vào đơn (0125)
       supplyRepo.docsByPo(id), // PNK/phiếu trả — mốc timeline (GĐ3)
+      poFormsService.cuaDon(id), // bộ cột chụp trên đơn (0333)
     ])
     if (!po) throw NotFound('Đơn đặt không tồn tại')
     // Lý do chốt thiếu (0154) — view đối chiếu không mang cột này; chỉ trang
@@ -607,7 +620,8 @@ export const posService = {
       ...l,
       closed_short_reason: reasons.get(l.id) ?? null,
     }))
-    return { po, lines, status_lines, extra_lsx, warehouse_docs }
+    const mau = chup && { id: chup.form_id, name: chup.form_name, cols: chup.columns }
+    return { po: { ...po, mau }, lines, status_lines, extra_lsx, warehouse_docs }
   },
 
   /**
@@ -637,6 +651,7 @@ export const posService = {
     }
 
     const template = input.template ?? 'simple'
+    const mau = await poFormsService.chup(template, input.form_id)
     // Dòng không mã ngoài mẫu gỗ = dòng phí — tab / nháp cũ gửi thiếu cờ (13/10/2026).
     input.lines = dongKhongMaLaPhi(template, input.lines)
     assertFreeLinesAllowed(template, input.lines)
@@ -651,6 +666,7 @@ export const posService = {
         status: 'draft',
         template,
         currency: input.currency,
+        fx_rate: input.currency === 'VND' ? null : (input.fx_rate ?? null),
         vat_rate: input.vat_rate ?? null,
         price_includes_vat: input.price_includes_vat,
         discount_amount: input.discount_amount ?? null,
@@ -672,6 +688,7 @@ export const posService = {
       withDerived(template, input.lines),
     )
     if (extraLsxIds.length > 0) await posRepo.replaceExtraLsx(po.id, extraLsxIds)
+    if (mau) await poFormsService.luuChup(po.id, mau)
     /*
      * KẾ HOẠCH CHIA ĐỢT khai ngay trong form (28/08). Ngày sớm nhất của bộ đợt
      * ghi đè "Hẹn giao" của đơn — có lịch đợt thì đó mới là ngày thật; để hai
@@ -911,6 +928,9 @@ export const posService = {
     // Đổi mẫu khi sửa đơn là hợp lệ (chọn nhầm mẫu lúc tạo) — dòng được dẫn xuất
     // lại theo mẫu mới, ô của mẫu cũ bị repo ghi null nên không sót số lạc.
     const template = input.template ?? before.template ?? 'simple'
+    // Bộ cột (0333): chỉ chụp lại khi người soạn chọn mẫu, hoặc đổi cách tính tiền.
+    const doiMau = input.form_id !== undefined || template !== before.template
+    const mau = doiMau ? await poFormsService.chup(template, input.form_id) : null
     // Dòng không mã ngoài mẫu gỗ = dòng phí — tab / nháp cũ gửi thiếu cờ (13/10/2026).
     input.lines = dongKhongMaLaPhi(template, input.lines)
     assertFreeLinesAllowed(template, input.lines)
@@ -924,6 +944,14 @@ export const posService = {
       supplier_id: input.supplier_id,
       template,
       currency: input.currency,
+      // Đổi tiền tệ mà không gửi tỷ giá (tab cũ) thì bỏ: tỷ giá cũ là của ngoại tệ khác.
+      fx_rate:
+        input.currency === 'VND'
+          ? null
+          : keep(
+              input.fx_rate,
+              input.currency === before.currency ? before.fx_rate : null,
+            ),
       vat_rate: input.vat_rate ?? null,
       price_includes_vat: input.price_includes_vat,
       discount_amount: input.discount_amount ?? null,
@@ -950,6 +978,7 @@ export const posService = {
     })
     assertSplits(input.lines, [lsxId, ...extraLsxIds])
     await posRepo.replaceLines(id, withDerived(template, input.lines))
+    if (doiMau) await poFormsService.luuChup(id, mau)
     await posRepo.replaceExtraLsx(id, extraLsxIds)
     /*
      * Đợt giao ghi lại CẢ BỘ mỗi lần sửa — replaceLines vừa xoá/chèn lại dòng
@@ -990,6 +1019,8 @@ export const posService = {
      * null, màn Tỷ giá của Kế toán bày đơn này ở "thiếu tỷ giá" + nút gán lại.
      * Chặn duyệt vì Kế toán chưa nhập tỷ giá là bắt Cung ứng chờ một việc
      * không phải của họ.
+     *
+     * Người soạn ĐÃ NHẬP tỷ giá cho đơn này (25/12/2026) thì giữ số đó.
      */
     /*
      * DUYỆT KHI TRƯỞNG PHÒNG CHƯA XEM (05/11/2026, chủ dự án chốt): vẫn duyệt
@@ -1000,7 +1031,7 @@ export const posService = {
     const chuaXem =
       leads.length > 0 && !reviewMark(await approvalEventsRepo.listByEntity('po', id))
     const fxDate = todayVn()
-    const fxRate = decision === 'approve' ? await fxRatesRepo.rateAt(before.currency, fxDate) : null // prettier-ignore
+    const fxRate = decision === 'approve' ? (before.fx_rate ?? (await fxRatesRepo.rateAt(before.currency, fxDate))) : null // prettier-ignore
     const po = await posRepo.patch(
       id,
       decision === 'approve'
@@ -1671,12 +1702,19 @@ export const posService = {
     })
     if (!guard.ok) throw BadRequest(guard.reason)
 
+    // Tỷ giá lấy từ bảng Kế toán thì duyệt lại là chốt lại theo ngày mới (0219); số
+    // người soạn tự nhập cho đơn (khác bảng) thì giữ — xoá là mất công họ gõ.
+    const tuNhap =
+      before.fx_rate != null &&
+      before.fx_date != null &&
+      Number(before.fx_rate) !==
+        (await fxRatesRepo.rateAt(before.currency, before.fx_date))
+
     const po = await posRepo.patch(id, {
       status: 'draft',
       approved_by: null,
       approved_at: null,
-      // Tỷ giá đi cùng lượt duyệt (0219): duyệt lại là chốt lại theo ngày mới.
-      fx_rate: null,
+      fx_rate: tuNhap ? before.fx_rate : null,
       fx_date: null,
       ordered_at: null,
       confirmed_at: null,

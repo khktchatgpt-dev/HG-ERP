@@ -1,158 +1,120 @@
 'use client'
 
+import './dau-don.css'
 import { useState, type ReactNode } from 'react'
-import { isoToVn, maskVnDate, vnToIso } from '@/lib/date-vn'
+import { duNgay, type DauDonInfo, type KhoaDk } from '@/lib/dau-don-mua'
+import { tenNganNcc } from '@/lib/goi-y-ncc'
 import { PO_CURRENCIES } from '@/lib/po-line'
 import { ChonNhom, khop } from '../../_erp/chon-nhom'
 import { MenuBa, Nut } from '../../_erp/ui'
 import { ChonMau } from './chon-mau'
-import { money } from './don-chung-tu.shared'
-import { hangMucSauDon, OChoViec } from './o-cho-viec'
-import { OThue } from './o-thue'
+import { dmy } from './don-chung-tu.shared'
+import { DongTin } from './dong-tin'
+import { OCau } from './o-cau'
 import { OChietKhau } from './o-chiet-khau'
-import { OShop, O_SHOP_LABEL, thieuShop } from './o-shop'
-import { moXemTruoc } from './xem-truoc'
+import { OChoViec } from './o-cho-viec'
+import { ONgay } from './o-ngay'
+import { OShop } from './o-shop'
+import { GoiYThue, OThue } from './o-thue'
+import { sangOKe } from './toi-o'
+import { doiTienTe, laNgoaiTe, TyGiaO } from './ty-gia-don'
+import { useDauDonInfo } from './useDauDonInfo'
 import type { DonCtx } from './useDonChungTu'
+import { moXemTruoc } from './xem-truoc'
 
 /*
-  ĐẦU ĐƠN LÚC SOẠN — chép bản vẽ "Đầu đơn mua: chọn thuế một chỗ, đơn ngoài lệnh
-  thuộc về một hạng mục" (artifact H3bGKgpz…, khối A/B), viết tay KHÔNG qua kit
-  (12/10/2026, chủ dự án: "ko dùng kit hiện tại").
+  ĐẦU ĐƠN LÚC SOẠN (27/12/2026, bản vẽ "A gọn", chủ dự án duyệt) — viết tay, không kit.
 
-    · Dòng tên: ĐƠN ĐẶT VẬT TƯ · mã · "Đang tạo · chưa lưu" — Xem trước · Tạo đơn ở
-      GÓC PHẢI (bản cũ dồn mọi nút xuống thanh chốt đáy). Huỷ, Điều khoản vào ⋯.
-    · Hàng ô: Cho việc · + gộp lệnh · NCC · Mẫu · Hạn giao · Thuế · "⋯ Tiền tệ ·
-      Số HĐ · Chiết khấu" (mở hàng phụ).
-    · Chân đơn: Tiền hàng (chưa VAT) · VAT · [hạng mục sau đơn này] · câu chặn
-      bấm được · TỔNG THANH TOÁN.
+    · Dòng tên: còn thiếu gì (bấm là tới ô) — Thu gọn · Xem trước · Tạo đơn · ⋯
+    · Một bảng ô sáu cột chung, cùng kiểu chữ với lưới dòng hàng bên dưới
+    · Hàng 1: Cho việc · Nhà cung cấp · Mẫu đơn · Hạn giao · Thuế · Tiền tệ
+    · Hàng 2: các câu in lên phiếu — trước đó nằm trong khối gập dưới lưới, không ai mở
+    · Hàng 3 (mở khi cần): ghi chú, số HĐ, hoá đơn, chữ ký, chiết khấu
+    · Dòng thông tin: việc này của ai, nhà cung cấp này đang nợ hàng gì (`DongTin`)
 */
 
-const HF =
-  'inline-flex min-h-[34px] items-center rounded-[3px] border bg-[var(--surface-card)] pl-2'
-const HL =
-  'pr-2 text-[10.5px] font-bold uppercase tracking-[.05em] whitespace-nowrap text-[var(--ink-3)]'
-const HV = 'flex items-center gap-1.5 border-l border-[var(--hair)] px-2 py-[5px]'
-
-/** Một ô của hàng đầu đơn: nhãn hoa nhỏ trái, giá trị phải ngăn vạch (bản vẽ `.hf`). */
-function Hf({
-  label,
-  need,
-  empty,
+/** Một ô: nhãn trên, nội dung dưới. */
+function O({
+  nhan,
+  chinh,
+  thieu,
+  mep,
+  phai,
+  lop,
+  tip,
   children,
 }: {
-  label: string
-  need?: boolean
-  empty?: boolean
+  nhan: string
+  /** Ô phải có — dấu sao. */
+  chinh?: boolean
+  thieu?: boolean
+  mep?: boolean
+  phai?: ReactNode
+  lop?: string
+  tip?: string
   children: ReactNode
 }) {
   // prettier-ignore
+  const cls = ['ddm-o', chinh && 'chinh', thieu && 'thieu', mep && 'mep', lop].filter(Boolean).join(' ')
   return (
-    <span className={`${HF} ${need && empty ? 'border-[var(--stop-line)]' : 'border-[var(--line)]'}`}>
-      <span className={HL}>
-        {label}
-        {need && <span className="text-[var(--stop)]"> *</span>}
-        {need && <span className="sr-only"> (bắt buộc)</span>}
-      </span>
-      <span className={HV}>{children}</span>
-    </span>
+    <div className={cls} title={tip}>
+      <div className="ddm-nhan">
+        <span>
+          {nhan}
+          {chinh && <em> *</em>}
+        </span>
+        {phai}
+      </div>
+      <div className="ddm-gt">{children}</div>
+    </div>
   )
 }
 
-/** Chip nét đứt — "+ gộp lệnh", "⋯ Tiền tệ · Số HĐ · Chiết khấu". */
-function ChipNet({
-  on,
-  onClick,
-  title,
-  children,
-}: {
-  on?: boolean
-  onClick: () => void
-  title?: string
-  children: ReactNode
-}) {
-  // prettier-ignore
+/** "Còn thiếu …" bấm được — tới ô đầu tiên còn thiếu. */
+function NhanThieu({ d }: { d: DonCtx }) {
+  const chan = d.thieu.filter((x) => x.chanLuu)
+  const ds = chan.length ? chan : d.thieu
+  if (ds.length === 0) return null
   return (
     <button
       type="button"
-      title={title}
-      onClick={onClick}
-      className={`inline-flex items-center rounded-[3px] border px-2.5 py-[6px] text-[12px] font-semibold whitespace-nowrap ${on ? 'border-[var(--act-line)] bg-[var(--act-wash)] text-[var(--act-text)]' : 'border-dashed border-[var(--line)] bg-[var(--surface-raised)] text-[var(--ink-2)]'}`}
+      className="ddm-thieu"
+      title="Bấm để tới ô còn thiếu"
+      onClick={() => d.toiO(ds[0].o)}
     >
-      {children}
+      {chan.length ? 'Chưa lưu được, còn thiếu ' : 'Muốn gửi duyệt còn thiếu '}
+      <b>{ds.map((x) => x.ten).join(', ')}</b>
     </button>
   )
 }
 
-/** Ô ngày kiểu Việt Nam dd/mm/yyyy — gõ liền tự chèn "/", chỉ báo lên khi là ngày có thật. */
-function ONgay({
-  value,
-  onChange,
-  label,
-}: {
-  value: string
-  onChange: (iso: string) => void
-  label: string
-}) {
-  // prettier-ignore
-  const [txt, setTxt] = useState<string | null>(null)
-  return (
-    <input
-      aria-label={label}
-      inputMode="numeric"
-      placeholder="dd/mm/yyyy"
-      className="w-[92px] bg-transparent font-mono text-[13px] outline-none"
-      value={txt ?? isoToVn(value)}
-      onChange={(e) => {
-        const t = maskVnDate(e.target.value)
-        setTxt(t)
-        const iso = vnToIso(t)
-        if (iso) onChange(iso)
-        else if (!t) onChange('')
-      }}
-      onBlur={() => setTxt(null)}
-    />
-  )
-}
-
-/** Dòng tên + hàng ô + hàng phụ của đơn đang soạn. */
+/** Dòng tên + các ô + dòng thông tin của đơn đang soạn. */
 export function DauDonSoan({ d }: { d: DonCtx }) {
-  const { p, po, header, setHeader, dirty, template, supplierOpt, busy, problem } = d // prettier-ignore
-  const [phu, setPhu] = useState<boolean | null>(null)
-  const [gopMo, setGopMo] = useState(false)
-  // Đơn có chiết khấu thì dải phụ tự mở (bản vẽ 0292 Q3) — chiết khấu không bị giấu.
-  const phuMo =
-    phu ??
-    (!!header.contractNo ||
-      header.currency !== 'VND' ||
-      (header.discount !== '' && Number(header.discount) > 0))
-  const gopHien = header.poType === 'lsx' && (gopMo || header.extraLsxIds.length > 0)
-  const chonNcc = (v: string) => {
-    const s = p.suppliers.find((x) => x.id === v)
-    setHeader((h) => ({
-      ...h,
-      supplierId: v,
-      // Tiền tệ theo NCC (gỗ báo USD) — trừ khi đã tự chọn.
-      currency:
-        !dirty.current.currency && s?.currency ? s.currency.toUpperCase() : h.currency,
-    }))
-    // Mẫu KHÔNG đổi theo NCC nữa (12/10/2026) — mẫu NCC hay dùng chỉ đứng đầu ô Mẫu (`ChonMau`).
-    d.apThueNcc(v)
-  }
-
+  const { p, po, header, template, supplierOpt, busy, problem } = d
+  const [gon, setGon] = useState(false)
+  const info = useDauDonInfo({
+    ncc: header.supplierId,
+    mau: d.mauDaChon ? template : null,
+    lsx: header.poType === 'lsx' ? [header.lsxId, ...header.extraLsxIds].filter(Boolean).join(',') : '', // prettier-ignore
+    tru: po?.id ?? null,
+  })
+  const viec =
+    header.poType === 'lsx'
+      ? p.lsxs.find((l) => l.id === header.lsxId)?.code
+      : d.hangMuc.find((x) => x.id === header.projectId)?.name
   return (
-    <div className="border-b border-[var(--line)] bg-[var(--surface)] text-[13px] text-[var(--ink)]">
-      <div className="flex flex-wrap items-center gap-2.5 px-4 pt-2.5 pb-1.5">
-        <span className="text-[11px] font-bold tracking-[.06em] text-[var(--ink-3)] uppercase">
-          Đơn đặt vật tư
-        </span>{' '}
-        <span className="font-mono text-[18px] font-bold">{d.code}</span>
-        <span className="rounded-[3px] border border-[var(--warn-line)] bg-[var(--warn-wash)] px-2 py-[2px] text-[11.5px] font-semibold text-[var(--warn)]">
-          {p.mode === 'create' ? 'Đang tạo · chưa lưu' : 'Đang sửa · chưa lưu'}
-        </span>
-        <span className="text-[12.5px] text-[var(--ink-2)]">
-          {po?.supplier_name ?? supplierOpt?.name ?? 'chưa chọn nhà cung cấp'}
-        </span>{' '}
-        <span className="ml-auto flex items-center gap-1.5">
+    <div id="dau-don" className="ddm">
+      <div className="ddm-ten">
+        <h1>
+          <span>Đơn mua</span> {d.code}
+        </h1>
+        {d.thieu.length > 0 ? (
+          <NhanThieu d={d} />
+        ) : (
+          <span className="ddm-du">Đủ thông tin để gửi duyệt</span>
+        )}
+        <div className="ddm-nut">
+          <Nut onClick={() => setGon((x) => !x)}>{gon ? 'Mở đầu đơn' : 'Thu gọn'}</Nut>
           <Nut
             onClick={
               () =>
@@ -172,252 +134,235 @@ export function DauDonSoan({ d }: { d: DonCtx }) {
           <MenuBa
             items={[
               {
-                label: 'Điều khoản & ghi chú',
-                onClick: () => (d.setHeadOpen(true), d.goTo('dau-don')),
+                label: 'Trả mọi điều khoản về câu của mẫu',
+                onClick: () => d.setHeader((h) => ({ ...h, terms: { ...d.tplTerms }, signerRole: d.tplSigner })), // prettier-ignore
               },
-              { label: 'Huỷ — bỏ bản đang soạn', onClick: d.askCancelEdit },
+              {
+                label: 'Huỷ — bỏ bản đang soạn',
+                onClick: d.askCancelEdit,
+                nguyHiem: true,
+              },
             ]}
           />
-        </span>
-      </div>
-
-      <div className="flex flex-wrap items-stretch gap-2 border-t border-[var(--hair)] bg-[var(--surface-card)] px-4 py-2">
-        <OChoViec
-          header={header}
-          setHeader={setHeader}
-          lsxOptions={d.lsxOptions}
-          hangMuc={d.hangMuc}
-          onHangMucMoi={d.themHangMuc}
-          doiDuoc
-          toi={p.me.name}
-        />
-        {gopHien ? (
-          <Hf label="Gộp lệnh">
-            {header.extraLsxIds.map((id) => (
-              <button
-                key={id}
-                type="button"
-                title="Bỏ lệnh này khỏi đơn"
-                className="rounded-[3px] border border-[var(--line)] px-1.5 font-mono text-[12px] hover:border-[var(--stop)]"
-                onClick={() => d.toggleExtraLsx(id, false)}
-              >
-                {p.lsxs.find((l) => l.id === id)?.code ?? '?'} ×
-              </button>
-            ))}
-            <ChonNhom
-              label="Gộp thêm lệnh"
-              value=""
-              text=""
-              placeholder={header.extraLsxIds.length ? '+ thêm lệnh nữa' : 'Gõ số lệnh…'}
-              width={140}
-              listWidth={360}
-              nhom={(q) => [
-                {
-                  title: 'Lệnh sản xuất đang chạy',
-                  rows: d.lsxOptions
-                    .filter(
-                      (o) =>
-                        o.value !== header.lsxId && !header.extraLsxIds.includes(o.value),
-                    )
-                    .filter((o) => !q || khop(q, o.label, o.hint)),
-                },
-              ]}
-              onPick={(v) => d.toggleExtraLsx(v, true)}
-            />
-          </Hf>
-        ) : (
-          header.poType === 'lsx' && (
-            <ChipNet onClick={() => setGopMo(true)} title="Một đơn mua cho nhiều lệnh">
-              + gộp lệnh
-            </ChipNet>
-          )
-        )}
-        <Hf label="NCC" need empty={!header.supplierId}>
-          <ChonNhom
-            label="Nhà cung cấp"
-            value={header.supplierId}
-            text={supplierOpt?.name ?? ''}
-            placeholder="Gõ tên nhà cung cấp…"
-            width={200}
-            listWidth={420}
-            nhom={(q) => [{ title: 'Nhà cung cấp', rows: d.supplierOptions.filter((o) => !q || khop(q, o.label)) }]} // prettier-ignore
-            onPick={chonNcc}
-          />
-          {supplierOpt?.is_marketplace && <OShop d={d} />}
-        </Hf>
-        <Hf label="Mẫu" need empty={!d.mauDaChon}>
-          <ChonMau
-            value={d.mauDaChon ? template : null}
-            goiY={d.mauGoiY}
-            nccTen={supplierOpt?.name}
-            onChon={d.chonMau}
-            className="bg-transparent text-[13px] outline-none"
-          />
-        </Hf>
-        <Hf label="Hạn giao">
-          <ONgay
-            label="Hạn giao"
-            value={header.expectedAt}
-            onChange={(v) => setHeader((h) => ({ ...h, expectedAt: v }))}
-          />{' '}
-        </Hf>
-        <Hf label="Thuế">
-          <OThue
-            vat={header.vat}
-            inclVat={header.inclVat}
-            onChon={d.chonThue}
-            macDinh={d.thueMd}
-            dem={p.thueDem}
-          />{' '}
-        </Hf>
-        <ChipNet
-          on={phuMo}
-          onClick={() => setPhu(!phuMo)}
-          title="Ít đổi — tự mở khi đơn có giá trị ở đây"
-        >
-          {phuMo
-            ? 'Ẩn bớt'
-            : `⋯ Tiền tệ${header.currency !== 'VND' ? ` (${header.currency})` : ''} · Số HĐ · Chiết khấu`}
-        </ChipNet>
-      </div>
-
-      {supplierOpt?.can_order === false && (
-        <div
-          className="px-4 pb-1.5 text-[11.5px] text-[var(--stop)]"
-          title={supplierOpt.lock_reason ?? undefined}
-        >
-          NCC này đang khoá đặt hàng
-          {supplierOpt.lock_reason ? ` — ${supplierOpt.lock_reason}` : ''}
         </div>
-      )}
-
-      {phuMo && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--hair)] bg-[var(--surface-raised)] px-4 py-2">
-          <Hf label="Tiền">
-            <select
-              aria-label="Tiền tệ"
-              className="bg-transparent text-[13px] outline-none"
-              value={header.currency}
-              onChange={(e) => {
-                d.markDirty('currency')
-                setHeader((h) => ({ ...h, currency: e.target.value }))
-              }}
-            >
-              {PO_CURRENCIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </Hf>
-          <Hf label="Số HĐ">
-            <input
-              aria-label="Số hợp đồng"
-              className="w-[120px] bg-transparent font-mono text-[13px] outline-none"
-              defaultValue={header.contractNo}
-              onBlur={(e) =>
-                setHeader((h) => ({ ...h, contractNo: e.target.value.trim() }))
-              }
-            />
-          </Hf>
-          <Hf label="Chiết khấu">
-            <OChietKhau
-              header={header}
-              amount={d.totals.discountAmount}
-              onChange={(p) => setHeader((h) => ({ ...h, ...p }))}
-            />
-          </Hf>
-          {supplierOpt &&
-            (supplierOpt.lead_time_days != null || supplierOpt.payment_terms) && (
-              <span className="text-[11.5px] text-[var(--ink-3)]">
-                NCC giao{' '}
-                {supplierOpt.lead_time_days != null
-                  ? `${supplierOpt.lead_time_days} ngày`
-                  : '—'}{' '}
-                · thanh toán {supplierOpt.payment_terms ?? '—'}
-              </span>
-            )}
+      </div>
+      {gon ? (
+        <div className="ddm-tomtat">
+          <button type="button" className="ddm-lk ddm-mo" onClick={() => setGon(false)}>
+            Mở ra
+          </button>{' '}
+          <b>{viec ?? 'chưa chọn việc'}</b>, {supplierOpt?.name ?? 'chưa chọn NCC'}, giao{' '}
+          {header.expectedAt ? dmy(header.expectedAt) : 'chưa hẹn'}
         </div>
+      ) : (
+        <Than d={d} info={info} />
       )}
     </div>
   )
 }
 
-/**
- * CHÂN ĐƠN LÚC SOẠN (bản vẽ): Tiền hàng (chưa VAT) · VAT · [hạng mục sau đơn này]
- * · câu chặn BẤM ĐƯỢC (nhảy tới đúng ô) · TỔNG THANH TOÁN. Nút đã lên dòng tên.
- */
-export function ChanDonSoan({ d }: { d: DonCtx }) {
-  const { header, totals, problem } = d
-  const cur = header.currency
-  const hmSau =
-    header.poType === 'standalone'
-      ? hangMucSauDon(
-          d.hangMuc.find((x) => x.id === header.projectId),
-          totals.grandTotal,
-          cur,
-        )
-      : null
-  const K = 'text-[var(--ink-3)]'
-  // Chiết khấu (0292) đứng đúng chỗ như phiếu: trước VAT thì trước ô VAT, sau VAT thì sau.
-  const ck = totals.discountAmount > 0 && (
-    <span>
-      <span className={K}>
-        Chiết khấu
-        {header.discountUnit === 'pct' && header.discount !== ''
-          ? ` ${header.discount}%`
-          : ''}
-        {header.discountAfterVat ? ' sau VAT' : ''}
-      </span>{' '}
-      <span className="font-mono text-[var(--stop)]">
-        − {money(totals.discountAmount, cur)}
-      </span>
-    </span>
+function Than({ d, info }: { d: DonCtx; info: DauDonInfo | null }) {
+  const { p, header, setHeader, supplierOpt, template } = d
+  const coCk = header.discount !== '' && Number(header.discount) > 0
+  const [phu, setPhu] = useState<boolean | null>(null)
+  const mo = phu ?? (coCk || d.noteOver > 0)
+  const san = !!supplierOpt?.is_marketplace
+  const nhac = d.lines.length > 0
+  const du = duNgay(header.expectedAt, info?.lenh?.xuat, d.today)
+
+  const cau = (k: KhoaDk, nhan: string, ten: string, mep?: boolean) => (
+    <OCau
+      ten={ten}
+      nhan={nhan}
+      mep={mep}
+      value={header.terms[k]}
+      mau={d.tplTerms[k]}
+      placeholder="Chưa ghi"
+      goiY={(info?.cau[k] ?? [])
+        .filter((x) => x.t !== header.terms[k].trim())
+        .map((x) => ({ t: x.t, nguon: x.ncc ? `NCC này, ${x.n} đơn` : `${x.n} đơn` }))}
+      onChange={(v) => setHeader((h) => ({ ...h, terms: { ...h.terms, [k]: v } }))}
+    />
   )
+  const daCo = [
+    header.note.trim() && 'ghi chú',
+    header.contractNo && 'số HĐ',
+    header.terms.invoice.trim() !== d.tplTerms.invoice.trim() && 'hoá đơn',
+    coCk && 'chiết khấu',
+  ].filter((x): x is string => !!x)
+
   return (
-    <div className="sticky bottom-0 z-[5] flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-[var(--line)] bg-[var(--surface-card)] px-4 py-2 text-[12.5px] text-[var(--ink)]">
-      <span>
-        <span className={K}>
-          {header.inclVat ? 'Tiền hàng (đã gồm VAT)' : 'Tiền hàng (chưa VAT)'}
-        </span>{' '}
-        <span className="font-mono">{money(totals.subtotal, cur)}</span>
-      </span>
-      {!header.discountAfterVat && ck}
-      <span>
-        <span className={K}>
-          VAT {header.vat === '' ? 0 : header.vat}%{header.inclVat ? ' (đã gồm)' : ''}
-        </span>{' '}
-        <span className="font-mono">{money(totals.vatAmount, cur)}</span>
-      </span>
-      {header.discountAfterVat && ck}
-      {hmSau && <span className={K}>sau đơn này hạng mục lên {hmSau}</span>}
-      {problem && (
-        <button
-          type="button"
-          onClick={() => d.goToProblem(problem)}
-          className="rounded-[3px] border border-[var(--warn-line)] bg-[var(--warn-wash)] px-2 py-[2px] text-[12px] font-semibold text-[var(--warn)] hover:underline"
-        >
-          Chưa lưu được: {problem} →
-        </button>
-      )}
-      {!problem && thieuShop(d) && (
-        // Lưu nháp vẫn được — chỉ GỬI DUYỆT mới bắt tên shop (server: guiDuyetSanLoi).
-        <button
-          type="button"
-          onClick={() =>
-            document
-              .querySelector<HTMLInputElement>(`[aria-label="${O_SHOP_LABEL}"]`)
-              ?.focus()
-          }
-          className="rounded-[3px] border border-[var(--warn-line)] bg-[var(--warn-wash)] px-2 py-[2px] text-[12px] font-semibold text-[var(--warn)] hover:underline"
-        >
-          Chưa gửi duyệt được: thiếu tên shop →
-        </button>
-      )}
-      <span className="ml-auto font-bold">
-        TỔNG THANH TOÁN{' '}
-        <span className="font-mono text-[16px]">{money(totals.grandTotal, cur)}</span>
-      </span>
+    <div className="ddm-than">
+      <div className={['ddm-luoi', san && 'san'].filter(Boolean).join(' ')}>
+        <div className="ddm-h ddm-h1">
+          <O
+            nhan="Cho việc"
+            chinh
+            thieu={nhac && !(header.poType === 'lsx' ? header.lsxId : header.projectId)}
+          >
+            <OChoViec
+              header={header}
+              setHeader={setHeader}
+              lsxOptions={d.lsxOptions}
+              hangMuc={d.hangMuc}
+              onHangMucMoi={d.themHangMuc}
+              doiDuoc
+              toi={p.me.name}
+              onXong={() => sangOKe('Cho việc')}
+            />
+          </O>
+          <O
+            nhan="Nhà cung cấp"
+            tip={supplierOpt?.name}
+            chinh
+            thieu={(nhac && !header.supplierId) || supplierOpt?.can_order === false}
+          >
+            <ChonNhom
+              label="Nhà cung cấp"
+              value={header.supplierId}
+              // Tên riêng trước mắt — "CÔNG TY TNHH …" chiếm hết ô; tên đủ ở tooltip và danh sách.
+              text={supplierOpt ? tenNganNcc(supplierOpt.name) : ''}
+              placeholder="Gõ tên nhà cung cấp"
+              listWidth={420}
+              nhom={(q) => [{ title: 'Nhà cung cấp', rows: d.supplierOptions.filter((o) => !q || khop(q, o.label)) }]} // prettier-ignore
+              onPick={(v) => {
+                d.chonNcc(v)
+                sangOKe('Nhà cung cấp')
+              }}
+            />
+          </O>
+          {san && (
+            <O nhan="Tên shop" thieu={nhac && !header.marketplaceShop?.trim()}>
+              <OShop d={d} />
+            </O>
+          )}
+          <O
+            nhan="Mẫu đơn"
+            chinh
+            thieu={nhac && !d.mauDaChon}
+            phai={
+              d.mauDaChon && d.mauTuDong ? (
+                <span className="ddm-phai" title="NCC này trước giờ chỉ dùng mẫu này">
+                  theo NCC
+                </span>
+              ) : null
+            }
+          >
+            <ChonMau
+              value={d.mauDaChon ? template : null}
+              mau={header.mau}
+              forms={p.forms}
+              goiY={d.mauGoiY}
+              nccTen={supplierOpt?.name}
+              onChon={(t, id) => {
+                d.chonMau(t, id)
+                sangOKe('Mẫu đơn')
+              }}
+            />
+          </O>
+          <O
+            nhan="Hạn giao"
+            phai={
+              du && (
+                <span className={`ddm-phai ${du.tone}`} title={du.tip}>
+                  {du.chu}
+                </span>
+              )
+            }
+          >
+            <ONgay
+              value={header.expectedAt}
+              onChange={(v) => setHeader((h) => ({ ...h, expectedAt: v }))}
+            />
+          </O>
+          <O
+            nhan="Thuế"
+            mep
+            phai={
+              <GoiYThue
+                vat={header.vat}
+                inclVat={header.inclVat}
+                macDinh={d.thueMd}
+                className="ddm-phai"
+              />
+            }
+          >
+            <OThue
+              vat={header.vat}
+              inclVat={header.inclVat}
+              onChon={d.chonThue}
+              macDinh={d.thueMd}
+              dem={p.thueDem}
+              goiYNgoai
+            />
+          </O>
+          <O
+            nhan={laNgoaiTe(header) ? 'Tiền tệ và tỷ giá' : 'Tiền tệ'}
+            mep
+            lop={laNgoaiTe(header) ? 'ddm-tygia' : undefined}
+          >
+            <ChonNhom
+              label="Tiền tệ"
+              value={header.currency}
+              text={header.currency}
+              listWidth={200}
+              nhom={(q) => [{ title: 'Tiền tệ', rows: PO_CURRENCIES.filter((c) => !q || khop(q, c)).map((c) => ({ value: c, label: c })) }]} // prettier-ignore
+              onPick={(v) => {
+                d.markDirty('currency')
+                setHeader((h) => doiTienTe(h, v))
+              }}
+            />
+            {laNgoaiTe(header) && <TyGiaO header={header} setHeader={setHeader} />}
+          </O>
+        </div>
+
+        <div className="ddm-h ddm-h2">
+          {cau('payment', 'Thanh toán', 'Hình thức thanh toán')}
+          {cau('lead_time', 'Thời gian giao', 'Thời gian giao hàng')}
+          {cau('delivery_place', 'Nơi giao', 'Địa điểm giao hàng')}
+          {cau('quality', 'Chất lượng', 'Tiêu chuẩn chất lượng', true)}
+        </div>
+
+        {mo && (
+          <div className={['ddm-h', 'ddm-h3', coCk && 'ck'].filter(Boolean).join(' ')}>
+            <OCau
+              ten="Ghi chú đơn"
+              nhan="Ghi chú đơn"
+              value={header.note}
+              placeholder="In lên phiếu"
+              loi={d.noteOver > 0 ? `dài quá ${d.noteOver} ký tự` : undefined}
+              onChange={(v) => setHeader((h) => ({ ...h, note: v }))}
+            />
+            <O nhan="Số hợp đồng">
+              <input
+                key={header.contractNo}
+                aria-label="Số hợp đồng"
+                placeholder="Chưa có"
+                defaultValue={header.contractNo}
+                onBlur={(e) =>
+                  setHeader((h) => ({ ...h, contractNo: e.target.value.trim() }))
+                }
+              />
+            </O>
+            {cau('invoice', 'Hoá đơn', 'Chứng từ thanh toán')}
+            <O nhan="Chữ ký giữa phiếu">
+              <input
+                aria-label="Người ký"
+                value={header.signerRole}
+                onChange={(e) => setHeader((h) => ({ ...h, signerRole: e.target.value }))}
+              />
+            </O>
+            <O nhan="Chiết khấu" mep lop={coCk ? 'ddm-ck co' : 'ddm-ck'}>
+              <OChietKhau
+                header={header}
+                amount={d.totals.discountAmount}
+                onChange={(x) => setHeader((h) => ({ ...h, ...x }))}
+              />
+            </O>
+          </div>
+        )}
+      </div>
+      <DongTin d={d} info={info} mo={mo} onMo={() => setPhu(!mo)} daCo={daCo} />
     </div>
   )
 }

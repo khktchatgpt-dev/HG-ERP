@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import { docHet } from '@/server/doc-het'
 import { assertAction } from '@/modules/core/rbac/rbac.service'
 import type { User } from '@/modules/core/users/users.repo'
 import { buildFunnel, type FunnelEntry, type FunnelRow } from '@/lib/finance-funnel'
@@ -163,12 +164,15 @@ type LineAmount = {
 }
 
 async function poLineAmounts(): Promise<LineAmount[]> {
-  const { data } = await db()
-    .from('supply_purchase_order_lines')
-    .select(
-      'id, material_id, qty_ordered, unit_price, price_basis, qty2, material:warehouse_materials(code, name, group_name), po:supply_purchase_orders!inner(currency, status, created_at, supplier_id, supplier:supply_suppliers(name, short_name))',
-    )
-    .limit(50000)
+  const data = await docHet((from, to) =>
+    db()
+      .from('supply_purchase_order_lines')
+      .select(
+        'id, material_id, qty_ordered, unit_price, price_basis, qty2, material:warehouse_materials(code, name, group_name), po:supply_purchase_orders!inner(currency, status, created_at, supplier_id, supplier:supply_suppliers(name, short_name))',
+      )
+      .order('id')
+      .range(from, to),
+  )
   type Raw = {
     id: string
     material_id: string | null
@@ -187,7 +191,7 @@ async function poLineAmounts(): Promise<LineAmount[]> {
   }
   const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? (v[0] ?? null) : v) // prettier-ignore
   const out: LineAmount[] = []
-  for (const r of (data ?? []) as unknown as Raw[]) {
+  for (const r of data as unknown as Raw[]) {
     const po = one(r.po)
     if (!po || po.status === 'cancelled') continue
     const price = r.unit_price == null ? 0 : Number(r.unit_price)

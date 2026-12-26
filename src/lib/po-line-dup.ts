@@ -40,6 +40,8 @@ export type DupLine = {
   inner_l_mm?: number | string | null
   inner_w_mm?: number | string | null
   inner_h_mm?: number | string | null
+  /** Cột phòng tự tạo (0334) — khác Số PO, khác vị trí… là hai dòng khác nhau. */
+  extra?: Record<string, string | number> | null
 }
 
 const txt = (v: string | null | undefined) =>
@@ -63,6 +65,12 @@ export function poLineDupKey(l: DupLine): string | null {
     num(l.inner_l_mm),
     num(l.inner_w_mm),
     num(l.inner_h_mm),
+    Object.entries(l.extra ?? {})
+      .map(([k, v]) => [k, txt(String(v))])
+      .filter(([, v]) => v !== '')
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map((x) => x.join('='))
+      .join(';'),
   ].join('|')
 }
 

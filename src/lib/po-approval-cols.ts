@@ -4,6 +4,7 @@ import {
   poPrintFieldText,
   type PoPrintTextLine,
 } from './po-fields'
+import { nhanIn, type FormCol } from './po-form'
 import { isPoTemplate } from './po-template'
 
 /**
@@ -41,15 +42,17 @@ const FIXED = new Set(['@name', '@unit', '@qty', '@price', '@amount'])
 export function approvalLineCols(
   template: string | null | undefined,
   lines: ApprovalColLine[],
+  /** Bộ cột của mẫu gắn trên đơn (0333); trống = bộ cột gốc. */
+  cot?: readonly FormCol[] | null,
 ): ApprovalCol[] {
   const t = isPoTemplate(template) ? template : 'simple'
   const out: ApprovalCol[] = []
-  for (const key of PO_PRINT_ORDER[t]) {
+  for (const key of cot?.map((c) => c.key) ?? PO_PRINT_ORDER[t]) {
     if (key.startsWith('@')) {
       if (FIXED.has(key)) out.push({ kind: 'fixed', key: key as never })
       continue
     }
-    const f = poField(t, key)
+    const f = poField(t, key, cot)
     if (!f) continue
     // Chữ đọc CHUNG phiếu in (`poPrintFieldText`) — cột trắng mọi dòng thì bỏ, như `poPrintKeys`.
     const text = (l: ApprovalColLine) => poPrintFieldText(f, l)
@@ -57,7 +60,7 @@ export function approvalLineCols(
     out.push({
       kind: 'field',
       key,
-      label: f.printLabel ?? f.label,
+      label: nhanIn(cot, key, f.printLabel ?? f.label),
       field: f.field ?? null,
       right:
         f.align === 'right' ||

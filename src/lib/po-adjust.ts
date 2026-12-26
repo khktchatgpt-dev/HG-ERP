@@ -48,6 +48,7 @@ export const ADJ_COMPARE_FIELDS = [
   'pack_size',
   'pack_unit',
   'unit2_per_unit',
+  'extra',
 ] as const
 
 export type LsxSplitRow = { production_order_id: string; qty: number }
@@ -131,8 +132,19 @@ export type AdjPlan = {
   delta: { subtotal: number; vat: number; total: number; byPrice: number; byQty: number }
 }
 
+/** Ô cột tự tạo (0334) là object — so theo từng khoá có dữ liệu, không theo thứ tự khoá. */
+const phang = (v: unknown): unknown =>
+  v && typeof v === 'object'
+    ? Object.entries(v)
+        .filter(([, x]) => !blank(x))
+        .map(([k, x]) => `${k}=${String(x).trim()}`)
+        .sort()
+        .join('\n')
+    : v
 const blank = (v: unknown) => v === null || v === undefined || v === ''
-function same(a: unknown, b: unknown): boolean {
+function same(x0: unknown, y0: unknown): boolean {
+  const a = phang(x0)
+  const b = phang(y0)
   if (blank(a) && blank(b)) return true
   if (blank(a) || blank(b)) return false
   if (typeof a === 'number' || typeof b === 'number') {

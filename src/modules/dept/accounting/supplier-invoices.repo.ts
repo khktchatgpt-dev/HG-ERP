@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import { docHetTheoId } from '@/server/doc-het'
 import type { SupplierInvoiceStatus } from './supplier-invoices.schema'
 
 /**
@@ -122,11 +123,16 @@ export const supplierInvoicesRepo = {
     (SupplierInvoiceLineRow & { invoice_no: string; invoice_status: string })[]
   > {
     if (poLineIds.length === 0) return []
-    const { data } = await db()
-      .from('accounting_supplier_invoice_lines')
-      .select(LINE_COLS)
-      .in('po_line_id', poLineIds)
-    const lines = (data ?? []).map((r) => mapLine(r as Record<string, unknown>))
+    // Báo cáo tài chính gọi với MỌI dòng đơn — chia lô id, không thì vỡ độ dài URL.
+    const data = await docHetTheoId(poLineIds, (lo, from, to) =>
+      db()
+        .from('accounting_supplier_invoice_lines')
+        .select(LINE_COLS)
+        .in('po_line_id', lo)
+        .order('id')
+        .range(from, to),
+    )
+    const lines = data.map((r) => mapLine(r as Record<string, unknown>))
     if (lines.length === 0) return []
 
     /*
@@ -139,13 +145,17 @@ export const supplierInvoicesRepo = {
      * cùng lắm vài chục dòng.
      */
     const invIds = [...new Set(lines.map((l) => l.invoice_id))]
-    const { data: heads } = await db()
-      .from('accounting_supplier_invoices')
-      .select('id, invoice_no, status')
-      .in('id', invIds)
-    const byId = new Map(
-      ((heads ?? []) as { id: string; invoice_no: string; status: string }[]).map((h) => [h.id, h]), // prettier-ignore
+    const heads = await docHetTheoId<{ id: string; invoice_no: string; status: string }>(
+      invIds,
+      (lo, from, to) =>
+        db()
+          .from('accounting_supplier_invoices')
+          .select('id, invoice_no, status')
+          .in('id', lo)
+          .order('id')
+          .range(from, to),
     )
+    const byId = new Map(heads.map((h) => [h.id, h]))
     // Chỉ hoá đơn ĐÃ VÀO SỔ mới được đòi tiền trong đối chiếu — hoá đơn nháp là
     // thứ ai đó đang gõ dở, đưa vào thì con số nhảy theo từng phím.
     return lines.flatMap((l) => {

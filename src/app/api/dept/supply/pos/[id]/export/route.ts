@@ -12,6 +12,7 @@ import { buildPoExcel, poExcelFilename } from '@/modules/dept/supply/po-excel'
  *
  * `?kho=doc|ngang` — khổ giấy đang chọn trên thanh in, để file mở ra in đúng
  * chiều người dùng vừa xem (bỏ trống = ngang như mẫu chuẩn).
+ * `?tien=vnd|goc` — đơn ngoại tệ: tiền trên file theo đúng tờ đang xem.
  */
 export const GET = handle(
   async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
@@ -21,7 +22,8 @@ export const GET = handle(
     const d = await loadPoPrint(id)
     if (!d) throw NotFound('Đơn đặt hàng không tồn tại')
 
-    const kho = new URL(req.url).searchParams.get('kho')
+    const q = new URL(req.url).searchParams
+    const kho = q.get('kho')
     const buf = await buildPoExcel({
       company: d.company,
       tpl: d.tpl,
@@ -29,6 +31,7 @@ export const GET = handle(
       supplier: d.supplier,
       lines: d.lines,
       shipments: d.shipments,
+      tien: q.get('tien'),
       orientation: kho === 'doc' ? 'portrait' : 'landscape',
     })
 

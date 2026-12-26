@@ -1,3 +1,5 @@
+import type { MauGan } from '@/lib/po-form'
+import { gonOTuTao } from '@/lib/po-fields'
 import { poTemplateMeta, type PoTemplate, type PoTerms } from '@/lib/po-template'
 import { poMoney } from '@/lib/po-line'
 import {
@@ -5,6 +7,7 @@ import {
   lineAmount,
   lineProblem,
   lineReady,
+  THIEU_GIA,
   type Line,
   type Num,
 } from './po-line'
@@ -23,6 +26,10 @@ import {
 /** Phần đầu đơn — mọi thứ không thuộc dòng hàng. */
 export type PoHeader = {
   template: PoTemplate
+  /** Mẫu đang gắn (0333): tên + bộ cột. Trống = bộ cột gốc của `template`. */
+  mau?: MauGan | null
+  /** Người soạn vừa chọn mẫu — chỉ khi đó mới gửi `form_id` (không thì giữ bộ cột đã chụp). */
+  mauMoi?: boolean
   poType: 'lsx' | 'standalone'
   lsxId: string
   /** LSX PHỤ gộp thêm vào đơn (0125) — "LSX 01+2+3/26-27". */
@@ -33,6 +40,8 @@ export type PoHeader = {
   expectedAt: string
   contractNo: string
   currency: string
+  /** Tỷ giá người soạn nhập cho riêng đơn này (1 ngoại tệ = ? đ) — trống = theo Kế toán lúc duyệt. */
+  fxRate?: Num
   note: string
   /** Số gõ ở ô chiết khấu — % hay số tiền tuỳ `discountUnit` (0292). */
   discount: Num
@@ -100,19 +109,59 @@ export function poTotals(header: PoHeader, lines: Line[]) {
  * "2 dòng còn thiếu số": đơn 20 dòng thì người dùng phải tự dò từng dòng xem
  * chỗ nào đỏ, trong khi `lineProblem` đã biết chính xác thiếu ô nào.
  */
-export function draftProblem(header: PoHeader, lines: Line[]): string | null {
+export function draftProblem(
+  header: PoHeader,
+  lines: Line[],
+  /**
+   * LƯU NHÁP (27/12/2026): chưa có dòng, chưa có giá vẫn lưu được — đơn chờ báo giá là
+   * việc thường ngày, bắt giá ngay thì người ta gõ 0. Cửa GỬI DUYỆT vẫn chặn đủ
+   * (server `assertGuiDuyetDuoc`). Thiếu SL, thiếu thông số tính tiền của dòng ĐÃ có
+   * giá thì vẫn chặn lưu: lưu ra là tổng tiền sai.
+   */
+  nhap = false,
+): string | null {
   if (header.poType === 'lsx' && !header.lsxId) return 'chưa chọn LSX'
   if (!header.supplierId) return 'chưa chọn nhà cung cấp'
-  if (lines.length === 0) return 'chưa có dòng vật tư nào'
+  if (lines.length === 0) return nhap ? null : 'chưa có dòng vật tư nào'
 
   const thieu = lines
     .map((l, i) => ({ i, why: lineProblem(header.template, l) }))
-    .filter((x) => x.why)
+    .filter((x) => x.why && !(nhap && x.why === THIEU_GIA))
   if (thieu.length === 0) return null
 
   const first = thieu[0]
   const dau = `dòng ${first.i + 1} ${first.why}`
   return thieu.length === 1 ? dau : `${dau} (và ${thieu.length - 1} dòng nữa)`
+}
+
+/** Tên các ô đầu đơn mà câu "còn thiếu" đưa con trỏ tới — trùng `aria-label` của ô. */
+export type ThieuO = { ten: string; o: string; chanLuu?: boolean }
+
+/**
+ * CÒN THIẾU GÌ, xếp theo thứ tự điền — một danh sách cho nhãn đầu đơn và chân đơn.
+ * `chanLuu` = chưa lưu nháp được; còn lại chỉ chặn lúc gửi duyệt. `o` = 'dong' là lưới.
+ */
+export function conThieu(
+  h: PoHeader,
+  lines: Line[],
+  x: { mauDaChon: boolean; san: boolean; coDotGiao: boolean },
+): ThieuO[] {
+  const out: ThieuO[] = []
+  if (h.poType === 'lsx' ? !h.lsxId : !h.projectId)
+    out.push({ ten: 'việc cần mua', o: 'Cho việc', chanLuu: h.poType === 'lsx' })
+  if (!h.supplierId) out.push({ ten: 'nhà cung cấp', o: 'Nhà cung cấp', chanLuu: true })
+  if (h.supplierId && x.san && !h.marketplaceShop?.trim())
+    out.push({ ten: 'tên shop', o: 'Tên shop' })
+  if (!x.mauDaChon) out.push({ ten: 'mẫu đơn', o: 'Mẫu đơn' })
+  if (!h.expectedAt && !x.coDotGiao) out.push({ ten: 'hạn giao', o: 'Hạn giao' })
+  const loi = lines.map((l) => lineProblem(h.template, l))
+  const khac = loi.findIndex((w) => w && w !== THIEU_GIA)
+  if (khac >= 0)
+    out.push({ ten: `dòng ${khac + 1} ${loi[khac]}`, o: 'dong', chanLuu: true })
+  const gia = loi.filter((w) => w === THIEU_GIA).length
+  if (gia > 0) out.push({ ten: `đơn giá ${gia} dòng`, o: 'dong' })
+  if (lines.length === 0) out.push({ ten: 'dòng hàng', o: 'dong' })
+  return out
 }
 
 export function readyLineCount(template: PoTemplate, lines: Line[]): number {
@@ -147,7 +196,12 @@ export function buildPoPayload(
     project_id: header.poType === 'lsx' ? null : header.projectId || null,
     supplier_id: header.supplierId,
     template: header.template,
+    ...(header.mauMoi ? { form_id: header.mau?.id ?? null } : {}),
     currency: header.currency,
+    fx_rate:
+      header.currency !== 'VND' && Number(header.fxRate || 0) > 0
+        ? Number(header.fxRate)
+        : null,
     vat_rate: header.vat === '' ? null : Number(header.vat),
     price_includes_vat: header.inclVat,
     discount_amount: discountAmount || null,
@@ -197,6 +251,7 @@ export function buildPoPayload(
         m3_per_unit: d.m3_per_unit,
         warranty_text: l.warranty_text.trim() || null,
         print_spec: l.print_spec.trim() || null,
+        extra: gonOTuTao(l.extra, header.mau?.cols),
         open_style: l.open_style || null,
         pcs_per_ctn: l.pcs_per_ctn === '' ? null : Number(l.pcs_per_ctn),
         inner_l_mm: l.inner_l_mm === '' ? null : Number(l.inner_l_mm),

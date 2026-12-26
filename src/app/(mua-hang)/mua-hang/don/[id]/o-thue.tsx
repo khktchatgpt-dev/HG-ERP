@@ -34,6 +34,7 @@ export function OThue({
   macDinh,
   dem = {},
   width = 160,
+  goiYNgoai,
 }: {
   /** Thuế suất đang có trên đầu đơn ('' = chưa điền, coi như 0). */
   vat: number | ''
@@ -45,6 +46,8 @@ export function OThue({
   /** Số đơn theo từng kiểu cả công ty (khoá `khoaThue`). */
   dem?: Record<string, number>
   width?: number
+  /** Gợi ý do chỗ gọi tự đặt (`GoiYThue` ở hàng nhãn đầu đơn). */
+  goiYNgoai?: boolean
 }) {
   const cur = chuanThue(vat === '' ? 0 : vat, inclVat)
   const curKey = khoaThue(cur)
@@ -75,13 +78,11 @@ export function OThue({
         ]
       : [{ title: 'Kiểu thuế', rows: loc(khacRows) }]
   }
-  const goiY = goiYThueNgan(cur, macDinh)
-  const goiYDai = goiYThue(cur, macDinh) ?? undefined
   return (
     <span className="inline-flex items-center gap-2">
       <ChonNhom
         label="Kiểu thuế"
-        width={width}
+        width={goiYNgoai ? undefined : width}
         listWidth={420}
         value={curKey}
         text={nhanThue(cur)}
@@ -118,14 +119,36 @@ export function OThue({
           </label>
         </>
       )}
-      {goiY && !khac && (
-        <span
+      {!goiYNgoai && !khac && (
+        <GoiYThue
+          vat={vat}
+          inclVat={inclVat}
+          macDinh={macDinh}
           className="text-[11px] whitespace-nowrap text-[var(--ink-3)]"
-          title={goiYDai}
-        >
-          {goiY}
-        </span>
+        />
       )}
+    </span>
+  )
+}
+
+/** "theo NCC" / "NCC thường 10% đã gồm" — vì sao ô Thuế đang mang kiểu này. */
+export function GoiYThue({
+  vat,
+  inclVat,
+  macDinh,
+  className,
+}: {
+  vat: number | ''
+  inclVat: boolean
+  macDinh: ThueMacDinh | null
+  className?: string
+}) {
+  const cur = chuanThue(vat === '' ? 0 : vat, inclVat)
+  const ngan = goiYThueNgan(cur, macDinh)
+  if (!ngan) return null
+  return (
+    <span className={className} title={goiYThue(cur, macDinh) ?? undefined}>
+      {ngan}
     </span>
   )
 }

@@ -1,5 +1,6 @@
 import { chuanThue, khoaThue, type KieuThue, type ThueNcc } from '@/lib/po-thue'
 import { db } from '@/server/db'
+import { docHetTheoId } from '@/server/doc-het'
 import type { LsxSplit } from '@/lib/po-lsx-split'
 import { poLineAmount, type PoLineAmountInput } from '@/lib/po-line'
 import { poLsxRefs } from '@/lib/po-lsx-refs'
@@ -124,6 +125,8 @@ export type PoLineTemplateFields = {
   /** 0139 — cột riêng: mro bảo hành (trước mượn finish). */
   warranty_text: string | null
   print_spec: string | null
+  /** 0334 — giá trị cột phòng tự tạo, khoá theo bộ cột chụp trên đơn. */
+  extra?: Record<string, string | number> | null
   open_style: string | null
   pcs_per_ctn: number | null
   inner_l_mm: number | null
@@ -236,6 +239,8 @@ export const TEMPLATE_LINE_COLS = [
   'pack_unit',
   // 0182 — hệ số quy đổi giá tổng quát (1 ĐVT = ? đơn-vị-giá, nhãn ở unit2).
   'unit2_per_unit',
+  // 0334 — cột phòng tự tạo.
+  'extra',
 ] as const
 
 const COLS =
@@ -509,17 +514,21 @@ export const posRepo = {
   },
 
   /**
-   * Tổng tiền theo từng PO cho danh sách — 1 truy vấn gộp cho cả trang thay vì
-   * N+1. Trả map po_id → tổng. Tiền dòng theo poLineAmount (giá đv kép 0053).
+   * Tổng tiền theo từng PO cho danh sách — đọc gộp cho cả trang thay vì N+1, đủ
+   * mọi dòng (`docHetTheoId`). Trả map po_id → tổng. Tiền dòng theo poLineAmount (giá đv kép 0053).
    */
   async totalsByPoIds(ids: string[]): Promise<Record<string, number>> {
     if (ids.length === 0) return {}
-    const { data } = await db()
-      .from('supply_purchase_order_lines')
-      .select('po_id, qty_ordered, unit_price, price_basis, qty2')
-      .in('po_id', ids)
+    const rows = await docHetTheoId(ids, (lo, from, to) =>
+      db()
+        .from('supply_purchase_order_lines')
+        .select('po_id, qty_ordered, unit_price, price_basis, qty2')
+        .in('po_id', lo)
+        .order('id')
+        .range(from, to),
+    )
     const totals: Record<string, number> = {}
-    for (const r of (data ?? []) as ({ po_id: string } & PoLineAmountInput)[]) {
+    for (const r of rows as ({ po_id: string } & PoLineAmountInput)[]) {
       totals[r.po_id] = (totals[r.po_id] ?? 0) + poLineAmount(r)
     }
     return totals
@@ -532,13 +541,15 @@ export const posRepo = {
   async lineCountsByPoIds(ids: string[]): Promise<Map<string, number>> {
     const out = new Map<string, number>()
     if (ids.length === 0) return out
-    const { data, error } = await db()
-      .from('supply_purchase_order_lines')
-      .select('po_id')
-      .in('po_id', ids)
-    if (error) throw new Error(error.message)
-    for (const r of (data ?? []) as { po_id: string }[])
-      out.set(r.po_id, (out.get(r.po_id) ?? 0) + 1)
+    const rows = await docHetTheoId<{ po_id: string }>(ids, (lo, from, to) =>
+      db()
+        .from('supply_purchase_order_lines')
+        .select('po_id')
+        .in('po_id', lo)
+        .order('id')
+        .range(from, to),
+    )
+    for (const r of rows) out.set(r.po_id, (out.get(r.po_id) ?? 0) + 1)
     return out
   },
 
@@ -679,31 +690,28 @@ export const posRepo = {
    * sách Đơn mua (27/09/2026): màn phải nói đơn mua CÁI GÌ mà không phải mở
    * từng đơn. Dòng có mã lấy tên danh mục; dòng tự do (gỗ, dòng gõ tay) lấy
    * `line_name`.
-   *
-   * Chia lô 150 đơn: danh sách id đi trên URL của PostgREST, 1.000 uuid là
-   * ~37 KB — quá trần độ dài URL của máy chủ.
    */
   async materialNamesByPoIds(ids: string[]): Promise<Map<string, string[]>> {
     const out = new Map<string, string[]>()
-    for (let i = 0; i < ids.length; i += 150) {
-      const { data, error } = await db()
+    type Row = {
+      po_id: string
+      line_name: string | null
+      mat: { name: string } | { name: string }[] | null
+    }
+    const rows = await docHetTheoId<Row>(ids, (lo, from, to) =>
+      db()
         .from('supply_purchase_order_lines')
         .select('po_id, sort_order, line_name, mat:warehouse_materials(name)')
-        .in('po_id', ids.slice(i, i + 150))
+        .in('po_id', lo)
         .order('sort_order', { ascending: true })
-        .limit(10000)
-      if (error) throw error
-      type Row = {
-        po_id: string
-        line_name: string | null
-        mat: { name: string } | { name: string }[] | null
-      }
-      for (const r of (data ?? []) as Row[]) {
-        const m = Array.isArray(r.mat) ? r.mat[0] : r.mat
-        const name = m?.name ?? r.line_name
-        if (!name) continue
-        out.set(r.po_id, [...(out.get(r.po_id) ?? []), name])
-      }
+        .order('id')
+        .range(from, to),
+    )
+    for (const r of rows) {
+      const m = Array.isArray(r.mat) ? r.mat[0] : r.mat
+      const name = m?.name ?? r.line_name
+      if (!name) continue
+      out.set(r.po_id, [...(out.get(r.po_id) ?? []), name])
     }
     return out
   },
@@ -1217,7 +1225,7 @@ export const posRepo = {
         // Chuỗi PHẢI là literal — supabase-js suy type cột từ chính chuỗi này,
         // ghép bằng template literal thì nó trả ParserError. Giữ đồng bộ với
         // TEMPLATE_LINE_COLS ở trên (dùng cho INSERT).
-        'id, po_id, material_id, qty_ordered, unit_price, price_basis, spec, qty2, unit2, note, product_code, sort_order, line_name, line_unit, line_kind, for_product, material_grade, dm_per_sp, qty_demand, qty_on_hand, die_code, weight_per_m, bar_length_m, dimension_text, finish, weight_per_unit, m3_per_unit, warranty_text, print_spec, open_style, pcs_per_ctn, inner_l_mm, inner_w_mm, inner_h_mm, area_m2, price_per_m2, print_fee, carton_basis, pack_size, pack_unit, unit2_per_unit, material:warehouse_materials(code, name, unit)',
+        'id, po_id, material_id, qty_ordered, unit_price, price_basis, spec, qty2, unit2, note, product_code, sort_order, line_name, line_unit, line_kind, for_product, material_grade, dm_per_sp, qty_demand, qty_on_hand, die_code, weight_per_m, bar_length_m, dimension_text, finish, weight_per_unit, m3_per_unit, warranty_text, print_spec, open_style, pcs_per_ctn, inner_l_mm, inner_w_mm, inner_h_mm, area_m2, price_per_m2, print_fee, carton_basis, pack_size, pack_unit, unit2_per_unit, extra, material:warehouse_materials(code, name, unit)',
       )
       .eq('po_id', poId)
       .order('sort_order')
@@ -1272,6 +1280,7 @@ export const posRepo = {
       status?: PoStatus
       template: PoTemplate
       currency: string
+      fx_rate?: number | null
       vat_rate?: number | null
       price_includes_vat: boolean
       discount_amount?: number | null

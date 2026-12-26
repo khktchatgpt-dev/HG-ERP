@@ -10,7 +10,8 @@ type Props = Parameters<typeof PoPrintSheet>[0]
 
 /** Tab in của bản đang gõ: đọc bản gõ → server dựng như trang in chi tiết → vẽ. */
 export function NhapPrint() {
-  const k = useSearchParams().get('k') ?? ''
+  const q = useSearchParams()
+  const k = q.get('k') ?? ''
   const [d, setD] = useState<Props | null>(null)
   const [loi, setLoi] = useState<string | null>(null)
 
@@ -44,6 +45,8 @@ export function NhapPrint() {
         po={d.po}
         supplier={d.supplier}
         lines={d.lines}
+        tien={q.get('tien')}
+        chuyenTien={`/print/supply/nhap?k=${encodeURIComponent(k)}`}
       />
     </>
   )

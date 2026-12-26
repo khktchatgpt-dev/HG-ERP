@@ -25,6 +25,7 @@ export function previewLinesFromDraft(
       // Khoá dòng (key React của phiếu in) — cùng luật `rowKey`: hai dòng cùng mã.
       id: l.po_line_id ?? l.uid ?? l.material_id,
       material_code: l.code,
+      product_code: l.product_code?.trim() || null,
       material_name: l.name,
       material_unit: l.unit,
       qty_ordered: Number(l.qty) || 0,
@@ -52,6 +53,7 @@ export function previewLinesFromDraft(
       m3_per_unit: draft.m3_per_unit,
       warranty_text: l.warranty_text.trim() || null,
       print_spec: l.print_spec.trim() || null,
+      extra: l.extra ?? null,
       line_kind: l.fee ? 'phi' : null,
       open_style: l.open_style || null,
       pcs_per_ctn: l.pcs_per_ctn === '' ? null : Number(l.pcs_per_ctn),
@@ -95,7 +97,9 @@ export function previewHeaderFromDraft(
   return {
     code: opts.code,
     template: header.template,
+    cot: header.mau?.cols ?? null,
     currency: header.currency,
+    fx_rate: Number(header.fxRate || 0) || null,
     vat_rate: header.vat === '' ? null : Number(header.vat),
     price_includes_vat: header.inclVat,
     discount_amount:

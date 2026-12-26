@@ -48,13 +48,14 @@ import {
   receiptTrackTone,
   type PoStatus,
 } from '@/lib/po-status'
-import { FREE_LINE_TEMPLATES } from '@/lib/po-template'
 import { GhiPhiSheet, HuyPhiSheet } from './ChiPhiPanel'
-import { CapNhatDanhMucSheet, DanExcelSheet } from './SoanDonPanels'
+import { CapNhatDanhMucSheet } from './SoanDonPanels'
+import { DanExcelSheet } from './dan-excel'
 import { TaiChinhPanel } from './TaiChinhPanel'
 import { NguyenNhanField } from './nguyen-nhan'
 import { DongSuCoSheet, GhiSuCoSheet } from './TheoDoiPanel'
-import { ChanDonSoan, DauDonSoan } from './dau-don-soan'
+import { ChanDonSoan } from './chan-don-soan'
+import { DauDonSoan } from './dau-don-soan'
 import { OChietKhau } from './o-chiet-khau'
 import { nhanNgoaiLenh } from '@/lib/po-muc-dich'
 import { BangKiem, ChuaGuiNcc, DauDon, NhaCungCapTomTat } from './dau-don'
@@ -80,7 +81,7 @@ import { ChiPhi, PhatSinh } from './tai-chinh-khoi'
 import { TongQuanSo } from './tong-quan'
 import { TraoDoiKhung } from './trao-doi'
 import { useDonChungTu } from './useDonChungTu'
-import './soan-don.css'
+import './bang-dong.css'
 
 export type { AdjustmentLite, PoDoc, StatusLineLite } from './don-chung-tu.shared'
 
@@ -134,7 +135,6 @@ export function DonChungTuScreen(p: Props) {
     sheet,
     setSheet,
     paste,
-    setPaste,
     quickAdd,
     setQuickAdd,
     editMaterial,
@@ -486,8 +486,7 @@ export function DonChungTuScreen(p: Props) {
 
       {!viewMode && (
         <>
-          {/* SOẠN: đầu đơn theo bản vẽ "Đầu đơn mua" (12/10/2026, viết tay) — dòng tên có
-              Xem trước · Tạo đơn ở góc phải + hàng ô Cho việc · NCC · Mẫu · Hạn giao · Thuế. */}
+          {/* SOẠN: đầu đơn viết tay, bản vẽ "A gọn" 27/12/2026 — xem `dau-don-soan.tsx`. */}
           {drafting && <DauDonSoan d={d} />}
           {!drafting && (
             <DocHead
@@ -646,7 +645,7 @@ export function DonChungTuScreen(p: Props) {
           }
         >
           {/* Lúc SOẠN chỉ còn việc soạn (duyệt 30/09/2026): dòng hàng → nhu cầu lệnh (khi còn
-              thiếu) → chia đợt (khi bấm) → điều khoản & ghi chú. Khối chỉ để XEM thì ẩn. */}
+              thiếu) → chia đợt (khi bấm). Khối chỉ để XEM thì ẩn. */}
           {blkLines}
           {blkChiaLenh}
           {blkNhuCau}
@@ -787,7 +786,7 @@ export function DonChungTuScreen(p: Props) {
       )}
       {
         paste &&
-        <DanExcelSheet allowFree={FREE_LINE_TEMPLATES.includes(template)} onClose={() => setPaste(false)} onConfirm={addFromPaste} /> // prettier-ignore
+        <DanExcelSheet template={template} currency={header.currency} onClose={() => d.setPaste(false)} onConfirm={addFromPaste} /> // prettier-ignore
       }
       {
         editing &&
@@ -842,7 +841,8 @@ export function DonChungTuScreen(p: Props) {
           busy={busy}
           dongDon={trackLines}
           onClose={() => setSuCoClose(null)}
-          onSubmit={(resolution, po_line_id) =>
+          onSubmit={
+            (resolution, po_line_id) =>
             call(`/api/dept/supply/po-issues/${suCoClose.id}/resolve`, 'POST', { resolution, po_line_id }, 'Đã đóng sự cố') // prettier-ignore
           }
         />

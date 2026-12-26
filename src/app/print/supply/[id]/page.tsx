@@ -12,12 +12,14 @@ import { PoPrintSheet } from '../PoPrintSheet'
  */
 export default async function PoPrintPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ tien?: string }>
 }) {
   const user = await authService.currentUser()
   if (!user) redirect('/login')
-  const { id } = await params
+  const [{ id }, { tien }] = await Promise.all([params, searchParams])
 
   const d = await loadPoPrint(id)
   if (!d) redirect('/mua-hang/don')
@@ -30,6 +32,8 @@ export default async function PoPrintPage({
       po={d.po}
       supplier={d.supplier}
       lines={d.lines}
+      tien={tien}
+      chuyenTien={`/print/supply/${id}`}
       exportHref={`/api/dept/supply/pos/${id}/export`}
     />
   )

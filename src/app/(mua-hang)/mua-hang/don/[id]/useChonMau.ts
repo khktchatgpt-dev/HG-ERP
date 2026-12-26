@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { PoTemplate } from '@/lib/po-template'
+import { ganMau, type MauGan, type PoForm } from '@/lib/po-form'
+import { poTemplateMeta, type PoTemplate } from '@/lib/po-template'
 
 /**
  * ĐƠN MỚI PHẢI TỰ CHỌN MẪU trước khi thêm dòng (12/10/2026, phòng Cung ứng).
@@ -15,26 +16,57 @@ import type { PoTemplate } from '@/lib/po-template'
  */
 export function useChonMau(i: {
   daChon: boolean
+  /** Mẫu đang có là do máy chọn sẵn theo NCC (NCC chỉ dùng một mẫu) — đổi NCC thì chọn lại. */
+  tuDong: boolean
   template: PoTemplate
   changeTemplate: (t: PoTemplate) => void
-  markDirty: () => void
   bao: () => void
+  /** Mẫu phòng tự sửa / tự đặt (0333). */
+  forms?: readonly PoForm[]
+  gan: (m: MauGan) => void
   supplierId: string
   lastTemplates?: Readonly<Record<string, PoTemplate>>
 }) {
   const [mauDaChon, setMauDaChon] = useState(i.daChon)
+  const [mauTuDong, setMauTuDong] = useState(i.tuDong)
   const chuaChonMau = (): boolean => {
     if (mauDaChon) return false
     i.bao()
     return true
   }
-  const chonMau = (t: PoTemplate) => {
-    i.markDirty()
+  /** `id` = mẫu phòng tự đặt; null = mẫu có sẵn. */
+  const chonMau = (t: PoTemplate, id: string | null = null, tuDong = false) => {
+    setMauTuDong(tuDong)
     setMauDaChon(true)
     if (t !== i.template) i.changeTemplate(t)
+    i.gan(ganMau(t, poTemplateMeta(t).label, i.forms ?? [], id))
   }
-  // Mẫu NCC này hay dùng — chỉ GỢI Ý (đứng đầu danh sách chọn), không tự áp.
+  /**
+   * Vừa đổi NCC (27/12/2026): NCC chỉ dùng một mẫu thì chọn sẵn; NCC nhiều mẫu thì để
+   * trống cho người soạn chọn. Không đụng mẫu người soạn đã tự chọn, cũng không đổi khi
+   * lưới đã có dòng (đổi mẫu là xoá ô riêng của mẫu cũ trên từng dòng).
+   */
+  const mauTheoNcc = (
+    duy: { t: PoTemplate; id: string | null } | null,
+    coDong: boolean,
+  ) => {
+    if (coDong || (mauDaChon && !mauTuDong)) return
+    if (duy) chonMau(duy.t, duy.id, true)
+    else {
+      setMauDaChon(false)
+      setMauTuDong(false)
+    }
+  }
+  // Mẫu NCC này hay dùng — đứng đầu danh sách chọn.
   const mauGoiY: PoTemplate | null =
     (i.supplierId && i.lastTemplates?.[i.supplierId]) || null
-  return { mauDaChon, setMauDaChon, chuaChonMau, chonMau, mauGoiY } as const
+  return {
+    mauDaChon,
+    mauTuDong,
+    mauTheoNcc,
+    setMauDaChon,
+    chuaChonMau,
+    chonMau,
+    mauGoiY,
+  } as const
 }

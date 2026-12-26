@@ -86,7 +86,7 @@ export function OChuNo({
     <div
       ref={wrap}
       title={!open && shown ? shown : undefined}
-      className="relative h-[var(--ctl-h)] min-w-0"
+      className="bdh-chu relative h-[var(--ctl-h)] min-w-0"
     >
       <textarea
         rows={1}
@@ -124,7 +124,7 @@ export function OChuNo({
           mono && 'font-[family-name:var(--font-mono)]',
           open
             ? // Nổi: xuống dòng, cao theo chữ (tối đa 8 dòng rồi cuộn), đổ bóng tách khỏi lưới.
-              'fixed z-50 [field-sizing:content] max-h-[calc(8lh+12px)] min-h-[var(--ctl-h)] overflow-y-auto whitespace-pre-wrap shadow-[0_8px_24px_rgb(15_23_42/0.18)] placeholder:text-[var(--ink-3)]'
+              'no fixed z-50 [field-sizing:content] max-h-[calc(8lh+12px)] min-h-[var(--ctl-h)] overflow-y-auto whitespace-pre-wrap shadow-[0_8px_24px_rgb(15_23_42/0.18)] placeholder:text-[var(--ink-3)]'
             : // Nằm yên: chữ thật trong suốt, lớp trên cắt "…" (textarea không tự có ellipsis).
               'h-full w-full overflow-hidden whitespace-nowrap text-transparent',
         )}
@@ -134,7 +134,7 @@ export function OChuNo({
           aria-hidden
           className={cn(
             'text-k-sm pointer-events-none absolute inset-0 truncate px-[9px] leading-[var(--ctl-h)]',
-            shown ? 'text-[var(--ink)]' : 'text-[var(--ink-3)]',
+            shown ? 'text-[var(--ink)]' : 'goi text-[var(--ink-2)]',
             mono && 'font-[family-name:var(--font-mono)]',
           )}
         >

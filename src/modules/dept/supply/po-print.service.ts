@@ -2,6 +2,7 @@ import { settingsService } from '@/modules/core/settings/settings.service'
 import { docTemplatesService } from '@/modules/core/doc-templates/doc-templates.service'
 import { usersRepo } from '@/modules/core/users/users.repo'
 import type { User } from '@/modules/core/users/users.repo'
+import { poFormsRepo } from './po-forms.repo'
 import { posRepo } from './pos.repo'
 import { poAdjustmentsRepo } from './po-adjustments.repo'
 import { poShipmentsRepo } from './po-shipments.repo'
@@ -61,7 +62,7 @@ function shipmentsForPrint(
 export async function loadPoPrint(id: string) {
   const po = await posRepo.findById(id)
   if (!po) return null
-  const [lines, supplier, company, refs, tpl, rawShipments, adjs, creator] =
+  const [lines, supplier, company, refs, tpl, rawShipments, adjs, creator, mau] =
     await Promise.all([
       posRepo.listLines(id),
       suppliersRepo.findById(po.supplier_id),
@@ -71,6 +72,7 @@ export async function loadPoPrint(id: string) {
       poShipmentsRepo.listByPo(id),
       poAdjustmentsRepo.listByPo(id),
       po.created_by ? usersRepo.findById(po.created_by) : Promise.resolve(null),
+      poFormsRepo.snapshot(id),
     ])
 
   const lineById = new Map(lines.map((l) => [l.id, l]))
@@ -102,6 +104,7 @@ export async function loadPoPrint(id: string) {
     po: {
       ...po,
       template: po.template ?? 'simple',
+      cot: mau?.columns ?? null,
       lsx_code: refs.lsx_code,
       lsx_set: refs.lsx_set,
       order_code: refs.order_code,

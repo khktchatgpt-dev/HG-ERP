@@ -173,7 +173,7 @@ export function Nut({
 export function MenuBa({
   items,
 }: {
-  items: { label: string; onClick: () => void; khoa?: string }[]
+  items: { label: string; onClick: () => void; khoa?: string; nguyHiem?: boolean }[]
 }) {
   const [mo, setMo] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
@@ -214,7 +214,7 @@ export function MenuBa({
               role="menuitem"
               title={it.khoa}
               disabled={!!it.khoa}
-              className="block w-full px-3 py-1.5 text-left text-[13px] hover:bg-[var(--act-wash)] disabled:cursor-not-allowed disabled:text-[var(--ink-3)]"
+              className={`block w-full px-3 py-1.5 text-left text-[13px] disabled:cursor-not-allowed disabled:text-[var(--ink-3)] ${it.nguyHiem ? 'font-semibold text-[var(--stop)] hover:bg-[var(--stop-wash)]' : 'hover:bg-[var(--act-wash)]'}`}
               onClick={() => (setMo(false), it.onClick())}
             >
               {it.label}

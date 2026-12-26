@@ -549,6 +549,7 @@ export function PoApprovalBody({
         <PoLineGrid
           lines={lines}
           template={p.template}
+          cot={p.cot}
           total={p.total}
           currency={p.currency}
           lastPrices={p.last_prices}

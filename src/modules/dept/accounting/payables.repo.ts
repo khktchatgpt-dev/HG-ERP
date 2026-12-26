@@ -1,4 +1,5 @@
 import { db } from '@/server/db'
+import { docHet } from '@/server/doc-het'
 import { soTienDaTra, type PaymentKind } from '@/lib/mua-san'
 import { itemLabel, type ReceiptMove } from '@/lib/ap-receipt-ledger'
 
@@ -264,12 +265,15 @@ export const payablesRepo = {
 
   /** Mọi movement CÓ GIÁ gắn dòng PO — nguyên liệu tính phát sinh. */
   async receiptValues(): Promise<ReceiptValueRow[]> {
-    const { data } = await db()
-      .from('warehouse_movements')
-      .select(MOVE_SELECT)
-      .not('po_line_id', 'is', null)
-      .not('unit_cost', 'is', null)
-      .limit(50000)
+    const data = await docHet((from, to) =>
+      db()
+        .from('warehouse_movements')
+        .select(MOVE_SELECT)
+        .not('po_line_id', 'is', null)
+        .not('unit_cost', 'is', null)
+        .order('id')
+        .range(from, to),
+    )
     return unwrapMoves(data as unknown as RawMove[] | null)
   },
 
@@ -291,12 +295,15 @@ export const payablesRepo = {
    * ở đây là dựng nguồn số thứ hai.
    */
   async confirmedPoValues(): Promise<ReceiptValueRow[]> {
-    const { data } = await db()
-      .from('supply_purchase_order_lines')
-      .select(
-        'qty_ordered, unit_price, price_basis, qty2, po:supply_purchase_orders!inner(id, code, currency, status, created_at, supplier_id, supplier:supply_suppliers(name, short_name, payment_terms))',
-      )
-      .limit(50000)
+    const data = await docHet((from, to) =>
+      db()
+        .from('supply_purchase_order_lines')
+        .select(
+          'qty_ordered, unit_price, price_basis, qty2, po:supply_purchase_orders!inner(id, code, currency, status, created_at, supplier_id, supplier:supply_suppliers(name, short_name, payment_terms))',
+        )
+        .order('id')
+        .range(from, to),
+    )
     type Raw = {
       qty_ordered: unknown
       unit_price: unknown
@@ -314,7 +321,7 @@ export const payablesRepo = {
     }
     const CONFIRMED_ON = ['confirmed', 'in_transit', 'partial', 'received']
     const out: ReceiptValueRow[] = []
-    for (const r of (data ?? []) as unknown as Raw[]) {
+    for (const r of data as unknown as Raw[]) {
       const po = Array.isArray(r.po) ? r.po[0] : r.po
       if (!po || !CONFIRMED_ON.includes(po.status)) continue
       const price = r.unit_price == null ? 0 : Number(r.unit_price)

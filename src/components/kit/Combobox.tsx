@@ -71,6 +71,8 @@ export type ComboTraProps<T> = Common & {
    * Lỗi (promise bị từ chối) CHƯA được bắt — chỗ gọi tự bắt và trả [] nếu cần.
    */
   search: (q: string) => Promise<T[]>
+  /** Bề rộng tối thiểu của danh sách thả, px. Mặc định 560. */
+  listMin?: number
   /** Nhận dòng vừa lấy. Sau đó ô trống lại và con trỏ ở lại ô, để lấy dòng tiếp. */
   onPick: (item: T) => void
   /** Vẽ một dòng kết quả — nên có mã + tên + quy cách + ĐVT để phân biệt hai mã gần giống. */
@@ -175,6 +177,7 @@ function Tra<T>({
   render,
   keyOf,
   placeholder = 'Gõ mã hoặc tên…',
+  listMin = 560,
   ...common
 }: ComboTraProps<T>) {
   const [q, setQ] = useState('')
@@ -256,7 +259,7 @@ function Tra<T>({
       busy={busy}
       // Dòng kết quả mang mã + tên + quy cách + ĐVT + nhóm. Ép bằng bề ngang ô
       // là tên vật tư bị cắt đúng chỗ phân biệt hai mã gần giống nhau.
-      listMin={560}
+      listMin={listMin}
       empty={err ?? EMPTY_TRA}
       status={said}
       rows={items.map((it) => ({

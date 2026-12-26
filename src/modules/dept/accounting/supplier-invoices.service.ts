@@ -23,7 +23,7 @@ import {
   type SupplierInvoiceRow,
 } from './supplier-invoices.repo'
 import type { SupplierInvoiceStatus } from './supplier-invoices.schema'
-import { invoiceLineGross } from '@/lib/po-finance'
+import { invoiceLineGross, laDongThieuGia } from '@/lib/po-finance'
 import { soTienDaTra } from '@/lib/mua-san'
 
 /**
@@ -540,7 +540,8 @@ async function movementsByPoLines(lineIds: string[]): Promise<MatchMovement[]> {
   const rows = (data ?? []) as R[]
   const giaKhoa = new Map<string, { q: number; t: number }>()
   for (const r of rows) {
-    if (r.stock_status !== 'blocked' || r.direction !== 'in' || r.unit_cost == null) continue
+    if (r.stock_status !== 'blocked' || r.direction !== 'in' || r.unit_cost == null)
+      continue
     const g = giaKhoa.get(r.po_line_id) ?? { q: 0, t: 0 }
     g.q += Number(r.qty ?? 0)
     g.t += Number(r.qty ?? 0) * Number(r.unit_cost)
@@ -621,6 +622,12 @@ async function matchRowsForPo(poId: string) {
     unlinked_amount: unlinkedInvoiceAmount(matchInvLines),
     currency: po.currency,
     invLines,
+    dongDon: new Map(
+      lines.map((l) => [
+        l.id,
+        { unit_price: l.unit_price == null ? null : Number(l.unit_price), note: l.note },
+      ]),
+    ),
   }
 }
 
@@ -676,7 +683,13 @@ export async function poFinanceForPo(poId: string): Promise<{
     summary: m.summary,
     unlinked_amount: m.unlinked_amount,
     received_net: r2(m.rows.reduce((t, r) => t + r.amount_received, 0)),
-    missing_price_lines: m.rows.filter((r) => r.qty_received > 0 && Math.abs(r.amount_received) < 0.005).length, // prettier-ignore
+    missing_price_lines: m.rows.filter((r) =>
+      laDongThieuGia({
+        ...r,
+        unit_price: m.dongDon.get(r.po_line_id)?.unit_price,
+        note: m.dongDon.get(r.po_line_id)?.note,
+      }),
+    ).length,
     invoiced_net: r2(m.rows.reduce((t, r) => t + r.amount_invoiced, 0)),
     invoiced_gross: r2(invoicedGross),
     paid: r2(payments.reduce((t, x) => t + x.amount, 0)),

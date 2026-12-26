@@ -12,6 +12,7 @@ import { supplierFacts } from '@/modules/dept/supply/supplier-facts.repo'
 import { poPosition } from '@/modules/dept/supply/balance.repo'
 import { loadReceiptBatches } from '@/modules/dept/supply/po-receipts.service'
 import { settingsService } from '@/modules/core/settings/settings.service'
+import { poFormsService } from '@/modules/dept/supply/po-forms.service'
 import { docTemplatesService } from '@/modules/core/doc-templates/doc-templates.service'
 import { stockInfoMany } from '@/modules/dept/warehouse/stock.repo'
 import { productionRepo } from '@/modules/dept/production/production.repo'
@@ -87,6 +88,7 @@ export default async function Page({
     // Người có thể đã trả phí tại chỗ (chi hộ) — ô "Người trả" của hộp ghi phí.
     usersRepo.list({ active_only: true }),
     posRepo.marketplaceShops(),
+    poFormsService.list(),
   ])
 
   let detail
@@ -107,7 +109,7 @@ export default async function Page({
     po.template === 'outsourcing' ? lamNgoaiService.theoDon(po.id) : Promise.resolve([])
 
   const [
-    [supplyStaff, canManageAny, canApprove, canRecordCost, canInvoice, canIssue, { rows: suppliers }, lsxs, company, tpl, lastTemplates, taxes, users, shops], // prettier-ignore
+    [supplyStaff, canManageAny, canApprove, canRecordCost, canInvoice, canIssue, { rows: suppliers }, lsxs, company, tpl, lastTemplates, taxes, users, shops, forms], // prettier-ignore
     [position, supplier, facts, stockRows, shipments, shipmentReceipts, receiptBatches, adjustments, costs, finance, tracking, links, signEvents, lsxLastChange, hmOpts, tpCtx], // prettier-ignore
   ] = await Promise.all([
     indep,
@@ -209,6 +211,7 @@ export default async function Page({
   return (
     <DonChungTuScreen
       initialMuc={sp.muc}
+      forms={canEdit ? forms : []}
       finance={finance}
       tracking={tracking}
       links={links}

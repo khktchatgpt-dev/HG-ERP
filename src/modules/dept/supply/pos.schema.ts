@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { COT_TU_TAO_RE } from '@/lib/po-fields'
 import { ADJ_CAUSE_KEYS, causeNeedsLsx } from '@/lib/po-adjust-cause'
 import { PO_TEMPLATES } from '@/lib/po-template'
 import { PREPAY_METHODS } from '@/lib/mua-san'
@@ -82,6 +83,13 @@ export const poLineInputSchema = z.object({
   warranty_text: optText(100),
   // Mẫu tem nhãn — kiểu in / gia công (0233)
   print_spec: optText(200),
+  /** 0334 — cột phòng tự tạo: chữ hoặc số, chỉ để ghi và in. */
+  extra: z
+    .record(
+      z.string().regex(COT_TU_TAO_RE),
+      z.union([z.number().finite(), z.string().trim().max(300)]),
+    )
+    .nullish(),
   // Mẫu carton
   open_style: optText(20),
   pcs_per_ctn: optNum(1e6),
@@ -152,7 +160,14 @@ export const poCreateSchema = z.object({
   source_po_id: z.string().uuid().nullable().optional(),
   /** Mẫu đơn theo loại hàng — quyết định cột nhập, công thức tiền và mẫu phiếu in. */
   template: z.enum(PO_TEMPLATES).default('simple'),
+  /**
+   * Mẫu phòng tự đặt (0333): uuid = mẫu đó, null = mẫu có sẵn. KHÔNG gửi lúc sửa =
+   * giữ bộ cột đã chụp trên đơn.
+   */
+  form_id: z.string().uuid().nullable().optional(),
   currency: z.string().trim().toUpperCase().length(3).default('VND'),
+  /** Tỷ giá người soạn nhập cho riêng đơn này — trống = lấy của Kế toán lúc duyệt. */
+  fx_rate: z.coerce.number().positive().max(1_000_000).nullable().optional(),
   vat_rate: z.coerce.number().min(0).max(100).optional().nullable(),
   price_includes_vat: z.coerce.boolean().default(true),
   discount_amount: z.coerce.number().min(0).optional().nullable(),
@@ -215,7 +230,7 @@ export const poCreateSchema = z.object({
     .optional(),
   lines: z
     .array(poLineInputSchema)
-    .min(1, 'Đơn đặt phải có ít nhất 1 dòng vật tư')
+    // Nháp chưa có dòng vẫn lưu được (27/12/2026) — gửi duyệt mới bắt (`assertGuiDuyetDuoc`).
     .max(200)
     // KHÔNG chặn cùng vật tư nhiều dòng (30/09/2026). Trước đây chặn mọi cặp
     // cùng material_id → đơn nhôm cắt nhiều chiều dài (GIGA anh Truyền) và đơn

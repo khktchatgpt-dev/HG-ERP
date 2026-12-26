@@ -1,3 +1,5 @@
+import { chuanCau, KHOA_DK } from '@/lib/dau-don-mua'
+import type { MauGan } from '@/lib/po-form'
 import type { PoTemplate, PoTerms } from '@/lib/po-template'
 import { poTemplateMeta } from '@/lib/po-template'
 import {
@@ -22,12 +24,14 @@ import {
 
 export type PoForHeader = {
   template: PoTemplate
+  mau?: MauGan | null
   production_order_id: string | null
   project_id?: string | null
   supplier_id: string
   /** Tên shop khi NCC là sàn (0279). */
   marketplace_shop?: string | null
   currency: string
+  fx_rate?: number | null
   vat_rate: number | null
   price_includes_vat: boolean
   discount_amount: number | null
@@ -64,6 +68,7 @@ export function headerFromPo(po: PoForHeader, extraLsxIds: string[]): PoHeader {
   }
   return {
     template: po.template,
+    mau: po.mau ?? null,
     poType: po.production_order_id ? 'lsx' : 'standalone',
     lsxId: po.production_order_id ?? '',
     extraLsxIds,
@@ -73,6 +78,7 @@ export function headerFromPo(po: PoForHeader, extraLsxIds: string[]): PoHeader {
     contractNo: po.contract_no ?? '',
     marketplaceShop: po.marketplace_shop ?? '',
     currency: po.currency,
+    fxRate: po.fx_rate == null ? '' : Number(po.fx_rate),
     note: po.note ?? '',
     // % thắng số tiền (0292): đơn gõ % thì ô hiện lại đúng %, không hiện tiền đã tính.
     discount: po.discount_percent ?? po.discount_amount ?? '',
@@ -131,10 +137,19 @@ export function newHeader(opts: {
   }
 }
 
-/** Đổi mẫu thì điều khoản/VAT/người ký nhảy theo mẫu mới — giữ phần đã gõ khác. */
+/**
+ * Đổi mẫu thì điều khoản / VAT / người ký theo mẫu mới — nhưng chỉ thay câu CÒN NGUYÊN
+ * của mẫu cũ. Câu người soạn đã tự gõ (hay đã xoá trắng) thì giữ: trước 27/12/2026 đổi
+ * mẫu là mất sạch câu vừa gõ mà không báo gì.
+ */
 export function retemplate(h: PoHeader, t: PoTemplate): PoHeader {
+  const cu = templateDefaults(h.template)
   const d = templateDefaults(t)
-  return { ...h, template: t, vat: d.vat, inclVat: d.inclVat, terms: d.terms, signerRole: d.signerRole } // prettier-ignore
+  const giu = (dang: string, mauCu: string, mauMoi: string) =>
+    chuanCau(dang) === chuanCau(mauCu) ? mauMoi : dang
+  const terms = { ...d.terms }
+  for (const k of KHOA_DK) terms[k] = giu(h.terms[k], cu.terms[k], d.terms[k])
+  return { ...h, template: t, vat: d.vat, inclVat: d.inclVat, terms, signerRole: giu(h.signerRole, cu.signerRole, d.signerRole) } // prettier-ignore
 }
 
 /**

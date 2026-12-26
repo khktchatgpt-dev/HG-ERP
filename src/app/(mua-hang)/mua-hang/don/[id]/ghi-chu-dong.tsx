@@ -26,8 +26,8 @@ export const NOTE_COL_WIDTH = 160
 export const gridMinWidth = (normalFields: number) =>
   640 + NOTE_COL_WIDTH + normalFields * 100
 
-export function GhiChuTh() {
-  return <Th width={NOTE_COL_WIDTH}>Ghi chú</Th>
+export function GhiChuTh({ width = NOTE_COL_WIDTH }: { width?: number }) {
+  return <Th width={width}>Ghi chú</Th>
 }
 
 export function GhiChuTd({ d, l, i }: { d: DonCtx; l: Line; i: number }) {
@@ -38,7 +38,7 @@ export function GhiChuTd({ d, l, i }: { d: DonCtx; l: Line; i: number }) {
         <OChuNo
           label={`Ghi chú dòng ${i + 1}`}
           value={l.note}
-          placeholder="In lên phiếu NCC…"
+          placeholder="In lên phiếu…"
           maxLength={500}
           onCommit={(v) => patch(i, { note: v.slice(0, 500) })}
         />
