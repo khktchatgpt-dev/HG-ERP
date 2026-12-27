@@ -11,7 +11,12 @@ export default defineConfig({
     // eslint-rules: luật lint tự viết cũng phải có test — nó hỏng im lặng.
     // `.tsx`: test dựng thành phần + kiểm truy cập (B0 kế hoạch hệ thiết kế,
     // docs/he-thiet-ke-erp-ke-hoach.md §7).
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'eslint-rules/**/*.test.ts'],
+    include: [
+      'src/**/*.test.ts',
+      'src/**/*.test.tsx',
+      'eslint-rules/**/*.test.ts',
+      'scripts/git-hooks/*.test.ts',
+    ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],

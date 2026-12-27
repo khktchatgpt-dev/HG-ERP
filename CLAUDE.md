@@ -120,6 +120,10 @@ supabase/migrations/               NNNN_*.sql — RLS bật, không policy
 - KHÔNG đẩy dữ liệu thật: file sao lưu, danh sách nhà cung cấp / nhân viên, giá, mật khẩu kể
   cả dạng băm. Để ở `/backups` (đã gitignore). `git add` đúng tên file, không `git add .`.
 - Không đẩy đè (`--force`) lên `main`, `nen-tang` hay `phong/*`.
+- **Hook canh hai luật trên** (`scripts/git-hooks/`): git `pre-push` soát mọi commit sắp đẩy, hook
+  Claude chặn `--no-verify` và đẩy đè. Cài một lần sau khi clone và mỗi khi sửa luật:
+  `node scripts/git-hooks/cai-dat.mjs`. Hook KHÔNG nhận ra giá, tên người / nhà cung cấp viết rời
+  — vẫn phải tự soát. Bị chặn thì gỡ dữ liệu khỏi commit, đừng lách.
 - Đẩy `main` là lên bản đang chạy thật, nên chỉ làm khi chủ dự án bảo. Nhánh khác không
   build trên Vercel.
 
