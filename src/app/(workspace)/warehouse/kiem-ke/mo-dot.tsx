@@ -13,8 +13,8 @@ const fmt = (n: number) => n.toLocaleString('vi-VN')
 /**
  * HỘP MỞ ĐỢT KIỂM KÊ (Kho B7a, bản vẽ KK-2 duyệt 19/10/2026).
  *
- * - Q3: cảnh báo "hàng của lệnh chưa ghi xuất" đứng ĐẦU hộp, chặn mềm — đếm lúc
- *   đó thì phần đã vào sản phẩm thành X5 thiếu và rời khỏi giá thành lệnh.
+ * - Q3: nhắc ghi phiếu xuất còn sót đứng ĐẦU hộp, chỉ nhắc — không ghi thì phần đó
+ *   thành X5 thiếu. Bỏ số đếm theo lệnh 27/12/2026: phiếu xuất không ghi lệnh.
  * - Q1: "Sẽ đếm" = có tồn ∪ có phiếu 180 ngày, lấy từ CHÍNH hàm sinh dòng đếm,
  *   nên số trên nút "Mở đợt · N dòng" là đúng số dòng phiếu đếm sẽ có.
  * - Đếm mù mặc định bật (chốt 15/09/2026); người mở đợt bỏ được.
@@ -119,23 +119,16 @@ export function MoDotHop({
         </>
       }
     >
-      {d && d.lenhChuaXuat.so_lenh > 0 && (
-        <div className="kh-note kk-canh" role="note">
-          <span className="tag">Nên ghi xuất trước</span>
-          <span>
-            {d.lenhChuaXuat.so_lenh} lệnh còn <b>{fmt(d.lenhChuaXuat.so_ma)} mã</b> đã về
-            mà chưa ghi xuất. Đếm bây giờ, phần đã vào sản phẩm sẽ thành <b>X5 thiếu</b>{' '}
-            và rời khỏi giá thành lệnh.{' '}
-            <Link href="/warehouse/ton?xem=lenh" className="kh-lnk">
-              Xem hàng của lệnh
-            </Link>
-            {' · '}
-            <Link href="/warehouse/xuat" className="kh-lnk">
-              Sang Xuất hàng
-            </Link>
-          </span>
-        </div>
-      )}
+      <div className="kh-note mut" role="note">
+        <span className="tag">Trước khi đếm</span>
+        <span>
+          Hàng tổ đã lấy mà chưa ghi phiếu thì ghi xuất trước, không thì thành{' '}
+          <b>X5 thiếu</b>.{' '}
+          <Link href="/warehouse/xuat" className="kh-lnk">
+            Sang Xuất hàng
+          </Link>
+        </span>
+      </div>
 
       <div className="kk-dong">
         <span className="kk-nhan">Phạm vi</span>

@@ -51,13 +51,11 @@ const cap = (qty: number, o: Partial<DongSo> = {}) =>
     ...o,
   })
 
-const KHONG_LENH = new Map<string, string[]>()
 const kiem = (
   dong: DongSo[],
   o: {
     thangDau?: string
     thang?: string
-    lenh?: Map<string, string[]>
     dot?: DotKiemKeMo[]
   } = {},
 ) =>
@@ -65,7 +63,6 @@ const kiem = (
     dong,
     thangDau: o.thangDau ?? '2026-10',
     thang: o.thang ?? '2026-10',
-    lenhCuaDong: o.lenh ?? KHONG_LENH,
     dotKiemKe: o.dot ?? [],
   })
 
@@ -114,53 +111,9 @@ describe('kiemKy — chặn', () => {
 })
 
 describe('kiemKy — lưu ý', () => {
-  it('lệnh nhận hàng trong tháng mà không có dòng xuất nào cho lệnh', () => {
-    const lenh = new Map([
-      ['pl1', ['L1']],
-      ['pl2', ['L2']],
-      ['pl3', ['L3', 'L4']], // dòng đơn chia cho hai lệnh (0185)
-    ])
-    const k = kiem(
-      [
-        mua(10, 5, { po_line_id: 'pl1' }),
-        mua(10, 5, { po_line_id: 'pl2', material_id: 'B' }),
-        mua(10, 5, { po_line_id: 'pl3', material_id: 'C' }),
-        cap(4, { production_order_id: 'L2', material_id: 'B' }),
-        cap(1, { production_order_id: 'L4', material_id: 'C' }),
-      ],
-      { lenh },
-    )
-    expect(k.thangs[0].lenhNhan).toEqual(['L1', 'L2', 'L3', 'L4'])
-    expect(k.thangs[0].lenhChuaXuat).toEqual(['L1', 'L3'])
-    expect(k.tong.lenhChuaXuat).toBe(2)
-  })
-
-  it('phiếu đảo không tính là nhận hàng, cũng không tính là xuất cho lệnh', () => {
-    const lenh = new Map([['pl1', ['L1']]])
-    const k = kiem(
-      [
-        mua(10, 5, { po_line_id: 'pl1' }),
-        // Đảo một phiếu xuất của L1: không làm L1 thành "đã xuất".
-        d({
-          qty: 2,
-          direction: 'out',
-          reason_code: 'X1',
-          production_order_id: 'L1',
-          la_dao: true,
-        }),
-        // Đảo phiếu nhập của dòng đơn khác: không thêm lệnh nhận hàng.
-        d({
-          qty: 3,
-          direction: 'out',
-          reason_code: 'N1',
-          po_line_id: 'pl9',
-          la_dao: true,
-        }),
-      ],
-      { lenh: new Map([...lenh, ['pl9', ['L9']]]) },
-    )
-    expect(k.thangs[0].lenhNhan).toEqual(['L1'])
-    expect(k.thangs[0].lenhChuaXuat).toEqual(['L1'])
+  it('nhận hàng của lệnh mà phiếu xuất không ghi lệnh: KHÔNG thành lưu ý (27/12/2026)', () => {
+    const k = kiem([mua(10, 5, { production_order_id: 'L1' }), cap(4)])
+    expect(luuYPhaiTich(k)).toEqual([])
   })
 
   it('mã phát sinh mà chưa lần nhập nào có giá', () => {
@@ -236,29 +189,27 @@ describe('B2 — lưu ý phải tích', () => {
     expect(thangSau('2026-12')).toBe('2027-01')
   })
 
-  it('mỗi tháng tối đa ba lưu ý, đúng thứ tự hộp bày, khoá ổn định', () => {
+  it('mỗi tháng tối đa hai lưu ý, đúng thứ tự hộp bày, khoá ổn định', () => {
     expect(
-      luuYThang({ thang: '2026-10', lenhChuaXuat: 13, lenhNhan: 15, maThieuGia: 1, dongThieuTyGia: 2 }), // prettier-ignore
+      luuYThang({ thang: '2026-10', maThieuGia: 1, dongThieuTyGia: 2 }), // prettier-ignore
     ).toEqual([
-      { key: 'lenh:2026-10', text: 'Tháng 10/2026: 13 / 15 lệnh nhận hàng chưa có phiếu xuất' },
       { key: 'gia:2026-10', text: 'Tháng 10/2026: 1 mã chưa lần nhập nào có giá' },
       { key: 'tygia:2026-10', text: 'Tháng 10/2026: 2 dòng nhập ngoại tệ thiếu tỷ giá' },
     ])
     expect(
-      luuYThang({ thang: '2026-09', lenhChuaXuat: 0, lenhNhan: 4, maThieuGia: 0, dongThieuTyGia: 0 }), // prettier-ignore
+      luuYThang({ thang: '2026-09', maThieuGia: 0, dongThieuTyGia: 0 }), // prettier-ignore
     ).toEqual([])
   })
 
   it('máy chủ đếm lưu ý của cả lượt từ kiemKy (Q6: mọi tháng còn mở)', () => {
-    const lenh = new Map([['PL1', ['LSX-1']]])
     const kk = kiem(
       [
         mua(10, null, { material_id: 'X', ngay: '2026-09-03' }),
-        mua(10, 100, { po_line_id: 'PL1', ngay: '2026-10-02' }),
+        mua(10, null, { material_id: 'Y', ngay: '2026-10-02' }),
       ],
-      { thangDau: '2026-09', lenh },
+      { thangDau: '2026-09' },
     )
-    expect(luuYPhaiTich(kk).map((l) => l.key)).toEqual(['gia:2026-09', 'lenh:2026-10'])
+    expect(luuYPhaiTich(kk).map((l) => l.key)).toEqual(['gia:2026-09', 'gia:2026-10'])
   })
 })
 
@@ -272,7 +223,7 @@ describe('B2 — bản chốt', () => {
     const kk = kiem(dong, { thangDau: '2026-09' })
     const tich = [
       { key: 'gia:2026-09', text: 'a' },
-      { key: 'lenh:2026-10', text: 'b' },
+      { key: 'tygia:2026-10', text: 'b' },
     ]
     const ban = banChot(dong, kk, tich)
     expect(ban.map((b) => [b.thang, b.den])).toEqual([
@@ -280,7 +231,7 @@ describe('B2 — bản chốt', () => {
       ['2026-10-01', '2026-10-31'],
     ])
     expect(ban[0].luu_y.map((l) => l.key)).toEqual(['gia:2026-09'])
-    expect(ban[1].luu_y.map((l) => l.key)).toEqual(['lenh:2026-10'])
+    expect(ban[1].luu_y.map((l) => l.key)).toEqual(['tygia:2026-10'])
     expect(ban[1].rows).toEqual(dungNxt(dong, '2026-10-01', '2026-10-31'))
     // BQ tháng 10 = (10×100 + 10×300) / 20 = 200; xuất 5 → 1.000.
     expect(ban[1].rows[0].don_gia).toBe(200)
@@ -309,17 +260,25 @@ describe('B2 — bản chốt', () => {
 describe('B3 — khoá sổ theo kỳ đã chốt (0300)', () => {
   it('đọc lỗi trigger: ngày khoá, lúc chốt, người chốt', () => {
     const msg = 'KHO_KHOA|2026-10-31|13/11/2026|Vũ Phương Thảo'
-    expect(docLoiKhoa(msg)).toEqual({ den: '2026-10-31', luc: '13/11/2026', ten: 'Vũ Phương Thảo' })
+    expect(docLoiKhoa(msg)).toEqual({
+      den: '2026-10-31',
+      luc: '13/11/2026',
+      ten: 'Vũ Phương Thảo',
+    })
     // supabase-js gói lỗi trong câu dài hơn — vẫn đọc được; người chốt đã xoá thì tên rỗng.
     expect(docLoiKhoa('error: KHO_KHOA|2026-09-30|02/10/2026|')).toEqual({ den: '2026-09-30', luc: '02/10/2026', ten: null }) // prettier-ignore
     expect(docLoiKhoa('duplicate key value')).toBeNull()
   })
 
   it('câu chặn nói khoá đến đâu, ai khoá, và hai cách gỡ (bản vẽ khung 5)', () => {
-    expect(cauKhoaSo({ den: '2026-10-31', luc: '13/11/2026', ten: 'Vũ Phương Thảo' })).toBe(
+    expect(
+      cauKhoaSo({ den: '2026-10-31', luc: '13/11/2026', ten: 'Vũ Phương Thảo' }),
+    ).toBe(
       'Sổ kho đã chốt đến hết 31/10/2026 (Vũ Phương Thảo, 13/11/2026). Chọn ngày chứng từ từ 01/11/2026, hoặc nhờ Kế toán trưởng mở lại tháng 10/2026.',
     )
-    expect(cauKhoaSo({ den: '2026-12-31', luc: null, ten: null })).toContain('từ 01/01/2027')
+    expect(cauKhoaSo({ den: '2026-12-31', luc: null, ten: null })).toContain(
+      'từ 01/01/2027',
+    )
   })
 
   it('ngày sau / tháng trước qua ranh năm', () => {

@@ -39,13 +39,11 @@ const PHAM_NHAN: Record<DhPham, string> = {
 const RO_NHAN: Record<DhRo, string> = {
   cho: 'Chờ hàng',
   tre: 'Trễ hẹn',
-  ra_kho: 'Ra kho chưa phiếu',
   all: 'Tất cả',
 }
 const RO_RONG: Record<DhRo, string> = {
   cho: 'Không lệnh nào còn đơn mua đang chờ hàng.',
   tre: 'Không đơn mua nào NCC đã xác nhận mà quá hẹn về.',
-  ra_kho: 'Không lệnh nào có hàng đã về mà kho hết khi chưa có phiếu xuất.',
   all: 'Không có lệnh nào trong phạm vi này.',
 }
 
@@ -175,7 +173,6 @@ export function DonHangScreen({
       role="radio"
       aria-checked={ro === r}
       onClick={() => datRo(r)}
-      className={r === 'ra_kho' && dem[r] > 0 ? 'dh-seg-stop' : undefined}
     >
       {RO_NHAN[r]} <span className="kh-num">{dem[r]}</span>
     </button>
@@ -318,7 +315,6 @@ export function DonHangScreen({
               <span className="chips">
                 {l.d.cho > 0 && <span className="chip">{l.d.cho} chờ hàng</span>}
                 {l.d.tre > 0 && <span className="chip warn">{l.d.tre} trễ</span>}
-                {l.d.ra > 0 && <span className="chip stop">{l.d.ra} mã ra kho</span>}
               </span>
             </Link>
           ))}
@@ -332,7 +328,6 @@ export function DonHangScreen({
               <col style={{ width: 122 }} />
               <col style={{ width: 86 }} />
               <col style={{ width: 80 }} />
-              <col style={{ width: 142 }} />
               {!hep && <col />}
               {!hep && <col style={{ width: 92 }} />}
             </colgroup>
@@ -346,12 +341,6 @@ export function DonHangScreen({
                 <th className="r">Chờ hàng</th>
                 <th className="r" title="Đơn NCC đã xác nhận, còn chờ, quá hẹn về">
                   Trễ hẹn
-                </th>
-                <th
-                  className="r"
-                  title="Mã đã về cho lệnh, kho không còn phần cho lệnh, chưa có phiếu xuất"
-                >
-                  Ra kho chưa phiếu
                 </th>
                 {!hep && <th>NCC đang trễ</th>}
                 {!hep && <th className="r">Nhập cuối</th>}
@@ -408,9 +397,6 @@ export function DonHangScreen({
                     <td className="r kh-num">
                       <So n={l.d.tre} tone="warn" />
                     </td>
-                    <td className="r kh-num">
-                      <So n={l.d.ra} tone="stop" />
-                    </td>
                     {!hep && (
                       <td title={l.d.ncc_tre.join(', ')}>
                         {l.d.ncc_tre.length === 0 ? (
@@ -433,9 +419,9 @@ export function DonHangScreen({
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={hep ? 6 : 8}>
+                <td colSpan={hep ? 5 : 7}>
                   {ds.length} / {dem.all} lệnh · Đơn mua = đơn đã duyệt trở đi (không gồm
-                  nháp, huỷ) · Ra kho chưa phiếu đếm MÃ
+                  nháp, huỷ)
                 </td>
               </tr>
             </tfoot>

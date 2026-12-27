@@ -121,7 +121,7 @@ export default async function HomNayPage() {
       hanTen: ro.filter(({ r }) => r.han).map(({ x }) => x.lenh.code),
       xong: ro.filter(({ r }) => r.xong).length,
     },
-    ton: { has: ton.counts.has, low: ton.counts.low, short: ton.counts.short },
+    ton: { has: ton.counts.has, low: ton.counts.low },
     kiemKe: {
       lam: dot.rows.filter((t) => thuocRo(t, 'lam')).length,
       cho: dot.rows.filter((t) => thuocRo(t, 'cho')).length,

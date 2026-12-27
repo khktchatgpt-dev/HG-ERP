@@ -18,7 +18,6 @@ const DATA: ChuanBiMoDot = {
     { id: 'hao', name: 'Lê Khắc Hào' },
     { id: 'ha', name: 'Hà Nguyễn Nữ' },
   ],
-  lenhChuaXuat: { so_lenh: 0, so_ma: 0 },
 }
 vi.mock('@/lib/api', () => ({
   api: () => Promise.resolve(DATA),

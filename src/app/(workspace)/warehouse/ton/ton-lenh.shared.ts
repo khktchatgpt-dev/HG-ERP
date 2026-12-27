@@ -19,7 +19,6 @@ export type LenhDong = {
   ma_ve: number
   xuat_du: number
   con_kho: number
-  thieu: number
   het: number
   ro: Record<RoLenh, boolean>
 }

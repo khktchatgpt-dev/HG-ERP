@@ -106,17 +106,15 @@ describe('tomTatLenh + roCuaLenh', () => {
   ]
   const t = tomTatLenh(rows, [MX05, MX06, YOTRIO, MX09])
 
-  it('đếm: còn trong kho / thiếu / kho hết / đã xuất đủ; bỏ lệnh chưa có hàng về', () => {
-    expect(
-      t.map((x) => [x.lenh.code, x.ma_ve, x.xuat_du, x.con_kho, x.thieu, x.het]),
-    ).toEqual([
-      ['01/26-27 - YOTRIO', 3, 0, 2, 1, 1],
-      ['06/26-27 - MX', 2, 1, 1, 0, 0],
-      ['05/26-27 - MX', 1, 0, 0, 0, 1],
+  it('đếm: còn trong kho / kho hết / đã xuất đủ; bỏ lệnh chưa có hàng về', () => {
+    expect(t.map((x) => [x.lenh.code, x.ma_ve, x.xuat_du, x.con_kho, x.het])).toEqual([
+      ['01/26-27 - YOTRIO', 3, 0, 2, 1],
+      ['06/26-27 - MX', 2, 1, 1, 0],
+      ['05/26-27 - MX', 1, 0, 0, 1],
     ])
   })
 
-  it('rổ: YOTRIO quá hạn → "han"; 06-MX hạn 29/11 chưa tới 7 ngày; 05-MX đã xong còn sót → "xong"', () => {
+  it('rổ: YOTRIO quá hạn → "han"; 06-MX hạn 29/11 chưa tới 7 ngày; 05-MX đã xong: chỉ vào "xong" khi kho còn hàng', () => {
     const ro = (code: string) =>
       roCuaLenh(
         t.find((x) => x.lenh.code === code)!,
@@ -130,7 +128,15 @@ describe('tomTatLenh + roCuaLenh', () => {
     })
     expect(ro('06/26-27 - MX').han).toBe(false)
     expect(roCuaLenh(t[1], '2026-11-22').han).toBe(true)
-    expect(ro('05/26-27 - MX')).toEqual({ con: false, han: false, xong: true, all: true })
+    // Kho đã hết thì không báo: phiếu xuất từ 04/12/2026 không ghi lệnh (27/12/2026).
+    expect(ro('05/26-27 - MX')).toEqual({
+      con: false,
+      han: false,
+      xong: false,
+      all: true,
+    })
+    const mx5 = t.find((x) => x.lenh.code === '05/26-27 - MX')!
+    expect(roCuaLenh({ ...mx5, con_kho: 1 }, '2026-10-12').xong).toBe(true)
   })
 
   it('giữ cho lệnh khác + cột "Của lệnh" theo thứ tự chia', () => {

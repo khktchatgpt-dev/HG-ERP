@@ -7,8 +7,6 @@ import { dungNxt, kyThang } from '@/lib/kho-nxt'
 import { todayVn } from '@/lib/date-vn'
 import { nxtRepo } from './nxt.repo'
 import { giaTheoMa } from '@/lib/kho-gia-tri-ton'
-import { tomTatLenh } from '@/lib/kho-ton-lenh'
-import { hangLenhService } from './hang-lenh.service'
 import { docsRepo, insertMovements, warehousesRepo } from './stock.repo'
 import { stockService } from './stock.service'
 import { departmentsRepo } from '@/modules/core/departments/departments.repo'
@@ -254,26 +252,22 @@ export type NhomMoDot = {
 export type ChuanBiMoDot = {
   nhom: NhomMoDot[]
   nguoi: { id: string; name: string }[]
-  /** Q3: hàng của lệnh đã về mà chưa ghi xuất — cảnh báo đầu hộp mở đợt. */
-  lenhChuaXuat: { so_lenh: number; so_ma: number }
 }
 
 export const stocktakesService = {
   /**
    * DỮ LIỆU HỘP MỞ ĐỢT (B7a). Số "Sẽ đếm" lấy từ CHÍNH hàm sinh dòng đếm
-   * (`danhSachDemNhom`), cảnh báo lệnh từ cùng hàm màn Tồn kho › Theo lệnh.
+   * (`danhSachDemNhom`).
    */
   async chuanBiMoDot(user: User): Promise<ChuanBiMoDot> {
     await assertRead(user)
-    const [ds, nguoi, dot, lenh, phan] = await Promise.all([
+    const [ds, nguoi, dot, phan] = await Promise.all([
       danhSachDemNhom(),
       nguoiKho(),
       dotNhomDaDuyet(),
-      hangLenhService.tatCa(user),
       taiPhanCong(),
     ])
     const cuoi = kiemCuoiTheoNhom(dot)
-    const con = tomTatLenh(lenh.rows, lenh.lenh).filter((x) => x.con_kho > 0)
     return {
       nhom: ds.map((n) => ({
         group_name: n.group_name,
@@ -286,10 +280,6 @@ export const stocktakesService = {
             ?.name ?? null,
       })),
       nguoi,
-      lenhChuaXuat: {
-        so_lenh: con.length,
-        so_ma: con.reduce((s, x) => s + x.con_kho, 0),
-      },
     }
   },
 

@@ -12,7 +12,7 @@ const so: SoBan = {
     hanTen: ['01/26-27 - YOTRIO', '01/26-27 - JAWOLL', 'X'],
     xong: 3,
   },
-  ton: { has: 240, low: 5, short: 73 },
+  ton: { has: 240, low: 5 },
   kiemKe: { lam: 0, cho: 1 },
   deNghi: { viec: 0 },
 }
@@ -50,6 +50,12 @@ describe('dungHomNay', () => {
     expect(tim('kk-cho')).toMatchObject({ n: 1, href: '/warehouse/kiem-ke?ro=cho' })
   })
 
+  it('phiếu xuất không ghi lệnh → không nói "chưa ghi xuất", không tô đỏ khối Xuất (27/12/2026)', () => {
+    const xuat = dungHomNay(so)[1]
+    expect(JSON.stringify(xuat)).not.toMatch(/ghi xuất|ghi bù/)
+    expect(xuat.so.map((s) => s.tone)).toEqual(['b', 'warn', 'b'])
+  })
+
   it('số 0 vẫn hiện, tông nhạt — không tô đỏ', () => {
     expect(tim('hom-nay')).toMatchObject({ n: 0, tone: 'z' })
     expect(tim('kk-lam')).toMatchObject({ n: 0, tone: 'z' })
@@ -58,7 +64,7 @@ describe('dungHomNay', () => {
   it('câu nhắc: đơn quá hẹn có thể đã về; lệnh gấp nêu tối đa 2 lệnh', () => {
     const g = dungHomNay(so)
     expect(g[0].nhac).toBe('16 đơn quá hẹn có thể đã về mà chưa ai ghi phiếu')
-    expect(g[1].nhac).toBe('Gấp: 01/26-27 - YOTRIO · 01/26-27 - JAWOLL')
+    expect(g[1].nhac).toBe('Tới hạn xuất hàng: 01/26-27 - YOTRIO · 01/26-27 - JAWOLL')
     const yen = dungHomNay({ ...so, hangVe: { ...so.hangVe, overdue: 0 }, lenh: { ...so.lenh, hanTen: [] } }) // prettier-ignore
     expect([yen[0].nhac, yen[1].nhac]).toEqual([null, null])
   })

@@ -24,8 +24,9 @@ import {
  *  · CHẶN (Q3): mã tồn âm cuối tháng · đợt kiểm kê chưa xong có mốc chốt sổ
  *    trong kỳ (số thừa/thiếu của đợt phải vào sổ trước khi khoá).
  *  · LƯU Ý (không chặn, người chốt phải tích từng mục khi có nút Chốt ở B2):
- *    lệnh nhận hàng mua trong tháng mà trong tháng không có dòng xuất nào cho
- *    lệnh · mã có phát sinh mà chưa lần nhập nào có giá · dòng USD thiếu tỷ giá.
+ *    mã có phát sinh mà chưa lần nhập nào có giá · dòng USD thiếu tỷ giá.
+ *    (Mục "lệnh nhận hàng chưa có phiếu xuất" bỏ 27/12/2026: phiếu xuất từ 04/12 không
+ *    ghi lệnh nên lệnh nào cũng bị báo.)
  *  · TÓM TẮT bản chốt: dòng xuất / dòng KK thừa không giá sẽ nhận đơn giá bình
  *    quân của tháng, giá trị xuất, giá trị tồn cuối cả kho — cùng `dungNxt` của
  *    Báo cáo tháng.
@@ -47,10 +48,6 @@ export type KiemThang = {
   den: string
   /** Mã tồn âm cuối tháng — CHẶN. */
   tonAm: string[]
-  /** Lệnh có hàng mua về (dòng đơn của lệnh) trong tháng. */
-  lenhNhan: string[]
-  /** Phần của `lenhNhan` trong tháng không có dòng xuất nào cho lệnh. */
-  lenhChuaXuat: string[]
   /** Mã có phát sinh trong tháng mà chưa lần nhập nào có giá. */
   maThieuGia: string[]
   /** Dòng nhập ngoại tệ thiếu tỷ giá trong tháng. */
@@ -74,7 +71,7 @@ export type KiemKy = {
   /** Số điều kiện chặn còn trượt (mỗi tháng có mã âm tính 1, mỗi đợt mở tính 1). */
   soChan: number
   /** Đếm KHÔNG trùng qua mọi tháng — cho dòng lưu ý trên Báo cáo tháng. */
-  tong: { lenhChuaXuat: number; maThieuGia: number; dongThieuTyGia: number }
+  tong: { maThieuGia: number; dongThieuTyGia: number }
 }
 
 /** Tháng `YYYY-MM` liền sau. */
@@ -111,18 +108,12 @@ export function thangDaQua(
 
 const LA_XUAT = new Set<string>(COT_XUAT)
 
-function kiemMotThang(
-  dong: readonly DongSo[],
-  thang: string,
-  lenhCuaDong: ReadonlyMap<string, readonly string[]>,
-): KiemThang {
+function kiemMotThang(dong: readonly DongSo[], thang: string): KiemThang {
   const { tu, den } = kyThang(`${thang}-01`)
   const rows = dungNxt(dong, tu, den)
   const theoCot: Record<CotXuat, number> = { choLenh: 0, kkThieu: 0, xuatKhac: 0 }
   let dongXuat = 0
   let dongKkThua = 0
-  const nhan = new Set<string>()
-  const xuat = new Set<string>()
   for (const d of dong) {
     if (d.ngay < tu || d.ngay > den || d.la_dao) continue
     const c = chieuDong(d)
@@ -130,12 +121,8 @@ function kiemMotThang(
     if (LA_XUAT.has(c.cot)) {
       dongXuat++
       theoCot[c.cot as CotXuat]++
-      if (d.production_order_id) xuat.add(d.production_order_id)
     } else if (c.cot === 'kkThua' && d.unit_cost == null) {
       dongKkThua++
-    } else if (c.cot === 'mua') {
-      if (d.po_line_id) for (const l of lenhCuaDong.get(d.po_line_id) ?? []) nhan.add(l)
-      if (d.production_order_id) nhan.add(d.production_order_id)
     }
   }
   let gtXuat = 0
@@ -150,13 +137,10 @@ function kiemMotThang(
     if (r.ton_cuoi < -1e-9) tonAm.push(r.material_id)
     if (r.phat_sinh && r.don_gia == null) maThieuGia.push(r.material_id)
   }
-  const lenhNhan = [...nhan].sort()
   return {
     thang,
     den,
     tonAm,
-    lenhNhan,
-    lenhChuaXuat: lenhNhan.filter((id) => !xuat.has(id)),
     maThieuGia,
     dongThieuTyGia,
     dongXuat,
@@ -170,22 +154,17 @@ function kiemMotThang(
 /**
  * Kiểm mọi tháng từ `thangDau` tới `thang` (gồm hai đầu). `dong` phải là MỌI
  * dòng sổ tới hết tháng `thang` (đúng đầu vào của `dungNxt`).
- * `lenhCuaDong`: dòng đơn mua → các lệnh có phần trên dòng đó.
  */
 export function kiemKy(o: {
   dong: readonly DongSo[]
   thangDau: string
   thang: string
-  lenhCuaDong: ReadonlyMap<string, readonly string[]>
   dotKiemKe: readonly DotKiemKeMo[]
 }): KiemKy {
   const den = kyThang(`${o.thang}-01`).den
   const dau = o.thangDau < o.thang ? o.thangDau : o.thang
-  const thangs = dsThangKiem(dau, o.thang).map((t) =>
-    kiemMotThang(o.dong, t, o.lenhCuaDong),
-  )
+  const thangs = dsThangKiem(dau, o.thang).map((t) => kiemMotThang(o.dong, t))
   const dotMo = o.dotKiemKe.filter((t) => t.freeze_ngay != null && t.freeze_ngay <= den)
-  const lenh = new Set(thangs.flatMap((t) => t.lenhChuaXuat))
   const ma = new Set(thangs.flatMap((t) => t.maThieuGia))
   return {
     den,
@@ -193,7 +172,6 @@ export function kiemKy(o: {
     dotMo,
     soChan: thangs.filter((t) => t.tonAm.length > 0).length + dotMo.length,
     tong: {
-      lenhChuaXuat: lenh.size,
       maThieuGia: ma.size,
       dongThieuTyGia: thangs.reduce((s, t) => s + t.dongThieuTyGia, 0),
     },
@@ -211,23 +189,16 @@ export type LuuY = { key: string; text: string }
 /** Số đếm của một tháng — nhận cả `KiemThang` (máy chủ) lẫn bản đã gắn tên (màn). */
 export type DemLuuY = {
   thang: string
-  lenhChuaXuat: number
-  lenhNhan: number
   maThieuGia: number
   dongThieuTyGia: number
 }
 
 const nhanThang = (t: string) => `${t.slice(5, 7)}/${t.slice(0, 4)}`
 
-/** Lưu ý của MỘT tháng, đúng thứ tự hộp bày: lệnh chưa xuất · mã thiếu giá · tỷ giá. */
+/** Lưu ý của MỘT tháng, đúng thứ tự hộp bày: mã thiếu giá · tỷ giá. */
 export function luuYThang(t: DemLuuY): LuuY[] {
   const out: LuuY[] = []
   const th = `Tháng ${nhanThang(t.thang)}`
-  if (t.lenhChuaXuat > 0)
-    out.push({
-      key: `lenh:${t.thang}`,
-      text: `${th}: ${t.lenhChuaXuat} / ${t.lenhNhan} lệnh nhận hàng chưa có phiếu xuất`,
-    })
   if (t.maThieuGia > 0)
     out.push({
       key: `gia:${t.thang}`,
@@ -246,8 +217,6 @@ export function luuYPhaiTich(kk: KiemKy): LuuY[] {
   return kk.thangs.flatMap((t) =>
     luuYThang({
       thang: t.thang,
-      lenhChuaXuat: t.lenhChuaXuat.length,
-      lenhNhan: t.lenhNhan.length,
       maThieuGia: t.maThieuGia.length,
       dongThieuTyGia: t.dongThieuTyGia,
     }),
@@ -347,7 +316,8 @@ export function thangTruoc(thang: string): string {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
 }
 
-const dmyIso = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
+const dmyIso = (iso: string) =>
+  `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 const nhanThangIso = (thang: string) => `${thang.slice(5, 7)}/${thang.slice(0, 4)}`
 
 /** Ngày kế tiếp của ngày `YYYY-MM-DD` (theo lịch, không theo múi giờ). */
@@ -387,7 +357,10 @@ export function cauKhoaSo(k: LoiKhoa): string {
  * Các tháng đã chốt liền nhau (chốt tháng M chốt luôn tháng trước còn mở), nên
  * tháng trước còn chốt thì khoá lùi về cuối tháng đó; không thì hết khoá (null).
  */
-export function khoaSauMoLai(thang: string, thangDaChot: readonly string[]): string | null {
+export function khoaSauMoLai(
+  thang: string,
+  thangDaChot: readonly string[],
+): string | null {
   const truoc = thangTruoc(thang)
   if (!thangDaChot.includes(truoc)) return null
   const [y, m] = truoc.split('-').map(Number)

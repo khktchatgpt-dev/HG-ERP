@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { isoToVn } from '@/lib/date-vn'
 import { lenhGon, type LenhDong, type MaChiTiet } from './ton-lenh.shared'
 
@@ -11,10 +12,10 @@ type Ngan = 'con' | 'het' | 'du'
 
 /**
  * CHI TIẾT MỘT LỆNH — mở NGAY DƯỚI DÒNG của Tồn kho theo lệnh (Kho lối ERP · B1,
- * K2: chi tiết dưới dòng thay hộp nổi). Chỉ để xem; nút duy nhất là "Xuất cho
- * lệnh này" (mở phiếu xuất đã chọn sẵn lệnh).
+ * K2: chi tiết dưới dòng thay hộp nổi). Chỉ để xem; bấm mã sang Tồn kho
+ * theo mã, nơi có các phiếu gần nhất.
  *
- * Ba ngăn: Còn trong kho · Kho hết · Đã xuất đủ. Mã chung với lệnh khác thì nói
+ * Ba ngăn: Còn trong kho · Kho hết · Đã xuất đủ (phiếu có ghi lệnh). Mã chung với lệnh khác thì nói
  * rõ lệnh kia; ở ngăn Kho hết mỗi dòng nói VÌ SAO (tồn 0, hay tồn đang chia cho
  * lệnh hạn xuất sớm hơn — NK-0044 của 06-MX đang chia cho YOTRIO).
  */
@@ -25,7 +26,6 @@ export function LenhChiTiet({ lenh, rows }: { lenh: LenhDong; rows: MaChiTiet[] 
   const [ngan, setNgan] = useState<Ngan>(con.length > 0 ? 'con' : het.length > 0 ? 'het' : 'du') // prettier-ignore
   const theoMa = (a: MaChiTiet, b: MaChiTiet) => a.code.localeCompare(b.code, 'vi')
   const ds = (ngan === 'con' ? con : ngan === 'het' ? het : du).slice().sort(theoMa)
-  const thieu = (r: MaChiTiet) => r.chia < r.con - EPS
 
   return (
     <div role="region" aria-label={`Hàng của lệnh ${lenh.code}`}>
@@ -49,18 +49,18 @@ export function LenhChiTiet({ lenh, rows }: { lenh: LenhDong; rows: MaChiTiet[] 
         ))}
         <span className="sp">
           {lenh.xuat_cuoi
-            ? `xuất gần nhất ${isoToVn(lenh.xuat_cuoi)}`
-            : 'chưa ghi xuất lần nào'}
+            ? `phiếu cũ có ghi lệnh: ${isoToVn(lenh.xuat_cuoi)}`
+            : 'không có phiếu xuất nào ghi lệnh này'}
         </span>
       </div>
 
       {ds.length === 0 ? (
         <div className="kh-in-rong">
           {ngan === 'con'
-            ? 'Kho không còn hàng nào của lệnh này để xuất.'
+            ? 'Kho không còn hàng nào của lệnh này.'
             : ngan === 'het'
-              ? 'Mọi mã còn phần của lệnh đều còn hàng trong kho.'
-              : 'Chưa mã nào đã xuất đủ phần đã về.'}
+              ? 'Không mã nào của lệnh đã hết trong kho.'
+              : 'Không mã nào xuất đủ theo phiếu có ghi lệnh. Phiếu từ 04/12/2026 không ghi lệnh.'}
         </div>
       ) : (
         <table
@@ -79,7 +79,6 @@ export function LenhChiTiet({ lenh, rows }: { lenh: LenhDong; rows: MaChiTiet[] 
             <col style={{ width: 56 }} />
             <col style={{ width: 84 }} />
             <col style={{ width: 84 }} />
-            {ngan !== 'du' && <col style={{ width: 108 }} />}
             {ngan === 'con' && <col style={{ width: 88 }} />}
             {ngan !== 'du' && <col style={{ width: ngan === 'con' ? 190 : 280 }} />}
           </colgroup>
@@ -89,26 +88,39 @@ export function LenhChiTiet({ lenh, rows }: { lenh: LenhDong; rows: MaChiTiet[] 
               <th>Tên vật tư</th>
               <th>ĐVT</th>
               <th className="r">Đã về</th>
-              <th className="r">Đã xuất</th>
-              {ngan !== 'du' && <th className="r">Còn của lệnh</th>}
-              {ngan === 'con' && <th className="r">Kho chia</th>}
+              <th
+                className="r"
+                title="Phiếu xuất có ghi lệnh; phiếu từ 04/12/2026 không ghi"
+              >
+                Đã xuất
+              </th>
+              {ngan === 'con' && (
+                <th className="r" title="Phần tồn thật máy ước cho lệnh này">
+                  Kho còn
+                </th>
+              )}
               {ngan !== 'du' && <th>{ngan === 'con' ? 'Ghi chú' : 'Vì sao kho hết'}</th>}
             </tr>
           </thead>
           <tbody>
             {ds.map((r) => (
               <tr key={r.material_id}>
-                <td className="kh-ma">{r.code}</td>
+                <td>
+                  <Link
+                    href={`/warehouse/ton?ro=all&q=${encodeURIComponent(r.code)}`}
+                    className="kh-ma kh-lnk"
+                    title="Xem tồn và phiếu gần nhất của mã"
+                  >
+                    {r.code}
+                  </Link>
+                </td>
                 <td title={r.name} className={ngan === 'het' ? 'kh-mut' : undefined}>
                   {r.name}
                 </td>
                 <td className="kh-mut">{r.unit}</td>
                 <td className="r kh-num">{so(r.ve)}</td>
                 <td className="r kh-num kh-mut">{r.xuat > EPS ? so(r.xuat) : '·'}</td>
-                {ngan !== 'du' && <td className="r kh-num kh-b">{so(r.con)}</td>}
-                {ngan === 'con' && (
-                  <td className={`r kh-num${thieu(r) ? 'kh-warn' : ''}`}>{so(r.chia)}</td>
-                )}
+                {ngan === 'con' && <td className="r kh-num kh-b">{so(r.chia)}</td>}
                 {ngan !== 'du' && (
                   <td
                     title={
@@ -117,9 +129,6 @@ export function LenhChiTiet({ lenh, rows }: { lenh: LenhDong; rows: MaChiTiet[] 
                   >
                     {ngan === 'con' ? (
                       <>
-                        {thieu(r) && (
-                          <span className="kh-tag warn">thiếu {so(r.con - r.chia)}</span>
-                        )}
                         {r.chung.length > 0 && (
                           <span className="kh-tag">
                             chung {r.chung.map(lenhGon).join(', ')}
@@ -139,9 +148,6 @@ export function LenhChiTiet({ lenh, rows }: { lenh: LenhDong; rows: MaChiTiet[] 
         </table>
       )}
       <div className="kh-in-rong" style={{ padding: '6px 12px', fontSize: 11.5 }}>
-        {lenh.xong
-          ? 'Lệnh đã xong: tổ đã lấy mà chưa ghi thì ghi bù ở phiếu xuất; mã kho đã hết thì không ghi được (không xuất quá tồn). '
-          : 'Ghi xuất ở phiếu xuất — số điền sẵn đúng cột "Kho chia". '}
         Số theo ĐVT từng mã, không cộng dồn.
       </div>
     </div>

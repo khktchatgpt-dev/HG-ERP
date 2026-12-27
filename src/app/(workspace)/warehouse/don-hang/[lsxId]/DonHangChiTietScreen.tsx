@@ -34,8 +34,7 @@ const TAB_TEN: Record<DhTab, string> = {
  * KHO · TRANG MỘT LỆNH — khuôn D (bản vẽ 3, Q14 duyệt 01/12/2026). Bản 1 có dải
  * 5 ô "Đường đi" + khối "Vướng gì" — cùng năm con số lặp ba chỗ, lưới còn 13
  * dòng ở màn 800px; chủ dự án chê "rối, thừa". Nay: đầu trang (mã · khách — Kho
- * không theo lịch xuất hàng) · MỘT dòng nhắc đỏ khi có hàng ra kho chưa phiếu ·
- * tab Đơn mua (mặc định) / Vật tư / Phiếu nhập — mỗi tab tự có thanh lọc một dòng.
+ * không theo lịch xuất hàng) · tab Đơn mua (mặc định) / Vật tư / Phiếu nhập — mỗi tab tự có thanh lọc một dòng.
  */
 export function DonHangChiTietScreen({
   lenh,
@@ -72,21 +71,12 @@ export function DonHangChiTietScreen({
   const [chonDon, setChonDon] = useState<string | null>(null)
   const phieu = phieuCuaLenh(rows)
   const nccTheoDon = Object.fromEntries(rows.map((r) => [r.po_id, r.supplier]))
-  const raKho = ma.filter((m) => m.tinh === 'ra_kho')
 
   const doiTab = (t: DhTab) => {
     setTab(t)
     const url = `${window.location.pathname}${t === 'don-mua' ? '' : `?tab=${t}`}`
     window.history.replaceState(null, '', url)
   }
-  const xemRaKho = () => {
-    setLoc('ra_kho')
-    setQMa('')
-    setNhomMa('')
-    setNccMa('')
-    doiTab('vat-tu')
-  }
-
   // Đơn để "Mở đơn": dòng đang chọn ở tab Đơn mua; ở tab Vật tư thì mã đang
   // chọn phải có ĐÚNG MỘT đơn đang chờ hàng.
   const maChon = ma.find((m) => m.ma === chonMa) ?? null
@@ -155,22 +145,6 @@ export function DonHangChiTietScreen({
       />
 
       <div ref={khung} style={{ height: 0, width: '100%' }} aria-hidden />
-      {raKho.length > 0 && (
-        <div className="dh-nhac" role="status">
-          <b title={raKho.map((m) => `${m.ma} ${m.ten}`).join('\n')}>
-            {raKho.length} mã đã về mà kho không còn, chưa có phiếu xuất
-          </b>
-          <span className="go">
-            <button type="button" className="dh-lnk" onClick={xemRaKho}>
-              Xem {raKho.length} mã
-            </button>
-            <Link href="/warehouse/xuat" className="dh-lnk">
-              Ghi phiếu xuất bù ›
-            </Link>
-          </span>
-        </div>
-      )}
-
       <TabNgang
         label="Nội dung lệnh"
         tabs={(['don-mua', 'vat-tu', 'phieu-nhap'] as const).map((t) => ({
@@ -253,7 +227,10 @@ export function DonHangChiTietScreen({
           ) : tab === 'don-mua' ? (
             <>Bấm dòng chọn đơn · bấm mã đơn hoặc Enter mở trang đơn</>
           ) : tab === 'vat-tu' ? (
-            <>Bấm dòng chọn mã → “Mở đơn” khi mã chỉ có một đơn đang chờ</>
+            <>
+              Bấm mã xem tồn và phiếu gần nhất · bấm dòng để chọn, rồi “Mở đơn” khi mã chỉ
+              có một đơn đang chờ
+            </>
           ) : (
             <>Bấm mã phiếu để mở phiếu · bấm mã đơn để mở trang đơn</>
           )

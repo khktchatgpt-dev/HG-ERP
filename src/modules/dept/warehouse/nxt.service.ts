@@ -3,7 +3,7 @@ import { canEnterWorkspace } from '@/workspaces/access'
 import { BadRequest, Conflict, Forbidden } from '@/server/http'
 import { assertAction, canAction } from '@/modules/core/rbac/rbac.service'
 import { todayVn } from '@/lib/date-vn'
-import { chieuDong, doiChieuSo, dungNxt, giaVnd, kyThang, laCotNhap, type Cot, type DongNxt, type DongSo } from '@/lib/kho-nxt' // prettier-ignore
+import { chieuDong, doiChieuSo, dungNxt, giaVnd, kyThang, laCotNhap, type Cot, type DongNxt } from '@/lib/kho-nxt' // prettier-ignore
 import { banChot, kiemKy, luuYPhaiTich, thangDaQua, thangSau, tuBanChot, type DotKiemKeMo, type KiemKy, type KiemThang } from '@/lib/kho-kiem-ky' // prettier-ignore
 import { nxtRepo, type KyDaChot, type NhatKyKy } from './nxt.repo'
 import { stocktakesRepo } from './stocktakes.repo'
@@ -80,13 +80,8 @@ export type NxtBaoCao = {
 type VtHien = { id: string; code: string; name: string }
 
 /** `KiemKy` đã gắn mã/tên để bày — client chỉ nhận phần này. */
-export type KiemThangHien = Omit<
-  KiemThang,
-  'tonAm' | 'lenhNhan' | 'lenhChuaXuat' | 'maThieuGia'
-> & {
+export type KiemThangHien = Omit<KiemThang, 'tonAm' | 'maThieuGia'> & {
   tonAm: VtHien[]
-  lenhNhan: number
-  lenhChuaXuat: { id: string; code: string }[]
   maThieuGia: VtHien[]
 }
 export type KiemKyHien = Omit<KiemKy, 'thangs'> & { thangs: KiemThangHien[] }
@@ -116,9 +111,8 @@ export const nxtService = {
     const qua = kyNay ? null : thangDaQua(ky, homNay)
     // Tháng nằm trong phần đã khoá (≤ tháng chốt mới nhất) thì không còn gì để kiểm.
     const thangKiem = qua && (!chotCuoi || qua > chotCuoi.thang) ? qua : null
-    const [vt, lenhDon, dotKiemKe] = await Promise.all([
+    const [vt, dotKiemKe] = await Promise.all([
       nxtRepo.vatTu(tinh.map((r) => r.material_id)),
-      thangKiem ? nxtRepo.lenhCuaDongDon(dongDonNhan(dong)) : null,
       thangKiem ? stocktakesRepo.listOpen() : null,
     ])
     const rows: NxtDong[] = tinh.map((r) => {
@@ -170,20 +164,13 @@ export const nxtService = {
     }
 
     let kiem: KiemKyHien | null = null
-    if (thangKiem && lenhDon && dotKiemKe) {
+    if (thangKiem && dotKiemKe) {
       const k = kiemKy({
         dong,
         thangDau: thangMo(chotCuoi, thangDau, thangKiem),
         thang: thangKiem,
-        lenhCuaDong: lenhDon.lenh,
         dotKiemKe: dotKiemKe.map(dotMo),
       })
-      // Mã lệnh đã nhúng cùng lượt đọc dòng đơn; chỉ đọc thêm cho lệnh gắn thẳng trên dòng sổ (hiếm).
-      const maLenh = lenhDon.ma
-      const thieuMa = k.thangs
-        .flatMap((t) => t.lenhChuaXuat)
-        .filter((id) => !maLenh.has(id))
-      if (thieuMa.length > 0) for (const [id, code] of await nxtRepo.maLenh(thieuMa)) maLenh.set(id, code) // prettier-ignore
       const hienVt = (id: string): VtHien => {
         const m = vt.get(id)
         return { id, code: m?.code ?? '?', name: m?.name ?? '(vật tư không còn trong danh mục)' } // prettier-ignore
@@ -193,10 +180,6 @@ export const nxtService = {
         thangs: k.thangs.map((t) => ({
           ...t,
           tonAm: t.tonAm.map(hienVt),
-          lenhNhan: t.lenhNhan.length,
-          lenhChuaXuat: t.lenhChuaXuat
-            .map((id) => ({ id, code: maLenh.get(id) ?? id }))
-            .sort((a, b) => a.code.localeCompare(b.code, 'vi')),
           maThieuGia: t.maThieuGia
             .map(hienVt)
             .sort((a, b) => a.code.localeCompare(b.code, 'vi')),
@@ -256,12 +239,10 @@ export const nxtService = {
       (m, d) => (!m || d.ngay < m ? d.ngay : m),
       null,
     )
-    const lenhDon = await nxtRepo.lenhCuaDongDon(dongDonNhan(dong))
     const k = kiemKy({
       dong,
       thangDau: thangMo(chotCuoi, thangDauSo, input.thang),
       thang: input.thang,
-      lenhCuaDong: lenhDon.lenh,
       dotKiemKe: dot.map(dotMo),
     })
     if (k.soChan > 0) {
@@ -317,11 +298,6 @@ export const nxtService = {
 function laMotThang(ky: { tu: string; den: string }): boolean {
   const t = kyThang(ky.tu)
   return t.tu === ky.tu && t.den === ky.den
-}
-
-/** Dòng đơn mua của các dòng NHẬP (không đảo) — đầu vào `lenhCuaDongDon`. */
-function dongDonNhan(dong: readonly DongSo[]): string[] {
-  return dong.flatMap((d) => (d.direction === 'in' && d.po_line_id && !d.la_dao ? [d.po_line_id] : [])) // prettier-ignore
 }
 
 /** Tháng đầu còn mở: sau tháng chốt mới nhất; chưa chốt gì thì tháng đầu của sổ. */

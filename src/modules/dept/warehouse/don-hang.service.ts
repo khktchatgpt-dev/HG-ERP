@@ -51,7 +51,7 @@ function khoTheoDon(t: TonLenhAll): Map<string, DhKho[]> {
  *  · `loadDonTheoLenh` — đơn mua của từng đơn hàng (đặt, nháp, chờ, trễ, phiếu nhập);
  *  · `hangLenhService.tatCa` — đã về, đã cấp, phần tồn chia cho từng đơn hàng.
  * Danh sách = mọi đơn hàng ĐANG CHẠY + đơn hàng đã xong mà vẫn còn hàng của nó
- * (còn phần chưa cấp) — để "ra kho chưa phiếu" của đơn đã xong không biến mất.
+ * (còn phần chưa cấp).
  * `chiDon` = trang một đơn hàng: cùng hàm, lọc một đơn, nên hai trang ra một số.
  * Chỉ đọc: Kho không sửa đơn mua.
  */
@@ -134,13 +134,9 @@ export async function loadDonHang(
         supplier: r.supplier,
         tinh: r.tinh,
         tre: r.tre,
-        nhoms: [
-          ...new Set(
-            r.dong.map((d) => nhomTheoMa.get(d.ma)).filter((n): n is string => !!n),
-          ),
-        ],
+        nhoms: [...new Set(r.dong.map((d) => nhomTheoMa.get(d.ma) || null))],
       })),
-      ra: ds.filter((m) => m.tinh === 'ra_kho').map((m) => m.nhom),
+      ra: ds.filter((m) => m.tinh === 'da_ve').map((m) => m.nhom),
     }
   })
   return { lenh, rows: kd.rows, ma }

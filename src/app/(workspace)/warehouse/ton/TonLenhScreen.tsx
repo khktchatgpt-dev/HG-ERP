@@ -27,13 +27,13 @@ const hoaDau = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const RO_NHAN: Record<RoLenh, string> = {
   con: 'Kho còn hàng của lệnh',
   han: 'Quá hạn · ≤ 7 ngày',
-  xong: 'Lệnh xong chưa ghi xuất',
+  xong: 'Lệnh xong, kho còn hàng',
   all: 'Tất cả',
 }
 const RO_KHAI: Record<RoLenh, { s: string; mau: string }> = {
-  con: { s: 'tổ chưa lấy hết', mau: 'c-xuat' },
-  han: { s: 'hạn xuất hàng gần / đã qua', mau: 'c-stop' },
-  xong: { s: 'sổ còn sót, kho đã hết', mau: 'c-mut' },
+  con: { s: 'hàng mua cho lệnh, còn ở kho', mau: 'c-xuat' },
+  han: { s: 'hạn xuất hàng gần / đã qua', mau: 'c-warn' },
+  xong: { s: 'dư lại sau khi lệnh xong', mau: 'c-mut' },
   all: { s: 'lệnh đã có hàng về', mau: 'c-mut' },
 }
 
@@ -61,11 +61,10 @@ function Han({ l, today }: { l: LenhDong; today: string }) {
  * TỒN KHO · THEO LỆNH — Kho lối ERP · B1 (khung chung `../_erp/khung.tsx`), nội
  * dung giữ từ Kho đợt 2 · B5 (https://claude.ai/artifact/L2FFuzCdLzMPzQJ7ULUprF).
  *
- * Câu màn trả lời: lệnh nào đang có hàng nằm trong kho mà tổ chưa lấy, lệnh nào
- * sắp / đã quá hạn xuất hàng, lệnh đã xong còn sót gì. Mỗi dòng một lệnh đã có
- * hàng về. Số đếm từ CÙNG hàm với hộp "Lấy hàng của lệnh" ở phiếu xuất.
+ * Câu màn trả lời: lệnh nào đang có hàng nằm trong kho, lệnh nào sắp / đã quá hạn
+ * xuất hàng, lệnh đã xong còn dư gì. Mỗi dòng một lệnh đã có hàng về. Phiếu xuất từ
+ * 04/12/2026 không ghi lệnh → màn chỉ nói hàng CÒN trong kho, không nói "chưa ghi xuất".
  *
- * K1: chọn dòng rồi bấm "Xuất cho lệnh" ở Action Pane (không nút trên dòng).
  * K2: ▸ / Enter / bấm đúp mở chi tiết lệnh NGAY DƯỚI DÒNG.
  */
 export function TonLenhScreen({
@@ -121,21 +120,14 @@ export function TonLenhScreen({
     RO_LENH.map((r) => [r, theoTim.filter((l) => l.ro[r]).length]),
   ) as Record<RoLenh, number>
   const rows = theoTim.filter((l) => l.ro[ro])
-  const cong = rows.reduce(
-    (a, l) => ({ con: a.con + l.con_kho, thieu: a.thieu + l.thieu }),
-    { con: 0, thieu: 0 },
-  )
+  const cong = rows.reduce((a, l) => a + l.con_kho, 0)
   const tongCon = lenh.reduce((s, l) => s + l.con_kho, 0)
-  const xuatCuoi = lenh.reduce<string | null>(
-    (a, l) => (l.xuat_cuoi && (!a || l.xuat_cuoi > a) ? l.xuat_cuoi : a),
-    null,
-  )
   const theoLenh = useMemo(() => {
     const m = new Map<string, MaChiTiet[]>()
     for (const c of chiTiet) m.set(c.lsx_id, [...(m.get(c.lsx_id) ?? []), c])
     return m
   }, [chiTiet])
-  const soCot = hep ? 5 : gon ? 9 : 11
+  const soCot = hep ? 5 : gon ? 8 : 10
 
   return (
     <KhoKhung label="Tồn kho theo lệnh">
@@ -206,28 +198,14 @@ export function TonLenhScreen({
         }))}
       />
 
-      {(ro === 'con' || ro === 'han') && tongCon > 0 && (
-        <div className="kh-note">
-          <span className="tag">Chưa ghi xuất</span>
-          <span>
-            {xuatCuoi
-              ? `Lần ghi xuất cho lệnh gần nhất: ${isoToVn(xuatCuoi)}. `
-              : 'Chưa có phiếu xuất cho lệnh nào. '}
-            {tongCon} mã dưới đây là hàng đã mua cho lệnh mà sổ chưa ghi giao cho tổ. Tổ
-            đã lấy thì ghi xuất để tồn trên máy đúng với kho thật.
-          </span>
-        </div>
-      )}
-      {ro === 'xong' && rows.length > 0 && (
-        <div className="kh-note mut">
-          <span className="tag">Lệnh đã xong</span>
-          <span>
-            Các lệnh này đã hoàn thành mà sổ còn mã chưa ghi xuất. Tổ đã lấy thật thì chọn
-            lệnh rồi bấm Ghi bù — phiếu xuất lùi ngày về ngày lấy. Mã kho đã hết (thường
-            do kiểm kê 15/09 đã trừ) thì không ghi bù được: không xuất quá tồn.
-          </span>
-        </div>
-      )}
+      <div className="kh-note mut">
+        <span className="tag">Cách đọc</span>
+        <span>
+          Hàng mua cho lệnh mà kho đang còn, tính theo tồn thật. Phiếu xuất từ 04/12/2026
+          không ghi lệnh nên máy không biết tổ nào đã lấy; muốn xem phiếu của một mã, bấm
+          mã đó trong chi tiết lệnh.
+        </span>
+      </div>
 
       <div ref={khung} style={{ height: 0, width: '100%' }} aria-hidden />
       {rows.length === 0 ? (
@@ -237,10 +215,10 @@ export function TonLenhScreen({
             q.trim()
               ? `Không lệnh nào khớp "${q.trim()}" trong rổ này.`
               : ro === 'xong'
-                ? 'Mọi lệnh đã xong đều đã ghi xuất hết hàng đã về.'
+                ? 'Không lệnh đã xong nào còn hàng trong kho.'
                 : ro === 'han'
                   ? 'Không lệnh nào quá hạn hoặc tới hạn xuất hàng trong 7 ngày mà kho còn hàng của lệnh.'
-                  : 'Kho không còn hàng nào đã mua cho lệnh mà chưa ghi xuất.'
+                  : 'Kho không còn hàng nào đã mua cho lệnh.'
           }
           tiep={
             <button
@@ -267,7 +245,6 @@ export function TonLenhScreen({
               {!hep && <col style={{ width: 70 }} />}
               {!hep && <col style={{ width: 82 }} />}
               <col style={{ width: hep ? 80 : 104 }} />
-              {!hep && <col style={{ width: 86 }} />}
               <col style={{ width: 76 }} />
               {!gon && <col style={{ width: 116 }} />}
             </colgroup>
@@ -284,22 +261,24 @@ export function TonLenhScreen({
                   </th>
                 )}
                 {!hep && (
-                  <th className="r" title="Mã đã xuất đủ">
+                  <th
+                    className="r"
+                    title="Mã đã xuất đủ theo phiếu có ghi lệnh (phiếu từ 04/12/2026 không ghi)"
+                  >
                     Xuất đủ
                   </th>
                 )}
                 <th className="r" title="Mã còn trong kho cho lệnh">
                   Còn kho
                 </th>
-                {!hep && (
-                  <th className="r" title="Mã tồn ít hơn phần của lệnh">
-                    Thiếu tồn
-                  </th>
-                )}
-                <th className="r" title="Mã kho đã hết">
+                <th className="r" title="Mã đã về, tồn không còn chia cho lệnh">
                   Kho hết
                 </th>
-                {!gon && <th>Xuất gần nhất</th>}
+                {!gon && (
+                  <th title="Phiếu xuất có ghi lệnh; phiếu từ 04/12/2026 không ghi">
+                    Phiếu cũ cuối
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -354,7 +333,6 @@ export function TonLenhScreen({
                           <span
                             className={`kh-tag ${l.xong ? 'done' : l.status === 'in_progress' ? 'run' : ''}`}
                           >
-                            {/* Cột 92px: lệnh xong ghi gọn — rổ "Lệnh xong chưa ghi xuất" đã nói việc ghi bù. */}
                             {l.xong ? 'Đã xong' : hoaDau(nhanTrangThaiLenh(l.status))}
                           </span>
                         </td>
@@ -374,21 +352,13 @@ export function TonLenhScreen({
                       )}
                       <td className="r kh-num">
                         <So n={l.con_kho} tone="b" />
-                        {hep && l.thieu > 0 && (
-                          <span className="kh-warn"> · {l.thieu} thiếu</span>
-                        )}
                       </td>
-                      {!hep && (
-                        <td className="r kh-num">
-                          <So n={l.thieu} tone="warn" />
-                        </td>
-                      )}
                       <td className="r kh-num kh-mut">
                         <So n={l.het} />
                       </td>
                       {!gon && (
                         <td className={l.xuat_cuoi ? 'kh-num kh-mut' : 'kh-empty'}>
-                          {l.xuat_cuoi ? isoToVn(l.xuat_cuoi) : 'chưa xuất'}
+                          {l.xuat_cuoi ? isoToVn(l.xuat_cuoi) : '—'}
                         </td>
                       )}
                     </tr>
@@ -406,9 +376,8 @@ export function TonLenhScreen({
             <tfoot>
               <tr>
                 <td colSpan={soCot}>
-                  {rows.length} lệnh · {cong.con} mã còn trong kho cho lệnh
-                  {cong.thieu > 0 && ` · ${cong.thieu} mã tồn ít hơn phần của lệnh`} ·
-                  không gồm lệnh chưa có hàng về
+                  {rows.length} lệnh · {cong} mã còn trong kho cho lệnh · không gồm lệnh
+                  chưa có hàng về
                 </td>
               </tr>
             </tfoot>

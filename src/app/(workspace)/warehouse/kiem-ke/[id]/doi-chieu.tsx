@@ -33,7 +33,8 @@ export function useDoiChieu(dong: DongDem[], dc: DoiChieuDl) {
       tienThua: cong(thua),
       tienThieu: cong(thieu),
       thieuGia: [...thua, ...thieu].filter((l) => l.chenh_tien == null).length,
-      // "Đáng soát": sổ còn hàng mà đếm ra 0 — hay gặp nhất là hàng đã cấp cho lệnh chưa ghi xuất.
+      // "Đáng soát": sổ còn hàng mà đếm ra 0. Duyệt trừ theo sổ CHỐT lúc bắt đầu đếm, nên
+      // ghi thêm phiếu xuất cho phần này trước khi duyệt là trừ kho hai lần.
       dangSoat: thieu.filter((l) => (l.dem ?? 0) === 0 && (l.so_so ?? 0) > 0),
     }
   }, [dong, dc])
@@ -100,9 +101,9 @@ export function DoiChieu({
               .slice(0, 4)
               .map((l) => `${l.code} sổ ${vietSo(l.so_so)}`)
               .join(' · ')}
-            {t.dangSoat.length > 4 ? ' …' : ''}). Hay gặp nhất: hàng đã cấp cho lệnh mà
-            chưa ghi xuất — ghi xuất bù trước khi duyệt, vì duyệt rồi thì phần đó thành X5
-            và rời giá thành lệnh.
+            {t.dangSoat.length > 4 ? ' …' : ''}). Đếm lại cho chắc. Hàng tổ đã lấy mà chưa
+            ghi phiếu thì đừng ghi thêm phiếu xuất: duyệt đợt đã trừ phần thiếu này, ghi
+            nữa là trừ hai lần.
           </span>
         </div>
       )}
@@ -341,8 +342,8 @@ export function HopDuyet({
       </p>
       {t.dangSoat.length > 0 && (
         <p className="kh-warn" style={{ margin: 0 }}>
-          Còn {t.dangSoat.length} mã đếm ra 0 trong khi sổ còn hàng — kiểm lại hàng đã cấp
-          cho lệnh trước khi duyệt.
+          Còn {t.dangSoat.length} mã đếm ra 0 trong khi sổ còn hàng — đếm lại cho chắc.
+          Đừng ghi thêm phiếu xuất cho phần này, duyệt đã trừ rồi.
         </p>
       )}
       <p className="kh-mut" style={{ margin: 0 }}>

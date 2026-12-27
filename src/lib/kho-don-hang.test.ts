@@ -61,7 +61,7 @@ const kho = (code: string, ve: number, xuat: number, chia: number): DhKho => ({
 })
 
 describe('maCuaDon — tình trạng từng mã của đơn hàng', () => {
-  it('đã về, chưa cấp, kho không còn phần cho đơn → ra kho chưa phiếu (Q4)', () => {
+  it('đã về, chưa cấp, tồn không còn chia cho đơn → da_ve (thông tin, không phải việc)', () => {
     const [m] = maCuaDon(
       [don('PO-1', 'du', [dong('VAI', 100, 100)])],
       [kho('VAI', 100, 0, 0)],
@@ -73,7 +73,7 @@ describe('maCuaDon — tình trạng từng mã của đơn hàng', () => {
       cap: 0,
       con: 100,
       chia: 0,
-      tinh: 'ra_kho',
+      tinh: 'da_ve',
     })
   })
 
@@ -106,13 +106,12 @@ describe('maCuaDon — tình trạng từng mã của đơn hàng', () => {
     expect(m.dons.map((d) => d.po_code)).toEqual(['PO-1', 'PO-2'])
   })
 
-  it('ra kho đứng TRƯỚC chờ về: phần đã về đã mất dấu là việc Kho làm trước', () => {
+  it('còn chờ về đứng TRƯỚC đã về: không để tồn hết phần che mất đơn trễ', () => {
     const [m] = maCuaDon(
       [don('PO-1', 'mot_phan', [dong('Y', 100, 40)], { tre: 3 })],
       [kho('Y', 40, 0, 0)],
     )
-    expect(m.tinh).toBe('ra_kho')
-    expect(m.cho).toBe(60)
+    expect(m).toMatchObject({ tinh: 'cho_ve', cho: 60, tre: 3 })
   })
 
   it('chỉ có trong đơn nháp → chua_dat; số nháp KHÔNG cộng vào Đặt', () => {
@@ -157,7 +156,7 @@ describe('maCuaDon — tình trạng từng mã của đơn hàng', () => {
     expect(m).toMatchObject({ ma: 'K', ten: 'Tên K', dat: 0, ve: 7, tinh: 'trong_kho' })
   })
 
-  it('xếp: ra kho → chờ về (trễ lâu trước) → chưa đặt → trong kho → xong', () => {
+  it('xếp: chờ về (trễ lâu trước) → chưa đặt → trong kho → đã về → xong', () => {
     const ds = maCuaDon(
       [
         don('PO-1', 'du', [dong('E', 1, 1)]),
@@ -168,7 +167,7 @@ describe('maCuaDon — tình trạng từng mã của đơn hàng', () => {
       ],
       [kho('A', 2, 0, 0), kho('B', 3, 0, 3), kho('E', 1, 1, 0)],
     )
-    expect(ds.map((m) => m.ma)).toEqual(['A', 'C2', 'C1', 'D', 'B', 'E'])
+    expect(ds.map((m) => m.ma)).toEqual(['C2', 'C1', 'D', 'B', 'A', 'E'])
   })
 })
 
@@ -189,7 +188,7 @@ describe('maCuaDon — nhóm vật tư', () => {
 const dm = (
   po: string,
   tinh: DhLenh['dons'][number]['tinh'],
-  nhoms: string[],
+  nhoms: (string | null)[],
   p: Partial<DhLenh['dons'][number]> = {},
 ) => ({ po_id: po, po_code: po, supplier: `NCC ${po}`, tinh, tre: null, nhoms, ...p })
 
@@ -224,7 +223,7 @@ describe('demLenh — đếm ĐƠN MUA của lệnh (bản 3)', () => {
     })
   })
 
-  it('lọc nhóm: chỉ đơn có dòng thuộc nhóm, mã ra kho đếm theo nhóm của mã', () => {
+  it('lọc nhóm: chỉ đơn có dòng thuộc nhóm, mã đã về đếm theo nhóm của mã', () => {
     expect(demLenh(LENH, { in: ['Bao bì'] })).toMatchObject({
       dat: 2,
       du: 1,
@@ -241,11 +240,16 @@ describe('demLenh — đếm ĐƠN MUA của lệnh (bản 3)', () => {
     expect(khopNhom(null, { in: ['Vải'] })).toBe(false)
   })
 
+  it('đơn toàn mã chưa xếp nhóm vẫn hiện khi lọc "trừ các nhóm" (thuộc thủ kho)', () => {
+    const l = { ...LENH, dons: [dm('PO-9', 'mot_phan', [null], { tre: 2 })], ra: [] }
+    expect(demLenh(l, { notIn: ['Vải'] })).toMatchObject({ dat: 1, cho: 1, tre: 1 })
+    expect(demLenh(l, { in: ['Vải'] }).dat).toBe(0)
+  })
+
   it('nút lọc đếm bằng đúng demLenh', () => {
     expect(roLenh(demLenh(LENH, null))).toEqual({
       cho: true,
       tre: true,
-      ra_kho: true,
       all: true,
     })
     expect(roLenh(demLenh(LENH, { in: ['Không có'] })).cho).toBe(false)

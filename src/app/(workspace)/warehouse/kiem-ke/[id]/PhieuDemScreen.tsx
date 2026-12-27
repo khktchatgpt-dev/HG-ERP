@@ -427,7 +427,7 @@ export function PhieuDemScreen({
           route={`/api/dept/warehouse/stocktakes/${dot.id}/reject`}
           nhanNut="Trả về"
           nhanO="Đếm lại chỗ nào, vì sao"
-          placeholder="VD: NH-0003 lệch 100% — kiểm lại kệ NHOM-A và hàng đã cấp cho lệnh 06-MX"
+          placeholder="VD: NH-0003 lệch 100% — kiểm lại kệ NHOM-A"
           onClose={() => setMo(null)}
           onDone={() => {
             setMo(null)

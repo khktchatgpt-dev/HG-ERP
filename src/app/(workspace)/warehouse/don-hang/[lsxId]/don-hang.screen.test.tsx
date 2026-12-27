@@ -7,7 +7,7 @@ import { DonHangChiTietScreen } from './DonHangChiTietScreen'
 
 /**
  * Trang một lệnh — bản vẽ 3 (01/12/2026): mở ở tab Đơn mua, ngăn "Chờ hàng";
- * một dòng nhắc đỏ khi có hàng ra kho chưa phiếu; lọc NCC; "Nhận hàng" chỉ mở khi
+ * lọc NCC; "Nhận hàng" chỉ mở khi
  * biết đúng MỘT đơn; cột "Kho giữ" của trang lệnh cũ (phụ trách nhóm, 0305).
  */
 vi.mock('next/navigation', () => ({
@@ -107,15 +107,58 @@ describe('Trang một lệnh · bản 3', () => {
     expect(document.body.textContent).not.toMatch(/xuất hàng|còn \d+ ngày/)
   })
 
-  it('dòng nhắc đỏ khi có hàng ra kho chưa phiếu → "Xem 1 mã" mở tab Vật tư lọc đúng mã', () => {
-    dung()
-    const nhac = screen.getByRole('status')
-    expect(nhac.textContent).toContain('1 mã đã về mà kho không còn')
-    fireEvent.click(within(nhac).getByRole('button', { name: /Xem 1 mã/ }))
-    const bang = screen.getByRole('table', { name: 'Vật tư của lệnh' })
-    expect(within(bang).getAllByRole('row')).toHaveLength(3) // tiêu đề + 1 + chân
-    expect(bang.textContent).toContain('VAI0262')
+  it('không mời ghi phiếu xuất bù; "Đã về" không đỏ, không có nút lọc (27/12/2026)', () => {
+    dung({ tab: 'vat-tu' })
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/xuất bù|chưa có phiếu xuất|chưa phiếu/)
+    expect(screen.queryByRole('radio', { name: /Đã về/ })).toBeNull()
+    const tr = screen.getByRole('link', { name: 'VAI0262' }).closest('tr')!
+    expect(tr.textContent).toContain('Đã về')
+    expect(tr.querySelector('.kh-stop')).toBeNull()
   })
+
+  it('bấm mã → Tồn kho lọc đúng mã, không chọn dòng', () => {
+    dung({ tab: 'vat-tu' })
+    const a = screen.getByRole('link', { name: 'VAI0262' })
+    expect(a.getAttribute('href')).toBe('/warehouse/ton?ro=all&q=VAI0262')
+    fireEvent.keyDown(a, { key: 'Enter' })
+    expect(a.closest('tr')!.getAttribute('aria-selected')).toBe('false')
+  })
+
+  it.each([1200, 800, 500])(
+    'khung %ipx: bấm / Enter trên mã không chọn dòng, bấm chỗ khác thì chọn; mã có ký tự đặc biệt',
+    (px) => {
+      const rong = vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockReturnValue(px)
+      try {
+        const la = 'A&B #1/2+3%'
+        dung({
+          tab: 'vat-tu',
+          ma: maCuaDon([don('PO-X', 'mot_phan', [dong(la, 100, 40)], 'NCC', 3)], [kho(la, 40, 0)]), // prettier-ignore
+        })
+        const a = screen.getByRole('link', { name: la })
+        const url = new URL(a.getAttribute('href')!, 'http://x')
+        expect([
+          url.pathname,
+          url.searchParams.get('ro'),
+          url.searchParams.get('q'),
+        ]).toEqual(['/warehouse/ton', 'all', la])
+        const o = a.closest<HTMLElement>('tr, [role=listitem]')!
+        expect(o.tagName).toBe(px < 600 ? 'DIV' : 'TR')
+        expect(o.textContent).toContain('Chờ về')
+        expect(o.textContent).toContain('trễ 3 ngày')
+        a.addEventListener('click', (e) => e.preventDefault())
+        fireEvent.click(a)
+        fireEvent.keyDown(a, { key: 'Enter' })
+        expect(o.getAttribute('aria-selected')).toBe('false')
+        fireEvent.click(within(o).getByText(`Tên ${la}`))
+        expect(o.getAttribute('aria-selected')).toBe('true')
+      } finally {
+        rong.mockRestore()
+      }
+    },
+  )
 
   it('chọn đơn chờ → "Mở đơn <đơn>" sang TRANG ĐƠN (nhận hàng ở đó, 03/12/2026); không còn ngăn Chưa đặt', () => {
     dung()
@@ -138,7 +181,7 @@ describe('Trang một lệnh · bản 3', () => {
 
   it('tab Vật tư: mã đã về đủ không có đơn chờ → nói lý do tại chỗ', () => {
     dung({ tab: 'vat-tu' })
-    fireEvent.click(screen.getByText('BB-0090', { selector: 'td' }).closest('tr')!)
+    fireEvent.click(screen.getByRole('link', { name: 'BB-0090' }).closest('tr')!)
     expect(screen.getByText(/BB-0090 không còn đơn mua nào đang chờ hàng/)).toBeTruthy()
   })
 })

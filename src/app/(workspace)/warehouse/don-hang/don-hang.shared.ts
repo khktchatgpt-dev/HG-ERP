@@ -25,7 +25,7 @@ export const LENH_TT: Record<string, string> = {
 
 /** Tình trạng một mã của đơn hàng (lưới Vật tư, dải Đường đi). */
 export const DH_TINH_NHAN: Record<DhTinh, string> = {
-  ra_kho: 'Ra kho chưa phiếu',
+  da_ve: 'Đã về',
   cho_ve: 'Chờ về',
   chua_dat: 'Chưa đặt',
   trong_kho: 'Trong kho',

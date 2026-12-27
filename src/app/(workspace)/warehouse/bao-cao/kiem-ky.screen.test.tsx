@@ -7,8 +7,7 @@ import { DongChuaChot, KiemKyHop } from './kiem-ky'
 
 /**
  * KIỂM TRƯỚC KHI CHỐT KỲ (B1, bản vẽ 13/11/2026 khung 1 + 2). Số rút từ sổ thật
- * 13/11/2026 khi xem tháng 10: 13/15 lệnh nhận hàng chưa có phiếu xuất, BAO0766
- * chưa có giá, 107 dòng xuất cho lệnh, 51 dòng KK thừa.
+ * 13/11/2026 khi xem tháng 10: BAO0766 chưa có giá, 107 dòng xuất cho lệnh, 51 dòng KK thừa.
  */
 afterEach(cleanup)
 
@@ -16,8 +15,6 @@ const thang = (t: string, p: Partial<KiemThangHien> = {}): KiemThangHien => ({
   thang: t,
   den: `${t}-30`,
   tonAm: [],
-  lenhNhan: 0,
-  lenhChuaXuat: [],
   maThieuGia: [],
   dongThieuTyGia: 0,
   dongXuat: 0,
@@ -34,7 +31,7 @@ const thang10: KiemKyHien = {
   den: '2026-10-31',
   dotMo: [],
   soChan: 0,
-  tong: { lenhChuaXuat: 13, maThieuGia: 5, dongThieuTyGia: 0 },
+  tong: { maThieuGia: 5, dongThieuTyGia: 0 },
   thangs: [
     thang('2026-09', {
       maThieuGia: [vt('BAO0692'), vt('BAO0693'), vt('CN1552'), vt('VT-NK-001')],
@@ -45,11 +42,6 @@ const thang10: KiemKyHien = {
     }),
     thang('2026-10', {
       den: '2026-10-31',
-      lenhNhan: 15,
-      lenhChuaXuat: [
-        { id: 'l1', code: '02/26-27 - ROSCO' },
-        { id: 'l2', code: '09/26-27 - MX' },
-      ],
       maThieuGia: [vt('BAO0766', 'BB bàn Elos')],
       dongXuat: 107,
       dongXuatTheoCot: { choLenh: 107, kkThieu: 0, xuatKhac: 0 },
@@ -65,7 +57,7 @@ describe('Dòng "Chưa chốt" trên Báo cáo tháng', () => {
     const onMo = vi.fn()
     render(<DongChuaChot kk={thang10} chotDen={null} onMo={onMo} />)
     const dong = screen.getByRole('status')
-    expect(dong.textContent).toContain('13 lệnh nhận hàng chưa có phiếu xuất')
+    expect(dong.textContent).not.toContain('phiếu xuất')
     expect(dong.textContent).toContain('5 mã chưa có giá')
     expect(dong.textContent).not.toContain('điều kiện chặn')
     fireEvent.click(screen.getByRole('button', { name: 'Danh sách kiểm' }))
@@ -75,7 +67,7 @@ describe('Dòng "Chưa chốt" trên Báo cáo tháng', () => {
   it('không còn gì thì nói thẳng', () => {
     render(
       <DongChuaChot
-        kk={{ ...thang10, tong: { lenhChuaXuat: 0, maThieuGia: 0, dongThieuTyGia: 0 } }}
+        kk={{ ...thang10, tong: { maThieuGia: 0, dongThieuTyGia: 0 } }}
         chotDen={null}
         onMo={() => {}}
       />,
@@ -96,16 +88,12 @@ describe('Hộp danh sách kiểm (B1 — chỉ đọc)', () => {
     expect(within(hop).getAllByRole('button', { name: 'Đóng' })).toHaveLength(2)
   })
 
-  it('đạt gộp một dòng; lệnh chưa xuất kèm tên lệnh và đường sang Tồn theo lệnh', () => {
+  it('đạt gộp một dòng; không còn mục lệnh chưa có phiếu xuất (phiếu không ghi lệnh)', () => {
     render(<KiemKyHop kk={thang10} onClose={() => {}} />)
     const ds = screen.getByRole('list', { name: 'Kiểm trước khi chốt' })
     const dong = within(ds).getAllByRole('listitem')
     expect(dong[0].textContent).toContain('0 mã tồn âm cuối tháng')
-    expect(dong[1].textContent).toContain('2 / 15 lệnh nhận hàng trong tháng mà chưa có phiếu xuất') // prettier-ignore
-    expect(dong[1].textContent).toContain('02/26-27 - ROSCO, 09/26-27 - MX')
-    expect(
-      within(dong[1]).getByRole('link', { name: 'Tồn theo lệnh' }).getAttribute('href'),
-    ).toBe('/warehouse/ton?xem=lenh')
+    expect(ds.textContent).not.toMatch(/phiếu xuất|Tồn theo lệnh/)
   })
 
   it('mã chưa có giá: ≤ 3 mã bày luôn, nhiều hơn thì bấm Xem', () => {
@@ -166,28 +154,26 @@ describe('Hộp chốt (B2 — Kế toán trưởng)', () => {
     const onChot = vi.fn().mockResolvedValue(undefined)
     render(<KiemKyHop kk={thang10} onClose={() => {}} onChot={onChot} />)
     const o = screen.getAllByRole('checkbox')
-    // lệnh tháng 10 · mã thiếu giá tháng 09 · mã thiếu giá tháng 10
+    // mã thiếu giá tháng 09 · mã thiếu giá tháng 10
     expect(o.map((x) => x.getAttribute('aria-label'))).toEqual([
-      'Đã soát — Tháng 10/2026: 2 / 15 lệnh nhận hàng chưa có phiếu xuất',
       'Đã soát — Tháng 09/2026: 4 mã chưa lần nhập nào có giá',
       'Đã soát — Tháng 10/2026: 1 mã chưa lần nhập nào có giá',
     ])
     const nut = screen.getByRole('button', { name: 'Chốt sổ đến 31/10/2026' })
     expect(nut.getAttribute('aria-disabled')).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: 'Chưa chốt được: còn 3 lưu ý chưa tích' })) // prettier-ignore
+    fireEvent.click(screen.getByRole('button', { name: 'Chưa chốt được: còn 2 lưu ý chưa tích' })) // prettier-ignore
     expect(document.activeElement).toBe(o[0])
     fireEvent.click(nut)
     expect(onChot).not.toHaveBeenCalled()
 
     fireEvent.click(o[0])
-    fireEvent.click(o[1])
     fireEvent.click(screen.getByRole('button', { name: 'Chưa chốt được: còn 1 lưu ý chưa tích' })) // prettier-ignore
-    expect(document.activeElement).toBe(o[2])
-    fireEvent.click(o[2])
+    expect(document.activeElement).toBe(o[1])
+    fireEvent.click(o[1])
     expect(nut.getAttribute('aria-disabled')).toBe('false')
     fireEvent.click(nut)
     await vi.waitFor(() => expect(onChot).toHaveBeenCalledTimes(1))
-    expect([...onChot.mock.calls[0][0]].sort()).toEqual(['gia:2026-09', 'gia:2026-10', 'lenh:2026-10']) // prettier-ignore
+    expect([...onChot.mock.calls[0][0]].sort()).toEqual(['gia:2026-09', 'gia:2026-10']) // prettier-ignore
   })
 
   it('có điều kiện chặn: nút khoá, câu chặn nói vướng gì và nhảy tới đường gỡ', () => {

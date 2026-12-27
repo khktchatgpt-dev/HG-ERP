@@ -8,7 +8,9 @@ import { veTheoMa, type DongDonLenh } from './kho-hang-lenh'
  * mà tổ chưa lấy, lệnh đã xong còn sót gì. Đo 12/10: 168 mã có tồn thì 158 là hàng
  * đã mua cho một lệnh mà chưa ghi xuất, chỉ 10 mã là tồn chung.
  *
- *  · Đã về / đã xuất / còn của lệnh: cùng luật B4 (`veTheoMa`, xuất ròng).
+ *  · Đã về / đã xuất / còn của lệnh: cùng luật B4 (`veTheoMa`, xuất ròng). Phiếu xuất
+ *    từ 04/12/2026 KHÔNG ghi lệnh, nên `xuat` / `con` không nói được tổ đã lấy hay
+ *    chưa: đừng suy ra "chưa ghi xuất" hay "thiếu" từ đây. `chia` dựa trên tồn thật.
  *  · CHIA TỒN (Q2): 12 mã thuộc nhiều lệnh, tồn không đủ cho cả hai — B4 từng cho
  *    cả hai lệnh thấy cùng một chỗ hàng (PKN0390: kho 9.880 = đúng phần 02-ROSCO,
  *    mà lệnh 05-MX đã xong cũng thấy 9.880). Thứ tự chia: lệnh ĐANG SX có hạn xuất
@@ -148,8 +150,6 @@ export type TomTatLenh = {
   xuat_du: number
   /** Mã còn phần của lệnh VÀ kho còn hàng chia cho lệnh. */
   con_kho: number
-  /** Trong `con_kho`: phần chia ít hơn phần còn của lệnh. */
-  thieu: number
   /** Mã còn phần của lệnh mà kho không còn hàng chia cho lệnh. */
   het: number
 }
@@ -173,7 +173,9 @@ export function roCuaLenh(t: TomTatLenh, today: string): Record<RoLenh, boolean>
       t.con_kho > 0 &&
       t.lenh.ship_date != null &&
       t.lenh.ship_date <= congNgay(today, 7),
-    xong: !mo && t.con_kho + t.het > 0,
+    // Chỉ khi kho CÒN hàng thật. Trước 27/12 gồm cả mã kho đã hết — phiếu xuất từ
+    // 04/12/2026 không ghi lệnh nên phần đó không phải "chưa ghi xuất".
+    xong: !mo && t.con_kho > 0,
     all: true,
   }
 }
@@ -204,7 +206,6 @@ export function tomTatLenh(
       ma_ve: ds.length,
       xuat_du: ds.length - conPhan.length,
       con_kho: coKho.length,
-      thieu: coKho.filter((r) => r.chia < r.con - EPS).length,
       het: conPhan.length - coKho.length,
     })
   }

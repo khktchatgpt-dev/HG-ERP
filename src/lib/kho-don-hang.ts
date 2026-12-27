@@ -10,27 +10,27 @@ import type { KdDonLenh, KdLenh, KdPhieu, KdTinh } from './kho-don-theo-lenh'
  *  · phía ĐƠN MUA — `buildDonTheoLenh` (lib/kho-don-theo-lenh): đặt, nháp, còn
  *    chờ, trễ hẹn, đơn nào — cùng số với trang đơn mua của Kho;
  *  · phía KHO — `MaLenh` (lib/kho-ton-lenh, qua hangLenhService): đã về, đã cấp
- *    (xuất ròng), còn của đơn, phần tồn CHIA cho đơn — cùng số với phiếu xuất
- *    "Lấy hàng của lệnh".
+ *    (xuất ròng), còn của đơn, phần tồn CHIA cho đơn.
  *
  * Tình trạng một dòng hàng (thứ tự ưu tiên = thứ tự Kho phải động tay):
- *  · `ra_kho`    đã về, còn phần của đơn mà kho KHÔNG còn hàng chia cho đơn — hàng
- *                đã ra xưởng chưa có phiếu xuất (Q4). Không đoán số đã dùng.
  *  · `cho_ve`    đơn mua đã đặt còn thiếu (chưa chốt thiếu) — kèm số ngày trễ.
  *  · `chua_dat`  chỉ có trong đơn nháp / chờ duyệt.
  *  · `trong_kho` còn phần của đơn và kho đang giữ cho đơn.
+ *  · `da_ve`     đã về mà tồn không còn chia cho đơn. CHỈ LÀ THÔNG TIN: phiếu xuất từ
+ *                04/12/2026 không ghi lệnh nên máy không biết đã cấp hay chưa. Trước
+ *                27/12 gọi là "ra kho chưa phiếu", tô đỏ — đo thật: 146/146 dòng sai.
  *  · `xong`      đã cấp hết phần đã về, hoặc dòng đã chốt thiếu không còn gì.
  */
 
 const EPS = 1e-6
 const tron = (n: number) => Math.round(n * 10_000) / 10_000
 
-export type DhTinh = 'ra_kho' | 'cho_ve' | 'chua_dat' | 'trong_kho' | 'xong'
+export type DhTinh = 'cho_ve' | 'chua_dat' | 'trong_kho' | 'da_ve' | 'xong'
 export const DH_TINH: readonly DhTinh[] = [
-  'ra_kho',
   'cho_ve',
   'chua_dat',
   'trong_kho',
+  'da_ve',
   'xong',
 ]
 
@@ -71,8 +71,8 @@ export type DhMa = {
   hen: string | null
   chot_thieu: boolean
   /**
-   * Có số phía Kho cho mã này. Không có thì KHÔNG kết luận "ra kho chưa phiếu":
-   * không biết kho đang giữ gì cho đơn thì không được nói hàng đã mất dấu.
+   * Có số phía Kho cho mã này. Không có thì KHÔNG kết luận "đã về":
+   * không biết kho đang giữ gì cho đơn thì không được nói tồn đã hết phần.
    */
   co_kho: boolean
   dons: DhDonMa[]
@@ -82,18 +82,18 @@ export type DhMa = {
 }
 
 function tinhMa(m: Omit<DhMa, 'tinh'>): DhTinh {
-  if (m.co_kho && m.con > EPS && m.chia <= EPS) return 'ra_kho'
   if (m.cho > EPS) return 'cho_ve'
   if (m.dat <= EPS && m.ve <= EPS && m.nhap > EPS) return 'chua_dat'
+  if (m.co_kho && m.con > EPS && m.chia <= EPS) return 'da_ve'
   if (m.con > EPS) return 'trong_kho'
   return 'xong'
 }
 
 const XEP: Record<DhTinh, number> = {
-  ra_kho: 0,
-  cho_ve: 1,
-  chua_dat: 2,
-  trong_kho: 3,
+  cho_ve: 0,
+  chua_dat: 1,
+  trong_kho: 2,
+  da_ve: 3,
   xong: 4,
 }
 
@@ -202,8 +202,8 @@ export type DhDonMua = {
   tinh: KdTinh
   /** Số ngày quá hẹn (NCC đã xác nhận, còn chờ) — null = không trễ. */
   tre: number | null
-  /** Nhóm vật tư có trên đơn (theo mã các dòng). */
-  nhoms: string[]
+  /** Nhóm của các mã trên đơn; null = có mã chưa xếp nhóm (thuộc thủ kho). */
+  nhoms: (string | null)[]
 }
 
 export type DhLenh = KdLenh & {
@@ -212,7 +212,7 @@ export type DhLenh = KdLenh & {
   status: string | null
   phieu_cuoi: KdPhieu | null
   dons: DhDonMua[]
-  /** Nhóm vật tư của từng MÃ "ra kho chưa phiếu" (một phần tử một mã). */
+  /** Nhóm vật tư của từng MÃ `da_ve` — chỉ để lọc nhóm không làm mất lệnh. */
   ra: (string | null)[]
 }
 
@@ -235,7 +235,7 @@ export type DhDemDon = {
   tre: number
   /** Đơn nháp / chờ duyệt. */
   nhap: number
-  /** Mã ra kho chưa phiếu. */
+  /** Mã `da_ve` khớp nhóm — không bày thành số. */
   ra: number
   /** NCC của các đơn đang trễ (không trùng). */
   ncc_tre: string[]
@@ -259,15 +259,14 @@ export function demLenh(l: DhLenh, f: LocNhom): DhDemDon {
 }
 
 // Không có rổ 'chua_dat': Kho không thấy đơn nháp / chờ duyệt (03/12/2026).
-export type DhRo = 'cho' | 'tre' | 'ra_kho' | 'all'
-export const DH_RO: readonly DhRo[] = ['cho', 'tre', 'ra_kho', 'all']
+export type DhRo = 'cho' | 'tre' | 'all'
+export const DH_RO: readonly DhRo[] = ['cho', 'tre', 'all']
 
 /** Lệnh thuộc nút lọc nào — đếm trên đúng `demLenh`. */
 export function roLenh(d: DhDemDon): Record<DhRo, boolean> {
   return {
     cho: d.cho > 0,
     tre: d.tre > 0,
-    ra_kho: d.ra > 0,
     all: true,
   }
 }

@@ -156,43 +156,6 @@
   padding-right: 8px;
 }
 
-/* MỘT dòng nhắc đỏ — chỉ khi có hàng ra kho chưa phiếu (việc duy nhất phải làm ngay). */
-.kh.kh .dh-nhac {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 6px 16px;
-  border-bottom: 1px solid var(--kh-line);
-  background: var(--kh-stop-wash);
-  color: var(--kh-stop);
-  font-size: 12.5px;
-  min-width: 0;
-}
-.kh.kh .dh-nhac b {
-  font-weight: 600;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-.kh.kh .dh-nhac .go {
-  margin-left: auto;
-  display: flex;
-  gap: 14px;
-  flex: none;
-}
-.kh.kh .dh-lnk {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: var(--kh-act);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
 /* Tình trạng một mã: chấm + chữ, màu vòng đời (không lên nút). */
 .kh.kh .dh-tt {
   white-space: nowrap;
@@ -208,9 +171,6 @@
   vertical-align: 1px;
   background: currentColor;
 }
-.kh.kh .dh-tt.ra_kho {
-  color: var(--kh-stop);
-}
 .kh.kh .dh-tt.cho_ve {
   color: var(--kh-warn);
 }
@@ -225,15 +185,12 @@
 .kh.kh .dh-tt.trong_kho {
   color: var(--kh-done);
 }
+.kh.kh .dh-tt.da_ve,
 .kh.kh .dh-tt.xong {
   color: var(--kh-ink3);
   font-weight: 400;
 }
 
-/* Dòng mã ra kho chưa phiếu / trễ hẹn — tô Ô (ô tự mang nền vằn). */
-.kh.kh .kh-tb.kh-tb > tbody > tr.d.dh-ra > td {
-  background: var(--kh-stop-wash);
-}
 .kh.kh .kh-tb.kh-tb > tbody > tr.d.dh-tre > td {
   background: var(--kh-warn-wash);
 }
@@ -245,11 +202,6 @@
   color: var(--kh-ink3);
 }
 
-/* Nút lọc "Ra kho chưa phiếu" có số — chữ đỏ để nhìn thấy từ xa. */
-.kh.kh .kh-seg button.dh-seg-stop {
-  color: var(--kh-stop);
-  font-weight: 600;
-}
 .kh.kh td.kd-dons a,
 .kh.kh td.kd-dons span {
   font-size: 12px;
@@ -297,8 +249,8 @@
   border-color: #e6cd9c;
   background: var(--kh-warn-wash);
 }
-.kh.kh .dh-the-o .chip.stop {
-  color: var(--kh-stop);
-  border-color: #e2b6b1;
-  background: var(--kh-stop-wash);
+/* Mã là liên kết sang Tồn kho — nới vùng chạm, không đẩy cao thẻ. */
+.kh.kh .dh-the-o a.kd-lnk {
+  padding: 8px 10px 8px 0;
+  margin: -8px 0;
 }

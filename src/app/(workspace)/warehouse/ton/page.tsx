@@ -79,7 +79,6 @@ export default async function TonKhoPage({
       ma_ve: x.ma_ve,
       xuat_du: x.xuat_du,
       con_kho: x.con_kho,
-      thieu: x.thieu,
       het: x.het,
       ro: roCuaLenh(x, today),
     }))

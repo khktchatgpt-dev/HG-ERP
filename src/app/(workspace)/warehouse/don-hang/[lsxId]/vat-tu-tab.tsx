@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, type KeyboardEvent } from 'react'
+import Link from 'next/link'
 import { ngay } from '@/lib/kho-hang-ve'
 import { DH_TINH, type DhMa, type DhTinh } from '@/lib/kho-don-hang'
 import { searchMatcher } from '@/lib/search-text'
@@ -18,12 +19,15 @@ export const khopLoc = (m: DhMa, loc: VtLoc) =>
   loc === 'all' ? true : loc === 'cap' ? m.cap > EPS : m.tinh === loc
 
 const LOC_NHAN: Record<VtLoc, string> = { ...DH_TINH_NHAN, cap: 'Đã cấp', all: 'Tất cả' }
-/** "Xong" gộp vào "Tất cả" (không phải việc); "Đã cấp" giữ vì Kho tra phiếu xuất. */
+/** "Đã về", "Xong" gộp vào "Tất cả" (không phải việc); "Đã cấp" giữ vì Kho tra phiếu xuất. */
 const LOC_THU_TU: readonly VtLoc[] = [
   'all',
-  ...DH_TINH.filter((t) => t !== 'xong'),
+  ...DH_TINH.filter((t) => t !== 'xong' && t !== 'da_ve'),
   'cap',
 ]
+
+/** Tồn + các phiếu gần nhất của mã — chỗ tra hàng đã ra bằng phiếu nào. */
+const tonHref = (ma: string) => `/warehouse/ton?ro=all&q=${encodeURIComponent(ma)}`
 
 /** Một câu tình trạng — chữ + màu vòng đời; chi tiết ở dòng phụ. */
 function TinhTrang({ m, today }: { m: DhMa; today: string }) {
@@ -32,8 +36,8 @@ function TinhTrang({ m, today }: { m: DhMa; today: string }) {
       ? [m.tre ? `trễ ${m.tre} ngày` : null, m.hen ? `hẹn ${ngay(m.hen, today)}` : null]
       : m.tinh === 'trong_kho' && m.chia < m.con - EPS
         ? [`kho chỉ còn ${fmt(m.chia)} cho lệnh`]
-        : m.tinh === 'ra_kho'
-          ? ['kho không còn phần cho lệnh']
+        : m.tinh === 'da_ve'
+          ? ['tồn không còn chia cho lệnh']
           : m.tinh === 'xong'
             ? [m.cap > EPS ? 'đã cấp đủ' : m.chot_thieu ? 'chốt thiếu' : null]
             : m.tinh === 'chua_dat'
@@ -157,7 +161,6 @@ export function VatTuTab({
                 role="radio"
                 aria-checked={loc === l}
                 onClick={() => setLoc(l)}
-                className={l === 'ra_kho' && dem[l] > 0 ? 'dh-seg-stop' : undefined}
               >
                 {LOC_NHAN[l]} <span className="kh-num">{dem[l]}</span>
               </button>
@@ -213,7 +216,7 @@ export function VatTuTab({
             ma.length === 0
               ? 'Cung ứng chưa lập đơn mua nào có mã vật tư cho lệnh này.'
               : loc === 'cap' && !dangLoc
-                ? `Chưa có phiếu xuất nào chọn lệnh này — ô lệnh trên phiếu xuất không bắt buộc. Lệnh có ${ma.length} mã ở các tình trạng khác.`
+                ? 'Phiếu xuất thường từ 04/12/2026 không ghi lệnh, nên cột này chỉ có số của phiếu cũ. Muốn xem phiếu của một mã, bấm mã đó trong bảng.'
                 : `Lệnh có ${ma.length} mã ở các tình trạng khác.`
           }
           tiep={
@@ -245,13 +248,21 @@ export function VatTuTab({
               style={m.ma === chon ? { background: 'var(--kh-act-wash)' } : undefined}
             >
               <span className="t">
-                <b className="kh-ma">{m.ma}</b>
+                <Link
+                  href={tonHref(m.ma)}
+                  className="kh-ma kd-lnk"
+                  title="Xem tồn và phiếu gần nhất của mã"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
+                  {m.ma}
+                </Link>
                 <span className={`dh-tt ${m.tinh}`}>{DH_TINH_NHAN[m.tinh]}</span>
               </span>
               <span>{m.ten}</span>
               <span className="kh-mut kh-num">
-                đặt {fmt(m.dat)} {m.dvt} · về {fmt(m.ve)} · cấp {fmt(m.cap)} · còn{' '}
-                {fmt(m.con)}
+                đặt {fmt(m.dat)} {m.dvt} · về {fmt(m.ve)} · cấp {fmt(m.cap)}
+                {m.tinh === 'cho_ve' && !!m.tre && ` · trễ ${m.tre} ngày`}
               </span>
             </div>
           ))}
@@ -279,12 +290,15 @@ export function VatTuTab({
                 </th>
                 <th className="r">Đã về</th>
                 {!hep && (
-                  <th className="r" title="Phiếu xuất có chọn lệnh này">
+                  <th
+                    className="r"
+                    title="Chỉ gồm phiếu xuất cũ có ghi lệnh; phiếu từ 04/12/2026 không ghi lệnh"
+                  >
                     Đã cấp
                   </th>
                 )}
-                <th className="r" title="Đã về − Đã cấp">
-                  Còn
+                <th className="r" title="Đã về − Đã cấp. Không phải số còn trong kho">
+                  Về − cấp
                 </th>
                 <th>Tình trạng</th>
               </tr>
@@ -296,12 +310,7 @@ export function VatTuTab({
                 return (
                   <tr
                     key={m.ma}
-                    className={[
-                      'd',
-                      on && 'on',
-                      m.tinh === 'ra_kho' && 'dh-ra',
-                      m.tinh === 'cho_ve' && m.tre && 'dh-tre',
-                    ]
+                    className={['d', on && 'on', m.tinh === 'cho_ve' && m.tre && 'dh-tre']
                       .filter(Boolean)
                       .join(' ')}
                     tabIndex={0}
@@ -309,7 +318,17 @@ export function VatTuTab({
                     onClick={() => setChon(m.ma)}
                     onKeyDown={(e) => phim(e, m)}
                   >
-                    <td className="kh-ma">{m.ma}</td>
+                    <td>
+                      <Link
+                        href={tonHref(m.ma)}
+                        className="kh-ma kd-lnk"
+                        title="Xem tồn và phiếu gần nhất của mã"
+                        onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => e.stopPropagation()}
+                      >
+                        {m.ma}
+                      </Link>
+                    </td>
                     <td title={`${m.ten}${phu ? `\n${phu}` : ''}`}>
                       {m.ten}
                       {phu && <span className="dh-phu">{phu}</span>}
@@ -340,7 +359,7 @@ export function VatTuTab({
                       </td>
                     )}
                     <td className="r kh-num">
-                      <So n={m.con} tone={m.tinh === 'ra_kho' ? 'stop' : undefined} />
+                      <So n={m.con} />
                     </td>
                     <td>
                       <TinhTrang m={m} today={today} />
@@ -352,8 +371,8 @@ export function VatTuTab({
             <tfoot>
               <tr>
                 <td colSpan={hep ? 6 : 8}>
-                  {ds.length} / {ma.length} mã · không cộng dọc (mỗi mã một ĐVT) · Còn =
-                  Đã về − Đã cấp
+                  {ds.length} / {ma.length} mã · Về − cấp không phải tồn kho (phiếu xuất
+                  từ 04/12 không ghi lệnh)
                 </td>
               </tr>
             </tfoot>

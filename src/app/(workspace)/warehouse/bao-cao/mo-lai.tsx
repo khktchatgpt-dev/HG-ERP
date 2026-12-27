@@ -214,7 +214,7 @@ export function MoLaiHop({
           setLyDo(e.target.value)
           setLoi(null)
         }}
-        placeholder="Vd: ghi bù phiếu xuất cho 09/26-27 - MX còn sót tháng 10"
+        placeholder="Vd: ghi bù một phiếu xuất còn sót của tháng 10"
         disabled={busy}
       />
 

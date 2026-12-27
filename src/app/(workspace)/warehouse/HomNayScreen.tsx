@@ -52,7 +52,7 @@ export function HomNayScreen({
   khoi: KhoiViec[]
   /** Đơn quá hẹn / hẹn hôm nay, tối đa 3 — dưới khối Nhận hàng. */
   hangVe: DongHangVe[]
-  /** Lệnh còn hàng chưa ghi xuất, tối đa 3 — dưới khối Xuất cho tổ. */
+  /** Lệnh kho đang còn hàng, tối đa 3 — dưới khối Xuất cho tổ. */
   lenh: DongLenh[]
   dangDo: ViecDo[]
 }) {
@@ -178,7 +178,7 @@ export function HomNayScreen({
                 </ul>
               )}
               {k.key === 'xuat' && lenh.length > 0 && (
-                <ul className="hn-gap" aria-label="Lệnh còn hàng chưa ghi xuất">
+                <ul className="hn-gap" aria-label="Lệnh kho đang còn hàng">
                   {lenh.map((l) => {
                     const h = nhanHen(l.ship_date, today)
                     return (

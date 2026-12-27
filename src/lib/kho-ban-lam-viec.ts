@@ -7,7 +7,7 @@
  * Bốn việc, mỗi việc vài con số và MỘT nút. Mỗi số là một LỜI HỨA: bằng đúng số
  * dòng thấy khi bấm vào, vì loader đếm bằng hàm của màn đích (Nhận hàng:
  * `incomingBucket`; Tồn kho theo lệnh: `roCuaLenh`; Tồn kho theo mã: rổ `has` /
- * `low` / `short`; Kiểm kê: `thuocRo`). Số 0 vẫn hiện, chữ nhạt — hết việc là
+ * `low`; Kiểm kê: `thuocRo`). Số 0 vẫn hiện, chữ nhạt — hết việc là
  * tốt, không tô đỏ.
  */
 
@@ -17,7 +17,7 @@ export type SoBan = {
   hangVe: { tong: number; overdue: number; today: number; week: number }
   thieuNcc: { tong: number; ganDay: number }
   lenh: { con: number; conMa: number; han: number; hanTen: string[]; xong: number }
-  ton: { has: number; low: number; short: number }
+  ton: { has: number; low: number }
   kiemKe: { lam: number; cho: number }
   deNghi: { viec: number }
   /**
@@ -74,14 +74,14 @@ export function dungHomNay(s: SoBan): KhoiViec[] {
     {
       key: 'xuat',
       ten: 'Xuất cho tổ',
-      phu: 'theo lệnh sản xuất',
+      phu: 'Kho tự phân phối, phiếu không ghi lệnh',
       so: [
-        so('lenh-con', s.lenh.con, 'lệnh còn hàng chưa ghi xuất', '/warehouse/ton?xem=lenh&ro=con', 'stop'), // prettier-ignore
-        so('lenh-han', s.lenh.han, 'quá hạn / hạn xuất ≤ 7 ngày', '/warehouse/ton?xem=lenh&ro=han', 'stop'), // prettier-ignore
-        so('lenh-xong', s.lenh.xong, 'lệnh đã xong chưa ghi xuất', '/warehouse/ton?xem=lenh&ro=xong', 'warn'), // prettier-ignore
+        so('lenh-con', s.lenh.con, 'lệnh kho đang còn hàng', '/warehouse/ton?xem=lenh&ro=con', 'b'), // prettier-ignore
+        so('lenh-han', s.lenh.han, 'lệnh tới hạn xuất hàng ≤ 7 ngày, kho còn hàng', '/warehouse/ton?xem=lenh&ro=han', 'warn'), // prettier-ignore
+        so('lenh-xong', s.lenh.xong, 'lệnh đã xong, kho còn hàng', '/warehouse/ton?xem=lenh&ro=xong', 'b'), // prettier-ignore
       ],
       nut: { chu: 'Ghi phiếu xuất', href: '/warehouse/xuat' },
-      nhac: gap ? `Gấp: ${gap}` : null,
+      nhac: gap ? `Tới hạn xuất hàng: ${gap}` : null,
     },
     {
       key: 'tra',
@@ -89,7 +89,6 @@ export function dungHomNay(s: SoBan): KhoiViec[] {
       phu: `${nf(s.ton.has)} mã ${s.cuaToi?.ton ? 'nhóm của bạn ' : ''}đang có hàng`,
       so: [
         so('duoi-muc', s.ton.low, 'dưới mức tối thiểu', '/warehouse/ton?ro=low', 'stop'),
-        so('thieu-lenh', s.ton.short, 'tồn ít hơn phần của lệnh', '/warehouse/ton?ro=short', 'warn'), // prettier-ignore
       ],
       nut: null,
       nhac: null,

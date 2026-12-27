@@ -61,13 +61,6 @@ export function DongChuaChot({
         <b className="kh-stop">{kk.soChan}</b> điều kiện chặn
       </span>,
     )
-  if (kk.tong.lenhChuaXuat > 0)
-    phan.push(
-      <span key="l">
-        <b className="kh-warn">{kk.tong.lenhChuaXuat} lệnh</b> nhận hàng chưa có phiếu
-        xuất
-      </span>,
-    )
   if (kk.tong.maThieuGia > 0)
     phan.push(
       <span key="m">
@@ -175,8 +168,6 @@ function DongMaThieuGia({ t, tich }: { t: KiemThangHien; tich?: Tich }) {
 
 const demLuuY = (t: KiemThangHien) => ({
   thang: t.thang,
-  lenhChuaXuat: t.lenhChuaXuat.length,
-  lenhNhan: t.lenhNhan,
   maThieuGia: t.maThieuGia.length,
   dongThieuTyGia: t.dongThieuTyGia,
 })
@@ -307,32 +298,6 @@ export function KiemKyHop({
   if (tonAm.length === 0) dat.push('0 mã tồn âm cuối tháng')
   if (kk.dotMo.length === 0) dat.push('0 đợt kiểm kê đang mở có mốc chốt sổ trong kỳ')
 
-  const lenh: Muc[] = kk.thangs
-    .filter((t) => t.lenhChuaXuat.length > 0)
-    .map((t) => ({
-      key: `l-${t.thang}`,
-      loai: 'luuy',
-      nhan: `Tháng ${mm(t.thang)}`,
-      noi: (
-        <>
-          <b>
-            {t.lenhChuaXuat.length} / {t.lenhNhan} lệnh
-          </b>{' '}
-          nhận hàng trong tháng mà chưa có phiếu xuất
-        </>
-      ),
-      tiep: (
-        <Link href="/warehouse/ton?xem=lenh" className="kh-lnk">
-          Tồn theo lệnh
-        </Link>
-      ),
-      phu: (
-        <>
-          {t.lenhChuaXuat.map((l) => l.code).join(', ')}. Tổ đã lấy hàng thì ghi bù phiếu
-          xuất trước khi chốt.
-        </>
-      ),
-    }))
   const tyGia: Muc[] = kk.thangs
     .filter((t) => t.dongThieuTyGia > 0)
     .map((t) => ({
@@ -405,9 +370,6 @@ export function KiemKyHop({
         )}
         {chan.map((m) => (
           <DongDs key={m.key} m={m} />
-        ))}
-        {lenh.map((m) => (
-          <DongDs key={m.key} m={m} tich={tichCua(`lenh:${m.key.slice(2)}`)} />
         ))}
         {kk.thangs
           .filter((t) => t.maThieuGia.length > 0)

@@ -64,12 +64,6 @@
   outline-offset: 1px;
 }
 
-/* Cảnh báo đầu hộp: dải vàng sát mép, không thẻ nổi. */
-.kh-hop .kk-canh {
-  margin: -2px 0 2px;
-  border: 1px solid var(--kh-line);
-}
-
 @media (max-width: 600px) {
   .kh-hop .kk-nhom > .h,
   .kh-hop .kk-nhom > label {
