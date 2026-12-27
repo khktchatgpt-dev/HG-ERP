@@ -38,8 +38,6 @@ const row = (p: Partial<TonRow> & Pick<TonRow, 'material_id' | 'code'>): TonRow 
   on_hand: p.qty_ok ?? 100,
   qty_qc: 0,
   qty_blocked: 0,
-  reserved: 0,
-  available: 100,
   shelf_location: 'BB-H',
   is_low: false,
   min_stock: 0,
@@ -49,10 +47,10 @@ const row = (p: Partial<TonRow> & Pick<TonRow, 'material_id' | 'code'>): TonRow 
   ...p,
 })
 const ROWS = [
-  row({ material_id: 'a', code: 'BAO0205', qty_ok: 200, available: 200 }),
-  row({ material_id: 'b', code: 'BAO0326', qty_ok: 20, available: 20, is_low: true, min_stock: 30, don_gia: null, gia_tri: null }), // prettier-ignore
+  row({ material_id: 'a', code: 'BAO0205', qty_ok: 200 }),
+  row({ material_id: 'b', code: 'BAO0326', qty_ok: 20, is_low: true, min_stock: 30, don_gia: null, gia_tri: null }), // prettier-ignore
 ]
-const COUNTS: Record<RoTon, number> = { has: 169, chung: 10, low: 5, out: 13312, qc: 0, blocked: 0, short: 39, all: 13481, chua_gia: 34 } // prettier-ignore
+const COUNTS: Record<RoTon, number> = { has: 169, chung: 10, low: 5, out: 13312, qc: 0, blocked: 0, all: 13481, chua_gia: 34 } // prettier-ignore
 
 const TONG = { gia_tri: 13_868_412_000, co_gia: 1724, chua_gia: 34, homNay: '2026-12-02' }
 
@@ -76,11 +74,11 @@ const dung = (laTruong = true) =>
   )
 
 describe('TonKhoScreen (B3 Tồn kho gọn)', () => {
-  it('chín rổ gom vào MỘT ô Lọc kèm số; đổi lọc đổi URL', () => {
+  it('tám rổ gom vào MỘT ô Lọc kèm số; đổi lọc đổi URL', () => {
     dung()
     expect(screen.queryByRole('group', { name: 'Rổ tồn kho' })).toBeNull()
     const loc = screen.getByRole('combobox', { name: 'Lọc tồn kho' }) as HTMLSelectElement
-    expect(loc.options).toHaveLength(9)
+    expect(loc.options).toHaveLength(8)
     expect(loc.options[0].text).toBe('Đang có tồn (169)')
     fireEvent.change(loc, { target: { value: 'low' } })
     expect(push).toHaveBeenCalledWith('/warehouse/ton?ro=low', { scroll: false })

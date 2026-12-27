@@ -112,8 +112,6 @@ import {
   qty2ActualByIds,
   setQty2Actual,
   issuedByLsx,
-  issuedByLsxIds,
-  lsxRemainingByIds,
   lsxNeeds as lsxNeedsRepo,
   onHandMany,
   stockByBin,
@@ -122,7 +120,6 @@ import {
   stocktakeRepo,
   warehousesRepo,
 } from './stock.repo'
-import { componentsRepo } from '@/modules/dept/production/components.repo'
 import { computeReservedByMaterial } from '@/lib/reserved-stock'
 import { componentMaterialNeeds } from '@/modules/dept/production/components.service'
 import { lsxBomNeeds } from '@/modules/dept/supply/lsx-bom-needs.repo'
@@ -1105,77 +1102,36 @@ describe('approveStocktake / rejectStocktake — duyệt kiểm kê (0157)', () 
   })
 })
 
-describe('createIssueDoc — guard TỒN KHẢ DỤNG (đã giữ cho LSX khác)', () => {
-  /** on_hand 5, LSX khác đang giữ 5 → khả dụng 0. */
-  function reservedByOther(qtyReserved: number) {
+describe('createIssueDoc — không chặn theo phần giữ cho lệnh (28/12/2026)', () => {
+  beforeEach(() => {
+    // Lệnh khác "giữ" hết 5 — trước đây trả 409 RESERVED_CONFLICT.
     vi.mocked(productionRepo.listCommittedIds).mockResolvedValue(['lsx-other'])
-    vi.mocked(componentsRepo.listForReserve).mockResolvedValue([] as never)
-    vi.mocked(issuedByLsxIds).mockResolvedValue([] as never)
-    vi.mocked(lsxRemainingByIds).mockResolvedValue([] as never)
-    vi.mocked(computeReservedByMaterial).mockReturnValue(new Map([['m1', qtyReserved]]))
+    vi.mocked(computeReservedByMaterial).mockReturnValue(new Map([['m1', 5]]))
     vi.mocked(onHandMany).mockResolvedValue(new Map([['m1', 5]]))
     vi.mocked(docsRepo.nextCode).mockResolvedValue('PXK-2026-0001')
-  }
-
-  it('lấn phần đang giữ → 409 RESERVED_CONFLICT, KHÔNG ghi phiếu', async () => {
-    reservedByOther(5)
-
-    await expect(
-      stockService.createIssueDoc(admin, {
-        kind: 'daily',
-        lines: [{ material_id: 'm1', qty: 3 }],
-      }),
-    ).rejects.toMatchObject({ status: 409, code: 'RESERVED_CONFLICT' })
-
-    expect(insertMovements).not.toHaveBeenCalled()
-    expect(docsRepo.insert).not.toHaveBeenCalled()
   })
 
-  it('vẫn chặn CỨNG khi vượt tồn thực tế (không phải chỉ khả dụng)', async () => {
-    reservedByOther(0)
+  it('tồn đủ thì ghi được, ghi chú giữ nguyên câu người gõ', async () => {
+    await stockService.createIssueDoc(admin, {
+      kind: 'daily',
+      note: 'Xuất gấp',
+      lines: [{ material_id: 'm1', qty: 5 }],
+    })
+    expect(insertMovements).toHaveBeenCalled()
+    expect(vi.mocked(docsRepo.insert).mock.calls[0][0].note).toBe('Xuất gấp')
+  })
 
+  it('vẫn chặn CỨNG khi vượt tồn thực tế', async () => {
     await expect(
       stockService.createIssueDoc(admin, {
         kind: 'daily',
-        lines: [{ material_id: 'm1', qty: 99 }],
+        lines: [{ material_id: 'm1', qty: 6 }],
       }),
     ).rejects.toMatchObject({ status: 400 })
     expect(insertMovements).not.toHaveBeenCalled()
   })
-
-  it('override kèm lý do → xuất được, ghi vết "[Vượt khả dụng]" vào ghi chú', async () => {
-    reservedByOther(5)
-
-    await stockService.createIssueDoc(admin, {
-      kind: 'daily',
-      note: 'Xuất gấp',
-      override_reserved: true,
-      override_reason: 'Sếp duyệt ưu tiên đơn A',
-      lines: [{ material_id: 'm1', qty: 3 }],
-    })
-
-    expect(insertMovements).toHaveBeenCalled()
-    const doc = vi.mocked(docsRepo.insert).mock.calls[0][0]
-    expect(doc.note).toContain('[Vượt khả dụng]')
-    expect(doc.note).toContain('Sếp duyệt ưu tiên đơn A')
-    expect(doc.note).toContain('Xuất gấp')
-  })
-
-  it('xuất cho CHÍNH LSX đang giữ → không bị chặn (loại chính nó khỏi phần giữ)', async () => {
-    // Chỉ có lsx1 đang cam kết; xuất cho lsx1 → exclude → giữ = 0, khả dụng = 5.
-    vi.mocked(productionRepo.listCommittedIds).mockResolvedValue(['lsx1'])
-    vi.mocked(onHandMany).mockResolvedValue(new Map([['m1', 5]]))
-    vi.mocked(docsRepo.nextCode).mockResolvedValue('PXK-2026-0002')
-
-    await stockService.createIssueDoc(admin, {
-      kind: 'lsx',
-      production_order_id: 'lsx1',
-      lines: [{ material_id: 'm1', qty: 5 }],
-    })
-
-    expect(insertMovements).toHaveBeenCalled()
-  })
 })
+
 /*
  * PHIẾU ĐẢO (0161 — K1 go-live): ghi ngược movement phiếu sai, có vết; không
  * sửa đè. HOÀN KHO TỪ LSX (K2): xưởng trả vật tư thừa, issuedByLsx net tự trừ.

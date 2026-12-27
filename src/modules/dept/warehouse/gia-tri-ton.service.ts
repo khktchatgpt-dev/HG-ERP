@@ -32,7 +32,7 @@ import type { StockRow } from './stock.repo'
 
 /** Rổ của màn Tồn kho (đồng bộ `ton/ro-ton.ts`). */
 export type RoGia =
-  'has' | 'chung' | 'chua_gia' | 'low' | 'out' | 'qc' | 'blocked' | 'short' | 'all'
+  'has' | 'chung' | 'chua_gia' | 'low' | 'out' | 'qc' | 'blocked' | 'all'
 
 export type DongGia = StockRow & {
   don_gia: number | null
@@ -52,7 +52,7 @@ export const gan = (r: StockRow, g: GiaMa | undefined): DongGia => {
 
 /**
  * Tập ĐỦ của một rổ trong số mã có tồn — để cộng giá trị và xuất Excel. Rổ
- * `out` (hết dùng được) không có giá trị nên rỗng; `short`/`chung` lọc trong
+ * `out` (hết dùng được) không có giá trị nên rỗng; `chung` lọc trong
  * bộ nhớ ở `listStockPage` nên chỗ gọi đưa `tapIds` vào.
  */
 export function locRo(
@@ -60,7 +60,7 @@ export function locRo(
   ro: RoGia,
   tapIds?: readonly string[],
 ): DongGia[] {
-  if (ro === 'short' || ro === 'chung') {
+  if (ro === 'chung') {
     const s = new Set(tapIds ?? [])
     return coTon.filter((r) => s.has(r.material_id))
   }

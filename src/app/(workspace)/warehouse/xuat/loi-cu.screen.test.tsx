@@ -36,7 +36,7 @@ describe('Xuất hàng · lỗi máy chủ lần trước không che câu chặn
     api.mockImplementation((url: string, init?: { method?: string }) =>
       init?.method === 'POST'
         ? Promise.reject(
-            new ApiError(409, 'Vượt tồn khả dụng — phần này đang giữ cho LSX khác'),
+            new ApiError(400, 'Không đủ tồn để xuất "Nhôm vuông": cần 120, còn 100'),
           )
         : Promise.resolve({ rows: [] }),
     )
@@ -74,14 +74,14 @@ describe('Xuất hàng · lỗi máy chủ lần trước không che câu chặn
     const thanh = () => screen.getByRole('group', { name: 'Ghi sổ phiếu xuất' })
     fireEvent.click(within(thanh()).getByRole('button', { name: 'Ghi sổ' }))
     expect(
-      await within(thanh()).findByText(/Chưa ghi sổ được: Vượt tồn khả dụng/),
+      await within(thanh()).findByText(/Chưa ghi sổ được: Không đủ tồn/),
     ).toBeTruthy()
 
     // Lần 2: số về 0 → chặn tại máy, câu mới thay câu cũ.
     fireEvent.change(so, { target: { value: '0' } })
     fireEvent.blur(so)
     fireEvent.click(within(thanh()).getByRole('button', { name: 'Ghi sổ' }))
-    expect(within(thanh()).queryByText(/Vượt tồn khả dụng/)).toBeNull()
+    expect(within(thanh()).queryByText(/Không đủ tồn/)).toBeNull()
     expect(within(thanh()).getByText(/Chưa dòng nào có số Lần này/)).toBeTruthy()
   })
 })

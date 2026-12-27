@@ -76,9 +76,8 @@ function dauHienTai(d: {
  * phiếu xuất: tăng số mà kho không đủ); dòng có QC loại; mọi dòng về 0 (→ Đảo).
  *
  * PHIẾU XUẤT (12/12/2026): cùng đường, chỉ phiếu người lập ở màn Xuất hàng
- * (`vuongSuaXuat`). Tăng số xuất chỉ kiểm TỒN (chốt cứng lúc lập phiếu), không kiểm
- * phần đang giữ cho lệnh khác — lúc lập phiếu đó cũng chỉ là cảnh báo bỏ qua được,
- * còn lượt sửa đã có vết ở lịch sử sửa. Đơn giá xuất không cần tính lại: trước khi
+ * (`vuongSuaXuat`). Tăng số xuất chỉ kiểm TỒN (chốt cứng lúc lập phiếu).
+ * Đơn giá xuất không cần tính lại: trước khi
  * chốt kỳ dòng xuất không mang giá (bình quân tháng tính lúc chốt), sau chốt thì
  * phiếu bị khoá.
  */

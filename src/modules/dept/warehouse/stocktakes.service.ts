@@ -123,9 +123,7 @@ export type KetQuaApDung = {
  *
  * Dòng giảm hàng mà `scope_ref.xuat_bu` ghi "tổ đã lấy" đi thành PHIẾU XUẤT X1
  * cho lệnh (vào giá thành), làm TRƯỚC: guard tồn / trạng thái lệnh của phiếu
- * xuất có thể chặn, và chặn thì chưa có phiếu KK nào được ghi. Lấn phần giữ
- * cho lệnh khác được xác nhận sẵn kèm lý do — hàng đã rời kệ, đây là ghi bù
- * chuyện đã xảy ra, không phải xin lấy hàng.
+ * xuất có thể chặn, và chặn thì chưa có phiếu KK nào được ghi.
  */
 async function apDung(
   user: User,
@@ -166,8 +164,6 @@ async function apDung(
       production_order_id: lsxId,
       counterparty: `Ghi bù · ${take.code}`,
       note: `Cập nhật số thực tế ${take.code}: tổ đã lấy, chưa ghi sổ`,
-      override_reserved: true,
-      override_reason: `ghi bù khi cập nhật số thực tế ${take.code}`,
       lines: ds.map(({ l, qty }) => ({
         material_id: l.material_id,
         qty,

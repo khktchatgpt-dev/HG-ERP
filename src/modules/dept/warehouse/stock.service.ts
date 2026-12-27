@@ -409,10 +409,6 @@ export const stockService = {
    * rồi lọc bằng `useMemo` — mỗi lần mở màn là vài MB và một danh sách không
    * ai đọc hết. `listStock` giữ nguyên cho các đường quét hết chạy nền.
    *
-   * RỔ `short` đi đường riêng vì `reserved` không nằm trong view SQL. Nó KHÔNG
-   * phải quét cả danh mục: tập có giữ chỗ bị chặn bởi số dòng định mức của các
-   * lệnh đang cam kết (vài trăm), nên lọc trong bộ nhớ ở đây là đúng chỗ.
-   *
    * RỔ `chung` (Kho đợt 2 · B5, Q4): mã CÓ tồn mà không lệnh đang mở nào được
    * chia — "hàng nào trong kho không lệnh nào đặt?". Chỗ gọi đưa tập mã đã chia
    * cho lệnh (`cuaLenh`, dạng Promise để tải song song với phần còn lại); không
@@ -431,14 +427,14 @@ export const stockService = {
       coTon?: Promise<StockRow[]>
       /**
        * Chỉ các mã này (đã phân trang ở chỗ gọi, ≤ page_size id) — rổ "Chưa có
-       * giá" của Tồn kho lọc theo giá ở chỗ gọi rồi nhờ đây tính giữ chỗ.
+       * giá" của Tồn kho lọc theo giá ở chỗ gọi rồi nhờ đây nạp dòng.
        */
       ids?: Promise<string[]>
     },
   ): Promise<{
-    rows: StockRowAvail[]
+    rows: StockRow[]
     total: number
-    /** Rổ `short` / `chung` (lọc trong bộ nhớ): id của CẢ rổ — để cộng giá trị theo rổ. */
+    /** Rổ `chung` (lọc trong bộ nhớ): id của CẢ rổ — để cộng giá trị theo rổ. */
     tapIds?: string[]
     counts: {
       all: number
@@ -447,47 +443,10 @@ export const stockService = {
       out: number
       qc: number
       blocked: number
-      short: number
       chung: number
     }
   }> {
     if (!(await canViewWarehouse(user))) throw Forbidden('Chỉ phòng Kho truy cập được')
-
-    const reserved = await reservedByCommittedLsx()
-    /*
-      Đường này KHÔNG tính giá trị tồn (giá vốn bình quân) — nó phục vụ ô đếm
-      rổ và bộ lọc, nơi tiền không tham gia. Trả null tường minh thay vì bỏ
-      trống: cùng một kiểu `StockRowAvail` cho mọi đường đọc tồn, chỗ gọi
-      không phải đoán đường nào có tiền đường nào không.
-    */
-    const withRes = (r: StockRow): StockRowAvail => {
-      const res = reserved.get(r.material_id) ?? 0
-      return {
-        ...r,
-        reserved: res,
-        available: r.qty_ok - res,
-        don_gia_bq: null,
-        gia_tri: null,
-      }
-    }
-
-    // Tập có giữ chỗ — nền để đếm rổ `short` VÀ để lọc nó, cùng một nguồn.
-    const heldIds = [...reserved.keys()]
-    const shortAll =
-      heldIds.length === 0
-        ? []
-        : (
-            await stockRepo.page({
-              q: opts.q,
-              group_name: opts.group_name,
-              bucket: 'all',
-              ids: heldIds,
-              page: 1,
-              page_size: Math.min(heldIds.length, 1000),
-            })
-          ).rows
-            .map(withRes)
-            .filter((r) => r.available < 0)
 
     const [base, chungAll] = await Promise.all([
       stockRepo.counts({ q: opts.q, group_name: opts.group_name }),
@@ -496,21 +455,18 @@ export const stockService = {
             opts.cuaLenh,
             // Đủ mọi mã có tồn (quét theo trang) — bản cũ đọc một lượt 1000 dòng.
             opts.coTon ?? tatCaCoTon({ q: opts.q, group_name: opts.group_name }),
-          ]).then(([set, rows]) =>
-            rows.filter((r) => !set.has(r.material_id)).map(withRes),
-          )
-        : Promise.resolve([] as StockRowAvail[]),
+          ]).then(([set, rows]) => rows.filter((r) => !set.has(r.material_id)))
+        : Promise.resolve([] as StockRow[]),
     ])
-    const counts = { ...base, short: shortAll.length, chung: chungAll.length }
+    const counts = { ...base, chung: chungAll.length }
 
-    if (opts.bucket === 'short' || opts.bucket === 'chung') {
-      const tap = opts.bucket === 'short' ? shortAll : chungAll
+    if (opts.bucket === 'chung') {
       const from = (opts.page - 1) * opts.page_size
       return {
-        rows: tap.slice(from, from + opts.page_size),
-        total: tap.length,
+        rows: chungAll.slice(from, from + opts.page_size),
+        total: chungAll.length,
         counts,
-        tapIds: tap.map((r) => r.material_id),
+        tapIds: chungAll.map((r) => r.material_id),
       }
     }
 
@@ -524,7 +480,7 @@ export const stockService = {
       page: opts.page,
       page_size: opts.page_size,
     })
-    return { rows: rows.map(withRes), total, counts }
+    return { rows, total, counts }
   },
 
   /** Nhập kho (FR-WMS-02/04). qty = số ĐẠT; qty_rejected (QC không đạt) không vào tồn (BR-10). */
@@ -1340,9 +1296,6 @@ export const stockService = {
       /** Ngày chứng từ (K3) — xuất chiều tối, sáng sau mới nhập máy. */
       doc_date?: string | null
       note?: string | null
-      /** Xác nhận vẫn xuất dù lấn phần đang giữ cho LSX khác (kèm lý do). */
-      override_reserved?: boolean
-      override_reason?: string | null
       lines: {
         material_id: string
         qty: number
@@ -1387,46 +1340,12 @@ export const stockService = {
       }
     }
 
-    // ── Guard KHẢ DỤNG (bước 2 Kho) ─────────────────────────────────────────
-    // Tồn thực tế có thể đang GIỮ cho LSX khác đã cam kết — lấn vào đó là lấy
-    // vật tư của xưởng khác. Mặc định chặn 409 RESERVED_CONFLICT; người dùng
-    // xác nhận thì gửi lại kèm lý do (ghi vào ghi chú phiếu để hậu kiểm).
-    // Xuất cho LSX X: phần giữ của CHÍNH X không tính là bị chiếm.
-    if (!input.override_reserved) {
-      const reserved = await reservedByCommittedLsx(
-        input.kind === 'lsx' && input.production_order_id
-          ? [input.production_order_id]
-          : [],
-      )
-      const clashes: { matId: string; qty: number; avail: number; res: number }[] = []
-      for (const [matId, qty] of need) {
-        const have = onHand.get(matId) ?? 0
-        const res = reserved.get(matId) ?? 0
-        const avail = have - res
-        if (qty > avail) clashes.push({ matId, qty, avail, res })
-      }
-      if (clashes.length > 0) {
-        const named = await Promise.all(
-          clashes.map(async (c) => {
-            const mat = await materialsRepo.findById(c.matId)
-            return `"${mat?.name ?? c.matId}": cần ${c.qty}, khả dụng ${c.avail} (đang giữ ${c.res})`
-          }),
-        )
-        throw Conflict(
-          `Vượt tồn khả dụng — phần này đang giữ cho LSX khác: ${named.join('; ')}`,
-          'RESERVED_CONFLICT',
-        )
-      }
-    }
-
+    // KHÔNG chặn theo "phần giữ cho lệnh" (bỏ 28/12/2026): số giữ = định mức − xuất
+    // theo lệnh, mà phiếu xuất không ghi lệnh và Kho tự phân phối theo tồn thật.
     const [code, warehouseId] = await Promise.all([
       docsRepo.nextCode('PXK'),
       warehousesRepo.mainId(),
     ])
-    // Ghi vết khi cố ý xuất lấn phần đang giữ — để hậu kiểm ai lấy của ai.
-    const note = input.override_reserved
-      ? `${input.note ? `${input.note} · ` : ''}[Vượt khả dụng] ${input.override_reason ?? ''}`.trim()
-      : (input.note ?? null)
     const doc = await docsRepo.insert({
       code,
       kind: 'issue',
@@ -1435,7 +1354,7 @@ export const stockService = {
       recipient_id: input.recipient_id ?? null,
       reason_code: input.reason_code ?? null,
       reason: input.reason ?? null,
-      note,
+      note: input.note ?? null,
       ...(input.doc_date ? { doc_date: input.doc_date } : {}),
       created_by: user.id,
     })
@@ -2200,8 +2119,7 @@ export const stockService = {
  * `@/lib/po-receipt`, ở đây chỉ dịch kết quả ra lỗi HTTP.
  *
  * Vượt số còn thiếu là 409 chứ không phải 400: NCC giao dư vài cây là chuyện có
- * thật, người nhận xác nhận kèm lý do thì vẫn ghi được — cùng lối với
- * RESERVED_CONFLICT của phiếu xuất, không bắt người dùng đi cửa sau.
+ * thật, người nhận xác nhận kèm lý do thì vẫn ghi được, không bắt đi cửa sau.
  */
 /**
  * SỰ CỐ ĐI KÈM PHIẾU NHẬN THEO ĐƠN (B2 + B3, 06/12/2026 — `lib/kho-lech-nhan`).

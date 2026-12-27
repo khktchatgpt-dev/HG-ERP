@@ -128,12 +128,6 @@ export function KhungMa({
             <dd className="kh-num kh-stop">{fmt(row.qty_blocked)}</dd>
           </>
         )}
-        <dt title="Phần lệnh đã cam kết (đã duyệt / đang SX) còn cần">Giữ cho lệnh</dt>
-        <dd className="kh-num">{fmt(row.reserved)}</dd>
-        <dt title="Dùng được − Giữ cho lệnh">Còn dùng</dt>
-        <dd className={`kh-num ${row.available < 0 ? 'kh-stop' : ''}`}>
-          {fmt(row.available)}
-        </dd>
         <dt>Kệ</dt>
         <dd className={row.shelf_location ? undefined : 'kh-mut'}>
           {row.shelf_location ?? 'chưa kệ'}

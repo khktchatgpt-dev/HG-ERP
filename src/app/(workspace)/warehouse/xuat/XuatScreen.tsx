@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { BookOpen, ListChecks, Printer, RotateCcw } from 'lucide-react'
-import { ApiError, api, apiErrorText } from '@/lib/api'
+import { api, apiErrorText } from '@/lib/api'
 import {
   WarehouseDocPrintSheet,
   type WarehousePrintLine,
@@ -71,7 +71,7 @@ type Bao = { tone: 'ok' | 'warn' | 'stop'; text: string }
  * dưới / về ô tìm.
  *
  * GHI SỔ = một POST `docs/issue` — chỉ ở thanh chốt đáy (màn gõ một chỗ chốt).
- * Server vẫn là người quyết (guard trạng thái lệnh, tồn, giữ chỗ; mã X1 tự gắn).
+ * Server vẫn là người quyết (guard trạng thái lệnh, tồn; mã X1 tự gắn).
  * Ghi xong: dải "Đã ghi sổ" có nút In và phiếu mới trống — thủ kho thường ghi
  * liền cho mấy tổ. Thông báo (trùng mã, tra tồn lỗi, lỗi ghi) hiện TẠI CHỖ,
  * không toast tự tắt.
@@ -141,9 +141,6 @@ export function XuatScreen({
   const [daThu, setDaThu] = useState(false)
   const [xemIn, setXemIn] = useState(false)
   const [busy, setBusy] = useState(false)
-  /** Câu của server khi lấn phần giữ cho LSX khác — mở hộp xin lý do. */
-  const [lanSheet, setLanSheet] = useState<string | null>(null)
-  const [lanDraft, setLanDraft] = useState('')
   const [bao, setBao] = useState<Bao | null>(null)
   const [loiGhi, setLoiGhi] = useState<string | null>(null)
   /** Phiếu VỪA GHI — dải có nút In (toast tắt trước khi với tới chuột). */
@@ -316,11 +313,8 @@ export function XuatScreen({
     setLoiGhi(null)
   }
 
-  /**
-   * Ghi sổ — một POST `docs/issue`. `lan` = xác nhận lấn phần đang giữ cho LSX
-   * khác (409 RESERVED_CONFLICT) — gửi lại kèm lý do, service ghi vết vào ghi chú.
-   */
-  async function guiPhieu(lan?: string) {
+  /** Ghi sổ — một POST `docs/issue`. */
+  async function guiPhieu() {
     setBusy(true)
     setLoiGhi(null)
     try {
@@ -337,8 +331,6 @@ export function XuatScreen({
             reason_code: head.ly_do,
             reason: lyDoGhiSo(head.ly_do, head.dien_giai),
             doc_date: head.doc_date || null,
-            override_reserved: !!lan,
-            override_reason: lan ?? null,
             lines: rows
               .filter((r) => r.qty > 0)
               .map((r) => ({
@@ -361,16 +353,10 @@ export function XuatScreen({
           /* bỏ qua */
         }
       }
-      setLanSheet(null)
-      setLanDraft('')
       lamMoi(true)
       router.refresh()
     } catch (e) {
-      // Lấn phần giữ cho lệnh khác: mở hộp xin lý do, mang NGUYÊN câu server nói.
-      if (e instanceof ApiError && e.code === 'RESERVED_CONFLICT') {
-        setLanSheet(e.message)
-        setLanDraft('')
-      } else setLoiGhi(apiErrorText(e))
+      setLoiGhi(apiErrorText(e))
     } finally {
       setBusy(false)
     }
@@ -657,51 +643,6 @@ export function XuatScreen({
           onClose={() => setChonNhieu(false)}
           onLay={layNhieu}
         />
-      )}
-
-      {lanSheet && (
-        <HopThoai
-          title="Xuất lấn phần đang giữ cho lệnh khác"
-          subtitle="Tồn còn đủ, nhưng phần này đã hứa cho lệnh sản xuất khác đã duyệt."
-          onClose={() => setLanSheet(null)}
-          footer={
-            <>
-              <button type="button" className="kh-btn" onClick={() => setLanSheet(null)}>
-                Quay lại sửa số
-              </button>
-              <button
-                type="button"
-                className="kh-btn p"
-                disabled={busy || lanDraft.trim() === ''}
-                onClick={() => void guiPhieu(lanDraft.trim())}
-              >
-                {busy ? 'Đang ghi sổ…' : 'Vẫn xuất'}
-              </button>
-            </>
-          }
-        >
-          {/* Câu NGUYÊN VĂN của server: mã nào, cần bao nhiêu, khả dụng bao nhiêu. */}
-          <div className="kh-hau" style={{ borderLeftColor: 'var(--kh-stop)' }}>
-            {lanSheet}
-          </div>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span className="kh-mut" style={{ fontSize: 11, fontWeight: 700 }}>
-              LÝ DO VẪN XUẤT · BẮT BUỘC
-            </span>
-            <textarea
-              className="kh-o"
-              value={lanDraft}
-              onChange={(e) => setLanDraft(e.target.value)}
-              rows={3}
-              placeholder="ví dụ: lệnh kia chưa vào chuyền, tổ trưởng hai bên đã thống nhất"
-              aria-label="Lý do xuất lấn phần đang giữ"
-            />
-          </label>
-          <p className="kh-mut" style={{ fontSize: 12 }}>
-            Lý do ghi vào ghi chú phiếu để hậu kiểm biết ai lấy của ai. Lệnh bị lấn sẽ
-            thiếu đúng phần này khi tới lượt cấp.
-          </p>
-        </HopThoai>
       )}
 
       {xemIn && (

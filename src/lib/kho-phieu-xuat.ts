@@ -3,7 +3,7 @@
  * (Bước 2 Kho). Không so định mức (chủ dự án chốt 16/09/2026): sổ chỉ cần
  * biết xuất mã gì, bao nhiêu, cho lệnh hay tổ nào. Server
  * (`stockService.createIssueDoc`) vẫn là người quyết: guard trạng thái lệnh,
- * guard tồn, guard giữ chỗ, mã X1 tự gắn cho lệnh.
+ * guard tồn, mã X1 tự gắn cho lệnh.
  */
 
 import { maTheoHuong, type MaLyDoKho } from './kho-ma-ly-do'
@@ -79,8 +79,7 @@ export const LY_DO_XUAT_CHON: readonly MaLyDoKho[] = [
  *
  * 'completed' mở 27/10/2026 (chủ dự án: "lệnh đã hoàn thành nhưng chưa có dữ
  * liệu vẫn cho nhập để hoàn thiện như thực tế"): Kho vào nhịp trễ hơn xưởng, lệnh
- * đóng rồi mới ghi bù phần tổ đã lấy. Guard tồn + giữ chỗ vẫn chặn như thường —
- * lệnh đã xong không giữ chỗ, nên lấn hàng của lệnh đang chạy phải ghi lý do.
+ * đóng rồi mới ghi bù phần tổ đã lấy. Guard tồn vẫn chặn như thường.
  */
 export const LSX_XUAT_DUOC = ['approved', 'in_progress', 'completed'] as const
 

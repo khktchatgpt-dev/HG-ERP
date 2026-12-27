@@ -25,8 +25,6 @@ const row = (p: Partial<TonRow>): TonRow => ({
   on_hand: 100,
   qty_qc: 0,
   qty_blocked: 0,
-  reserved: 0,
-  available: 100,
   shelf_location: null,
   is_low: false,
   min_stock: 0,

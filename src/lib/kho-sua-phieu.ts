@@ -156,7 +156,7 @@ export function tachBenNhan(counterparty: string | null): {
   return { noi: noi.trim(), nguoi_lay: con.join(' · ').trim() }
 }
 
-/** Dấu máy ghi khi cố ý xuất lấn phần đang giữ (`createIssueDoc`) — sửa ghi chú không được làm mất. */
+/** Dấu máy ghi trên phiếu CŨ khi xuất lấn phần giữ cho lệnh (luật bỏ 28/12/2026) — sửa ghi chú không được làm mất. */
 const DAU_VUOT = /\[Vượt khả dụng\].*$/
 
 export function tachGhiChu(note: string | null): { tu_do: string; dau: string | null } {

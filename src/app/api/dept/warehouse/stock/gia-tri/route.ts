@@ -3,8 +3,15 @@ import { handle } from '@/server/http'
 import { authService } from '@/modules/core/auth/auth.service'
 import { stockService } from '@/modules/dept/warehouse/stock.service'
 import { hangLenhService } from '@/modules/dept/warehouse/hang-lenh.service'
-import { gan, giaTriTonService, locRo } from '@/modules/dept/warehouse/gia-tri-ton.service'
-import { buildGiaTriTonExcel, giaTriTonFilename } from '@/modules/dept/warehouse/gia-tri-ton-excel'
+import {
+  gan,
+  giaTriTonService,
+  locRo,
+} from '@/modules/dept/warehouse/gia-tri-ton.service'
+import {
+  buildGiaTriTonExcel,
+  giaTriTonFilename,
+} from '@/modules/dept/warehouse/gia-tri-ton-excel'
 import { tatCaCoTon } from '@/modules/dept/warehouse/ton-co-ton'
 import { docBoLocTon } from '@/app/(workspace)/warehouse/ton/bo-loc'
 import { RO_NHAN } from '@/app/(workspace)/warehouse/ton/ro-ton'
@@ -19,9 +26,9 @@ export const GET = handle(async (req: Request) => {
   const sp = Object.fromEntries(new URL(req.url).searchParams)
   const f = await docBoLocTon(user, sp)
   const coTon = tatCaCoTon({ q: f.q, group_name: f.nhom })
-  // Rổ short / chung lọc trong bộ nhớ ở listStockPage — lấy id của cả rổ từ đó.
+  // Rổ chung lọc trong bộ nhớ ở listStockPage — lấy id của cả rổ từ đó.
   const tap =
-    f.ro === 'short' || f.ro === 'chung'
+    f.ro === 'chung'
       ? stockService.listStockPage(user, {
           q: f.q,
           group_name: f.nhom,
@@ -29,12 +36,9 @@ export const GET = handle(async (req: Request) => {
           page: 1,
           page_size: 1,
           coTon,
-          cuaLenh:
-            f.ro === 'chung'
-              ? hangLenhService
+          cuaLenh: hangLenhService
                   .tatCa(user)
-                  .then((x) => new Set(x.rows.filter((r) => r.chia > 1e-6).map((r) => r.material_id))) // prettier-ignore
-              : undefined,
+                  .then((x) => new Set(x.rows.filter((r) => r.chia > 1e-6).map((r) => r.material_id))), // prettier-ignore
         })
       : null
   const [bg, rows, t] = await Promise.all([giaTriTonService.bangGia(user), coTon, tap])

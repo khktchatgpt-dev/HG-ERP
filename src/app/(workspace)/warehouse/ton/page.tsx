@@ -37,7 +37,7 @@ const EPS = 1e-6
  * https://claude.ai/artifact/L2FFuzCdLzMPzQJ7ULUprF).
  *
  * Theo mã: `stockService.listStockPage` lọc và phân trang Ở SERVER, tìm không
- * dấu, đếm các rổ cùng bộ lọc, `available` = dùng được − giữ cho lệnh đã duyệt.
+ * dấu, đếm các rổ cùng bộ lọc.
  * B5 thêm cột "Của lệnh" + rổ "Tồn chung" — cùng nguồn chia tồn với Theo lệnh.
  *
  * Theo lệnh: `hangLenhService.tatCa` (một lượt mọi lệnh, ~2 s đo 12/10) — cùng
@@ -114,7 +114,7 @@ export default async function TonKhoPage({
     GIÁ TRỊ TỒN (B1, bản vẽ SWXCvdRe… duyệt 02/12/2026): đủ tập mã có tồn khớp
     tìm/nhóm + bảng giá bình quân của Báo cáo tháng, song song với phần còn lại.
     Rổ "Chưa có giá" lọc trong bộ nhớ trên tập đó; listStockPage chỉ nạp đúng
-    các mã của trang (`ids`) để giữ chỗ / còn dùng vẫn tính như mọi rổ.
+    các mã của trang (`ids`).
   */
   const coTon = tatCaCoTon({ q, group_name: nhom })
   const giaP = Promise.all([giaTriTonService.bangGia(user), coTon]).then(([bg, rows]) => {
@@ -176,8 +176,6 @@ export default async function TonKhoPage({
           on_hand: r.on_hand,
           qty_qc: r.qty_qc,
           qty_blocked: r.qty_blocked,
-          reserved: r.reserved,
-          available: r.available,
           shelf_location: r.shelf_location,
           is_low: r.is_low,
           min_stock: r.min_stock,

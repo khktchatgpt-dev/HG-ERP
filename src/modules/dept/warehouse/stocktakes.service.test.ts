@@ -492,7 +492,6 @@ describe('cập nhật số thực tế (B1 "Kho cho người mới", Q2/Q3)', (
     expect(vi.mocked(stockService.createIssueDoc).mock.calls[0][1]).toMatchObject({
       kind: 'lsx',
       production_order_id: 'l-mx9',
-      override_reserved: true,
       lines: [{ material_id: 'm513', qty: 8 }],
     })
     const mv = vi.mocked(insertMovements).mock.calls[0][0]

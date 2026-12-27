@@ -36,8 +36,6 @@ export type TonRow = {
   on_hand: number
   qty_qc: number
   qty_blocked: number
-  reserved: number
-  available: number
   shelf_location: string | null
   is_low: boolean
   min_stock: number

@@ -152,11 +152,8 @@ async function docHetDongPhieu(
  * thật là số mã đang có tồn. Mặc định `all` thì mỗi lần mở màn là kéo cả danh
  * mục xuống trình duyệt để lọc bằng tay — đúng lối mòn "màn hình = một cái
  * bảng" mà bản thiết kế chỉ ra.
- *
- * `short` KHÔNG lọc được bằng SQL: nó cần `reserved` (nhu cầu LSX đã cam kết),
- * không nằm trong view. Service xử riêng — xem `listStockPage`.
  */
-export type StockBucket = 'has' | 'low' | 'out' | 'qc' | 'blocked' | 'short' | 'all'
+export type StockBucket = 'has' | 'low' | 'out' | 'qc' | 'blocked' | 'all'
 
 function rowOf(r: Record<string, unknown>): StockRow {
   return {
@@ -277,7 +274,7 @@ export const stockRepo = {
   async page(filter: {
     q?: string
     group_name?: string | NhomLoc
-    bucket: Exclude<StockBucket, 'short'>
+    bucket: StockBucket
     ids?: string[]
     page: number
     page_size: number

@@ -414,7 +414,7 @@ export const receiptDocSchema = z
     note: z.string().trim().max(2000).optional().nullable(),
     // Nhận VƯỢT số còn thiếu của đơn: mặc định chặn (409 OVER_RECEIPT). NCC giao
     // dư là chuyện có thật — người nhận xác nhận thì gửi lại kèm cờ + lý do
-    // (ghi vào ghi chú phiếu). Cùng lối với override_reserved của phiếu xuất.
+    // (ghi vào ghi chú phiếu).
     allow_over: z.coerce.boolean().default(false),
     over_reason: z.string().trim().max(500).optional().nullable(),
     /**
@@ -542,10 +542,6 @@ export const issueDocSchema = z
     /** Ngày chứng từ (K3) — cùng luật lùi ≤7 ngày với PNK (service không ép thêm). */
     doc_date: z.string().date().optional().nullable(),
     note: z.string().trim().max(2000).optional().nullable(),
-    // Lấn phần tồn đang GIỮ cho LSX khác: mặc định chặn (409 RESERVED_CONFLICT).
-    // Người dùng xác nhận vẫn xuất → gửi lại kèm cờ + lý do (ghi vào ghi chú phiếu).
-    override_reserved: z.coerce.boolean().default(false),
-    override_reason: z.string().trim().max(500).optional().nullable(),
     lines: z.array(issueDocLineSchema).min(1, 'Phiếu phải có ít nhất 1 dòng').max(200),
   })
   .refine((d) => d.kind !== 'lsx' || !!d.production_order_id, {
@@ -559,10 +555,6 @@ export const issueDocSchema = z
   .refine((d) => !doiUngBatBuoc(d.reason_code).includes('reason') || !!d.reason?.trim(), {
     message: 'Mã lý do này bắt buộc ghi rõ diễn giải',
     path: ['reason'],
-  })
-  .refine((d) => !d.override_reserved || !!d.override_reason?.trim(), {
-    message: 'Xuất vượt khả dụng phải kèm lý do',
-    path: ['override_reason'],
   })
   // Nhận CẢ bộ mã X1–X7 (0197 — màn Xuất gửi bộ này) lẫn bộ mã chữ đời trước,
   // cùng luật với ô reason_code ở trên. Trước 05/12/2026 refine này chỉ nhận bộ
