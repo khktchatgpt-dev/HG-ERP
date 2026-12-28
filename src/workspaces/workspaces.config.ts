@@ -1228,6 +1228,12 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
             label: 'Sản lượng hằng ngày',
             icon: 'calendar-range',
           },
+          // Cả tháng / cả tuần, mọi lệnh: ra bao nhiêu bộ, còn thiếu, dư, sổ lệch, lỗi.
+          {
+            href: '/exec/bao-cao-san-xuat',
+            label: 'Báo cáo sản xuất',
+            icon: 'chart-column',
+          },
           // Vế MUA: đơn mua theo trạng thái, quá hẹn, đọng chưa gửi, NCC.
           { href: '/exec/purchasing', label: 'Mua hàng & NCC', icon: 'shopping-cart' },
         ],

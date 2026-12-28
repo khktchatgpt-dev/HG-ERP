@@ -124,21 +124,23 @@ export function AnhNho({ src, co = 40 }: { src: string | undefined; co?: number 
   )
 }
 
-/** Nút mở / thu các cụm của một mã. */
+/** Nút mở / thu các dòng con (mặc định là cụm của một mã). */
 export function NutMo({
   mo,
   ten,
+  con = 'từng cụm',
   onBat,
 }: {
   mo: boolean
   ten: string
+  con?: string
   onBat: () => void
 }) {
   return (
     <button
       type="button"
       aria-expanded={mo}
-      aria-label={`${mo ? 'Thu gọn' : 'Xem'} từng cụm của ${ten}`}
+      aria-label={`${mo ? 'Thu gọn' : 'Xem'} ${con} của ${ten}`}
       onClick={onBat}
       className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-[var(--radius)] text-[var(--ink-2)] hover:bg-[var(--act-wash)]"
     >
