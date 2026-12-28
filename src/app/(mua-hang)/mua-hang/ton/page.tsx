@@ -7,7 +7,7 @@ import { materialTaxonomy } from '@/modules/dept/warehouse/taxonomy.service'
 import { PAGE_SIZE } from './ton-const'
 import { TonView } from './TonView'
 
-export const metadata = { title: 'Mua hàng · Tồn & cân đối' }
+export const metadata = { title: 'Mua hàng · Tồn kho' }
 export const dynamic = 'force-dynamic'
 
 const FILTERS: SupplyStockFilter[] = ['incoming', 'in_stock', 'low', 'short', 'all']
@@ -64,4 +64,3 @@ export default async function Page({
     />
   )
 }
-

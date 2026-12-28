@@ -15,7 +15,9 @@ const so = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 3 }
  * tính mất ~2 giây nên không gắn vào từng lượt gõ tìm. null = chưa đọc xong hoặc đọc
  * hỏng: chỗ bày phải để trống, không được hiện như "không giữ, không về".
  */
-export function useTonKhiMua(d: DonCtx): TonKhiMua | null {
+export type DonDeDocTon = Pick<DonCtx, 'header' | 'po' | 'editing'>
+
+export function useTonKhiMua(d: DonDeDocTon): TonKhiMua | null {
   const { header, po, editing } = d
   const lsx = header.poType === 'lsx' ? [header.lsxId, ...header.extraLsxIds].filter(Boolean).join(',') : '' // prettier-ignore
   const khoa = new URLSearchParams(
@@ -35,6 +37,34 @@ export function useTonKhiMua(d: DonCtx): TonKhiMua | null {
     }
   }, [khoa, editing])
   return kq?.khoa === khoa ? kq.r : null
+}
+
+/**
+ * Tồn của mã đã khớp trong hộp dán Excel (28/12/2026) — cùng số với ô tìm vật tư. Báo
+ * khi kho đã đủ cho số đang đặt, để khỏi mua trùng. `sl` = null khi ĐVT tờ khác mã.
+ */
+export function TonTrongHopDan({
+  m,
+  ton,
+  sl,
+}: {
+  m: PoMaterial
+  ton: TonKhiMua | null
+  sl: number | null
+}) {
+  // prettier-ignore
+  const s = soTon(m, ton ?? TRONG)
+  const du = !!ton && sl != null && sl > 0 && s.khaDung != null && s.khaDung >= sl
+  return (
+    <span className="text-k-sm block">
+      {s.ton == null ? 'Chưa có sổ kho' : `Tồn ${so(s.ton)}`}
+      {!ton
+        ? ' · đang đọc hàng đang về…'
+        : `${s.giu > 0 && s.khaDung != null ? ` · khả dụng ${so(s.khaDung)}` : ''}${s.ve ? ` · đang về ${so(s.ve.qty)}${s.ve.don ? ` (${s.ve.don})` : ''}` : ''}`}{' '}
+      {m.unit}
+      {du && <b className="k-t-warn block">Kho đang đủ, xem lại trước khi đặt</b>}
+    </span>
+  )
 }
 
 /** Một dòng kết quả tìm vật tư: bên trái nhận ra ĐÚNG mã, bên phải còn bao nhiêu. */

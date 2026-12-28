@@ -51,6 +51,7 @@ import { invalidateMaterialPickCache } from '@/components/supply/MaterialPicker'
 import type { MaterialTaxonomy } from '@/modules/dept/warehouse/taxonomy.service'
 import { KhaiMaMoi, NhomPick, TAX_RONG, TimMaKhac, taoMotMa } from './dan-excel-ma-moi'
 import { money } from './don-chung-tu.shared'
+import { TonTrongHopDan, useTonKhiMua, type DonDeDocTon } from './ton-vat-tu'
 
 /**
  * DÁN TỪ EXCEL — hai nhịp: (1) dán, thấy ngay máy hiểu từng cột là gì và sửa được;
@@ -84,16 +85,20 @@ const VAI = Object.entries(PASTE_ROLE_LABEL) as [PasteRole, string][]
 export function DanExcelSheet({
   template,
   currency,
+  don,
   onClose,
   onConfirm,
 }: {
   template: PoTemplate
   currency: string
+  /** Đơn đang soạn — để đọc tồn, hàng đang về (không tính chính đơn này). */
+  don: DonDeDocTon
   onClose: () => void
   onConfirm: (picked: PasteConfirm) => void
 }) {
   /** Mẫu gỗ / gia công: dòng không khớp được chuyển thành dòng tự gõ. */
   const allowFree = FREE_LINE_TEMPLATES.includes(template)
+  const ton = useTonKhiMua(don)
   const [text, setText] = useState('')
   const [roles, setRoles] = useState<Record<number, PasteRole | null>>({})
   const [busy, setBusy] = useState(false)
@@ -354,7 +359,7 @@ export function DanExcelSheet({
             </div>
           )}
           {err && <p className="k-t-stop text-k-sm mb-2">{err}</p>}
-          <Grid minWidth={860}>
+          <Grid minWidth={820}>
             <GridHead>
               <Th>Trên tờ</Th>
               <Th num width={70}>
@@ -424,7 +429,7 @@ export function DanExcelSheet({
                       </Td>
                       <Td>
                         <Pick
-                          width={270}
+                          width={230}
                           label={`Chọn mã cho ${p.name}`}
                           value={String(r.choice)}
                           onChange={(v) => {
@@ -448,6 +453,13 @@ export function DanExcelSheet({
                             { value: 'skip', label: '— bỏ dòng này —' },
                           ]}
                         />
+                        {chon && chon.id !== r.vuaTao && (
+                          <TonTrongHopDan
+                            m={chon}
+                            ton={ton}
+                            sl={khacDvt ? null : p.qty}
+                          />
+                        )}
                         {khacCo && (
                           <span className="k-t-warn text-k-sm block">
                             mã quy cách {chon!.spec}, tờ {p.spec}

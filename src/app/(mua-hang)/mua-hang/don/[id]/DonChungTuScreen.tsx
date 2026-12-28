@@ -786,7 +786,7 @@ export function DonChungTuScreen(p: Props) {
       )}
       {
         paste &&
-        <DanExcelSheet template={template} currency={header.currency} onClose={() => d.setPaste(false)} onConfirm={addFromPaste} /> // prettier-ignore
+        <DanExcelSheet don={d} template={template} currency={header.currency} onClose={() => d.setPaste(false)} onConfirm={addFromPaste} /> // prettier-ignore
       }
       {
         editing &&

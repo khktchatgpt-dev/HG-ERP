@@ -28,6 +28,7 @@
 
 import { Forbidden } from '@/server/http'
 import { db } from '@/server/db'
+import { docHet, LO_ID } from '@/server/doc-het'
 import type { User } from '@/modules/core/users/users.repo'
 import { materialsRepo } from '@/modules/dept/warehouse/warehouse.repo'
 import { stockInfoMany } from '@/modules/dept/warehouse/stock.repo'
@@ -90,7 +91,7 @@ export type SupplyStockCounts = {
   ordered_value: number | null
 }
 
-async function assertCanView(user: User): Promise<void> {
+export async function assertXemTon(user: User): Promise<void> {
   if (user.role === 'admin') return
   if (await isSupplyStaff(user)) return
   // Kho/các phòng xem được danh mục thì cũng xem được tồn của nó — cùng mức
@@ -129,7 +130,7 @@ async function countAll(
   // Thiếu cho LSX: chỉ mã CÓ giữ chỗ mới có thể âm khả dụng, nên tra tồn đúng
   // tập đó thay vì quét cả kho.
   const reservedIds = [...reserved.keys()]
-  const stock = await stockInfoMany(reservedIds)
+  const stock = await tonTheoId(reservedIds)
   const onHand = new Map(stock.map((s) => [s.material_id, s.on_hand]))
   const short = reservedIds.filter(
     (id) => (onHand.get(id) ?? 0) - (reserved.get(id) ?? 0) < 0,
@@ -147,15 +148,38 @@ async function countAll(
 
 /**
  * Mã có tồn / dưới ngưỡng — LỌC Ở SQL rồi mới lấy id, vì cả hai điều kiện đều
- * là cột của view `warehouse_stock` (`is_low` do 0160 tính sẵn). Trần 1.000 id
- * ở đây là có ý: quá ngần ấy mã dưới ngưỡng thì danh sách không còn là việc
- * làm trong ngày nữa, người mua phải lọc theo nhóm.
+ * là cột của view `warehouse_stock` (`is_low` do 0160 tính sẵn). Đọc HẾT: đo
+ * 28/12/2026 kho có 2.338 mã còn tồn, trần 1.000 cũ giấu mất hơn nửa.
  */
 async function stockIds(kind: 'in_stock' | 'low'): Promise<string[]> {
-  let q = db().from('warehouse_stock').select('material_id').eq('is_active', true)
-  q = kind === 'in_stock' ? q.gt('on_hand', 0) : q.eq('is_low', true)
-  const { data } = await q.limit(1000)
-  return ((data as { material_id: string }[] | null) ?? []).map((r) => r.material_id)
+  const rows = await docHet<{ material_id: string | null }>((from, to) => {
+    const q = db().from('warehouse_stock').select('material_id').eq('is_active', true)
+    return (kind === 'in_stock' ? q.gt('on_hand', 0) : q.eq('is_low', true))
+      .order('material_id')
+      .range(from, to)
+  })
+  return rows.flatMap((r) => (r.material_id ? [r.material_id] : []))
+}
+
+/** Tồn của một tập id, chia lô cùng lý do với `matsTheoId`. */
+async function tonTheoId(ids: string[]): ReturnType<typeof stockInfoMany> {
+  const los: string[][] = []
+  for (let i = 0; i < ids.length; i += LO_ID) los.push(ids.slice(i, i + LO_ID))
+  return (await Promise.all(los.map((lo) => stockInfoMany(lo)))).flat()
+}
+
+/** Danh mục của một tập id, chia lô: vài trăm uuid trên một URL là lượt đọc hỏng. */
+async function matsTheoId(
+  ids: string[],
+  loc: { q?: string; group_name?: string },
+): Promise<Awaited<ReturnType<typeof materialsRepo.list>>> {
+  const los: string[][] = []
+  for (let i = 0; i < ids.length; i += LO_ID) los.push(ids.slice(i, i + LO_ID))
+  const phan = await Promise.all(
+    los.map((lo) => materialsRepo.list({ active_only: true, ...loc, ids: lo, page: 1, page_size: LO_ID })), // prettier-ignore
+  )
+  const rows = phan.flatMap((p) => p.rows)
+  return { rows, total: rows.length }
 }
 
 /**
@@ -180,7 +204,7 @@ export async function listSupplyStock(
   total: number
   counts: SupplyStockCounts
 }> {
-  await assertCanView(user)
+  await assertXemTon(user)
   const filter = opts.filter ?? 'incoming'
   const page = opts.page ?? 1
   const pageSize = opts.page_size ?? 25
@@ -208,18 +232,13 @@ export async function listSupplyStock(
   else if (filter === 'short') ids = [...reserved.keys()]
   else if (filter === 'in_stock' || filter === 'low') ids = await stockIds(filter)
 
-  const { rows: mats, total } = await materialsRepo.list({
-    active_only: true,
-    q: opts.q,
-    group_name: opts.group_name,
-    page: ids ? 1 : page,
-    // Tập ứng viên đã nhỏ (đơn đang mở / mã có giữ chỗ) nên lấy hết rồi cắt
-    // trang trong bộ nhớ; danh mục đầy đủ thì để SQL cắt.
-    page_size: ids ? 1000 : pageSize,
-    ...(ids ? { ids } : {}),
-  })
+  // Tập ứng viên thì lấy hết rồi cắt trang trong bộ nhớ; danh mục đầy đủ để SQL cắt.
+  const loc = { q: opts.q, group_name: opts.group_name }
+  const { rows: mats, total } = ids
+    ? await matsTheoId(ids, loc)
+    : await materialsRepo.list({ active_only: true, ...loc, page, page_size: pageSize })
 
-  const stock = await stockInfoMany(mats.map((m) => m.id))
+  const stock = await tonTheoId(mats.map((m) => m.id))
   const onHand = new Map(stock.map((s) => [s.material_id, s.on_hand]))
 
   const supplierIds = [

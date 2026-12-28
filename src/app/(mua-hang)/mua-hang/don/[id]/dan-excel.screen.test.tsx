@@ -5,6 +5,7 @@ import { ToastProvider } from '@/components/kit'
 import { ApiError } from '@/lib/api'
 import type { Line } from '@/app/(mua-hang)/mua-hang/don/_lib/po-line'
 import { DanExcelSheet } from './dan-excel'
+import type { DonDeDocTon } from './ton-vat-tu'
 
 /** HỘP DÁN TỪ EXCEL (B2): dòng chưa có mã → dùng mã gần giống hoặc tạo mã ngay tại chỗ. */
 const api = vi.fn()
@@ -15,7 +16,7 @@ vi.mock('@/lib/api', async (orig) => ({
 
 const NEM = 'Mút - xốp - nệm - gòn'
 const vt = (id: string, name: string, spec: string | null = null) => ({ id, code: id, name, spec, unit: 'Cái', group_name: NEM, last_line: null, on_hand: null, last_purchase_price: null, vat_rate: null }) // prettier-ignore
-const HONG = vt('XM-1', 'Nệm Halli hồng')
+const HONG = { ...vt('XM-1', 'Nệm Halli hồng'), on_hand: 10 }
 const tao = () => api.mock.calls.filter(([u, o]) => String(u).endsWith('/materials') && o?.method === 'POST') // prettier-ignore
 let taoMa: (body: { name: string }) => unknown
 
@@ -23,6 +24,7 @@ beforeEach(() => {
   taoMa = (b) => ({ material: { id: `moi-${b.name}` } })
   api.mockImplementation(async (url: string, o?: { body: { name: string } }) => {
     if (url.includes('taxonomy')) return { units: ['Cái'], packUnits: [], groups: [{ name: NEM, po_template: null, subs: [], grades: [], finishes: [] }] } // prettier-ignore
+    if (url.includes('/ton?')) return { giu: { 'XM-1': 2 }, ve: { 'XM-1': { qty: 5, eta: null, don: 'PO-9', soDon: 1 } } } // prettier-ignore
     if (url.includes('/match'))
       return {
         results: [
@@ -45,6 +47,13 @@ async function moHop() {
   render(
     <ToastProvider>
       <DanExcelSheet
+        don={
+          {
+            header: { poType: 'other' },
+            po: null,
+            editing: true,
+          } as unknown as DonDeDocTon
+        }
         template="outsourcing"
         currency="VND"
         onClose={() => {}}
@@ -59,6 +68,15 @@ async function moHop() {
   return onConfirm
 }
 const nut = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+
+describe('tồn kho ngay trong hộp', () => {
+  it('mã đã khớp hiện tồn, khả dụng, đang về và báo khi kho đủ', async () => {
+    await moHop()
+    await screen.findByText(/Tồn 10 · khả dụng 8 · đang về 5 \(PO-9\) Cái/)
+    // Tờ đặt 6, khả dụng 8 → nhắc.
+    expect(screen.getByText(/Kho đang đủ/)).toBeTruthy()
+  })
+})
 
 describe('dòng chưa có mã', () => {
   it('khai cả loạt → phải xác nhận dòng có mã gần giống → tạo → vào đơn đủ dòng', async () => {

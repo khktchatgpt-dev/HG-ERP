@@ -30,6 +30,7 @@ import {
   showNum,
 } from '@/components/kit'
 import { PAGE_SIZE } from './ton-const'
+import { TheTon } from './the-ton'
 import { useUrlSearch } from '@/lib/use-url-search'
 
 /** Mỗi chip là một CÂU HỎI của người mua, không phải một giá trị enum. */
@@ -92,7 +93,7 @@ export function TonView({
       <ScreenHeader
         compact
         eyebrow="Mua hàng"
-        title="Tồn & cân đối"
+        title="Tồn kho"
         facts={[
           { label: 'Mã đang hiện', value: total.toLocaleString('vi-VN') },
           {
@@ -111,6 +112,8 @@ export function TonView({
           </Btn>
         }
       />
+
+      <TheTon dang="nay" />
 
       <FilterBar>
         <SearchInput

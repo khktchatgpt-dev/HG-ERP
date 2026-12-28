@@ -739,7 +739,8 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           { href: '/mua-hang/bang-gia', label: 'Bảng giá', icon: 'circle-dollar-sign' },
           // Bộ cột của từng mẫu đơn mua do phòng tự sửa (0333).
           { href: '/mua-hang/mau-don', label: 'Mẫu đơn mua', icon: 'table' },
-          { href: '/mua-hang/ton', label: 'Tồn & cân đối', icon: 'boxes' },
+          // Hai thẻ trong trang: tồn hiện nay · nhập xuất theo kỳ (29/12/2026).
+          { href: '/mua-hang/ton', label: 'Tồn kho', icon: 'boxes' },
         ],
       },
       /*
