@@ -1,15 +1,33 @@
 import { authService } from '@/modules/core/auth/auth.service'
-import { lsxService } from '@/modules/dept/production/lsx.service'
-import { ProductionScreen } from './ProductionScreen'
+import { gdSanXuatService } from '@/modules/core/exec/san-xuat.service'
+import { GDSX_LOC, type GdsxLoc } from '@/lib/gd-san-xuat'
+import { ExecKitFrame } from '../_shell/KitFrame'
+import { MucDam } from './chung'
+import { TheoDoiScreen } from './TheoDoiScreen'
+
+export const dynamic = 'force-dynamic'
+export const metadata = { title: 'Ban Giám đốc · Theo dõi sản xuất' }
 
 /**
- * SẢN XUẤT — tầng theo dõi của khu Giám đốc (15/08/2026). Route /exec/production
- * từng là màn "tiến độ công đoạn" (ProductionPipeline, xoá 14/08 vì xưởng chưa
- * có số); bản này là sổ LỆNH — đếm được ngay từ production_orders, không phụ
- * thuộc dữ liệu công đoạn. Layout exec đã gác quyền.
+ * THEO DÕI SẢN XUẤT (/exec/production) — danh sách lệnh đang mở của Giám đốc: tới đâu,
+ * vướng gì, phòng nào gỡ (bản vẽ duyệt 28/12/2026, màn 1). Layout exec đã gác quyền.
+ *
+ * `?loc=qua_han|toi_han|ngung_ghi|don_tre` — ô đếm đang bật, để mở một lệnh rồi quay
+ * lại vẫn đúng chỗ đang xem.
  */
-export default async function ExecProductionPage() {
-  const user = await authService.requirePageUser()
-  const { rows } = await lsxService.list(user, { page: 1, page_size: 300 })
-  return <ProductionScreen rows={rows} />
+export default async function ExecProductionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ loc?: string }>
+}) {
+  const [user, { loc }] = await Promise.all([authService.requirePageUser(), searchParams])
+  const board = await gdSanXuatService.board(user)
+  const dau = GDSX_LOC.includes(loc as GdsxLoc) ? (loc as GdsxLoc) : null
+  return (
+    <ExecKitFrame screen>
+      <MucDam>
+        <TheoDoiScreen board={board} locDau={dau} />
+      </MucDam>
+    </ExecKitFrame>
+  )
 }

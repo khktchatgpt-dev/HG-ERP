@@ -13,7 +13,7 @@ import type { LsxStatus } from '@/modules/dept/production/production.schema'
 import type { ProductionOrderWithOrders } from '@/modules/dept/production/production.repo'
 
 /**
- * SẢN XUẤT (/exec/production) — tầng THEO DÕI của khu Giám đốc (15/08/2026,
+ * MỌI LỆNH SẢN XUẤT (/exec/production/so-lenh) — tầng THEO DÕI của khu Giám đốc (15/08/2026,
  * docs/exec-v3-approval-center.md): mọi lệnh sản xuất theo trạng thái, chỉ đọc.
  * Duyệt lệnh ở Trung tâm phê duyệt; chi tiết mở bản /exec/lsx/[id] (không nhảy
  * shell Sales). Tiến độ công đoạn chi tiết là việc của xưởng (/production,
@@ -30,7 +30,7 @@ const CHIP_STATUSES: LsxStatus[] = [
   'rejected',
 ]
 
-export function ProductionScreen({ rows }: { rows: ProductionOrderWithOrders[] }) {
+export function SoLenhScreen({ rows }: { rows: ProductionOrderWithOrders[] }) {
   const [status, setStatus] = useState<LsxStatus | 'all'>('all')
   const [q, setQ] = useState('')
 
@@ -115,7 +115,11 @@ export function ProductionScreen({ rows }: { rows: ProductionOrderWithOrders[] }
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Sản xuất"
+        breadcrumbs={[
+          { label: 'Theo dõi sản xuất', href: '/exec/production' },
+          { label: 'Mọi lệnh' },
+        ]}
+        title="Mọi lệnh sản xuất"
         description="Lệnh sản xuất theo trạng thái — theo dõi, không thao tác. Tiến độ chi tiết từng công đoạn nằm ở khu xưởng."
         actions={
           pendingCount > 0 ? (

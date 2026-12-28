@@ -111,6 +111,7 @@ function lineQtyOf(lineComps: TallyComponent[]): number {
  *
  * @param lineComps  mọi dòng `production_components` của dòng SP (cùng line_qty)
  * @param plannedRoute lộ trình kế hoạch (production_jobs theo seq) — thắng suy theo nhóm
+ * @param onRow nhận từng hàng (cụm / chi tiết / bộ) trước khi cộng — xem lib/dem-gop-dot
  * @param doneByCompStage sổ đã gộp `${component_id}|${stage}` → Σ đạt
  */
 export function tallyLineStages(
@@ -119,6 +120,12 @@ export function tallyLineStages(
   doneByCompStage: Map<string, number>,
   counting: Counting = DEFAULT_COUNTING,
   unitOfLine?: string | null,
+  onRow?: (
+    stage: string,
+    row: { id: string; name: string; needed: number; done: number },
+    level: UnitTally['level'],
+    unit: string,
+  ) => void,
 ): Map<string, StageTally> {
   const out = new Map<string, StageTally>()
   if (lineComps.length === 0) return out
@@ -139,6 +146,7 @@ export function tallyLineStages(
     level: UnitTally['level'],
     unitLabel: string,
   ) => {
+    onRow?.(stage, row, level, unitLabel)
     const t = at(stage)
     t.needed = r2(t.needed + row.needed)
     t.done = r2(t.done + row.done)

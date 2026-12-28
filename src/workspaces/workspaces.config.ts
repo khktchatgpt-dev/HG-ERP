@@ -1222,6 +1222,12 @@ export const WORKSPACES: Record<WorkspaceId, WorkspaceConfig> = {
           { href: '/exec/orders', label: 'Đơn hàng', icon: 'clipboard-list' },
           // Lệnh sản xuất mọi trạng thái — chỉ đọc, duyệt ở Trung tâm phê duyệt.
           { href: '/exec/production', label: 'Sản xuất', icon: 'factory' },
+          // Mỗi tổ, mỗi đội làm bao nhiêu từng ngày trong tuần (28/12/2026).
+          {
+            href: '/exec/san-luong',
+            label: 'Sản lượng hằng ngày',
+            icon: 'calendar-range',
+          },
           // Vế MUA: đơn mua theo trạng thái, quá hẹn, đọng chưa gửi, NCC.
           { href: '/exec/purchasing', label: 'Mua hàng & NCC', icon: 'shopping-cart' },
         ],
