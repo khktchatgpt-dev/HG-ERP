@@ -48,7 +48,6 @@ export const COT = {
   ghiChu: 116,
   lenh: 96,
   daNhan: 76,
-  phatSinh: 108,
 } as const
 
 /** Bề rộng cột thông số: đủ cho tiêu đề một dòng, chữ rộng hơn số. */
@@ -60,13 +59,19 @@ export function rongO(f: PoField): number {
 /** Tổng bề rộng tối thiểu — hẹp hơn chừng này thì lưới cuộn ngang. */
 export function rongLuoi(
   fields: readonly PoField[],
-  co: { gia2: boolean; giaVnd: boolean; lenh: boolean; dieuChinh: boolean },
+  co: {
+    gia2: boolean
+    giaVnd: boolean
+    lenh: boolean
+    daNhan: boolean
+    thuocSp: boolean
+  },
 ): number {
   const c = COT
   return (
     c.chon +
     c.stt +
-    c.thuocSp +
+    (co.thuocSp ? c.thuocSp : 0) +
     c.ten +
     c.dvt +
     c.sl +
@@ -77,6 +82,6 @@ export function rongLuoi(
     (co.gia2 ? c.gia : 0) +
     (co.giaVnd ? c.gia : 0) +
     (co.lenh ? c.lenh : 0) +
-    (co.dieuChinh ? c.daNhan + c.phatSinh : 0)
+    (co.daNhan ? c.daNhan : 0)
   )
 }

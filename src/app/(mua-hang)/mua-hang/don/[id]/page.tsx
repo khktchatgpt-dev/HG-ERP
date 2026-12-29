@@ -27,7 +27,9 @@ import { lyDoChuaTrinh, traLaiNhap } from '@/lib/po-review'
 import { usersRepo } from '@/modules/core/users/users.repo'
 import { toCostRow } from '../../van-chuyen/van-chuyen.shared'
 import { ordersRepo } from '@/modules/dept/sales/orders.repo'
+import { canAdjust } from '@/lib/po-adjust'
 import { linkedLsxIds } from '@/lib/po-adjust-cause'
+import { poAdjustmentsRepo } from '@/modules/dept/supply/po-adjustments.repo'
 import { DonChungTuScreen } from './DonChungTuScreen'
 
 export const dynamic = 'force-dynamic'
@@ -110,7 +112,7 @@ export default async function Page({
 
   const [
     [supplyStaff, canManageAny, canApprove, canRecordCost, canInvoice, canIssue, { rows: suppliers }, lsxs, company, tpl, lastTemplates, taxes, users, shops, forms], // prettier-ignore
-    [position, supplier, facts, stockRows, shipments, shipmentReceipts, receiptBatches, adjustments, costs, finance, tracking, links, signEvents, lsxLastChange, hmOpts, tpCtx], // prettier-ignore
+    [position, supplier, facts, stockRows, shipments, shipmentReceipts, receiptBatches, adjustments, costs, finance, tracking, links, signEvents, lsxLastChange, hmOpts, tpCtx, rangBuoc], // prettier-ignore
   ] = await Promise.all([
     indep,
     Promise.all([
@@ -156,14 +158,21 @@ export default async function Page({
           ),
         ) // prettier-ignore
         .catch(() => ({})),
-      // Ô "Cho việc" chỉ sửa được ở NHÁP — đơn khác không cần nạp hạng mục.
-      po.status === 'draft'
+      // Ô "Cho việc" sửa được ở nháp và khi sửa đơn đã duyệt.
+      po.status === 'draft' || canAdjust(po.status).ok
         ? projectsService.options(po.project_id)
         : Promise.resolve(undefined),
       // Trưởng phòng CƯ xem — nháp (0294: đang chờ anh?) + chờ duyệt (0293: đã xem?).
       po.status === 'pending_approval' || po.status === 'draft'
         ? poReviewService.truongPhongCho([po.id])
         : Promise.resolve(null),
+      // Hoá đơn, thanh toán, phiếu kho bám vào đơn — ô đầu đơn nào còn đổi được (0335).
+      canAdjust(po.status).ok
+        ? poAdjustmentsRepo.rangBuoc(
+            po.id,
+            lines.map((l) => l.id),
+          )
+        : Promise.resolve(undefined),
     ]),
   ])
   const submittedAt =
@@ -221,7 +230,8 @@ export default async function Page({
       // dòng DB, không thì lần điều chỉnh sau coi chúng là dòng mới lần nữa.
       key={`${po.id}:${adjustments.length}`}
       lsxLastChange={lsxLastChange}
-      adjustments={adjustments.map((a) => ({ seq: a.seq, reason: a.reason, cause: a.cause, lsx: a.lsx, created_at: a.created_at, created_by_name: a.created_by_name, currency: a.currency, subtotal_before: a.subtotal_before, subtotal_after: a.subtotal_after, vat_before: a.vat_before, vat_after: a.vat_after, total_before: a.total_before, total_after: a.total_after, delta_by_price: a.delta_by_price, delta_by_qty: a.delta_by_qty, lines: a.lines, sent_at: a.sent_at, sent_by_name: a.sent_by_name, sent_note: a.sent_note }))} // prettier-ignore
+      adjustments={adjustments.map((a) => ({ seq: a.seq, reason: a.reason, cause: a.cause, lsx: a.lsx, created_at: a.created_at, created_by_name: a.created_by_name, currency: a.currency, subtotal_before: a.subtotal_before, subtotal_after: a.subtotal_after, vat_before: a.vat_before, vat_after: a.vat_after, total_before: a.total_before, total_after: a.total_after, delta_by_price: a.delta_by_price, delta_by_qty: a.delta_by_qty, lines: a.lines, header_changes: a.header_changes, sent_at: a.sent_at, sent_by_name: a.sent_by_name, sent_note: a.sent_note }))} // prettier-ignore
+      rangBuoc={rangBuoc}
       costs={costs.map(toCostRow)}
       payers={users.map((u) => ({ id: u.id, name: u.name ?? u.email }))}
       mode={sp.sua === '1' && canEdit && po.status === 'draft' ? 'edit' : 'view'}

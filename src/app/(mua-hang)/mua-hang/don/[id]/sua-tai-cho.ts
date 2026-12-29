@@ -50,8 +50,7 @@ export function suaTaiChoPreflight(
   expectedAt: string,
 ): string | null {
   if (noteOver > 0) return `Ghi chú dài hơn mức cho phép ${noteOver} ký tự`
-  if (date.changed && !expectedAt)
-    return 'Hạn giao đang trống — chọn ngày, hoặc bấm Thôi để giữ ngày cũ'
+  if (date.changed && !expectedAt) return 'Hạn giao đang trống — chọn ngày giao'
   return null
 }
 
@@ -145,8 +144,8 @@ const fmtSigned = (n: number) =>
   `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('vi-VN', { maximumFractionDigits: 0 })}`
 
 /**
- * Đưa con trỏ vào một ô của khối Đầu đơn theo `aria-label` — chip đầu trang bấm
- * vào là tới đúng ô. Hai nhịp vẽ: mục menu đổi rồi khối mới mở; ô chỉ có sau đó.
+ * Đưa con trỏ vào một ô đầu đơn theo `aria-label` — chip đầu trang bấm vào là tới
+ * đúng ô. Chờ hai nhịp vẽ: màn sửa thay màn đọc rồi ô mới có.
  */
 export function focusDauDon(label: string): void {
   const find = () =>

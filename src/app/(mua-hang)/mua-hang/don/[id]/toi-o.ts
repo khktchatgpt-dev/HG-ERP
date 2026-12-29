@@ -24,3 +24,13 @@ export function sangOKe(tu: string) {
     }
   })
 }
+
+/** Bấm Lưu mà thiếu nguyên nhân: con trỏ tới đúng ô trong khung "Vì sao sửa". */
+export function toiNguyenNhan(o: 'cause' | 'lsx' | 'note') {
+  const chon = { cause: 'input[type=radio]', lsx: '[aria-label="Thêm lệnh khác"]', note: 'textarea' }[o] // prettier-ignore
+  requestAnimationFrame(() => {
+    const el = document.querySelector<HTMLElement>(`#vi-sao-sua ${chon}`)
+    el?.scrollIntoView?.({ block: 'nearest' })
+    el?.focus()
+  })
+}

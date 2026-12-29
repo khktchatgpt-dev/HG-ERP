@@ -42,6 +42,11 @@ vi.mock('./po-shipments.repo', () => ({
 vi.mock('./po-adjustments.repo', () => ({
   poAdjustmentsRepo: {
     lastSeq: vi.fn(async () => 0),
+    rangBuoc: vi.fn(async () => ({
+      coHoaDon: false,
+      coThanhToan: false,
+      dongCoHang: [],
+    })),
     invoicedLineIds: vi.fn(async () => new Set()),
     materialLabels: vi.fn(async () => new Map()),
     apply: vi.fn(async () => 1),
@@ -1384,6 +1389,54 @@ describe('posService.adjust — điều chỉnh đơn đã gửi (0210)', () => 
       message: expect.stringMatching(/xử lý ở Kho/),
     })
     expect(poAdjustmentsRepo.reprice).not.toHaveBeenCalled()
+  })
+
+  const vuong = (o = {}) => vi.mocked(poAdjustmentsRepo.rangBuoc).mockResolvedValueOnce({ coHoaDon: false, coThanhToan: false, dongCoHang: [], ...o }) // prettier-ignore
+  const NCC_MOI = '11111111-1111-4111-8111-111111111111'
+  const giuGia = [{ id: 'l1', material_id: 'm1', qty_ordered: 100, unit_price: 110 }]
+
+  it('0335: đổi nhà cung cấp khi chưa có hoá đơn → gửi hàm DB, sổ và chuông nói cũ → mới', async () => {
+    vuong({ dongCoHang: ['l1'] })
+    vi.mocked(suppliersRepo.findById).mockImplementation(async (id) => ({ id, name: id === NCC_MOI ? 'NCC Mới' : 'NCC Cũ', is_active: true, can_order: true, is_marketplace: false }) as never) // prettier-ignore
+    await posService.adjust(staff, 'po1', input({ dau: { supplier_id: NCC_MOI }, lines: giuGia })) // prettier-ignore
+    const call = vi.mocked(poAdjustmentsRepo.apply).mock.calls[0][0]
+    expect(call.doi).toMatchObject({ supplier_id: NCC_MOI })
+    expect(call.record.header_changes).toEqual({ nha_cung_cap: ['NCC Cũ', 'NCC Mới'] })
+    expect(emit).toHaveBeenCalledWith(
+      expect.objectContaining({ thay_doi: ['Nhà cung cấp: NCC Cũ → NCC Mới'] }),
+    )
+  })
+
+  it('0335: có hoá đơn / thanh toán → không đổi nhà cung cấp; có hàng về → không đổi loại tiền', async () => {
+    for (const [r, dau] of [
+      [{ coHoaDon: true }, { supplier_id: NCC_MOI }],
+      [{ coThanhToan: true }, { supplier_id: NCC_MOI }],
+      [{ dongCoHang: ['l1'] }, { currency: 'USD', fx_rate: 25000 }],
+    ] as const) {
+      vuong(r)
+      await expect(posService.adjust(staff, 'po1', input({ dau }))).rejects.toMatchObject(
+        { status: 400 },
+      )
+    }
+    expect(poAdjustmentsRepo.apply).not.toHaveBeenCalled()
+  })
+
+  it('0335: đổi vật tư của dòng đã có phiếu kho → 400', async () => {
+    vuong({ dongCoHang: ['l1'] })
+    await expect(
+      posService.adjust(staff, 'po1', input({ lines: [{ ...giuGia[0], material_id: 'm2' }] })), // prettier-ignore
+    ).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/phiếu kho/) })
+    expect(poAdjustmentsRepo.apply).not.toHaveBeenCalled()
+  })
+
+  it('0335: đơn USD về đủ, chỉ sửa tỷ giá và Thuộc SP → không có giá nào đổi, chỉ gửi ô chữ của dòng sửa', async () => {
+    vi.mocked(posRepo.findById).mockResolvedValue({ ...SENT, status: 'received', currency: 'USD', fx_rate: 25000 } as never) // prettier-ignore
+    vi.mocked(supplyRepo.lineStatus).mockResolvedValue([{ id: 'l1', qty_received: 100 }] as never) // prettier-ignore
+    vuong({ dongCoHang: ['l1'] })
+    await posService.adjust(staff, 'po1', input({ dau: { fx_rate: 26000 }, lines: [{ ...giuGia[0], for_product: 'SP A' }] })) // prettier-ignore
+    const call = vi.mocked(poAdjustmentsRepo.reprice).mock.calls[0][0]
+    expect(call).toMatchObject({ prices: [], doi: { fx_rate: 26000 }, updates: [{ id: 'l1', for_product: 'SP A' }] }) // prettier-ignore
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({ chi_gia: false, thay_doi: ['Tỷ giá: 25.000 → 26.000'] })) // prettier-ignore
   })
 
   it('NV khác không phụ trách đơn → 403', async () => {

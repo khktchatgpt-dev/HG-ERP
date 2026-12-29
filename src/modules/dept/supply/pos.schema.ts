@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { COT_TU_TAO_RE } from '@/lib/po-fields'
 import { ADJ_CAUSE_KEYS, causeNeedsLsx } from '@/lib/po-adjust-cause'
+import { PO_CURRENCIES } from '@/lib/po-line'
 import { PO_TEMPLATES } from '@/lib/po-template'
 import { PREPAY_METHODS } from '@/lib/mua-san'
 import { LY_DO_TRA_LAI_TOI_THIEU } from '@/lib/po-review'
@@ -496,6 +497,20 @@ export const poRescheduleSchema = z.object({
 export const poAdjustLineSchema = poLineInputSchema.extend({
   id: z.string().uuid().nullish(),
 })
+/** Đầu đơn đổi được sau duyệt (0335) — ô nào vắng là giữ nguyên. Luật ở `lib/po-doi-dau-don`. */
+export const poDoiDauSchema = z.object({
+  production_order_id: z.string().uuid().nullish(),
+  project_id: z.string().uuid().nullish(),
+  extra_lsx_ids: z.array(z.string().uuid()).max(20).optional(),
+  supplier_id: z.string().uuid().optional(),
+  marketplace_shop: z.string().trim().max(200).nullish(),
+  template: z.enum(PO_TEMPLATES).optional(),
+  form_id: z.string().uuid().nullish(),
+  currency: z.enum(PO_CURRENCIES).optional(),
+  fx_rate: z.coerce.number().positive().nullish(),
+})
+export type PoDoiDau = z.infer<typeof poDoiDauSchema>
+
 export const poAdjustSchema = z
   .object({
     base_seq: z.coerce.number().int().min(0),
@@ -515,6 +530,7 @@ export const poAdjustSchema = z
     discount_percent: z.coerce.number().min(0).max(100).nullish(),
     discount_after_vat: z.coerce.boolean().nullish(),
     discount_note: z.string().trim().max(200).nullish(),
+    dau: poDoiDauSchema.optional(),
     lines: z
       .array(poAdjustLineSchema)
       .max(200)

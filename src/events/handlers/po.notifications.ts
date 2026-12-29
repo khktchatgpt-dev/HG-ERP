@@ -128,7 +128,7 @@ export function registerPoNotificationHandlers(): void {
           type: 'po_adjusted',
           payload: {
             title: `${e.code} · ${e.chi_gia ? 'điều chỉnh giá' : 'điều chỉnh'} lần ${e.seq}${sau} · ${causeLabel(e.cause)} · phát sinh ${money}`,
-            reason: e.reason,
+            reason: [...(e.thay_doi ?? []), e.reason].join(' · '),
           },
         }),
       ),

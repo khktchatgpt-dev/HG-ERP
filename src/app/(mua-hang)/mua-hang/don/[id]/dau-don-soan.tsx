@@ -34,7 +34,7 @@ import { moXemTruoc } from './xem-truoc'
 */
 
 /** Một ô: nhãn trên, nội dung dưới. */
-function O({
+export function O({
   nhan,
   chinh,
   thieu,

@@ -46,7 +46,7 @@ export function DongTin({
   )
 }
 
-function Viec({ d, info }: { d: DonCtx; info: DauDonInfo | null }) {
+export function Viec({ d, info }: { d: DonCtx; info: DauDonInfo | null }) {
   const { header, p } = d
   const [gopMo, setGopMo] = useState(false)
   if (header.poType === 'standalone')

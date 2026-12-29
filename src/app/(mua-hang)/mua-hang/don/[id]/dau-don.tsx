@@ -1,18 +1,6 @@
 'use client'
 
-import { templateDefaults } from '@/app/(mua-hang)/mua-hang/don/_lib/po-draft'
-import {
-  Checks,
-  DateInput,
-  FactKv,
-  FastTab,
-  Field,
-  FieldGroup,
-  GridBtn,
-  NoticeBar,
-  TextArea,
-  TextInput,
-} from '@/components/kit'
+import { Checks, FactKv, FastTab, Field, FieldGroup, NoticeBar } from '@/components/kit'
 import { TERM_FIELDS, dmy, dmyAt, money } from './don-chung-tu.shared'
 import type { DonCtx } from './useDonChungTu'
 import { CauHoiGd } from './cau-hoi-gd'
@@ -104,28 +92,7 @@ export function ChuaGuiNcc({ d }: { d: DonCtx }) {
 
 /** Khối `blkDauDon` của màn chứng từ đơn mua. */
 export function DauDon({ d }: { d: DonCtx }) {
-  const {
-    headOpen,
-    drafting,
-    po,
-    supplierOpt,
-    lsx,
-    header,
-    today,
-    meta,
-    p,
-    setHeader,
-    termsEdit,
-    termsEditing,
-    tplTerms,
-    tplSigner,
-    template,
-    noteOver,
-    dateEdit,
-    editReason,
-    setEditReason,
-    totals,
-  } = d
+  const { drafting, po, supplierOpt, lsx, header, today, meta, p, totals } = d
   // Lúc SOẠN mọi ô đã lên đầu đơn (`DauDonSoan`, 27/12/2026) — ở đây chỉ còn câu hỏi của GĐ.
   if (drafting)
     return po ? <CauHoiGd poId={po.id} status={po.status} canAnswer={d.perms.canEdit} /> : null // prettier-ignore
@@ -135,10 +102,9 @@ export function DauDon({ d }: { d: DonCtx }) {
       {po && <CauHoiGd poId={po.id} status={po.status} canAnswer={d.perms.canEdit} />}
       {/* ══ 2. ĐẦU ĐƠN — gấp, nhóm có tên, 3 cột ═══════════════════════ */}
       <FastTab
-        key={headOpen ? 'dau-don-mo' : 'dau-don-xem'}
         id="dau-don"
         title="Đầu đơn"
-        defaultOpen={headOpen}
+        defaultOpen={false}
         flush
         summary={[
           ['NCC', po?.supplier_name ?? supplierOpt?.name ?? '—'],
@@ -178,71 +144,21 @@ export function DauDon({ d }: { d: DonCtx }) {
               {/* Số hợp đồng in lên phiếu nên nó thuộc bộ "chữ trên phiếu",
                     sửa được cả khi đơn đã gửi — kế toán hay đòi ghi số HĐ sau. */}
               <Field label="Số hợp đồng">
-                {termsEdit ? (
-                  <TextInput
-                    label="Số hợp đồng"
-                    value={header.contractNo}
-                    onCommit={(v) => setHeader((h) => ({ ...h, contractNo: v }))}
-                    mono
-                  />
-                ) : (
-                  <span className="num">{po?.contract_no ?? '—'}</span>
-                )}
+                <span className="num">{po?.contract_no ?? '—'}</span>
               </Field>
             </>
           </FieldGroup>
           <FieldGroup title="Giao hàng">
-            {termsEditing && dateEdit.ok ? (
-              /*
-                  HẸN GIAO SỬA TẠI CHỖ (B1, 28/09/2026) — trước đó là mục "Đổi hẹn giao"
-                  ở tầng 3 của "⋯" kèm hộp bắt lý do, và 0/85 đơn có vết đổi hẹn.
-                  Lý do để trống được; máy tự ghi "cũ → mới · ai".
-                */
-              <>
-                <Field label="Hạn giao">
-                  <span className="flex flex-col gap-1">
-                    <DateInput
-                      label="Hạn giao"
-                      value={header.expectedAt}
-                      onChange={(v) => setHeader((h) => ({ ...h, expectedAt: v }))}
-                    />
-                    {dateEdit.changed && (
-                      <span className="text-k-sm text-[var(--ink-2)]">
-                        đang là <s>{dmy(dateEdit.current) || 'chưa hẹn'}</s> → máy ghi vết
-                        “Dời hẹn {dmy(dateEdit.current) || 'chưa hẹn'} →{' '}
-                        {dmy(header.expectedAt)}”, đợt chưa giao trượt theo
-                      </span>
-                    )}
-                  </span>
-                </Field>
-                {dateEdit.changed && (
-                  <Field label="Lý do dời">
-                    <TextInput
-                      label="Lý do dời hẹn"
-                      value={editReason}
-                      onCommit={setEditReason}
-                      placeholder="để trống được — ghi nếu NCC có nói vì sao"
-                    />
-                  </Field>
-                )}
-              </>
-            ) : (
-              <Field
-                label="Hạn giao"
-                tone={
-                  po?.expected_at && po.expected_at.slice(0, 10) < today
-                    ? 'stop'
-                    : undefined
-                }
-              >
-                <span className="num">{dmy(po?.expected_at) || '—'}</span>
-                {termsEditing && !dateEdit.ok && (
-                  <span className="text-k-sm ml-2 text-[var(--ink-3)]">
-                    · {dateEdit.why}
-                  </span>
-                )}
-              </Field>
-            )}
+            <Field
+              label="Hạn giao"
+              tone={
+                po?.expected_at && po.expected_at.slice(0, 10) < today
+                  ? 'stop'
+                  : undefined
+              }
+            >
+              <span className="num">{dmy(po?.expected_at) || '—'}</span>
+            </Field>
             <Field label="Thời gian giao của NCC" inherited>
               <span className="num">
                 {supplierOpt?.lead_time_days != null
@@ -325,109 +241,32 @@ export function DauDon({ d }: { d: DonCtx }) {
               "Thanh toán") — chữ "điều khoản" không xuất hiện ở đâu, nên người
               soạn không tìm ra chỗ ghi (chủ dự án 10/09/2026). */}
         <FieldGroup title="Điều khoản — in lên phiếu gửi NCC">
-          {/* MỖI ĐIỀU KHOẢN MỘT HÀNG TRỌN BỀ NGANG (21/10/2026, phòng Cung ứng: "khó
-              nhập, không cho xuống hàng"). Trước đây mỗi ô là một ô của lưới 3 cột
-              — còn ~200px, cao 2 dòng, câu điều khoản dài bị bẻ vụn, dòng mới chìm
-              dưới đáy ô. Điều khoản là ĐOẠN VĂN in nguyên lên phiếu, không phải trị
-              số, nên được cả bề ngang. Enter = xuống dòng; chặn lan lên trên để
-              không phím tắt nào của màn (Enter đi tiếp ở lưới…) nuốt mất. */}
-          {TERM_FIELDS.map(([k, label, hint]) => (
+          {TERM_FIELDS.map(([k, label]) => (
             <div
               key={k}
               className="k-f"
               style={{
                 gridColumn: '1 / -1',
                 gridTemplateColumns: 'minmax(120px, 170px) 1fr',
-                // `.k-f` canh baseline — với ô nhiều dòng nhãn tụt xuống đáy ô.
                 alignItems: 'start',
               }}
             >
-              <dt style={termsEditing ? { paddingTop: 7 } : undefined}>{label}</dt>
-              <dd
-                className={
-                  termsEditing && header.terms[k] === tplTerms[k]
-                    ? 'k-inherit'
-                    : undefined
-                }
-              >
-                {termsEditing ? (
-                  <TextArea
-                    aria-label={label}
-                    rows={k === 'quality' ? 3 : 2}
-                    maxRows={12}
-                    placeholder={hint}
-                    value={header.terms[k]}
-                    onKeyDown={(e) => e.key === 'Enter' && e.stopPropagation()}
-                    onChange={(v) => setHeader((h) => ({ ...h, terms: { ...h.terms, [k]: v } }))} // prettier-ignore
-                  />
-                ) : (
-                  <span className="whitespace-pre-line">{header.terms[k] || '—'}</span>
-                )}
+              <dt>{label}</dt>
+              <dd>
+                <span className="whitespace-pre-line">{header.terms[k] || '—'}</span>
               </dd>
             </div>
           ))}
-          <Field
-            label="Người ký"
-            inherited={termsEditing && header.signerRole === tplSigner}
-          >
-            {termsEditing ? (
-              <TextInput
-                label="Người ký"
-                value={header.signerRole}
-                onCommit={(v) => setHeader((h) => ({ ...h, signerRole: v }))}
-              />
-            ) : (
-              (po?.signer_role ?? meta.signerRole)
-            )}
-          </Field>
-          {termsEditing && (
-            <div
-              style={{ gridColumn: '1 / -1' }}
-              className="text-k-sm flex flex-wrap items-center gap-2 pt-1 text-[var(--ink-3)]"
-            >
-              <GridBtn
-                title={`Nạp lại năm điều khoản và người ký theo mẫu ${meta.label.toLowerCase()}`}
-                onClick={() => {
-                  const d = templateDefaults(template)
-                  setHeader((h) => ({ ...h, terms: d.terms, signerRole: d.signerRole }))
-                }}
-              >
-                Lấy lại theo mẫu
-              </GridBtn>
-              <span>
-                Ô nền nhạt là mặc định của mẫu <b>{meta.label}</b> — sửa ở đây chỉ đổi cho
-                đơn này. <b>Enter</b> để xuống dòng — phiếu in giữ đúng từng dòng.
-              </span>
-            </div>
-          )}
+          <Field label="Người ký">{po?.signer_role ?? meta.signerRole}</Field>
         </FieldGroup>
 
         {/* Ô này IN CUỐI PHIẾU GỬI NCC (PoPrintSheet + Excel). Chữ gợi ý cũ nói
             "nội bộ — NCC không thấy" là ngược thực tế (sửa 30/09/2026); ghi chú
             nội bộ nằm ở mục Trao đổi (doc_notes). */}
         <FieldGroup title="Ghi chú đơn — in lên phiếu gửi NCC">
-          {termsEditing ? (
-            <div style={{ gridColumn: '1 / -1' }}>
-              <TextArea
-                aria-label="Ghi chú đơn"
-                value={header.note}
-                onChange={(v) => setHeader((h) => ({ ...h, note: v }))}
-                rows={3}
-                maxRows={12}
-                placeholder="In cuối phiếu gửi NCC. Ghi chú nội bộ (NCC không thấy) ghi ở mục Trao đổi."
-              />
-              {noteOver > 0 && (
-                <p className="text-k-sm mt-1 font-semibold text-[var(--stop)]">
-                  Dài hơn mức cho phép {noteOver} ký tự — xoá bớt vết cũ ở cuối ghi chú
-                  rồi lưu lại.
-                </p>
-              )}
-            </div>
-          ) : (
-            <div style={{ gridColumn: '1 / -1' }} className="k-note k-note-text">
-              {po?.note || 'Không có ghi chú.'}
-            </div>
-          )}
+          <div style={{ gridColumn: '1 / -1' }} className="k-note k-note-text">
+            {po?.note || 'Không có ghi chú.'}
+          </div>
         </FieldGroup>
       </FastTab>
     </>

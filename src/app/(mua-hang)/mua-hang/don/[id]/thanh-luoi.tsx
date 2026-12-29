@@ -40,6 +40,13 @@ export function ThanhLuoi({ d, ton }: { d: DonCtx; ton: TonKhiMua | null }) {
     ...(FREE_LINE_TEMPLATES.includes(d.template)
       ? [{ label: 'Dòng tự do (mã SP, không gắn vật tư)', onClick: () => addFree() }]
       : []),
+    // Sửa đơn đã duyệt: bảng nhường chỗ cho khung thay đổi nên hai việc này vào menu.
+    ...(d.adjusting
+      ? [
+          { label: 'Phí / dịch vụ', onClick: () => addFree(true) },
+          { label: 'Dán từ Excel', onClick: () => setPaste(true) },
+        ]
+      : []),
     { label: 'Khai vật tư mới vào danh mục', onClick: () => setQuickAdd(true) },
   ]
   return (
@@ -72,7 +79,7 @@ export function ThanhLuoi({ d, ton }: { d: DonCtx; ton: TonKhiMua | null }) {
       {sel.length > 0 && (
         <button type="button" className="bdh-nut xoa" onClick={removeSel}>
           <Trash2 size={15} strokeWidth={1.8} aria-hidden />
-          Xoá {sel.length} dòng đã chọn
+          {d.adjusting ? `Bỏ ${sel.length} dòng` : `Xoá ${sel.length} dòng đã chọn`}
         </button>
       )}
       {drafting && pending.length > 0 && (
@@ -100,21 +107,25 @@ export function ThanhLuoi({ d, ton }: { d: DonCtx; ton: TonKhiMua | null }) {
           Chia đợt giao
         </button>
       )}
-      {/* PHÍ / DỊCH VỤ (0234) — công dán, phí in bản, phí giao hàng NCC thu chung
+      {!d.adjusting && (
+        <>
+          {/* PHÍ / DỊCH VỤ (0234) — công dán, phí in bản, phí giao hàng NCC thu chung
             hoá đơn… Không khai vật tư cho từng khoản phí; mọi mẫu dùng được. */}
-      <button
-        type="button"
-        className="bdh-nut"
-        title="Khoản phí / dịch vụ NCC tính trên đơn này (công dán, phí in bản, phí giao hàng…) — gõ tên, không cần mã vật tư, không nhập kho"
-        onClick={() => addFree(true)}
-      >
-        <Plus size={15} strokeWidth={1.8} aria-hidden />
-        Phí / dịch vụ
-      </button>
-      <button type="button" className="bdh-nut" onClick={() => setPaste(true)}>
-        <ClipboardPaste size={15} strokeWidth={1.8} aria-hidden />
-        Dán từ Excel
-      </button>
+          <button
+            type="button"
+            className="bdh-nut"
+            title="Khoản phí / dịch vụ NCC tính trên đơn này (công dán, phí in bản, phí giao hàng…) — gõ tên, không cần mã vật tư, không nhập kho"
+            onClick={() => addFree(true)}
+          >
+            <Plus size={15} strokeWidth={1.8} aria-hidden />
+            Phí / dịch vụ
+          </button>
+          <button type="button" className="bdh-nut" onClick={() => setPaste(true)}>
+            <ClipboardPaste size={15} strokeWidth={1.8} aria-hidden />
+            Dán từ Excel
+          </button>
+        </>
+      )}
       <M.Root>
         <M.Trigger className="bdh-nut" aria-label="Thêm cách nhập dòng">
           Thêm

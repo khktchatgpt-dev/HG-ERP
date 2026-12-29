@@ -54,11 +54,9 @@ const view = (p: Props) =>
       </ToastProvider>
     </UiToastProvider>,
   )
-const so = (el: HTMLElement) => Number((el as HTMLInputElement).value.replace(/\./g, '').replace(',', '.')) // prettier-ignore
 function moSua(p: Props) {
   view(p)
   fireEvent.click(screen.getByRole('button', { name: 'Sửa' }))
-  fireEvent.mouseDown(screen.getByRole('tab', { name: /Dòng hàng/ }), { button: 0 })
 }
 function go(el: HTMLElement, v: string) {
   fireEvent.focus(el)
@@ -67,7 +65,7 @@ function go(el: HTMLElement, v: string) {
 }
 
 describe('Màn đơn về đủ — điều chỉnh giá', () => {
-  it('Sửa mở được lưới dòng; đổi giá → Lưu → hộp nguyên nhân như cũ → gửi route điều chỉnh', async () => {
+  it('Sửa mở được lưới dòng; đổi giá, chọn nguyên nhân cạnh bảng → Lưu gửi route điều chỉnh', async () => {
     const p = don()
     expect(p.po!.status).toBe('received')
     moSua(p)
@@ -76,14 +74,13 @@ describe('Màn đơn về đủ — điều chỉnh giá', () => {
     const gia = screen.getAllByLabelText('Đơn giá')[0] as HTMLInputElement
     expect(Number(gia.value.replace(',', '.'))).toBe(Number(first.unit_price))
     go(gia, '2.05')
-    fireEvent.click(screen.getAllByRole('button', { name: /^Lưu/ })[0])
 
-    const dlg = await screen.findByRole('dialog')
+    const dlg = screen.getByRole('complementary', { name: 'Thay đổi' })
     fireEvent.click(within(dlg).getByLabelText(/NCC đổi giá/))
     fireEvent.change(within(dlg).getByLabelText('Ghi chú điều chỉnh'), {
       target: { value: 'Theo bảng đối chiếu công nợ T10' },
     })
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Áp dụng' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
 
     await waitFor(() =>
       expect(vi.mocked(api)).toHaveBeenCalledWith(
@@ -98,15 +95,47 @@ describe('Màn đơn về đủ — điều chỉnh giá', () => {
     expect(body.body.lines.find((l) => l.id === first.id)?.unit_price).toBe(2.05)
   })
 
-  it('đổi SL → chặn ngay tại chỗ, nói lệch số lượng là việc của Kho; không gọi route', async () => {
+  it('SL và nút bỏ dòng không gõ được; ghi chú, thuộc SP thì được (0335)', () => {
     const p = don()
     moSua(p)
-    const first = p.lines[0]
-    const sl = screen
-      .getAllByRole('textbox')
-      .find((el) => so(el) === Number(first.qty_ordered))!
-    go(sl, '1400')
-    expect(await screen.findByText(/SL giữ theo phiếu nhập/)).toBeTruthy()
-    expect(vi.mocked(api).mock.calls.some((c) => String(c[0]).endsWith('/adjustments'))).toBe(false) // prettier-ignore
+    expect(screen.queryAllByLabelText('SL đặt')).toHaveLength(0)
+    expect(screen.queryAllByLabelText(/^Đổi vật tư/)).toHaveLength(0)
+    expect(screen.queryByLabelText('Thêm vật tư')).toBeNull()
+    expect(screen.getAllByLabelText('Đơn giá')).toHaveLength(p.lines.length)
+    // Vừa mở, chưa sửa gì: không báo thay đổi (mẫu này có ô ẩn lệch sẵn — đo 28/10).
+    expect(screen.getByText('Chưa có thay đổi nào.')).toBeTruthy()
+  })
+
+  it('chỉ đổi tỷ giá: khung báo giá trị tồn kho tính lại, Lưu gửi đúng ô đã đổi', async () => {
+    const p = don()
+    const ids = p.lines.map((l) => l.id!)
+    p.rangBuoc = { coHoaDon: false, coThanhToan: false, dongCoHang: ids }
+    p.po!.fx_rate = 25000
+    moSua(p)
+    const dlg = screen.getByRole('complementary', { name: 'Thay đổi' })
+    go(screen.getByLabelText(/^Tỷ giá/), '26000')
+    expect(within(dlg).getByText(/Giá trị tồn kho/)).toBeTruthy()
+    fireEvent.click(within(dlg).getByLabelText(/NCC đổi giá/))
+    fireEvent.change(within(dlg).getByLabelText('Ghi chú điều chỉnh'), {
+      target: { value: 'Theo tỷ giá ngày thanh toán' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
+    await waitFor(() =>
+      expect(vi.mocked(api)).toHaveBeenCalledWith(
+        expect.stringMatching(/adjustments$/),
+        expect.objectContaining({
+          body: expect.objectContaining({ dau: { fx_rate: 26000 } }),
+        }),
+      ),
+    )
+  })
+
+  it('đã có hoá đơn: nhà cung cấp khoá; có hàng về: mẫu đơn, loại tiền khoá', () => {
+    const p = don()
+    p.rangBuoc = { coHoaDon: true, coThanhToan: false, dongCoHang: [p.lines[0].id!] }
+    moSua(p)
+    expect(screen.queryByLabelText('Nhà cung cấp')).toBeNull()
+    expect(screen.queryByLabelText('Mẫu đơn')).toBeNull()
+    expect(screen.queryByLabelText('Tiền tệ')).toBeNull()
   })
 })

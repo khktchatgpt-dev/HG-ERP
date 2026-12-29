@@ -22,14 +22,12 @@ import {
   FactSection,
   FastTab,
   Field,
-  FieldGroup,
   GridBtn,
   HeadChip,
   HeadChips,
   HolderBar,
   Menu,
   NoticeBar,
-  NumInput,
   PrimaryStep,
   Sheet,
   SheetActions,
@@ -52,28 +50,15 @@ import { GhiPhiSheet, HuyPhiSheet } from './ChiPhiPanel'
 import { CapNhatDanhMucSheet } from './SoanDonPanels'
 import { DanExcelSheet } from './dan-excel'
 import { TaiChinhPanel } from './TaiChinhPanel'
-import { NguyenNhanField } from './nguyen-nhan'
 import { DongSuCoSheet, GhiSuCoSheet } from './TheoDoiPanel'
 import { ChanDonSoan } from './chan-don-soan'
 import { DauDonSoan } from './dau-don-soan'
-import { OChietKhau } from './o-chiet-khau'
 import { nhanNgoaiLenh } from '@/lib/po-muc-dich'
 import { BangKiem, ChuaGuiNcc, DauDon, NhaCungCapTomTat } from './dau-don'
-import {
-  Props,
-  STATUS_ICON,
-  daysBetween,
-  dmy,
-  dmyAt,
-  fmtNum,
-  money,
-  numStr,
-  signed,
-  toNum,
-} from './don-chung-tu.shared'
+import { Props, STATUS_ICON, daysBetween, dmy, dmyAt, money } from './don-chung-tu.shared'
 import { DongHang, NhuCau } from './dong-hang'
 import { GiaoNhan } from './giao-nhan'
-import { SuaTaiChoNut } from './sua-tai-cho-nut'
+import { SuaDon } from './sua-don'
 import { DongThoiGian, TaiLieu } from './lich-su'
 import { BanNhap } from './ban-nhap'
 import { HangChipPhu } from './chip-phu'
@@ -108,8 +93,6 @@ export function DonChungTuScreen(p: Props) {
     adjusting,
     drafting,
     viewMode,
-    adjSheet,
-    setAdjSheet,
     sentSheet,
     setSentSheet,
     sentNote,
@@ -128,7 +111,6 @@ export function DonChungTuScreen(p: Props) {
     dateEdit,
     perms,
     header,
-    setHeader,
     lines,
     setLines,
     busy,
@@ -151,14 +133,7 @@ export function DonChungTuScreen(p: Props) {
     setDate,
     dense,
     template,
-    meta,
     totals,
-    adjPlan,
-    adjErrors,
-    adjBlocked,
-    nextSeq,
-    notifyWho,
-    saveTerms,
     markSent,
     cancelEdit,
     runAction,
@@ -208,98 +183,6 @@ export function DonChungTuScreen(p: Props) {
   const chipEdit =
     !!po && perms.canEdit && !editing && !termsEdit && po.status !== 'cancelled'
 
-  /* DÒNG HÀNG TRONG CHẾ ĐỘ SỬA (B3): chênh lệch tính bằng đúng hàm server dùng
-     (`planAdjustment`) bày ngay trên lưới ở mục Dòng hàng; thanh nhắc ở đầu trang
-     nói phát sinh bao nhiêu hoặc vướng gì — "Lưu" chung với hẹn giao / điều khoản
-     / đợt, hộp lý do chỉ mở khi có đổi dòng. */
-  const blkChenhBar =
-    adjusting &&
-    adjPlan &&
-    (adjPlan.changes.length > 0 || adjPlan.headerChanges) && // prettier-ignore
-    (adjBlocked ? (
-      <NoticeBar
-        tone="warn"
-        tag="Chưa lưu được"
-        action={{ label: 'Xem dòng hàng', onClick: () => goTo('dong-hang') }}
-      >
-        {adjBlocked}
-        {adjErrors.length > 1 ? ` · và ${adjErrors.length - 1} vướng nữa` : ''}
-      </NoticeBar>
-    ) : (
-      <NoticeBar
-        tone="warn"
-        tag={`Điều chỉnh lần ${nextSeq}`}
-        action={{ label: 'Lưu', onClick: () => void saveTerms() }}
-      >
-        Phát sinh <b className="num">{signed(adjPlan.delta.total, header.currency)}</b> so
-        với bản đang chạy — lưu là áp dụng ngay, không duyệt lại;{' '}
-        {notifyWho
-          ? `${notifyWho} nhận thông báo`
-          : 'bạn là người đã duyệt đơn này nên không báo ai'}
-        . Tới lúc bấm Lưu, Kho vẫn nhận theo bản cũ.
-      </NoticeBar>
-    ))
-  const blkChenh = adjusting && adjPlan && po && (
-    <div className="grid grid-cols-1 gap-x-4 border-b border-[var(--line)] bg-[var(--surface-card)] md:grid-cols-2">
-      <div>
-        <FieldGroup title="Chênh lệch so với bản đang chạy">
-          <Field label="Tổng đang chạy">
-            <span className="num">
-              {money(adjPlan.money.before.grandTotal, header.currency)}
-            </span>
-          </Field>
-          <Field label="Tổng sau điều chỉnh">
-            <span className="num">
-              {money(adjPlan.money.after.grandTotal, header.currency)}
-            </span>
-          </Field>
-          <Field label={`Phát sinh lần ${nextSeq}`}>
-            <b className="num">{signed(adjPlan.delta.total, header.currency)}</b>
-          </Field>
-          <Field label="Tiền hàng: vì giá · vì lượng">
-            <span
-              className="num"
-              title="vì giá = SL mới × (giá mới − giá cũ) · vì lượng = (SL mới − SL cũ) × giá cũ"
-            >
-              {signed(adjPlan.delta.byPrice, header.currency)} ·{' '}
-              {signed(adjPlan.delta.byQty, header.currency)}
-            </span>
-          </Field>
-        </FieldGroup>
-      </div>
-      <div>
-        <FieldGroup title="Giữ nguyên khi điều chỉnh">
-          <Field label="Nhà cung cấp" inherited>
-            {po.supplier_name}
-          </Field>
-          <Field label="Lệnh · mẫu · tiền tệ" inherited>
-            <span className="num">{po.lsx_code ?? 'ngoài LSX'}</span> · {meta.label} ·{' '}
-            {po.currency}
-          </Field>
-          <Field label="Thuế suất %">
-            <NumInput
-              aria-label="Thuế suất"
-              value={numStr(header.vat)}
-              onCommit={(v) => setHeader((h) => ({ ...h, vat: toNum(v) }))}
-            />
-          </Field>
-          <Field label="Chiết khấu">
-            <OChietKhau
-              header={header}
-              amount={d.totals.discountAmount}
-              onChange={(p) => setHeader((h) => ({ ...h, ...p }))}
-            />
-          </Field>
-        </FieldGroup>
-        <div className="text-k-label px-[var(--gutter)] pb-2 text-[var(--ink-3)]">
-          Đổi nhà cung cấp thì Huỷ đơn rồi Nhân bản sang NCC mới. Hẹn giao, điều khoản
-          (mục Tổng quan) và đợt giao (mục Giao &amp; nhận) lưu cùng một lượt với dòng
-          hàng.
-        </div>
-      </div>
-    </div>
-  )
-
   const viewHead = po ? (
     <>
       <DocHead
@@ -308,34 +191,21 @@ export function DonChungTuScreen(p: Props) {
         code={code}
         sub={
           <>
-            {termsEdit && (
-              <>
-                <Tag tone="warn">
-                  {adjusting
-                    ? `Đang sửa · điều chỉnh lần ${nextSeq} · chưa lưu`
-                    : 'Đang sửa · chưa lưu'}
-                </Tag>{' '}
-              </>
-            )}
             soạn {dmyAt(po.created_at)} · {po.assignee_name ?? '—'}
           </>
         }
       >
         <div className="flex flex-wrap items-center gap-2">
-          {termsEdit ? (
-            <SuaTaiChoNut d={d} />
-          ) : (
-            <>
-              {headActions.map(({ key, it }) => (
-                <Btn key={key} icon={it.icon} disabled={busy} onClick={it.run}>
-                  {it.label}
-                </Btn>
-              ))}
-              {headMenu.length > 0 && (
-                <Menu label="⋯" ariaLabel="Các việc khác của đơn" items={headMenu} />
-              )}
-            </>
-          )}
+          <>
+            {headActions.map(({ key, it }) => (
+              <Btn key={key} icon={it.icon} disabled={busy} onClick={it.run}>
+                {it.label}
+              </Btn>
+            ))}
+            {headMenu.length > 0 && (
+              <Menu label="⋯" ariaLabel="Các việc khác của đơn" items={headMenu} />
+            )}
+          </>
         </div>
       </DocHead>
       <HeadChips>
@@ -360,8 +230,7 @@ export function DonChungTuScreen(p: Props) {
              trỏ vào đúng ô — thay cho ⋯ → Đổi hẹn giao ở tầng 3. */
           <HeadChip
             label="Hạn giao"
-            /* Đang sửa: chip là chính ô nhập (artboard 14) — cùng state với ô ở khối Đầu đơn. */
-            value={termsEdit && dateEdit.ok ? <DateInput label="Hạn giao — chip" value={header.expectedAt} onChange={(v) => setHeader((h) => ({ ...h, expectedAt: v }))} /> : hanText} // prettier-ignore
+            value={hanText}
             onClick={chipEdit && dateEdit.ok ? () => startEdit('Hạn giao') : undefined}
           />
         )}
@@ -394,7 +263,6 @@ export function DonChungTuScreen(p: Props) {
         moves={statusMoves}
       />
       {blkChecks}
-      {blkChenhBar}
       {blkUnsent}
       <DocBody>
         <DocMenu
@@ -435,7 +303,6 @@ export function DonChungTuScreen(p: Props) {
             {blkDauDon}
           </DocMenuPanel>
           <DocMenuPanel value="dong-hang">
-            {blkChenh}
             {blkLines}
             {blkChiaLenh}
           </DocMenuPanel>
@@ -475,14 +342,14 @@ export function DonChungTuScreen(p: Props) {
 
   return (
     <DocScreen dense={dense}>
-      {viewMode && (
+      {viewMode && !termsEdit && (
         <Crumb
           path={[{ label: 'Đơn mua', href: '/mua-hang/don' }, code]}
           position={p.position ? [p.position.index, p.position.total] : undefined}
         />
       )}
 
-      {viewMode && po && viewHead}
+      {viewMode && po && (termsEdit ? <SuaDon d={d} /> : viewHead)}
 
       {!viewMode && (
         <>
@@ -656,15 +523,13 @@ export function DonChungTuScreen(p: Props) {
 
       {drafting && <ChanDonSoan d={d} />}
 
-      {viewMode && (
+      {viewMode && !termsEdit && (
         <StatusBar
           left={[
             <>
               <b>{me.name}</b> · Mua hàng
             </>,
-            editing || termsEdit
-              ? 'Đang sửa — chưa lưu'
-              : (PO_NEXT_HINT[(po?.status ?? 'draft') as PoStatus] ?? ''),
+            PO_NEXT_HINT[(po?.status ?? 'draft') as PoStatus] ?? '',
           ]}
           right={`${po?.code} · ${PO_STATUS_LABEL[po?.status as PoStatus] ?? po?.status}`}
         />
@@ -707,50 +572,6 @@ export function DonChungTuScreen(p: Props) {
             {adjusting
               ? 'Chưa có gì vào sổ: đơn, Kho và NCC vẫn theo bản đang chạy.'
               : 'Muốn giữ lại để làm tiếp sau thì bấm “Soạn tiếp” rồi Lưu — đơn lưu ở nháp, chưa gửi ai.'}
-          </Consequence>
-        </Sheet>
-      )}
-      {adjSheet && po && adjPlan && (
-        <Sheet
-          open
-          onClose={() => setAdjSheet(false)}
-          stakes="vua"
-          width={640}
-          title={`Áp dụng điều chỉnh lần ${nextSeq} · ${po.code}`}
-          subtitle="Không cần duyệt lại. Phần chênh ghi thành phát sinh riêng để kế toán theo dõi."
-          footer={
-            <SheetActions
-              stakes="vua"
-              busy={busy}
-              onCancel={() => setAdjSheet(false)}
-              onConfirm={() => void saveTerms(true)}
-              cancelLabel="Quay lại sửa"
-              confirmLabel="Áp dụng"
-              disabled={d.nn.block(d.adjLinkedLsx) != null || adjBlocked != null}
-            />
-          }
-        >
-          <Affected
-            max={20}
-            items={[
-              ...adjPlan.changes.map((c) => ({ code: c.kind === 'added' ? `Thêm · dòng ${c.no}` : c.kind === 'removed' ? `Bỏ · dòng cũ ${c.no}` : `Dòng ${c.no}`, label: `${c.code ? `${c.code} ` : ''}${c.name}${c.kind === 'changed' ? ` — ${c.qty_before !== c.qty_after ? `SL ${fmtNum(c.qty_before ?? 0)} → ${fmtNum(c.qty_after ?? 0)} ` : ''}${c.price_before !== c.price_after ? `giá ${fmtNum(c.price_before ?? 0)} → ${fmtNum(c.price_after ?? 0)} ` : ''}${c.fields.length ? `đổi ${c.fields.join(', ')}` : ''}` : ''}`, amount: signed(c.amount_after - c.amount_before, header.currency) })), // prettier-ignore
-              ...(adjPlan.headerChanges?.vat_rate ? [{ code: 'VAT', label: `${adjPlan.headerChanges.vat_rate[0] ?? 0}% → ${adjPlan.headerChanges.vat_rate[1] ?? 0}%` }] : []), // prettier-ignore
-              ...(adjPlan.headerChanges?.discount_amount ? [{ code: 'Chiết khấu', label: `${fmtNum(adjPlan.headerChanges.discount_amount[0])} → ${fmtNum(adjPlan.headerChanges.discount_amount[1])}` }] : []), // prettier-ignore
-            ]}
-          />
-          <FactKv
-            rows={[
-              ['Tổng đang chạy', <span key="a" className="num">{money(adjPlan.money.before.grandTotal, header.currency)}</span>], // prettier-ignore
-              ['Tổng mới', <span key="b" className="num">{money(adjPlan.money.after.grandTotal, header.currency)}</span>], // prettier-ignore
-              [`Phát sinh lần ${nextSeq}`, <b key="c" className="num">{signed(adjPlan.delta.total, header.currency)}</b>], // prettier-ignore
-              ['Báo cho', <span key="d">{notifyWho ?? 'không ai — bạn là người đã duyệt đơn này'}</span>], // prettier-ignore
-            ]}
-          />
-          <NguyenNhanField d={d} />
-          <Consequence>
-            Bản mới thay ngay bản đang chạy: Kho nhận theo số mới từ lúc này, đơn vẫn ở
-            bước hiện tại. Khoản phát sinh vào sổ, không xoá được — muốn đảo thì điều
-            chỉnh lần sau. Nhớ in phiếu gửi lại NCC rồi bấm “Ghi đã gửi NCC”.
           </Consequence>
         </Sheet>
       )}

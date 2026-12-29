@@ -1,0 +1,428 @@
+/*
+  MÀN SỬA ĐƠN ĐÃ DUYỆT (29/12/2026) — phần thêm trên `dau-don.css` và `bang-dong.css`.
+  Vàng = ô đã đổi, giá trị cũ gạch ngang nằm trên; đỏ nhạt = dòng bỏ; xanh nhạt = dòng mới.
+*/
+
+/* ── đầu đơn ── */
+.ddm-thieu.loi {
+  border-color: var(--stop);
+  background: var(--stop-wash);
+  color: var(--stop);
+}
+.ddm-o.doi {
+  background: var(--warn-wash);
+}
+.ddm-nhan > s {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+}
+.ddm-o.khoa:hover {
+  background: var(--surface-card);
+}
+.ddm-nhan > svg {
+  flex: none;
+}
+.ddm-doc {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 21px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ddm-them {
+  min-height: 28px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+/* ── thân: bảng + khung phải ── */
+.sdm-than {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 0 8px;
+  flex: 1;
+}
+.sdm-trai {
+  min-width: 0;
+}
+.sdm-than .bdh .k-gridwrap {
+  max-height: max(280px, calc(100dvh - 338px));
+}
+.sdm-kp {
+  align-self: start;
+  position: sticky;
+  top: 0;
+  max-height: max(320px, calc(100dvh - 252px));
+  min-height: calc(100% - 8px);
+  margin-top: 8px;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  background: var(--surface-card);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+.sdm-kp > section {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.sdm-kp h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sdm-kp ul {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sdm-kp li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+}
+.sdm-kp li > b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sdm-kp li > em {
+  grid-row: 1;
+  grid-column: 2;
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sdm-kp li > span {
+  display: -webkit-box;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--ink-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.sdm-kp li > input {
+  grid-column: 1 / -1;
+  height: 30px;
+  margin-top: 4px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-card);
+}
+.sdm-kp li > input::placeholder,
+.sdm-kp textarea::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+.sdm-kp p {
+  margin: 10px 0 0;
+  color: var(--ink-2);
+}
+
+/* nguyên nhân: danh sách gọn */
+.nnl {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.nnl > label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 28px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.nnl > label:hover,
+.nnl > label:has(:checked) {
+  background: var(--act-wash);
+}
+.nnl input[type='radio'] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--act);
+}
+.nnl-lenh {
+  display: grid;
+  gap: 6px;
+  padding: 2px 0 8px 24px;
+}
+.nnl-lenh > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.nnl-lenh small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.nnl-gc {
+  display: block;
+  width: 100%;
+  min-height: 58px;
+  margin-top: 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-card);
+  font-size: 13px;
+  resize: vertical;
+}
+.sdm-kp .nnl-chan {
+  margin: 6px 0 0;
+  color: var(--stop);
+  font-weight: 600;
+}
+
+/* ── bảng: ô đã đổi, dòng bỏ, dòng mới ── */
+.bdh .bdh-cu {
+  display: block;
+  overflow: hidden;
+  padding: 3px 8px 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 13px;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sdm-than .bdh.bdh .k-grid td:has(> .bdh-cu) > :is(input, select) {
+  height: 22px;
+}
+.bdh .k-grid td:not(:has(input, textarea, select)) > .bdh-cu {
+  padding: 0;
+}
+.bdh .k-grid tbody tr > td:has(> .bdh-cu:not(.tien)) {
+  background: var(--warn-wash);
+}
+.bdh .k-grid tbody tr:has(.bdh-moi) > td {
+  background: var(--done-wash);
+}
+.bdh-moi {
+  margin-left: 6px;
+  color: var(--done);
+  font-weight: 600;
+}
+.bdh .k-grid tbody tr > td:has(.bdh-loi) {
+  background: var(--stop-wash);
+  box-shadow: inset 0 0 0 1px var(--stop);
+}
+.bdh .bdh-loi .k-cellhint {
+  color: var(--stop);
+}
+.bdh .k-grid tbody tr.bdh-bo > td {
+  overflow: hidden;
+  background: var(--stop-wash);
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bdh .k-grid tbody tr.bdh-bo > td:not(:has(.bdh-bo-ten)) {
+  text-decoration: line-through;
+}
+.bdh-bo-ten {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bdh-bo-ten > span {
+  flex: 1;
+  overflow: hidden;
+  text-decoration: line-through;
+  text-overflow: ellipsis;
+}
+.bdh-bo-ten > button {
+  flex: none;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-card);
+  color: var(--act-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.bdh-bo-ten > button:hover {
+  border-color: var(--act);
+}
+
+/* không có cột Thuộc SP thì chỉ ba cột đầu đứng yên */
+@media (min-width: 1081px) {
+  .sdm-than .bdh .khong-sp .k-grid :is(thead th, tbody td):nth-child(4) {
+    position: static;
+    border-right-color: var(--hair);
+  }
+  .sdm-than .bdh .khong-sp .k-grid thead th:nth-child(4) {
+    position: sticky;
+    left: auto;
+    z-index: var(--z-sticky);
+  }
+}
+
+/* ── thanh đáy ── */
+.sdm-day {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 28px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-card);
+  color: var(--ink);
+  font-size: 13px;
+}
+.sdm-day b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sdm-day .to {
+  margin-left: auto;
+  font-weight: 700;
+}
+.sdm-day .to b {
+  margin-left: 6px;
+  color: var(--stop);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+@media (max-width: 1100px) {
+  .sdm-than {
+    display: block;
+  }
+  .sdm-kp {
+    position: static;
+    max-height: none;
+    min-height: 0;
+    border-left: 0;
+  }
+}
+
+/* điện thoại: mỗi dòng một khối, không kéo ngang */
+@media (max-width: 760px) {
+  .sdm-than .bdh .k-gridwrap {
+    max-height: none;
+    overflow: visible;
+  }
+  .sdm-than .bdh .k-grid {
+    display: block;
+    min-width: 0 !important;
+  }
+  .sdm-than .bdh .k-grid :is(thead, tfoot) {
+    display: none;
+  }
+  .sdm-than .bdh .k-grid tbody {
+    display: block;
+  }
+  .sdm-than .bdh .k-grid tbody tr {
+    display: grid;
+    grid-template-columns: 36px 1fr 1fr 1.1fr;
+    align-items: end;
+    gap: 2px 6px;
+    padding: 8px 10px 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .sdm-than .bdh .k-grid tbody td {
+    display: none;
+    height: auto;
+    border: 0;
+  }
+  .sdm-than .bdh .k-grid tbody td.k-c-k {
+    display: block;
+    grid-row: 1 / 3;
+    align-self: start;
+    padding-top: 2px;
+  }
+  .sdm-than .bdh .k-grid tbody td:is(:has(.bdh-ten), :has(.bdh-bo-ten)) {
+    display: block;
+    grid-column: 2 / -1;
+    padding: 0;
+    font-weight: 600;
+  }
+  .sdm-than .bdh .k-grid tbody td:is(:has(.bdh-sl), :has(.bdh-gia), :has(.bdh-tien)) {
+    display: block;
+    padding: 0;
+  }
+  .sdm-than .bdh .k-grid td:has(.bdh-sl)::before {
+    content: 'SL đặt';
+  }
+  .sdm-than .bdh .k-grid td:has(.bdh-gia)::before {
+    content: 'Đơn giá';
+  }
+  .sdm-than .bdh .k-grid td:has(.bdh-tien)::before {
+    content: 'Thành tiền';
+  }
+  .sdm-than .bdh .k-grid td::before {
+    display: block;
+    color: #3a4252;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .sdm-than .bdh.bdh .k-grid td:is(:has(.bdh-sl), :has(.bdh-gia)) input {
+    height: 38px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-size: 16px;
+  }
+  .bdh-ten.truncate {
+    white-space: normal;
+  }
+  .sdm-kp :is(input:not([type='radio'], [type='checkbox']), textarea) {
+    font-size: 16px;
+  }
+  .nnl > label {
+    min-height: 40px;
+  }
+  .ddm-them {
+    min-height: 40px;
+    text-align: left;
+  }
+  .sdm-day .to {
+    margin-left: 0;
+  }
+}
+
+/* ── đổi vật tư của dòng, câu báo ảnh hưởng ── */
+.bdh-doi {
+  float: right;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: 2px 2px 0 0;
+  border-radius: 4px;
+  color: var(--ink-2);
+}
+.bdh-doi:hover,
+.bdh-doi:focus-visible {
+  background: var(--act-wash);
+  color: var(--act-text);
+}
+.bdh-doi-o {
+  display: block;
+}
+.sdm-kp li > small {
+  grid-column: 1 / -1;
+  color: var(--warn);
+  font-size: 12.5px;
+  font-weight: 600;
+}

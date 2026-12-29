@@ -1,5 +1,6 @@
 'use client'
 
+import type { RangBuocDon } from '@/lib/po-doi-dau-don'
 import type { MauTungDung } from './theo-ncc'
 import { type PoHeader } from '@/app/(mua-hang)/mua-hang/don/_lib/po-draft'
 import type { ProjectOption } from '@/modules/dept/supply/projects.service'
@@ -140,6 +141,8 @@ export type AdjustmentLite = {
   delta_by_price: number
   delta_by_qty: number
   lines: AdjChange[]
+  /** Đầu đơn đổi trong lần này — [cũ, mới] bằng chữ. */
+  header_changes?: Record<string, [unknown, unknown]> | null
   sent_at: string | null
   sent_by_name: string | null
   sent_note: string | null
@@ -239,6 +242,8 @@ export type Props = {
   tpl?: DocTemplate
   /** Sổ điều chỉnh của đơn (0210) — bản duyệt → phát sinh lần N → hiện hành. */
   adjustments?: AdjustmentLite[]
+  /** Hoá đơn, thanh toán, phiếu kho đang bám vào đơn — quyết định ô đầu đơn nào đổi được. */
+  rangBuoc?: RangBuocDon
   /** Lần đổi gần nhất của đơn khách theo lệnh đơn đang gắn — hộp Nguyên nhân bày để đối chiếu (0227). */
   lsxLastChange?: Record<string, LsxLastChange>
   /** Mẫu của đơn gần nhất theo NCC — chỉ GỢI Ý đầu danh sách chọn mẫu, không tự áp (12/10/2026). */

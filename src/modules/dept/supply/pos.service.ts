@@ -9,8 +9,17 @@ import {
   giaPhieuNhap,
   locChiGia,
   loiChiGia,
+  O_CHU_VE_DU,
   planAdjustment,
 } from '@/lib/po-adjust'
+import {
+  cauDoiDauDon,
+  chanDoi,
+  chiaTheoLenhMoi,
+  heSoTien,
+  KHONG_VUONG,
+  type RangBuocDon,
+} from '@/lib/po-doi-dau-don'
 import {
   dongKhongMaLaPhi,
   FREE_LINE_TEMPLATES,
@@ -46,7 +55,7 @@ import { reasonLine } from '@/lib/po-note'
 import { DUYET_KHI_CHUA_XEM, reviewMark } from '@/lib/po-review'
 import { approvalEventsRepo } from '@/modules/core/approvals/approvals.repo'
 import { docNotesRepo } from '@/modules/core/doc-notes/doc-notes.repo'
-import type { PoLsxSplitPatch } from './pos.schema'
+import type { PoDoiDau, PoLsxSplitPatch } from './pos.schema'
 import { poShipmentsRepo, type PoShipment } from './po-shipments.repo'
 import { syncPoExpectedAt } from './po-shipments.sync'
 import { SPLIT_REASON_PREFIX } from '@/lib/po-tracking'
@@ -333,6 +342,184 @@ async function checkedExtraLsxIds(
   }
   return list
 }
+
+type DoiDau = {
+  /** Gửi hàm DB — khoá vắng là giữ nguyên. */
+  doi: Record<string, unknown>
+  /** [cũ, mới] bằng chữ cho sổ điều chỉnh, tên ô ở `TEN_DOI`. */
+  nhan: Record<string, [unknown, unknown]>
+  template: PoTemplate
+  currency: string
+  heSo: number | null
+  /** Lệnh chính + lệnh gộp SAU khi đổi. */
+  lenh: string[]
+}
+
+/**
+ * ĐỔI ĐẦU ĐƠN CỦA ĐƠN ĐÃ DUYỆT (0335) — kiểm từng ô theo `lib/po-doi-dau-don`, chỉ giữ lại
+ * ô khác bản đang chạy. Hàm DB kiểm lại các ràng buộc cứng dưới khoá.
+ */
+async function tinhDoiDau(
+  before: Po,
+  lenhCu: string[],
+  dau: PoDoiDau,
+  rb: RangBuocDon,
+): Promise<DoiDau> {
+  const doi: DoiDau['doi'] = {}
+  const nhan: DoiDau['nhan'] = {}
+  const kq: DoiDau = {
+    doi,
+    nhan,
+    template: (before.template ?? 'simple') as PoTemplate,
+    currency: before.currency ?? 'VND',
+    heSo: 1,
+    lenh: lenhCu,
+  }
+  const chan = (o: 'ncc' | 'mau' | 'tien') => {
+    const vi = chanDoi(o, rb)
+    if (vi) throw BadRequest(vi, 'PO_ADJUST_INVALID')
+  }
+
+  if (dau.production_order_id !== undefined) {
+    const lsxId = dau.production_order_id
+    if (lsxId && lsxId !== before.production_order_id) {
+      const lsx = await productionRepo.findById(lsxId)
+      if (!lsx) throw NotFound('LSX không tồn tại')
+      if (lsx.status === 'pending_approval' || lsx.status === 'rejected')
+        throw BadRequest('LSX chưa được Giám đốc duyệt — chưa đặt vật tư được')
+    }
+    const phu = await checkedExtraLsxIds(lsxId, dau.extra_lsx_ids)
+    const { project_id } = await hangMucCua(lsxId, dau.project_id, before.project_id)
+    if (!lsxId && !project_id)
+      throw BadRequest('Chọn lệnh sản xuất hoặc hạng mục ở ô "Cho việc"')
+    const moi = [lsxId, ...phu].filter((x): x is string => !!x)
+    const khac =
+      lsxId !== before.production_order_id ||
+      project_id !== (before.project_id ?? null) ||
+      [...moi].sort().join() !== [...lenhCu].sort().join()
+    if (khac) {
+      const ten = async (lenh: string[], hm: string | null | undefined) => {
+        if (lenh.length > 0) {
+          const ds = await Promise.all(lenh.map((x) => productionRepo.findById(x)))
+          return ds.map((x) => x?.code ?? '?').join(' + ')
+        }
+        const p = hm ? await projectsRepo.findById(hm) : null
+        return p ? `${p.code} · ${p.name}` : (before.standalone_purpose ?? null)
+      }
+      Object.assign(doi, { production_order_id: lsxId, project_id, extra_lsx_ids: phu })
+      nhan.cho_viec = await Promise.all([
+        ten(lenhCu, before.project_id),
+        ten(moi, project_id),
+      ])
+      kq.lenh = moi
+    }
+  }
+
+  const nccMoi = dau.supplier_id && dau.supplier_id !== before.supplier_id ? dau.supplier_id : null // prettier-ignore
+  if (nccMoi) {
+    chan('ncc')
+    const [cu, moi] = await Promise.all([
+      suppliersRepo.findById(before.supplier_id),
+      assertSupplierCanOrder(nccMoi),
+    ])
+    doi.supplier_id = nccMoi
+    nhan.nha_cung_cap = [cu?.name ?? null, moi.name]
+  }
+  if (nccMoi || dau.marketplace_shop !== undefined) {
+    const ncc = await suppliersRepo.findById(nccMoi ?? before.supplier_id)
+    const san = truongSan(!!ncc?.is_marketplace, {
+      marketplace_shop: keep(dau.marketplace_shop, before.marketplace_shop),
+      marketplace_tracking_no: nccMoi ? null : before.marketplace_tracking_no,
+    })
+    if (ncc?.is_marketplace && !san.marketplace_shop)
+      throw BadRequest('Mua trên sàn thì phải có tên shop')
+    if (nccMoi || san.marketplace_shop !== (before.marketplace_shop ?? null)) {
+      Object.assign(doi, san)
+      if (san.marketplace_shop !== (before.marketplace_shop ?? null))
+        nhan.ten_shop = [before.marketplace_shop ?? null, san.marketplace_shop]
+    }
+  }
+
+  if (dau.template) {
+    const [cu, moi] = await Promise.all([
+      poFormsService.cuaDon(before.id),
+      poFormsService.chup(dau.template, dau.form_id),
+    ])
+    const formCu = cu?.form_id ?? null
+    if (dau.template !== kq.template || (dau.form_id ?? null) !== formCu) {
+      chan('mau')
+      nhan.mau_don = [
+        cu?.form_name ?? poTemplateMeta(kq.template).label,
+        moi?.form_name ?? poTemplateMeta(dau.template).label,
+      ]
+      kq.template = dau.template
+      Object.assign(doi, { template: dau.template, mau: moi })
+    }
+  }
+
+  const tyCu = before.fx_rate == null ? null : Number(before.fx_rate)
+  const tien = dau.currency ?? kq.currency
+  const doiTien = tien !== kq.currency
+  const ty = tien === 'VND' ? null : keep(dau.fx_rate, doiTien ? null : tyCu)
+  if (doiTien) {
+    chan('tien')
+    kq.heSo = heSoTien(
+      { currency: kq.currency, fx_rate: tyCu },
+      { currency: tien, fx_rate: ty },
+    )
+    nhan.tien_te = [kq.currency, tien]
+    kq.currency = tien
+    doi.currency = tien
+  }
+  if (ty !== tyCu) {
+    if (ty == null && tien !== 'VND') throw BadRequest('Nhập tỷ giá của đơn')
+    doi.fx_rate = ty
+    nhan.ty_gia = [tyCu, ty]
+  }
+  return kq
+}
+
+/** Thuế và chiết khấu ghi xuống đơn sau một lần điều chỉnh. */
+function thueCk(
+  plan: ReturnType<typeof planAdjustment>,
+  ghiChuCk: string | null | undefined,
+): Record<string, unknown> {
+  const h: Record<string, unknown> = {}
+  const c = plan.headerChanges
+  if (c?.vat_rate) h.vat_rate = c.vat_rate[1]
+  if (c?.discount_amount) h.discount_amount = c.discount_amount[1]
+  if (c?.discount_percent) h.discount_percent = c.discount_percent[1]
+  if (c?.discount_after_vat) h.discount_after_vat = c.discount_after_vat[1]
+  // Số tiền đã trừ luôn đi theo phép tính (% đổi theo dòng) — công nợ đọc thẳng cột này.
+  if (plan.money.after.discountAmount !== plan.money.before.discountAmount)
+    h.discount_amount = plan.money.after.discountAmount || null
+  if (ghiChuCk !== undefined) h.discount_note = ghiChuCk?.trim() || null
+  return h
+}
+
+/** Tiền trước / sau và danh sách đổi — phần vào sổ điều chỉnh. */
+const banGhi = (plan: ReturnType<typeof planAdjustment>, currency: string) => ({
+  currency,
+  subtotal_before: plan.money.before.subtotal,
+  subtotal_after: plan.money.after.subtotal,
+  discount_before: plan.money.before.discountAmount,
+  discount_after: plan.money.after.discountAmount,
+  vat_before: plan.money.before.vatAmount,
+  vat_after: plan.money.after.vatAmount,
+  total_before: plan.money.before.grandTotal,
+  total_after: plan.money.after.grandTotal,
+  delta_by_price: plan.delta.byPrice,
+  delta_by_qty: plan.delta.byQty,
+  lines: plan.changes as unknown[],
+  header_changes: plan.headerChanges,
+})
+
+const doiLoiDb = (e: unknown) =>
+  e instanceof PoAdjustDbError
+    ? e.stale
+      ? Conflict(e.message, 'PO_ADJUST_STALE')
+      : BadRequest(e.message, 'PO_ADJUST_INVALID')
+    : e
 
 /**
  * ROW-LEVEL (0128): thao tác GHI trên đơn chỉ dành cho NGƯỜI PHỤ TRÁCH
@@ -1777,6 +1964,8 @@ export const posService = {
       discount_percent?: number | null
       discount_after_vat?: boolean | null
       discount_note?: string | null
+      /** Đầu đơn đổi (0335) — vắng ô nào giữ ô đó. */
+      dau?: PoDoiDau
       lines: (PoLineInput & { id?: string | null })[]
     },
   ): Promise<{ po: Po; seq: number; delta_total: number }> {
@@ -1800,20 +1989,42 @@ export const posService = {
       )
     }
 
-    const template = (before.template ?? 'simple') as PoTemplate
+    const [extra, lines] = await Promise.all([
+      posRepo.listExtraLsx(id),
+      posRepo.listLines(id),
+    ])
+    const doiVatTu = input.lines.some((l) => l.id && (lines.find((x) => x.id === l.id)?.material_id ?? null) !== (l.material_id ?? null)) // prettier-ignore
+    const rb =
+      input.dau || doiVatTu
+        ? await poAdjustmentsRepo.rangBuoc(
+            id,
+            lines.map((l) => l.id),
+          )
+        : KHONG_VUONG
+    const lenhCu = [before.production_order_id, ...extra.map((x) => x.id)].filter((x): x is string => !!x) // prettier-ignore
+    const dau = await tinhDoiDau(before, lenhCu, input.dau ?? {}, rb)
+    const template = dau.template
     // Dòng không mã ngoài mẫu gỗ = dòng phí — tab / nháp cũ gửi thiếu cờ (13/10/2026).
     input.lines = dongKhongMaLaPhi(template, input.lines)
     assertFreeLinesAllowed(template, input.lines)
-    const extra = await posRepo.listExtraLsx(id)
-    assertSplits(input.lines, [before.production_order_id, ...extra.map((x) => x.id)])
+    // Đơn về đủ không bày bảng chia lệnh: phần chia cũ tự theo lệnh mới.
+    if (chiGia)
+      input.lines = input.lines.map((l) => ({
+        ...l,
+        lsx_split: chiaTheoLenhMoi(
+          lines.find((x) => x.id === l.id)?.lsx_split ?? [],
+          lenhCu,
+          dau.lenh,
+        ),
+      }))
+    assertSplits(input.lines, dau.lenh)
     // Chỉ dòng MỚI: dòng cũ còn trống mã do script gắn bù, đổi vật tư của dòng
     // đã có là việc của luật điều chỉnh, không phải của bước cấp mã.
     const moi = await ganMaDongTuGo(user, template, input.lines.filter((l) => !l.id), before.code) // prettier-ignore
     let iMoi = 0
     input.lines = input.lines.map((l) => (l.id ? l : moi[iMoi++]))
 
-    const [lines, status, shipments] = await Promise.all([
-      posRepo.listLines(id),
+    const [status, shipments] = await Promise.all([
       supplyRepo.lineStatus(id),
       poShipmentsRepo.listByPo(id),
     ])
@@ -1825,12 +2036,21 @@ export const posService = {
         plannedBy.set(l.po_line_id, (plannedBy.get(l.po_line_id) ?? 0) + l.qty)
     }
     const invoiced = await poAdjustmentsRepo.invoicedLineIds(lines.map((l) => l.id))
-    const derived = input.lines.map((l) => ({ ...l, ...deriveLine(template, l) }))
+    const beforeById = new Map(lines.map((l) => [l.id, l]))
+    const derived = input.lines.map((l) => {
+      const x = { ...l, ...deriveLine(template, l) }
+      const cu = chiGia && l.id ? beforeById.get(l.id) : undefined
+      // Đơn về đủ: SL quy đổi đã chốt theo phiếu nhập, không dẫn xuất lại.
+      return cu && cu.price_basis === x.price_basis && Number(cu.qty_ordered) === Number(l.qty_ordered) // prettier-ignore
+        ? { ...x, qty2: cu.qty2, unit2: cu.unit2 }
+        : x
+    })
     const newMatIds = derived
-      .filter((l) => !l.id && l.material_id)
+      .filter(
+        (l) => l.material_id && beforeById.get(l.id ?? '')?.material_id !== l.material_id,
+      ) // prettier-ignore
       .map((l) => l.material_id!)
     const labels = await poAdjustmentsRepo.materialLabels(newMatIds)
-    const beforeById = new Map(lines.map((l) => [l.id, l]))
 
     const beforeLines = lines.map((l) => ({
       ...l,
@@ -1840,9 +2060,12 @@ export const posService = {
       received: receivedBy.get(l.id) ?? 0,
       planned: plannedBy.get(l.id) ?? 0,
       invoiced: invoiced.has(l.id),
+      coPhieu: rb.dongCoHang.includes(l.id),
     }))
     const plan = planAdjustment({
-      currency: before.currency,
+      currency: dau.currency,
+      heSo: dau.heSo,
+      doiDau: dau.nhan,
       priceIncludesVat: !!before.price_includes_vat,
       before: {
         header: {
@@ -1870,7 +2093,8 @@ export const posService = {
               : input.discount_after_vat,
         },
         lines: derived.map((l) => {
-          const cu = l.id ? beforeById.get(l.id) : undefined
+          const dong = l.id ? beforeById.get(l.id) : undefined
+          const cu = dong && (dong.material_id ?? null) === (l.material_id ?? null) ? dong : undefined // prettier-ignore
           const m = l.material_id ? labels.get(l.material_id) : undefined
           return {
             ...l,
@@ -1895,7 +2119,7 @@ export const posService = {
       const loc = locChiGia(plan)
       const loi = loiChiGia(loc, beforeLines)
       if (loi.length > 0) throw BadRequest(loi.join(' · '), 'PO_ADJUST_INVALID')
-      return this.adjustGiaVeDu(user, before, input, loc)
+      return this.adjustGiaVeDu(user, before, input, loc, dau)
     }
 
     const row = (l: PoLineInput & { sort_order: number }) => {
@@ -1927,20 +2151,6 @@ export const posService = {
         (l.lsx_split ?? []).map((s) => ({ sort_order: l.sort_order, production_order_id: s.production_order_id, qty: s.qty })), // prettier-ignore
       ),
     ]
-    const header: Record<string, unknown> = {}
-    if (plan.headerChanges?.vat_rate) header.vat_rate = plan.headerChanges.vat_rate[1]
-    if (plan.headerChanges?.discount_amount)
-      header.discount_amount = plan.headerChanges.discount_amount[1]
-    if (plan.headerChanges?.discount_percent)
-      header.discount_percent = plan.headerChanges.discount_percent[1]
-    if (plan.headerChanges?.discount_after_vat)
-      header.discount_after_vat = plan.headerChanges.discount_after_vat[1]
-    // Số tiền đã trừ luôn đi theo phép tính (% đổi theo dòng) — công nợ đọc thẳng cột này.
-    if (plan.money.after.discountAmount !== plan.money.before.discountAmount)
-      header.discount_amount = plan.money.after.discountAmount || null
-    if (input.discount_note !== undefined)
-      header.discount_note = input.discount_note?.trim() || null
-
     let seq: number
     try {
       seq = await poAdjustmentsRepo.apply({
@@ -1954,28 +2164,12 @@ export const posService = {
         inserts: plan.inserts.map((l) => row(l as PoLineInput & { sort_order: number })),
         deleteIds: plan.deleteIds,
         splits,
-        header,
-        record: {
-          currency: before.currency ?? 'VND',
-          subtotal_before: plan.money.before.subtotal,
-          subtotal_after: plan.money.after.subtotal,
-          discount_before: plan.money.before.discountAmount,
-          discount_after: plan.money.after.discountAmount,
-          vat_before: plan.money.before.vatAmount,
-          vat_after: plan.money.after.vatAmount,
-          total_before: plan.money.before.grandTotal,
-          total_after: plan.money.after.grandTotal,
-          delta_by_price: plan.delta.byPrice,
-          delta_by_qty: plan.delta.byQty,
-          lines: plan.changes,
-          header_changes: plan.headerChanges,
-        },
+        header: thueCk(plan, input.discount_note),
+        doi: dau.doi,
+        record: banGhi(plan, dau.currency),
       })
     } catch (e) {
-      if (e instanceof PoAdjustDbError) {
-        throw e.stale ? Conflict(e.message, 'PO_ADJUST_STALE') : BadRequest(e.message, 'PO_ADJUST_INVALID') // prettier-ignore
-      }
-      throw e
+      throw doiLoiDb(e)
     }
 
     // Đơn đang về một phần mà bớt SL xuống đúng phần đã nhận → về đủ.
@@ -1989,14 +2183,21 @@ export const posService = {
       adjusted_by: user.id,
       reason: input.reason.trim(),
       cause: input.cause,
-      currency: before.currency ?? 'VND',
+      currency: dau.currency,
       delta_total: plan.delta.total,
       total_after: plan.money.after.grandTotal,
+      thay_doi: cauDoiDauDon(dau.nhan),
       // Báo người đã ký duyệt đơn này; đơn nạp tay không có người ký thì báo
-      // mọi người có quyền duyệt.
-      notify_ids: before.approved_by
-        ? [before.approved_by].filter((x) => x !== user.id)
-        : await approverIds(user.id),
+      // mọi người có quyền duyệt. Hàng đã về mà đổi NCC, tỷ giá thì công nợ, giá trị
+      // tồn đổi theo nên báo cả Kế toán.
+      notify_ids: [
+        ...new Set([
+          ...(before.approved_by ? [before.approved_by] : await approverIds(user.id)),
+          ...(before.status === 'partial' && (dau.nhan.nha_cung_cap || dau.nhan.ty_gia)
+            ? await rbacRepo.userIdsWithPermission('accounting.payable.manage')
+            : []),
+        ]),
+      ].filter((x) => x !== user.id),
     })
     return { po, seq, delta_total: plan.delta.total }
   },
@@ -2004,16 +2205,23 @@ export const posService = {
   /**
    * ĐIỀU CHỈNH GIÁ ĐƠN ĐÃ VỀ ĐỦ (0280, bản vẽ duyệt 28/10/2026) — nhánh của
    * `adjust` sau khi `loiChiGia` đã chặn mọi thứ ngoài giá. Hàm DB đổi giá, định
-   * giá lại phiếu nhập / trả của đúng các dòng đó và ghi sổ điều chỉnh trong một
-   * giao dịch; ảnh chụp từng phiếu (giá trước → sau) đi vào `lines` của sổ.
+   * giá lại phiếu nhập / trả của đúng các dòng đó, đổi ô chữ và đầu đơn (0335), ghi sổ
+   * điều chỉnh trong một giao dịch; ảnh chụp từng phiếu (giá trước → sau) đi vào `lines` của sổ.
    *
    * Báo người duyệt đơn VÀ Kế toán (Q3): công nợ theo hàng nhận vừa đổi số.
    */
   async adjustGiaVeDu(
     user: User,
     before: Po,
-    input: { base_seq: number; reason: string; cause: string },
+    input: {
+      base_seq: number
+      reason: string
+      cause: string
+      lsx_ids?: string[]
+      discount_note?: string | null
+    },
     plan: ReturnType<typeof planAdjustment>,
+    dau: DoiDau,
   ): Promise<{ po: Po; seq: number; delta_total: number; revalued: number }> {
     const doiGia = plan.changes.filter(
       (c) => c.kind === 'changed' && c.line_id && c.price_after != null && c.price_after !== c.price_before, // prettier-ignore
@@ -2030,18 +2238,8 @@ export const posService = {
           .map((p) => ({ doc_code: p.doc_code, direction: p.direction, qty: p.qty, cost_before: p.unit_cost, cost_after: moi })), // prettier-ignore
       }
     })
-    const header: Record<string, unknown> = {}
-    if (plan.headerChanges?.vat_rate) header.vat_rate = plan.headerChanges.vat_rate[1]
-    if (plan.headerChanges?.discount_amount)
-      header.discount_amount = plan.headerChanges.discount_amount[1]
-    if (plan.headerChanges?.discount_percent)
-      header.discount_percent = plan.headerChanges.discount_percent[1]
-    if (plan.headerChanges?.discount_after_vat)
-      header.discount_after_vat = plan.headerChanges.discount_after_vat[1]
-    // Số tiền đã trừ luôn đi theo phép tính (% đổi theo dòng) — công nợ đọc thẳng cột này.
-    if (plan.money.after.discountAmount !== plan.money.before.discountAmount)
-      header.discount_amount = plan.money.after.discountAmount || null
-
+    // Chỉ dòng có đổi ô chữ — dòng khác không gửi, không ghi.
+    const chu = plan.changes.filter((c) => c.fields.length > 0).map((c) => afterById.get(c.line_id!)!) // prettier-ignore
     let r: { seq: number; revalued: number }
     try {
       r = await poAdjustmentsRepo.reprice({
@@ -2051,27 +2249,20 @@ export const posService = {
         reason: input.reason.trim(),
         cause: input.cause,
         prices: doiGia.map((c) => ({ id: c.line_id!, unit_price: c.price_after! })),
-        header,
-        record: {
-          currency: before.currency ?? 'VND',
-          subtotal_before: plan.money.before.subtotal,
-          subtotal_after: plan.money.after.subtotal,
-          discount_before: plan.money.before.discountAmount,
-          discount_after: plan.money.after.discountAmount,
-          vat_before: plan.money.before.vatAmount,
-          vat_after: plan.money.after.vatAmount,
-          total_before: plan.money.before.grandTotal,
-          total_after: plan.money.after.grandTotal,
-          delta_by_price: plan.delta.byPrice,
-          lines,
-          header_changes: plan.headerChanges,
-        },
+        lsxIds: [...new Set(input.lsx_ids ?? [])],
+        updates: chu.map((l) => ({
+          id: l.id,
+          ...Object.fromEntries(O_CHU_VE_DU.map((k) => [k, l[k] ?? null])),
+        })),
+        splits: plan.updates.flatMap((l) =>
+          (l.lsx_split ?? []).map((x) => ({ line_id: l.id, ...x })),
+        ),
+        header: thueCk(plan, input.discount_note),
+        doi: dau.doi,
+        record: { ...banGhi(plan, dau.currency), lines },
       })
     } catch (e) {
-      if (e instanceof PoAdjustDbError) {
-        throw e.stale ? Conflict(e.message, 'PO_ADJUST_STALE') : BadRequest(e.message, 'PO_ADJUST_INVALID') // prettier-ignore
-      }
-      throw e
+      throw doiLoiDb(e)
     }
 
     const [duyet, keToan] = await Promise.all([
@@ -2087,10 +2278,12 @@ export const posService = {
       adjusted_by: user.id,
       reason: input.reason.trim(),
       cause: input.cause,
-      currency: before.currency ?? 'VND',
+      currency: dau.currency,
       delta_total: plan.delta.total,
       total_after: plan.money.after.grandTotal,
-      chi_gia: true,
+      thay_doi: cauDoiDauDon(dau.nhan),
+      // Chỉ sửa chữ hoặc đầu đơn thì không gọi là "điều chỉnh giá".
+      chi_gia: doiGia.length > 0 || plan.delta.total !== 0,
       phieu_nhap: [
         ...new Set(phieu.map((p) => p.doc_code).filter((x): x is string => !!x)),
       ],

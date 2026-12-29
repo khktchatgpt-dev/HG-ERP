@@ -23,6 +23,7 @@ export const ADJ_COMPARE_FIELDS = [
   'line_kind',
   'spec',
   'note',
+  'for_product',
   'material_grade',
   'dm_per_sp',
   'qty_demand',
@@ -51,6 +52,21 @@ export const ADJ_COMPARE_FIELDS = [
   'extra',
 ] as const
 
+/**
+ * Ô CHỮ sửa được khi đơn đã VỀ ĐỦ (29/12/2026) — không ô nào tham gia tính tiền hay số lượng.
+ * Trùng danh sách cột hàm DB 0335 ghi cho đơn về đủ.
+ */
+export const O_CHU_VE_DU = [
+  'spec',
+  'note',
+  'for_product',
+  'material_grade',
+  'finish',
+  'dimension_text',
+  'warranty_text',
+  'extra',
+] as const
+
 export type LsxSplitRow = { production_order_id: string; qty: number }
 
 type LineCore = {
@@ -76,6 +92,8 @@ export type AdjBeforeLine = LineCore & {
   planned: number
   /** Dòng đã nằm trên hoá đơn NCC. */
   invoiced: boolean
+  /** Dòng đã có phiếu kho, kể cả phiếu đã đảo — không đổi vật tư được nữa. */
+  coPhieu?: boolean
 }
 
 /** Dòng BẢN MỚI — `id` có = sửa dòng cũ, không có = dòng thêm. */
@@ -124,6 +142,8 @@ export type AdjPlan = {
     discount_amount?: [number, number]
     discount_percent?: [number | null, number | null]
     discount_after_vat?: [boolean, boolean]
+    /** Ô đầu đơn khác (0335) — [cũ, mới] bằng chữ, tên ô ở `TEN_DOI`. */
+    [k: string]: [unknown, unknown] | undefined
   } | null
   updates: (AdjAfterLine & { id: string; sort_order: number })[]
   inserts: (AdjAfterLine & { sort_order: number })[]
@@ -181,8 +201,16 @@ export function planAdjustment(input: {
   priceIncludesVat: boolean
   before: { lines: AdjBeforeLine[]; header: AdjHeader }
   after: { lines: AdjAfterLine[]; header: AdjHeader }
+  /** Đổi lệnh, nhà cung cấp, mẫu, tiền tệ, tỷ giá (0335). */
+  doiDau?: Record<string, [unknown, unknown]> | null
+  /**
+   * Đổi LOẠI TIỀN: hệ số đưa tiền cũ về tiền mới (`heSoTien`) — `currency` là tiền MỚI.
+   * null = thiếu tỷ giá, không so được.
+   */
+  heSo?: number | null
 }): AdjPlan {
   const { currency } = input
+  const k = input.heSo ?? 1
   const r = (n: number) => roundMoney(n, currency)
   const errors: string[] = []
   const changes: AdjChange[] = []
@@ -191,6 +219,11 @@ export function planAdjustment(input: {
   const beforeById = new Map(input.before.lines.map((l) => [l.id, l]))
   const kept = new Set<string>()
   let rawByPrice = 0
+  const giaCu = (b: LineCore) =>
+    b.unit_price == null || k === 1 ? b.unit_price : b.unit_price * k
+
+  if (input.heSo === null)
+    errors.push('Nhập tỷ giá của đơn trước khi đổi loại tiền — thiếu thì không so được với tiền cũ') // prettier-ignore
 
   if (input.after.lines.length === 0) {
     errors.push('Đơn phải còn ít nhất một dòng — muốn bỏ cả đơn thì dùng "Huỷ đơn"')
@@ -215,9 +248,10 @@ export function planAdjustment(input: {
       }
       kept.add(a.id)
       updates.push({ ...a, id: a.id, sort_order: i })
-      if (!same(a.material_id, b.material_id)) {
+      const doiVt = !same(a.material_id, b.material_id)
+      if (doiVt && (b.coPhieu || b.received > 1e-9 || b.invoiced)) {
         errors.push(
-          `Dòng ${no} (${label(b)}): không đổi vật tư của dòng đang chạy — bỏ dòng và thêm dòng mới`,
+          `Dòng ${no} (${label(b)}): không đổi vật tư được — ${b.invoiced ? 'dòng đã nằm trên hoá đơn NCC' : 'dòng đã có phiếu kho theo mã này'}`,
         )
       }
       if (a.qty_ordered < b.received - 1e-9) {
@@ -232,13 +266,14 @@ export function planAdjustment(input: {
       }
       const fields = ADJ_COMPARE_FIELDS.filter((f) => !same(a[f], b[f])) as string[]
       if (!sameSplit(a.lsx_split, b.lsx_split)) fields.push('lsx_split')
+      if (doiVt) fields.push('material_id')
       const qtyChanged = !same(a.qty_ordered, b.qty_ordered)
-      const priceChanged = !same(a.unit_price, b.unit_price)
+      const priceChanged = !same(a.unit_price, giaCu(b))
       const basisChanged = a.price_basis !== b.price_basis || !same(a.qty2, b.qty2)
       if (!qtyChanged && !priceChanged && !basisChanged && fields.length === 0) return
-      const amtB = amountOf(b)
+      const amtB = amountOf(b) * k
       const amtA = amountOf(a)
-      const pB = Number(b.unit_price ?? 0)
+      const pB = Number(giaCu(b) ?? 0)
       const pA = Number(a.unit_price ?? 0)
       // Đổi cơ sở tính giá (theo thùng ↔ theo m²) thì không tách được giá/lượng
       // một cách có nghĩa — cả phần chênh tính vào "vì giá".
@@ -249,12 +284,12 @@ export function planAdjustment(input: {
         kind: 'changed',
         line_id: a.id,
         no,
-        code: b.code,
-        name: b.name,
-        unit: b.unit,
+        code: doiVt ? a.code : b.code,
+        name: doiVt ? `${a.name} (thay ${label(b)})` : b.name,
+        unit: doiVt ? a.unit : b.unit,
         qty_before: b.qty_ordered,
         qty_after: a.qty_ordered,
-        price_before: b.unit_price,
+        price_before: giaCu(b),
         price_after: a.unit_price,
         amount_before: r(amtB),
         amount_after: r(amtA),
@@ -302,7 +337,7 @@ export function planAdjustment(input: {
         `${label(b)}: không bỏ được — đang nằm trong đợt giao, gỡ khỏi đợt trước`,
       )
     }
-    const amt = amountOf(b)
+    const amt = amountOf(b) * k
     changes.push({
       kind: 'removed',
       line_id: b.id,
@@ -312,7 +347,7 @@ export function planAdjustment(input: {
       unit: b.unit,
       qty_before: b.qty_ordered,
       qty_after: null,
-      price_before: b.unit_price,
+      price_before: giaCu(b),
       price_after: null,
       amount_before: r(amt),
       amount_after: 0,
@@ -326,8 +361,12 @@ export function planAdjustment(input: {
   const hA = input.after.header
   const headerChanges: NonNullable<AdjPlan['headerChanges']> = {}
   if (!same(hA.vatRate, hB.vatRate)) headerChanges.vat_rate = [hB.vatRate, hA.vatRate]
-  if (!same(hA.discount ?? 0, hB.discount ?? 0)) {
-    headerChanges.discount_amount = [Number(hB.discount ?? 0), Number(hA.discount ?? 0)]
+  const ckCu = r(Number(hB.discount ?? 0) * k)
+  if (!same(hA.discount ?? 0, k === 1 ? (hB.discount ?? 0) : ckCu)) {
+    headerChanges.discount_amount = [
+      k === 1 ? Number(hB.discount ?? 0) : ckCu,
+      Number(hA.discount ?? 0),
+    ]
   }
   if (!same(hA.discountPercent ?? null, hB.discountPercent ?? null))
     headerChanges.discount_percent = [
@@ -336,6 +375,7 @@ export function planAdjustment(input: {
     ]
   if (!!hA.discountAfterVat !== !!hB.discountAfterVat)
     headerChanges.discount_after_vat = [!!hB.discountAfterVat, !!hA.discountAfterVat]
+  Object.assign(headerChanges, input.doiDau)
   const hasHeader = Object.keys(headerChanges).length > 0
   if (changes.length === 0 && !hasHeader)
     errors.push('Chưa có thay đổi nào so với đơn đang chạy')
@@ -343,8 +383,8 @@ export function planAdjustment(input: {
   const sum = (ls: LineCore[]) => ls.reduce((s, l) => s + amountOf(l), 0)
   const money = {
     before: poMoney({
-      subtotalRaw: sum(input.before.lines),
-      discount: hB.discount,
+      subtotalRaw: sum(input.before.lines) * k,
+      discount: k === 1 ? hB.discount : ckCu,
       discountPercent: hB.discountPercent,
       discountAfterVat: hB.discountAfterVat,
       vatRate: hB.vatRate,
@@ -422,30 +462,31 @@ export function canAdjust(
 }
 
 /**
- * CHỈ GIÁ ĐƯỢC GHI cho đơn đã VỀ ĐỦ (0280) — gạt khỏi bản điều chỉnh các dòng
- * chỉ lệch Ô PHỤ (ghi chú, quy cách, cột ẩn của mẫu đơn…). Hàm DB 0280 chỉ ghi
- * đơn giá + VAT / chiết khấu, nên những lệch đó không bao giờ vào đơn; để lại
- * thì sổ phát sinh ghi "đổi carton_basis" trên mọi dòng của đơn mẫu kính — đo
+ * GIÁ VÀ Ô CHỮ ĐƯỢC GHI cho đơn đã VỀ ĐỦ (0280, ô chữ từ 0335) — gạt khỏi bản điều
+ * chỉnh các dòng chỉ lệch cột ẩn của mẫu đơn. Hàm DB không ghi những cột đó; để lại thì sổ phát sinh ghi "đổi carton_basis" trên mọi dòng của đơn mẫu kính — đo
  * thật 28/10 trên PO-2026-0065: cả 10 dòng lệch `carton_basis` dù không ai sửa.
  */
 export function locChiGia(plan: AdjPlan): AdjPlan {
+  const chu = (c: AdjChange) =>
+    c.fields.filter((f) => (O_CHU_VE_DU as readonly string[]).includes(f))
   const changes = plan.changes
     .filter(
       (c) =>
         c.kind !== 'changed' ||
+        chu(c).length > 0 ||
         !same(c.qty_before, c.qty_after) ||
         !same(c.price_before, c.price_after) ||
         Math.abs(c.amount_after - c.amount_before) > 0.005,
     )
-    .map((c) => ({ ...c, fields: [] }))
+    .map((c) => ({ ...c, fields: chu(c) }))
   return { ...plan, changes }
 }
 
 /**
- * LUẬT "CHỈ GIÁ" cho đơn đã VỀ ĐỦ (0280, chốt Q1/Q4 bản vẽ 28/10/2026) — chạy
+ * LUẬT "GIÁ VÀ Ô CHỮ" cho đơn đã VỀ ĐỦ (0280, chốt Q1/Q4 bản vẽ 28/10/2026) — chạy
  * trên bản đã qua `locChiGia`.
  *
- * Được: đơn giá từng dòng, thuế suất, chiết khấu. Không được: SL (hàng đã nhập
+ * Được: đơn giá từng dòng, thuế suất, chiết khấu, các ô `O_CHU_VE_DU`, đầu đơn. Không được: SL (hàng đã nhập
  * kho theo SL đó — lệch số lượng là việc của Kho), thêm / bỏ dòng, đổi cơ sở
  * tính giá. Dòng đã lên hoá đơn NCC: không đổi giá ở đây — sổ công nợ theo hoá
  * đơn và theo hàng nhận sẽ lệch nhau.
@@ -482,10 +523,12 @@ export function loiChiGia(
       errors.push(`${ten(c)}: đã lên hoá đơn NCC — sửa giá ở hoá đơn trong Tài chính, hoặc nhờ Kế toán huỷ hoá đơn rồi điều chỉnh ở đây`) // prettier-ignore
   }
   const doiGia = plan.changes.some(
-    (c) => c.kind === 'changed' && !same(c.price_before, c.price_after),
+    (c) =>
+      c.kind === 'changed' &&
+      (!same(c.price_before, c.price_after) || c.fields.length > 0),
   )
   if (!doiGia && !plan.headerChanges && errors.length === 0)
-    errors.push('Chưa đổi giá dòng nào — gõ giá mới vào ô Đơn giá của dòng NCC tính lại')
+    errors.push('Chưa có thay đổi nào so với đơn đang chạy')
   return errors
 }
 

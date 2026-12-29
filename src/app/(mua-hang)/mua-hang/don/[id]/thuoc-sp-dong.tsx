@@ -19,12 +19,26 @@ export function ThuocSpTh({ width = THUOC_SP_COL_WIDTH }: { width?: number }) {
   return <Th width={width}>Thuộc SP</Th>
 }
 
-export function ThuocSpTd({ d, l, i }: { d: DonCtx; l: Line; i: number }) {
+export function ThuocSpTd({
+  d,
+  l,
+  i,
+  cu,
+}: {
+  d: DonCtx
+  l: Line
+  i: number
+  /** Dòng của bản đang chạy khi sửa đơn đã duyệt. */
+  cu?: Line
+}) {
   const { editing, patch, lines } = d
   const tren = i > 0 ? (lines[i - 1].for_product ?? '') : ''
   const value = l.for_product ?? ''
   return (
     <Td>
+      {cu && (cu.for_product ?? '') !== value && (
+        <s className="bdh-cu">{cu.for_product || 'trống'}</s>
+      )}
       {editing ? (
         <OChuNo
           label={`Thuộc SP dòng ${i + 1}`}

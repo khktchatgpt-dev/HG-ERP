@@ -46,14 +46,14 @@ export function HangChipPhu({ d, chipEdit }: { d: DonCtx; chipEdit: boolean }) {
           value={po.terms_payment}
           muted
           plain
-          onClick={chipEdit ? () => d.startEdit('Thanh toán') : undefined}
+          onClick={chipEdit ? () => d.startEdit('Hình thức thanh toán') : undefined}
         />
         <HeadChip
           label="Nơi giao"
           value={po.terms_delivery_place}
           muted
           plain
-          onClick={chipEdit ? () => d.startEdit('Nơi giao') : undefined}
+          onClick={chipEdit ? () => d.startEdit('Địa điểm giao hàng') : undefined}
         />
       </HeadChips>
     )

@@ -290,6 +290,8 @@ export type DomainEvent =
       total_after: number
       /** Điều chỉnh GIÁ đơn đã về đủ (0280) — phiếu nhập kho đã định giá lại theo. */
       chi_gia?: boolean
+      /** Đầu đơn đã đổi (0335): "Nhà cung cấp: A → B". */
+      thay_doi?: string[]
       /** Mã phiếu kho đã định giá lại (khi `chi_gia`). */
       phieu_nhap?: string[]
       notify_ids: string[]

@@ -17,6 +17,7 @@ export function OCau({
   placeholder,
   mep,
   loi,
+  cu,
 }: {
   /** `aria-label` của ô. */
   ten: string
@@ -32,6 +33,8 @@ export function OCau({
   mep?: boolean
   /** Câu báo lỗi thay cho phần phụ bên phải nhãn. */
   loi?: string
+  /** Câu của bản đang chạy khi ô này đã sửa (sửa đơn đã duyệt) — ô nền vàng, câu cũ gạch ngang. */
+  cu?: string
 }) {
   const [mo, setMo] = useState(false)
   const khung = useRef<HTMLDivElement>(null)
@@ -43,7 +46,7 @@ export function OCau({
     o.current?.focus()
   }
   // prettier-ignore
-  const lop = ['ddm-o', 'ddm-cau', mo && 'mo', mep && 'mep', loi && 'thieu'].filter(Boolean).join(' ')
+  const lop = ['ddm-o', 'ddm-cau', mo && 'mo', mep && 'mep', loi && 'thieu', cu != null && 'doi'].filter(Boolean).join(' ')
   const khacMau = mau != null && value.trim() !== mau.trim()
   return (
     <div
@@ -72,6 +75,7 @@ export function OCau({
       <div className="ddm-no">
         <div className="ddm-nhan">
           <span>{nhan}</span>
+          {cu != null && !loi && <s title={cu}>{cu || 'trống'}</s>}
           {loi ? (
             <span className="ddm-phai tre">{loi}</span>
           ) : khacMau ? (

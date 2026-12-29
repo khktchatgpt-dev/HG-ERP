@@ -28,7 +28,8 @@ type HeaderLike = {
  * `adjust` là cầu sang máy điều chỉnh sẵn có của hook lớn (`adjPlan`, hộp lý do,
  * `POST …/adjustments`): `can` = bước này sửa được dòng; `pending` = đã đổi
  * dòng/thuế/chiết khấu; `blocked` = câu chặn của `planAdjustment`; `askReason`
- * mở hộp lý do (bắt buộc ≥ 5 ký tự — server cũng đòi); `post` chỉ gọi route.
+ * kiểm khung "Vì sao sửa" (29/12/2026: nằm cạnh bảng, không mở hộp) rồi gọi lại
+ * `saveTerms(true)`; `post` chỉ gọi route.
  */
 export function useSuaTaiCho(a: {
   po: { id: string; status: string; expected_at: string | null } | null
@@ -36,8 +37,6 @@ export function useSuaTaiCho(a: {
   noteOver: number
   termsEdit: boolean
   setTermsEdit: (v: boolean) => void
-  setHeadOpen: (v: boolean) => void
-  goTo: (id: string) => void
   resetHeader: () => void
   setBusy: (v: boolean) => void
   toast: ReturnType<typeof useToast>
@@ -62,9 +61,6 @@ export function useSuaTaiCho(a: {
     a.resetHeader()
     if (a.adjust.can) a.adjust.start()
     a.setTermsEdit(true)
-    a.setHeadOpen(true)
-    // Bố cục đọc: khối Đầu đơn nằm GẤP ở mục Tổng quan — mở mục, mở khối, cuộn tới.
-    a.goTo('dau-don')
     if (focus) focusDauDon(focus)
   }
 
@@ -76,16 +72,16 @@ export function useSuaTaiCho(a: {
   }
 
   /**
-   * Lưu tất cả. Có đổi dòng hàng thì phải có lý do điều chỉnh: lần bấm đầu mở
-   * hộp lý do (`askReason`), hộp xác nhận gọi lại với `fromSheet = true`.
+   * Lưu tất cả. Có đổi dòng hàng thì phải có nguyên nhân: `askReason` kiểm, đủ thì
+   * gọi lại với `daHoi = true`, thiếu thì chỉ ra ô còn thiếu trong khung bên phải.
    */
-  async function saveTerms(fromSheet = false) {
+  async function saveTerms(daHoi = false) {
     if (!a.po) return
     const pre =
       suaTaiChoPreflight(a.noteOver, dateEdit, a.header.expectedAt) ??
       (a.adjust.pending ? a.adjust.blocked : null)
     if (pre) return a.toast.warning('Chưa lưu được', pre)
-    if (a.adjust.pending && !fromSheet) return a.adjust.askReason()
+    if (a.adjust.pending && !daHoi) return a.adjust.askReason()
     a.setBusy(true)
     const r = await saveSuaTaiCho(a.po.id, a.header, dateEdit, editReason, a.adjust.pending ? a.adjust.post : null) // prettier-ignore
     a.setBusy(false)

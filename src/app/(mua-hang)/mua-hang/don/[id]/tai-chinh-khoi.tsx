@@ -11,6 +11,7 @@ import {
   Td,
   Th,
 } from '@/components/kit'
+import { cauDoiDauDon } from '@/lib/po-doi-dau-don'
 import { ChiPhiGrid } from './ChiPhiPanel'
 import { NguyenNhanCell } from './nguyen-nhan'
 import { dmyAt, fmtNum, money, signed } from './don-chung-tu.shared'
@@ -76,7 +77,7 @@ export function PhatSinh({ d }: { d: DonCtx }) {
                   <Td num>{signed(a.vat_after - a.vat_before, a.currency)}</Td>
                   <Td num>{signed(a.total_after - a.total_before, a.currency)}</Td>
                   <Td>
-                    {a.reason} ·{' '}
+                    {[...cauDoiDauDon(a.header_changes), a.reason].join(' · ')} ·{' '}
                     {a.sent_at ? (
                       `đã gửi NCC ${dmyAt(a.sent_at)}`
                     ) : (

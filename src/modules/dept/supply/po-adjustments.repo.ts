@@ -1,5 +1,6 @@
 import { db } from '@/server/db'
 import type { AdjChange } from '@/lib/po-adjust'
+import type { RangBuocDon } from '@/lib/po-doi-dau-don'
 
 /**
  * SỔ ĐIỀU CHỈNH ĐƠN MUA (0210) — mỗi lần áp dụng một bản ghi, lưu vĩnh viễn.
@@ -50,6 +51,65 @@ const MONEY = [
   'delta_by_price',
   'delta_by_qty',
 ] as const
+
+/** Phần chung của một lần sửa đơn đã duyệt, gửi xuống hàm DB `supply_po_sua_don` (0335). */
+type SuaChung = {
+  poId: string
+  baseSeq: number
+  actorId: string
+  reason: string
+  cause: string
+  lsxIds: string[]
+  updates: Record<string, unknown>[]
+  splits: Record<string, unknown>[]
+  header: Record<string, unknown>
+  /** Đầu đơn đổi — khoá vắng là giữ nguyên. */
+  doi: Record<string, unknown>
+  record: Record<string, unknown>
+}
+
+async function suaDon(
+  a: SuaChung & {
+    veDu: boolean
+    inserts: Record<string, unknown>[]
+    deleteIds: string[]
+    prices: { id: string; unit_price: number }[]
+  },
+): Promise<{ seq: number; revalued: number }> {
+  const { data, error } = await db().rpc(
+    'supply_po_sua_don' as never,
+    {
+      p_po_id: a.poId,
+      p_base_seq: a.baseSeq,
+      p_actor: a.actorId,
+      p_reason: a.reason,
+      p_cause: a.cause,
+      p_lsx_ids: a.lsxIds,
+      p_ve_du: a.veDu,
+      p_updates: a.updates,
+      p_inserts: a.inserts,
+      p_delete_ids: a.deleteIds,
+      p_splits: a.splits,
+      p_prices: a.prices,
+      p_header: a.header,
+      p_doi: a.doi,
+      p_record: a.record,
+    } as never,
+  )
+  if (error) {
+    const m = error.message ?? ''
+    if (m.startsWith('PO_ADJ_STALE:'))
+      throw new PoAdjustDbError(m.slice('PO_ADJ_STALE:'.length).trim(), true)
+    if (m.startsWith('PO_ADJ:'))
+      throw new PoAdjustDbError(m.slice('PO_ADJ:'.length).trim(), false)
+    // unique (po_id, seq): hai lượt áp dụng lọt qua cùng lúc.
+    if (error.code === '23505')
+      throw new PoAdjustDbError('Đơn vừa được điều chỉnh trong lúc bạn đang sửa — tải lại đơn rồi sửa tiếp', true) // prettier-ignore
+    throw new Error(m)
+  }
+  const r = (data ?? {}) as { seq?: unknown; revalued?: unknown }
+  return { seq: Number(r.seq), revalued: Number(r.revalued ?? 0) }
+}
 
 /** Lỗi nghiệp vụ hàm DB ném ra — service dịch sang 400 / 409. */
 export class PoAdjustDbError extends Error {
@@ -146,52 +206,31 @@ export const poAdjustmentsRepo = {
     )
   },
 
-  async apply(args: {
-    poId: string
-    baseSeq: number
-    actorId: string
-    reason: string
-    cause: string
-    lsxIds: string[]
-    updates: Record<string, unknown>[]
-    inserts: Record<string, unknown>[]
-    deleteIds: string[]
-    splits: Record<string, unknown>[]
-    header: Record<string, unknown>
-    record: Record<string, unknown>
-  }): Promise<number> {
-    // Hàm bọc 0227: điều chỉnh 0210 + nguyên nhân + lệnh, một giao dịch.
-    const { data, error } = await db().rpc('supply_po_apply_adjustment_v2', {
-      p_po_id: args.poId,
-      p_base_seq: args.baseSeq,
-      p_actor: args.actorId,
-      p_reason: args.reason,
-      p_updates: args.updates,
-      p_inserts: args.inserts,
-      p_delete_ids: args.deleteIds,
-      p_splits: args.splits,
-      p_header: args.header,
-      p_record: args.record,
-      p_cause: args.cause,
-      p_lsx_ids: args.lsxIds,
-    } as never)
-    if (error) {
-      const m = error.message ?? ''
-      if (m.startsWith('PO_ADJ_STALE:')) {
-        throw new PoAdjustDbError(m.slice('PO_ADJ_STALE:'.length).trim(), true)
-      }
-      if (m.startsWith('PO_ADJ:'))
-        throw new PoAdjustDbError(m.slice('PO_ADJ:'.length).trim(), false)
-      // unique (po_id, seq): hai lượt áp dụng lọt qua cùng lúc.
-      if (error.code === '23505') {
-        throw new PoAdjustDbError(
-          'Đơn vừa được điều chỉnh trong lúc bạn đang sửa — tải lại đơn rồi sửa tiếp',
-          true,
-        )
-      }
-      throw new Error(m)
+  /** Đơn đang chạy: dòng hàng + đầu đơn + sổ điều chỉnh, một giao dịch (0335 bọc 0227). */
+  async apply(
+    a: SuaChung & { inserts: Record<string, unknown>[]; deleteIds: string[] },
+  ): Promise<number> {
+    return (await suaDon({ ...a, veDu: false, prices: [] })).seq
+  },
+
+  /** Điều gì đang bám vào đơn khiến vài ô đầu đơn không đổi được (`chanDoi`). */
+  async rangBuoc(poId: string, lineIds: string[]): Promise<RangBuocDon> {
+    const [hd, tt, ph] = await Promise.all([
+      this.invoicedLineIds(lineIds),
+      db().from('accounting_supplier_payments').select('id').eq('po_id', poId).limit(1),
+      lineIds.length
+        ? db().from('warehouse_movements').select('po_line_id').in('po_line_id', lineIds)
+        : { data: [], error: null },
+    ])
+    if (tt.error) throw new Error(tt.error.message)
+    if (ph.error) throw new Error(ph.error.message)
+    return {
+      coHoaDon: hd.size > 0,
+      coThanhToan: (tt.data ?? []).length > 0,
+      dongCoHang: [
+        ...new Set((ph.data ?? []).flatMap((x) => (x.po_line_id ? [x.po_line_id] : []))),
+      ],
     }
-    return Number(data)
   },
 
   /**
@@ -225,43 +264,12 @@ export const poAdjustmentsRepo = {
   },
 
   /**
-   * ĐIỀU CHỈNH GIÁ ĐƠN ĐÃ VỀ ĐỦ (0280) — đổi giá + định giá lại phiếu kho của
-   * các dòng đó + ghi sổ điều chỉnh, MỘT giao dịch. Trả lần thứ mấy và số dòng
-   * phiếu kho đã định giá lại.
+   * ĐƠN ĐÃ VỀ ĐỦ (0280, 0335) — đổi giá + định giá lại phiếu kho của các dòng đó, đổi ô
+   * chữ và đầu đơn, ghi sổ điều chỉnh, MỘT giao dịch. Trả lần thứ mấy và số dòng phiếu kho
+   * đã định giá lại.
    */
-  async reprice(args: {
-    poId: string
-    baseSeq: number
-    actorId: string
-    reason: string
-    cause: string
-    prices: { id: string; unit_price: number }[]
-    header: Record<string, unknown>
-    record: Record<string, unknown>
-  }): Promise<{ seq: number; revalued: number }> {
-    const { data, error } = await db().rpc('supply_po_reprice_received', {
-      p_po_id: args.poId,
-      p_base_seq: args.baseSeq,
-      p_actor: args.actorId,
-      p_reason: args.reason,
-      p_cause: args.cause,
-      p_prices: args.prices,
-      p_header: args.header,
-      p_record: args.record,
-    } as never)
-    if (error) {
-      const m = error.message ?? ''
-      if (m.startsWith('PO_ADJ_STALE:'))
-        throw new PoAdjustDbError(m.slice('PO_ADJ_STALE:'.length).trim(), true)
-      if (m.startsWith('PO_ADJ:'))
-        throw new PoAdjustDbError(m.slice('PO_ADJ:'.length).trim(), false)
-      if (error.code === '23505')
-        throw new PoAdjustDbError('Đơn vừa được điều chỉnh trong lúc bạn đang sửa — tải lại đơn rồi sửa tiếp', true) // prettier-ignore
-      throw new Error(m)
-    }
-    const r = (data ?? {}) as { seq?: unknown; revalued?: unknown }
-    return { seq: Number(r.seq), revalued: Number(r.revalued ?? 0) }
-  },
+  reprice: (a: SuaChung & { prices: { id: string; unit_price: number }[] }) =>
+    suaDon({ ...a, veDu: true, inserts: [], deleteIds: [] }),
 
   /** Đóng dấu đã gửi NCC — chỉ lần chưa gửi; trả false nếu không có gì để đóng. */
   async markSent(

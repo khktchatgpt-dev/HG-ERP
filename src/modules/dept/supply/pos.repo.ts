@@ -165,6 +165,8 @@ export type PoLine = PoLineTemplateFields & {
   qty2: number | null
   unit2: string | null
   note: string | null
+  /** Phần của từng lệnh trong dòng đơn gộp — `listLines` nạp kèm. */
+  lsx_split?: LsxSplit[] | null
   /**
    * Mã SP khách của dòng (đơn chia theo SP: tem, bao bì). CHỈ ĐỌC — form sửa đơn
    * không gửi lại cột này; phiếu nhập dùng để phân biệt dòng cùng mã vật tư.

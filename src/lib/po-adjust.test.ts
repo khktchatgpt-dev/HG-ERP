@@ -190,13 +190,37 @@ describe('planAdjustment — chặn tại dòng (artboard 9e)', () => {
     expect(p.errors[0]).toMatch(/đợt giao đã hẹn 30\.000/)
   })
 
-  it('đổi vật tư của dòng đang chạy', () => {
-    const p = plan([
-      keep(BEFORE[0], { material_id: 'KHAC' }),
-      keep(BEFORE[1]),
-      keep(BEFORE[2]),
-    ])
-    expect(p.errors[0]).toMatch(/không đổi vật tư/)
+  it('đổi vật tư: dòng đã có phiếu kho hay hoá đơn thì chặn, chưa thì ghi vào sổ', () => {
+    const thu = (o: Partial<AdjBeforeLine>) => {
+      const cu = BEFORE.map((l, i) =>
+        i === 0 ? { ...l, received: 0, planned: 0, invoiced: false, ...o } : l,
+      )
+      return plan([keep(cu[0], { material_id: 'KHAC' }), keep(cu[1]), keep(cu[2])], cu)
+    }
+    expect(thu({ received: 1 }).errors[0]).toMatch(/không đổi vật tư được/)
+    // Phiếu đã đảo: nhận về 0 nhưng phiếu vẫn ghi mã cũ.
+    expect(thu({ coPhieu: true }).errors[0]).toMatch(/đã có phiếu kho/)
+    expect(thu({ invoiced: true }).errors.join()).toMatch(/hoá đơn/)
+    const duoc = thu({})
+    expect(duoc.errors).toEqual([])
+    expect(duoc.changes[0].fields).toContain('material_id')
+  })
+
+  it('đổi loại tiền: so giá sau quy đổi; thiếu tỷ giá thì chặn', () => {
+    const cu = [{ ...BEFORE[0], received: 0, unit_price: 2, qty_ordered: 10, price_basis: 'unit' as const, qty2: null }] // prettier-ignore
+    const doi = (gia: number, heSo: number | null) =>
+      planAdjustment({
+        currency: 'VND',
+        heSo,
+        doiDau: { tien_te: ['USD', 'VND'] },
+        priceIncludesVat: false,
+        before: { lines: cu, header: { vatRate: 0, discount: null } },
+        after: { lines: [keep(cu[0], { unit_price: gia })], header: { vatRate: 0, discount: null } }, // prettier-ignore
+      })
+    expect(doi(50_000, 25_000).delta.total).toBe(0)
+    expect(doi(50_000, 25_000).headerChanges).toEqual({ tien_te: ['USD', 'VND'] })
+    expect(doi(2, 25_000).delta.total).toBe(-499_980)
+    expect(doi(2, null).errors[0]).toMatch(/tỷ giá/)
   })
 
   it('dòng mới CÙNG hẳn vật tư đã có → không chặn (chỉ cảnh báo trên lưới, thông lệ ERP)', () => {

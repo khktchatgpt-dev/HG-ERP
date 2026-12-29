@@ -30,10 +30,22 @@ export function GhiChuTh({ width = NOTE_COL_WIDTH }: { width?: number }) {
   return <Th width={width}>Ghi chú</Th>
 }
 
-export function GhiChuTd({ d, l, i }: { d: DonCtx; l: Line; i: number }) {
+export function GhiChuTd({
+  d,
+  l,
+  i,
+  cu,
+}: {
+  d: DonCtx
+  l: Line
+  i: number
+  /** Dòng của bản đang chạy khi sửa đơn đã duyệt. */
+  cu?: Line
+}) {
   const { editing, patch } = d
   return (
     <Td>
+      {cu && cu.note !== l.note && <s className="bdh-cu">{cu.note || 'trống'}</s>}
       {editing ? (
         <OChuNo
           label={`Ghi chú dòng ${i + 1}`}

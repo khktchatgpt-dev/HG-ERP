@@ -12,7 +12,9 @@ import { fmtMoney, roundMoney } from '@/lib/po-line'
 import type { TonKhiMua } from '@/lib/ton-khi-mua'
 import { dmy, money, rowKey } from './don-chung-tu.shared'
 import { EditCell, ViewCell } from './o-dong'
+import { OChuNo } from './o-chu-no'
 import { lineDetailSummary } from './soan-don'
+import { laOChu } from './thay-doi'
 import { QuyDoiDong } from './quy-doi-dong'
 import type { DonCtx } from './useDonChungTu'
 
@@ -43,12 +45,24 @@ export function ChiTietDong({ d, ton }: { d: DonCtx; ton: TonKhiMua | null }) {
       summary={detailOpen ? null : lineDetailSummary(cur, detailFields)}
     >
       <FieldGroup title="Thông số theo mẫu">
+        {d.adjusting && (
+          <Field label="Thuộc SP">
+            <OChuNo
+              label={`Thuộc sản phẩm, dòng ${curIdx + 1}`}
+              value={cur.for_product ?? ''}
+              placeholder="Tên SP…"
+              maxLength={200}
+              minWidth={220}
+              onCommit={(v) => patch(curIdx, { for_product: v.trim().slice(0, 200) })}
+            />
+          </Field>
+        )}
         {detailFields.length === 0 && (
           <Field label="—">Mẫu này không có thông số riêng</Field>
         )}
         {detailFields.map((f) => (
           <Field key={f.key} label={f.label}>
-            {editing ? (
+            {editing || (d.chiGia && laOChu(f)) ? (
               <EditCell
                 f={f}
                 l={cur}

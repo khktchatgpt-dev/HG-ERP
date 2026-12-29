@@ -6,7 +6,7 @@ import { useNguyenNhan } from './useNguyenNhan'
 import type { DonCtx } from './useDonChungTu'
 
 /**
- * KHỐI NGUYÊN NHÂN của hộp Áp dụng điều chỉnh (0227, bản vẽ duyệt 07/10/2026):
+ * KHỐI "VÌ SAO SỬA" (0227, bản vẽ duyệt 07/10/2026; 29/12/2026 nằm cạnh bảng):
  * năm nguyên nhân, "Khách đổi đơn" chọn sẵn lệnh duy nhất đơn đang gắn kèm lần
  * đổi gần nhất của đơn khách, câu chặn tại chỗ chỉ vào ô đầu tiên còn thiếu.
  */
@@ -30,7 +30,7 @@ function Harness({ linked }: { linked: string[] }) {
   } as unknown as DonCtx
   return (
     <>
-      <NguyenNhanField d={d} />
+      <NguyenNhanField d={d} bao />
       <output data-testid="block">{nn.block(linked)?.field ?? 'ok'}</output>
       <output data-testid="picked">{nn.pickedLsx(linked).join(',')}</output>
     </>

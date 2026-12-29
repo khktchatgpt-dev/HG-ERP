@@ -39,7 +39,6 @@ import {
 } from '@/components/supply/MaterialPicker'
 import { ApiError, api, apiErrorText } from '@/lib/api'
 import { useDangChay } from '@/lib/use-dang-chay'
-import { planAdjustment, theoBuocDon, type AdjBeforeLine } from '@/lib/po-adjust'
 import type { CatalogSuggestion } from '@/lib/po-catalog-backfill'
 import { canCarryCost } from '@/lib/po-cost'
 import { laCotTuTao, type PoField } from '@/lib/po-fields'
@@ -47,7 +46,7 @@ import { poFinanceView } from '@/lib/po-finance'
 import { poLineAmount } from '@/lib/po-line'
 import type { PoMaterial } from '@/lib/po-material.types'
 import { hadSendStep, poTrackStep, type PoStatus } from '@/lib/po-status'
-import { deriveLine, poTemplateMeta, type PoTemplate } from '@/lib/po-template'
+import { poTemplateMeta, type PoTemplate } from '@/lib/po-template'
 import { moqHint } from '@/lib/po-tracking'
 import { useLocalPref } from '@/lib/use-local-pref'
 import type { PoIssue } from '@/modules/dept/supply/po-tracking.repo'
@@ -60,12 +59,13 @@ import { type PasteConfirm } from './dan-excel'
 import { type TrackLine } from './TheoDoiPanel'
 // prettier-ignore
 import { chonLenhCho } from './o-cho-viec'
-import { toiODauDon } from './toi-o'
+import { toiNguyenNhan, toiODauDon } from './toi-o'
 import { daCoMau, khoiTaoTheoNcc, tuChinhCua } from './khoi-tao'
 import { chanViecNcc, mauDuyNhat, theoNcc, tienCua } from './theo-ncc'
 import { headerFromPo, lineIssues, newHeader, poChecks, retemplate } from './chung-tu'
 import { useChonMau } from './useChonMau'
 import { useOTheoMau } from './useOTheoMau'
+import { coDoiDong } from './thay-doi'
 import {
   MUC_IDS,
   MUC_OF,
@@ -93,7 +93,8 @@ import { draftKeyFor, type SavedDraft } from './nhap-an-toan'
 import { useNhapAnToan } from './useNhapAnToan'
 import { DOC_ICON, barLayout, splitForStatusBar, type BarKey } from './thanh-nut'
 import { phieuNhapCuoi, vuongPhieuKho } from './tong-quan'
-import { adjHeader, chenChietKhau } from './o-chiet-khau'
+import { chenChietKhau } from './o-chiet-khau'
+import { dauDaDoi, dongTheoLenh, tinhDieuChinh } from './tinh-dieu-chinh'
 
 /**
  * TRẠNG THÁI + XỬ LÝ của màn chứng từ đơn mua — tách khỏi DonChungTuScreen.tsx
@@ -148,7 +149,9 @@ export function useDonChungTu(p: Props) {
    */
   const viewMode = !!po && (!editing || adjusting)
 
-  const [adjSheet, setAdjSheet] = useState(false)
+  const [nnBao, setNnBao] = useState(false) // bấm Lưu mà thiếu nguyên nhân → khung bên phải nói thiếu gì
+
+  const [goc, setGoc] = useState<Line[]>([]) // dòng của bản đang chạy, chụp lúc bấm Sửa — để so từng ô và lấy lại dòng đã bỏ
 
   const nn = useNguyenNhan() // nguyên nhân + lệnh + ghi chú của hộp Áp dụng (0227)
 
@@ -265,7 +268,6 @@ export function useDonChungTu(p: Props) {
   // prettier-ignore
   const [askCancel, setAskCancel] = useState(false)
 
-  const [headOpen, setHeadOpen] = useState(false)
   const [dotMo, setDotMo] = useState(false) // Lúc soạn, khối Chia đợt chỉ hiện khi bấm nút (30/09/2026).
 
   const [reason, setReason] = useState('')
@@ -286,7 +288,11 @@ export function useDonChungTu(p: Props) {
 
   const tplSigner = templateDefaults(template).signerRole
 
-  const { gridFields, detailFields } = useOTheoMau(template, header.mau)
+  const { gridFields, detailFields } = useOTheoMau(
+    template,
+    header.mau,
+    adjusting ? goc : null,
+  )
   // prettier-ignore
   /*
     KHAY CHI TIẾT DÒNG — MẶC ĐỊNH GẤP.
@@ -344,10 +350,6 @@ export function useDonChungTu(p: Props) {
     return m
   }, [p.shipments])
 
-  const origById = useMemo(
-    () => new Map(p.lines.flatMap((l) => (l.id ? [[l.id, l] as const] : []))),
-    [p.lines],
-  )
   // prettier-ignore
   /** Vì sao dòng này không bỏ được khỏi đơn đang chạy — null = bỏ được. */
   const lockedLine = (l: Line): string | null => {
@@ -362,29 +364,15 @@ export function useDonChungTu(p: Props) {
 
   /*
     CHÊNH LỆCH TÍNH NGAY TRÊN MÀN bằng ĐÚNG hàm server dùng (`planAdjustment`)
-    — số người mua thấy trước khi bấm là số sẽ vào sổ phát sinh, không phải
-    một phép tính thứ hai. Dòng lấy qua `buildPoPayload` + `deriveLine`, cùng
-    đường lưu đi.
+    — số thấy trước khi bấm là số sẽ vào sổ phát sinh.
   */
   const adjPlan = useMemo(() => {
     if (!adjusting || !po) return null
-    const body = buildPoPayload(header, lines)
-    const before: AdjBeforeLine[] = p.lines.flatMap((l) =>
-      l.id
-        ? [{ ...(l as unknown as Record<string, unknown>), id: l.id, material_id: l.material_id, qty_ordered: Number(l.qty_ordered), unit_price: l.unit_price == null ? null : Number(l.unit_price), price_basis: l.price_basis === 'unit2' ? 'unit2' : 'unit', qty2: (l as { qty2?: number | null }).qty2 == null ? null : Number((l as { qty2?: number | null }).qty2), lsx_split: l.lsx_split ?? null, code: l.material_id ? l.material_code : null, name: l.material_name, unit: l.material_unit, received: statusById.get(l.id)?.qty_received ?? 0, planned: plannedLive.get(l.id) ?? 0, invoiced: false }] // prettier-ignore
-        : [],
-    )
-    // prettier-ignore
-    return theoBuocDon(po.status, before, planAdjustment({
-      currency: po.currency,
-      priceIncludesVat: po.price_includes_vat,
-      before: { lines: before, header: adjHeader(po.vat_rate, po) },
-      after: {
-        header: adjHeader(body.vat_rate, body),
-        lines: body.lines.map((pl, i) => ({ ...pl, ...deriveLine(template, pl as Parameters<typeof deriveLine>[1]), id: lines[i].po_line_id ?? null, material_id: pl.material_id ?? null, unit_price: pl.unit_price ?? null, code: lines[i].is_free ? null : lines[i].code, name: lines[i].name, unit: lines[i].unit })), // prettier-ignore
-      },
-    })) // Về đủ: chỉ giá (0280)
-  }, [adjusting, po, header, lines, p.lines, statusById, plannedLive, template])
+    return tinhDieuChinh(p, po, header, lines, {
+      received: (id) => statusById.get(id)?.qty_received ?? 0,
+      planned: (id) => plannedLive.get(id) ?? 0,
+    })
+  }, [adjusting, po, header, lines, p, statusById, plannedLive])
 
   /** Chênh theo HÀNG trên lưới (dòng sửa + dòng thêm), khoá bằng chỉ số dòng. */
   const adjRow = useMemo(
@@ -420,9 +408,10 @@ export function useDonChungTu(p: Props) {
   const curIdx = cur ? lines.indexOf(cur) : -1
 
   /* ── sửa dòng ─────────────────────────────────────────────────────── */
+  const chiGia = adjusting && po?.status === 'received' // đã về đủ: SL khoá, chỉ giá và ô chữ
   // Sửa ô nào của dòng thì tổng kg đã chốt hết hiệu lực — số chạy theo ô nhập.
   const patch = (i: number, part: Partial<Line>) =>
-    setLines((ls) => nc.sauSua(ls.map((l, k) => (k === i ? withSpecDims(template, l, { ...l, qty2_saved: null, ...part }) : l)), i, part)) // prettier-ignore
+    setLines((ls) => nc.sauSua(ls.map((l, k) => (k !== i ? l : chiGia ? { ...l, ...part } : withSpecDims(template, l, { ...l, qty2_saved: null, ...part }))), i, part)) // prettier-ignore
 
   const setField = (i: number, f: PoField, v: string) => {
     const isNum = f.kind === 'number' || f.kind === 'area'
@@ -496,6 +485,8 @@ export function useDonChungTu(p: Props) {
   const chonThue = (k: KieuThue) => (markDirty('vat'), setHeader((h) => ({ ...h, vat: k.rate, inclVat: k.incl }))) // prettier-ignore
   /** Chọn NCC: mẫu (NCC một mẫu) rồi tới tiền tệ + thuế — ô đã tự chỉnh thì giữ (`theo-ncc`). */
   const chonNcc = (sid: string) => {
+    if (adjusting)
+      return setHeader((h) => ({ ...h, supplierId: sid, marketplaceShop: '' }))
     if (!po) mau.mauTheoNcc(mauDuyNhat(p.mauTheoNcc?.[sid], p.forms), lines.length > 0)
     const s = { id: sid, currency: tienCua(p.suppliers.find((x) => x.id === sid)) }
     setHeader((h) => theoNcc(h, s, thueCua(sid), dirty.current))
@@ -507,7 +498,7 @@ export function useDonChungTu(p: Props) {
     setHeader((h) => {
       const r = retemplate(h, t)
       const n = thueCua(h.supplierId) // chưa tự chỉnh: thuế của NCC thắng mặc định của mẫu
-      return dirty.current.vat ? { ...r, vat: h.vat, inclVat: h.inclVat } : n ? { ...r, vat: n.rate, inclVat: n.incl } : r // prettier-ignore
+      return adjusting || dirty.current.vat ? { ...r, vat: h.vat, inclVat: h.inclVat } : n ? { ...r, vat: n.rate, inclVat: n.incl } : r // prettier-ignore
     })
   }
 
@@ -558,9 +549,6 @@ export function useDonChungTu(p: Props) {
     noteOver,
     termsEdit,
     setTermsEdit,
-    setHeadOpen, // prettier-ignore
-    // `goTo` khai bên dưới — bọc lại để không đụng TDZ; chỉ gọi lúc bấm.
-    goTo: (id) => goTo(id),
     resetHeader: () =>
       po &&
       setHeader(
@@ -580,10 +568,16 @@ export function useDonChungTu(p: Props) {
     adjust: {
       can: !!po && perms.canEdit && ['approved', 'ordered', 'confirmed', 'in_transit', 'partial', 'received'].includes(po.status), // prettier-ignore
       start: () => startAdjust(),
-      finish: () => { setAdjSheet(false); setAdjusting(false); setEditing(false); nn.reset() }, // prettier-ignore
-      pending: !!adjPlan && (adjPlan.changes.length > 0 || !!adjPlan.headerChanges),
+      finish: () => { setAdjusting(false); setEditing(false); nn.reset() }, // prettier-ignore
+      pending: coDoiDong(adjPlan, lines, goc),
       blocked: adjBlocked,
-      askReason: () => setAdjSheet(true),
+      askReason: () => {
+        // prettier-ignore
+        const thieu = nn.block(adjLinkedLsx)
+        setNnBao(!!thieu)
+        if (thieu) toiNguyenNhan(thieu.field)
+        else void saveTerms(true)
+      },
       post: () => postAdjust(),
     },
   })
@@ -592,7 +586,10 @@ export function useDonChungTu(p: Props) {
   /** Vào chế độ điều chỉnh đơn đang chạy — cùng lưới, lưu đi đường khác. */
   function startAdjust() {
     nn.reset()
-    setLines(linesFromProps())
+    setNnBao(false)
+    const ls = linesFromProps()
+    setGoc(ls)
+    setLines(ls)
     setSel([])
     setAdjusting(true)
     setEditing(true)
@@ -603,7 +600,7 @@ export function useDonChungTu(p: Props) {
     if (!po) throw new Error('Chưa có đơn')
     const body = buildPoPayload(header, lines)
     try {
-      return await api<{ seq: number; delta_total: number }>(`/api/dept/supply/pos/${po.id}/adjustments`, { method: 'POST', body: { base_seq: adjustments.at(-1)?.seq ?? 0, reason: nn.note.trim(), cause: nn.cause, lsx_ids: nn.pickedLsx(adjLinkedLsx), vat_rate: body.vat_rate, discount_amount: body.discount_amount, discount_percent: body.discount_percent, discount_after_vat: body.discount_after_vat, discount_note: body.discount_note, lines: body.lines.map((l, i) => ({ ...l, id: lines[i].po_line_id ?? null })) } }) // prettier-ignore
+      return await api<{ seq: number; delta_total: number }>(`/api/dept/supply/pos/${po.id}/adjustments`, { method: 'POST', body: { base_seq: adjustments.at(-1)?.seq ?? 0, reason: nn.note.trim(), cause: nn.cause, lsx_ids: nn.pickedLsx(adjLinkedLsx), vat_rate: body.vat_rate, discount_amount: body.discount_amount, discount_percent: body.discount_percent, discount_after_vat: body.discount_after_vat, discount_note: body.discount_note, dau: dauDaDoi(headerFromPo(po, p.extraLsx.map((x) => x.id)), header) ?? undefined, lines: body.lines.map((l, i) => ({ ...l, id: lines[i].po_line_id ?? null })) } }) // prettier-ignore
     } catch (e) {
       // 409 = có người vừa điều chỉnh trước — bản đang sửa đã cũ, nói thẳng.
       if (e instanceof ApiError && e.status === 409) throw new Error(`Đơn vừa được điều chỉnh bởi người khác — ${apiErrorText(e)}`) // prettier-ignore
@@ -625,7 +622,7 @@ export function useDonChungTu(p: Props) {
   /** Đã khác bản gốc chưa — để Huỷ hỏi lại, và để chặn rời trang mất dữ liệu. */
   const isDirty = () =>
     termsEdit
-      ? (!!adjPlan && (adjPlan.changes.length > 0 || !!adjPlan.headerChanges)) ||
+      ? coDoiDong(adjPlan, lines, goc) ||
         (!!po && JSON.stringify(header) !== JSON.stringify(headerFromPo(po, p.extraLsx.map((x) => x.id)))) // prettier-ignore
       : nhap.changed()
   // prettier-ignore
@@ -1053,8 +1050,14 @@ export function useDonChungTu(p: Props) {
       }
     })
 
+  const doiViec = (f: (h: PoHeader) => PoHeader) => {
+    const moi = f(header)
+    setLines((ls) => dongTheoLenh(ls, header, moi))
+    setHeader(moi)
+  }
+
   function toggleExtraLsx(id: string, on: boolean) {
-    setHeader((h) => ({ ...h, extraLsxIds: on ? [...h.extraLsxIds.filter((e) => e !== id), id] : h.extraLsxIds.filter((e) => e !== id) })) // prettier-ignore
+    ;(adjusting ? doiViec : setHeader)((h) => ({ ...h, extraLsxIds: on ? [...h.extraLsxIds.filter((e) => e !== id), id] : h.extraLsxIds.filter((e) => e !== id) })) // prettier-ignore
   }
 
   const chonLenh = (id: string) => setHeader((h) => chonLenhCho(h, id))
@@ -1149,7 +1152,7 @@ export function useDonChungTu(p: Props) {
 
   const goTo = (id: string) => {
     // Bố cục đọc: khối nằm trong một mục menu — mở mục đó rồi mới cuộn tới.
-    const m = viewMode ? MUC_OF[id] : undefined
+    const m = viewMode && !termsEdit ? MUC_OF[id] : undefined
     if (m && m !== muc) {
       pickMuc(m)
       requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }))) // prettier-ignore
@@ -1356,8 +1359,10 @@ export function useDonChungTu(p: Props) {
     setAdjusting,
     drafting,
     viewMode,
-    adjSheet,
-    setAdjSheet,
+    nnBao,
+    goc,
+    chiGia,
+    doiViec,
     nn,
     adjLinkedLsx,
     lsxLastChange: p.lsxLastChange ?? {},
@@ -1417,8 +1422,6 @@ export function useDonChungTu(p: Props) {
     themHangMuc,
     askCancel,
     setAskCancel,
-    headOpen,
-    setHeadOpen,
     reason,
     setReason,
     date,
@@ -1444,7 +1447,6 @@ export function useDonChungTu(p: Props) {
     noteOver,
     statusById,
     plannedLive,
-    origById,
     lockedLine,
     adjPlan,
     adjRow,

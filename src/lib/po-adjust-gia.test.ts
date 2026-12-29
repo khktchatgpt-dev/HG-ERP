@@ -82,17 +82,25 @@ describe('loiChiGia — PO-2026-0109', () => {
     expect(loiChiGia(bo, BEFORE).join(' ')).toContain('không bỏ dòng')
   })
 
-  it('lệch ô phụ (ghi chú, cột ẩn carton_basis của mẫu kính) → gạt đi, không chặn, không vào sổ', () => {
+  it('cột ẩn carton_basis gạt đi; ghi chú là ô chữ nên ghi được khi đã về đủ (0335)', () => {
     // PO-2026-0065 (mẫu kính): cả 10 dòng lệch carton_basis dù không ai sửa.
     const p = plan([keep(BEFORE[0], { note: 'đổi', carton_basis: 'm2' }), keep(BEFORE[1], { carton_basis: 'm2', unit_price: 950 }), keep(BEFORE[2]), keep(BEFORE[3])]) // prettier-ignore
     expect(p.changes).toHaveLength(2)
     const loc = locChiGia(p)
-    expect(loc.changes.map((c) => [c.code, c.fields])).toEqual([['NK-0210', []]])
+    expect(loc.changes.map((c) => [c.code, c.fields])).toEqual([
+      ['VIT0210', ['note']],
+      ['NK-0210', []],
+    ])
     expect(loiChiGia(loc, BEFORE)).toEqual([])
-    // Chỉ lệch ô phụ, không đổi giá → không có gì để lưu.
-    const chiPhu = locChiGia(plan([keep(BEFORE[0], { note: 'đổi' }), keep(BEFORE[1]), keep(BEFORE[2]), keep(BEFORE[3])])) // prettier-ignore
+    const chiChu = locChiGia(plan([keep(BEFORE[0], { for_product: 'SP A' }), keep(BEFORE[1]), keep(BEFORE[2]), keep(BEFORE[3])])) // prettier-ignore
+    expect(loiChiGia(chiChu, BEFORE)).toEqual([])
+    expect(chiChu.delta.total).toBe(0)
+    // Chỉ lệch cột ẩn → không có gì để lưu.
+    const chiPhu = locChiGia(plan([keep(BEFORE[0], { carton_basis: 'm2' }), keep(BEFORE[1]), keep(BEFORE[2]), keep(BEFORE[3])])) // prettier-ignore
     expect(chiPhu.changes).toEqual([])
-    expect(loiChiGia(chiPhu, BEFORE)).toEqual(['Chưa đổi giá dòng nào — gõ giá mới vào ô Đơn giá của dòng NCC tính lại']) // prettier-ignore
+    expect(loiChiGia(chiPhu, BEFORE)).toEqual([
+      'Chưa có thay đổi nào so với đơn đang chạy',
+    ])
   })
 
   it('dòng đã lên hoá đơn NCC → không đổi giá ở đây, chỉ đường gỡ', () => {
@@ -103,9 +111,9 @@ describe('loiChiGia — PO-2026-0109', () => {
     )
   })
 
-  it('không đổi gì → nói gõ giá vào đâu; chỉ đổi VAT thì được', () => {
+  it('không đổi gì → nói chưa có thay đổi; chỉ đổi VAT thì được', () => {
     expect(loiChiGia(plan(BEFORE.map((l) => keep(l))), BEFORE)).toEqual([
-      'Chưa đổi giá dòng nào — gõ giá mới vào ô Đơn giá của dòng NCC tính lại',
+      'Chưa có thay đổi nào so với đơn đang chạy',
     ])
     const vat = plan(
       BEFORE.map((l) => keep(l)),

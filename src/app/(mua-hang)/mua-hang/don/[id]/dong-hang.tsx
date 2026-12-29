@@ -1,5 +1,6 @@
 'use client'
 
+import { Fragment } from 'react'
 import {
   cartonPriceSuggest,
   cartonPriceWarn,
@@ -46,6 +47,9 @@ import { GhiChuTd, GhiChuTh, gridMinWidth } from './ghi-chu-dong'
 import { THUOC_SP_COL_WIDTH, ThuocSpTd, ThuocSpTh } from './thuoc-sp-dong'
 import { OChuNo } from './o-chu-no'
 import { ODvt } from './quy-doi-dong'
+import { Cu, DongDaBo } from './dong-da-bo'
+import { DoiVatTu } from './doi-vat-tu'
+import { khacO, laOChu } from './thay-doi'
 import { useTonKhiMua } from './ton-vat-tu'
 import type { DonCtx } from './useDonChungTu'
 
@@ -67,7 +71,9 @@ export function DongHang({ d }: { d: DonCtx }) {
     gridFields,
     adjusting,
     statusById,
-    origById,
+    goc,
+    chiGia,
+    lockedLine,
     curIdx,
     setPick,
     setSel,
@@ -78,8 +84,15 @@ export function DongHang({ d }: { d: DonCtx }) {
     qtyByMat,
     capLeft,
     adjRow,
-    adjPlan,
   } = d
+  // Đơn đã về đủ đổi được giá và ô chữ (0280, 0335): ô khác bày như lúc xem, không cho gõ rồi mới chặn.
+  const suaO = editing && !chiGia
+  const dO: DonCtx = chiGia ? { ...d, editing: false } : d
+  // Sửa đơn đã duyệt: cột Thuộc SP chỉ bày khi đơn có dùng; chưa dùng thì gõ ở Chi tiết dòng.
+  const coSp = !adjusting || lines.some((l) => l.for_product)
+  const coNhan = adjusting && d.p.statusLines.some((s) => Number(s.qty_received ?? 0) > 0)
+  const coPhieu = new Set(d.p.rangBuoc?.dongCoHang)
+  const chonDuoc = adjusting ? lines.filter((l) => !lockedLine(l)) : lines
   // Mẫu có hai cột giá (ĐVT + kg/m³/m²) — xem `HAI_GIA`.
   const haiCot = HAI_GIA[template]
   const ton = useTonKhiMua(d)
@@ -94,7 +107,7 @@ export function DongHang({ d }: { d: DonCtx }) {
       <KhungDong
         soDong={lines.length}
         thieu={issues.length}
-        congCu={<ThanhLuoi d={d} ton={ton} />}
+        congCu={chiGia ? null : <ThanhLuoi d={d} ton={ton} />}
       >
         {than}
       </KhungDong>
@@ -112,23 +125,25 @@ export function DongHang({ d }: { d: DonCtx }) {
           ['Tổng', <span key="c" className="num">{money(totals.grandTotal, header.currency)}</span>], // prettier-ignore
         ]}
         actions={
-          <>
-            <GridBtn
-              disabled={!editAct || !!editAct.blocked}
-              title={editAct?.blocked}
-              onClick={() => editAct && start(editAct)}
-            >
-              {editAct?.id === 'adjust' ? 'Sửa dòng hàng' : 'Chỉnh sửa vật tư'}
-            </GridBtn>
-            <GridSep />
-            <GridBtn
-              onClick={() => goTo('dot-giao')}
-              disabled={!po}
-              title="Đợt giao, ma trận nhận và các nút nhận hàng"
-            >
-              Giao &amp; nhận hàng
-            </GridBtn>
-          </>
+          d.termsEdit ? undefined : (
+            <>
+              <GridBtn
+                disabled={!editAct || !!editAct.blocked}
+                title={editAct?.blocked}
+                onClick={() => editAct && start(editAct)}
+              >
+                {editAct?.id === 'adjust' ? 'Sửa dòng hàng' : 'Chỉnh sửa vật tư'}
+              </GridBtn>
+              <GridSep />
+              <GridBtn
+                onClick={() => goTo('dot-giao')}
+                disabled={!po}
+                title="Đợt giao, ma trận nhận và các nút nhận hàng"
+              >
+                Giao &amp; nhận hàng
+              </GridBtn>
+            </>
+          )
         }
       >
         {than}
@@ -141,33 +156,34 @@ export function DongHang({ d }: { d: DonCtx }) {
       {/* Đơn đang soạn chưa có dòng: câu mời thêm vật tư là đủ, không bày bảng rỗng + "Cộng 0 dòng". */}
       <div
         onKeyDown={editing ? gridKeys : undefined}
-        hidden={editing && lines.length === 0}
+        hidden={editing && lines.length === 0 && goc.length === 0}
+        className={coSp ? undefined : 'khong-sp'}
       >
         {/* Ô GỌN (Đm/sp) không cộng bề rộng tối thiểu: nó lấy chỗ của cột tên vật tư
                 (co giãn) để cột tiền vẫn trong màn ở 1280 — đo 26/09/2026. */}
         <Grid
           minWidth={
             editing
-              ? rongLuoi(gridFields, { gia2: !!haiCot, giaVnd: laNgoaiTe(header), lenh: d.nhieuLenh, dieuChinh: adjusting }) // prettier-ignore
+              ? rongLuoi(gridFields, { gia2: !!haiCot, giaVnd: laNgoaiTe(header), lenh: d.nhieuLenh, daNhan: coNhan, thuocSp: coSp }) // prettier-ignore
               : gridMinWidth(gridFields.filter((f) => !f.compact).length) +
                 THUOC_SP_COL_WIDTH
           }
         >
           <GridHead>
             <Th width={w(COT.chon) ?? 30}>
-              {editing && lines.length > 0 && (
+              {suaO && chonDuoc.length > 0 && (
                 <input
                   type="checkbox"
                   aria-label="Chọn tất cả dòng"
-                  checked={sel.length === lines.length}
+                  checked={sel.length === chonDuoc.length}
                   onChange={() =>
-                    setSel(sel.length === lines.length ? [] : lines.map(rowKey))
+                    setSel(sel.length === chonDuoc.length ? [] : chonDuoc.map(rowKey))
                   }
                 />
               )}
             </Th>
             <Th width={w(COT.stt) ?? 36}>#</Th>
-            <ThuocSpTh width={w(COT.thuocSp)} />
+            {coSp && <ThuocSpTh width={w(COT.thuocSp)} />}
             {/* Đơn gộp lệnh có thêm cột Lệnh: giữ chỗ cho tên vật tư (đo 10/10: tự co về 191px). */}
             <Th width={d.nhieuLenh && !editing ? 240 : undefined}>Mã · tên vật tư</Th>
             {gridFields.map((f) => (
@@ -180,6 +196,11 @@ export function DongHang({ d }: { d: DonCtx }) {
               </Th>
             ))}
             <Th width={w(COT.dvt)}>ĐVT</Th>
+            {coNhan && (
+              <Th num width={COT.daNhan}>
+                Đã nhận
+              </Th>
+            )}
             <Th num width={w(COT.sl)}>
               <span className="bdh-do">SL đặt</span>
             </Th>
@@ -201,24 +222,15 @@ export function DongHang({ d }: { d: DonCtx }) {
             </Th>
             {d.nhieuLenh && <ChiaLenhTh />}
             <GhiChuTh width={w(COT.ghiChu)} />
-            {adjusting && (
-              <Th num width={COT.daNhan}>
-                Đã nhận
-              </Th>
-            )}
-            {adjusting && (
-              <Th num width={COT.phatSinh}>
-                Phát sinh
-              </Th>
-            )}
             {!editing && <Th>Trạng thái</Th>}
           </GridHead>
           <GridBody>
             {lines.map((l, i) => {
               const why = issues.find((x) => x.index === i)?.why ?? null
               const st = statusById.get(l.po_line_id ?? '')
-              const org =
-                adjusting && l.po_line_id ? origById.get(l.po_line_id) : undefined
+              const cu = adjusting && l.po_line_id ? goc.find((x) => x.po_line_id === l.po_line_id) : undefined // prettier-ignore
+              const khoaBo = adjusting ? (chiGia ? 'đơn đã về đủ' : lockedLine(l)) : null
+              const chg = adjRow.get(i)
               const got = adjusting && l.po_line_id ? (st?.qty_received ?? 0) : 0
               const underGot = adjusting && l.qty !== '' && Number(l.qty) < got - 1e-9
               const kind: 'idle' | 'part' | 'done' | 'short' = !st
@@ -231,336 +243,345 @@ export function DongHang({ d }: { d: DonCtx }) {
                       ? 'part'
                       : 'idle'
               return (
-                <GridRow
-                  key={rowKey(l)}
-                  selected={i === curIdx}
-                  onClick={() => setPick(i)}
-                >
-                  <GridCheck
-                    checked={sel.includes(rowKey(l))}
-                    label={`Chọn dòng ${l.code || l.name}`}
-                    onChange={() =>
-                      setSel((s) =>
-                        s.includes(rowKey(l))
-                          ? s.filter((x) => x !== rowKey(l))
-                          : [...s, rowKey(l)],
-                      )
-                    }
-                  />
-                  <Td num tone={why ? 'warn' : undefined}>
-                    {i + 1}
-                  </Td>
-                  <ThuocSpTd d={d} l={l} i={i} />
-                  <Td>
-                    {l.is_free && editing ? (
-                      <OChuNo
-                        label={l.fee ? 'Tên phí / dịch vụ' : 'Tên hàng'}
-                        value={l.name}
-                        onCommit={(v) => patch(i, { name: v })}
-                        placeholder={
-                          l.fee
-                            ? 'Phí / dịch vụ: công dán + keo bồi, phí in bản, phí giao hàng…'
-                            : 'Tên hàng (dòng tự do)'
+                <Fragment key={rowKey(l)}>
+                  <DongDaBo d={d} truoc={i} coSp={coSp} coNhan={coNhan} />
+                  <GridRow selected={i === curIdx} onClick={() => setPick(i)}>
+                    {khoaBo ? (
+                      <td className="k-c-k" title={`Không bỏ được: ${khoaBo}`}>
+                        <input
+                          type="checkbox"
+                          disabled
+                          aria-label={`Không bỏ được dòng ${l.code || l.name}: ${khoaBo}`}
+                        />
+                      </td>
+                    ) : (
+                      <GridCheck
+                        checked={sel.includes(rowKey(l))}
+                        label={`Chọn dòng ${l.code || l.name}`}
+                        onChange={() =>
+                          setSel((s) =>
+                            s.includes(rowKey(l))
+                              ? s.filter((x) => x !== rowKey(l))
+                              : [...s, rowKey(l)],
+                          )
                         }
                       />
-                    ) : (
-                      // Ô tên có trần 340px (29/09): tên dài từng đẩy SL/giá khỏi màn.
-                      // prettier-ignore
-                      <span className={editing ? 'block truncate' : 'block max-w-[340px] truncate'} title={`${l.code ? `${l.code} · ` : ''}${l.name}`}>{l.code && !l.is_free && !editing ? <a href={`/mua-hang/vat-tu/${l.material_id}`} className="num k-strong text-[var(--act)] hover:underline" title={`Hồ sơ ${l.code} — NCC đã bán, giá, lịch sử mua`}>{l.code}</a> : <span className="num k-strong">{l.code}</span>}{l.code ? ' · ' : ''}{l.name}{l.is_free && <span className="text-[var(--ink-3)]"> · {l.fee ? 'phí / dịch vụ' : 'tự do'}</span>}</span>
                     )}
-                  </Td>
-                  {gridFields.map((f) => (
-                    <Td key={f.key} num={f.kind !== 'text'}>
-                      {/* Dòng phí / dịch vụ (0234) không có thông số của mẫu. */}
-                      {l.fee ? (
-                        <span className="text-[var(--ink-empty)]">—</span>
-                      ) : editing ? (
-                        <EditCell
-                          f={f}
-                          l={l}
-                          template={template}
-                          onField={(v) => setField(i, f, v)}
-                          onPatch={(part) => patch(i, part)}
+                    <Td num tone={why ? 'warn' : undefined}>
+                      {i + 1}
+                    </Td>
+                    {coSp && <ThuocSpTd d={d} l={l} i={i} cu={cu} />}
+                    <Td>
+                      {cu && !l.is_free && cu.material_id !== l.material_id && (
+                        <Cu>
+                          {cu.code} · {cu.name}
+                        </Cu>
+                      )}
+                      {cu && suaO && !l.is_free && !coPhieu.has(l.po_line_id ?? '') && (
+                        <DoiVatTu d={d} i={i} ton={ton} />
+                      )}
+                      {l.is_free && suaO ? (
+                        <OChuNo
+                          label={l.fee ? 'Tên phí / dịch vụ' : 'Tên hàng'}
+                          value={l.name}
+                          onCommit={(v) => patch(i, { name: v })}
+                          placeholder={
+                            l.fee
+                              ? 'Phí / dịch vụ: công dán + keo bồi, phí in bản, phí giao hàng…'
+                              : 'Tên hàng (dòng tự do)'
+                          }
                         />
                       ) : (
-                        <ViewCell f={f} l={l} template={template} />
+                        // Ô tên có trần 340px (29/09): tên dài từng đẩy SL/giá khỏi màn.
+                        // prettier-ignore
+                        <span className={editing ? 'bdh-ten block truncate' : 'block max-w-[340px] truncate'} title={`${l.code ? `${l.code} · ` : ''}${l.name}`}>{l.code && !l.is_free && !editing ? <a href={`/mua-hang/vat-tu/${l.material_id}`} className="num k-strong text-[var(--act)] hover:underline" title={`Hồ sơ ${l.code} — NCC đã bán, giá, lịch sử mua`}>{l.code}</a> : <span className="num k-strong">{l.code}</span>}{l.code ? ' · ' : ''}{l.name}{l.is_free && <span className="text-[var(--ink-3)]"> · {l.fee ? 'phí / dịch vụ' : 'tự do'}</span>}{adjusting && !l.po_line_id && <span className="bdh-moi">Mới</span>}</span>
                       )}
                     </Td>
-                  ))}
-                  <Td>
-                    {editing && l.is_free ? (
-                      <OChuNo
-                        label="ĐVT"
-                        minWidth={90}
-                        value={l.unit}
-                        onCommit={(v) => patch(i, { unit: v })}
-                      />
-                    ) : editing ? (
-                      <ODvt d={d} l={l} i={i} />
-                    ) : (
-                      l.unit
-                    )}
-                  </Td>
-                  <Td num tone={why?.includes('SL') || underGot ? 'warn' : quanTrong}>
-                    {editing ? (
-                      <>
-                        <OSo
-                          label="SL đặt"
-                          nghin={laDvtDem(l.unit)}
-                          value={numStr(l.qty)}
-                          onCommit={(v) => patch(i, { qty: toNum(v) })}
-                        />
-                        {underGot && (
-                          <CellHint
-                            tone="warn"
-                            title='Không đặt thấp hơn số Kho đã nhận. NCC không giao nữa thì dùng "Chốt thiếu" ở khối Giao & nhận hàng.'
-                          >
-                            ⚠ dưới SL đã nhận {fmtNum(got)}
-                          </CellHint>
+                    {gridFields.map((f) => (
+                      <Td key={f.key} num={f.kind !== 'text'}>
+                        {cu && !l.fee && khacO(f, l, cu) && (
+                          <Cu>
+                            <ViewCell f={f} l={cu} template={template} />
+                          </Cu>
                         )}
-                        {org &&
-                          !underGot &&
-                          Number(org.qty_ordered) !== Number(l.qty) && (
-                            <CellHint title="Số của bản đang chạy">
-                              từ {fmtNum(Number(org.qty_ordered))}
-                            </CellHint>
+                        {/* Dòng phí / dịch vụ (0234) không có thông số của mẫu. */}
+                        {l.fee ? (
+                          <span className="text-[var(--ink-empty)]">—</span>
+                        ) : suaO || (chiGia && laOChu(f)) ? (
+                          <EditCell
+                            f={f}
+                            l={l}
+                            template={template}
+                            onField={(v) => setField(i, f, v)}
+                            onPatch={(part) => patch(i, part)}
+                          />
+                        ) : (
+                          <ViewCell f={f} l={l} template={template} />
+                        )}
+                      </Td>
+                    ))}
+                    <Td>
+                      {suaO && l.is_free ? (
+                        <OChuNo
+                          label="ĐVT"
+                          minWidth={90}
+                          value={l.unit}
+                          onCommit={(v) => patch(i, { unit: v })}
+                        />
+                      ) : suaO ? (
+                        <ODvt d={d} l={l} i={i} />
+                      ) : (
+                        l.unit
+                      )}
+                    </Td>
+                    {coNhan && <Td num>{got > 0 ? fmtNum(got) : null}</Td>}
+                    <Td num tone={why?.includes('SL') ? 'warn' : quanTrong}>
+                      {adjusting && <span className="bdh-sl" />}
+                      {suaO ? (
+                        <>
+                          {cu && cu.qty !== l.qty && (
+                            <Cu>{fmtNum(Number(cu.qty) || 0)}</Cu>
                           )}
-                        {(() => {
-                          // Ô còn TRỐNG mới mời; đã gõ số thì gợi ý là nhiễu.
-                          if (l.qty !== '') return null
-                          const short = l.qty_demand !== '' ? suggestOrderQty(Number(l.qty_demand), Number(l.qty_on_hand) || 0, dmNhan(template, l)) : null // prettier-ignore
-                          // Gợi ý theo MÃ (nhu cầu lệnh) trừ SL các dòng cùng mã khác đã đặt — mã
-                          // nằm nhiều dòng thì không mời đặt lại đủ số ở từng dòng (07/10/2026).
-                          const theoMa = suggestByMat.get(l.material_id)
-                          const raw =
-                            short ??
-                            (theoMa == null
-                              ? null
-                              : theoMa - (qtyByMat.get(l.material_id) ?? 0))
-                          if (raw == null || raw <= 0) return null
-                          const use = roundUpToPack(raw, l.pack_size)
-                          return (
-                            <CellHint
-                              onClick={() => patch(i, { qty: use })}
-                              title={`${short != null ? (dmNhan(template, l) != null ? `SL đơn hàng × Đm/sp (${fmtNum(Number(l.dm_per_sp))}) − tồn kho` : 'SL cần cho lệnh − tồn kho') : 'Đề xuất từ nhu cầu của lệnh'}${use !== raw ? ` (${fmtNum(raw)} làm tròn lên nguyên ${l.pack_unit || 'bao'})` : ''} — bấm để dùng`} // prettier-ignore
-                            >
-                              dùng {fmtNum(use)} ↩
-                            </CellHint>
-                          )
-                        })()}
-                      </>
-                    ) : (
-                      Number(l.qty || 0).toLocaleString('vi-VN')
-                    )}
-                    {(() => {
-                      /*
+                          <OSo
+                            label="SL đặt"
+                            nghin={laDvtDem(l.unit)}
+                            value={numStr(l.qty)}
+                            onCommit={(v) => patch(i, { qty: toNum(v) })}
+                          />
+                          {underGot && (
+                            <span className="bdh-loi">
+                              <CellHint
+                                tone="warn"
+                                title='Không đặt thấp hơn số Kho đã nhận. NCC không giao nữa thì dùng "Chốt thiếu" ở khối Giao & nhận hàng.'
+                              >
+                                đã nhận {fmtNum(got)}
+                              </CellHint>
+                            </span>
+                          )}
+                          {(() => {
+                            // Ô còn TRỐNG mới mời; đã gõ số thì gợi ý là nhiễu.
+                            if (l.qty !== '') return null
+                            const short = l.qty_demand !== '' ? suggestOrderQty(Number(l.qty_demand), Number(l.qty_on_hand) || 0, dmNhan(template, l)) : null // prettier-ignore
+                            // Gợi ý theo MÃ (nhu cầu lệnh) trừ SL các dòng cùng mã khác đã đặt — mã
+                            // nằm nhiều dòng thì không mời đặt lại đủ số ở từng dòng (07/10/2026).
+                            const theoMa = suggestByMat.get(l.material_id)
+                            const raw =
+                              short ??
+                              (theoMa == null
+                                ? null
+                                : theoMa - (qtyByMat.get(l.material_id) ?? 0))
+                            if (raw == null || raw <= 0) return null
+                            const use = roundUpToPack(raw, l.pack_size)
+                            return (
+                              <CellHint
+                                onClick={() => patch(i, { qty: use })}
+                                title={`${short != null ? (dmNhan(template, l) != null ? `SL đơn hàng × Đm/sp (${fmtNum(Number(l.dm_per_sp))}) − tồn kho` : 'SL cần cho lệnh − tồn kho') : 'Đề xuất từ nhu cầu của lệnh'}${use !== raw ? ` (${fmtNum(raw)} làm tròn lên nguyên ${l.pack_unit || 'bao'})` : ''} — bấm để dùng`} // prettier-ignore
+                              >
+                                dùng {fmtNum(use)} ↩
+                              </CellHint>
+                            )
+                          })()}
+                        </>
+                      ) : (
+                        Number(l.qty || 0).toLocaleString('vi-VN')
+                      )}
+                      {(() => {
+                        /*
                           ĐẶT ÍT HƠN NHU CẦU (P1, 27/09/2026) — màn cũ tô hổ phách ô
                           này để người duyệt thấy đơn không phủ hết lệnh; màn soạn
                           mới làm rơi mất. Nhu cầu tính CÙNG phép với gợi ý "dùng N"
                           (SL đơn hàng × Đm/sp − tồn) — một nguồn số. Chỉ nhắc, không
                           chặn: giao đợt khác / dùng hàng thay thế là chủ đích hợp lệ.
                         */
-                      if (l.qty === '' || l.qty_demand === '') return null
-                      const dm = dmNhan(template, l)
-                      const need = suggestOrderQty(Number(l.qty_demand), Number(l.qty_on_hand) || 0, dm) // prettier-ignore
-                      const gap = underDemand(Number(l.qty), need)
-                      if (gap == null) return null
-                      // Bày PHÉP TÍNH: Đm chép nhầm từ đơn trước lộ ra ngay ở đây (22/10/2026).
-                      const ton = Number(l.qty_on_hand) || 0
-                      const phep = `${fmtNum(Number(l.qty_demand))}${dm != null ? ` × Đm ${fmtNum(dm)}` : ''}${ton > 0 ? ` − tồn ${fmtNum(ton)}` : ''}` // prettier-ignore
-                      return (
-                        <CellHint
-                          tone="warn"
-                          title={`Cần ${fmtNum(need ?? 0)} = ${phep}${dm != null ? ' (SL đơn hàng là số SP)' : ''}. Đặt ít hơn thì lệnh chưa đủ vật tư — chủ đích (giao đợt khác, hàng thay thế) thì cứ đặt, chỉ nhắc. Số này sai thì sửa SL đơn hàng / Đm/sp.`} // prettier-ignore
-                        >
-                          {' '}
-                          {/* prettier-ignore */}⚠ thiếu {fmtNum(gap)} so với cần {phep}
-                        </CellHint>
-                      )
-                    })()}
-                    {(() => {
-                      // So TỔNG các dòng cùng mã với trần — hai dòng mỗi dòng vừa trần
-                      // mà cộng lại vượt thì vẫn phải nhắc (07/10/2026).
-                      const cap = capLeft.get(l.material_id)
-                      const tong = qtyByMat.get(l.material_id) ?? 0
-                      if (cap == null || l.qty === '' || tong <= cap) return null
-                      return (
-                        <CellHint
-                          tone="warn"
-                          title="Trần tồn trừ tồn hiện có và lượng đã đặt chưa về. Vượt trần là chủ đích thì cứ đặt — chỉ nhắc, không chặn."
-                        >
-                          {' '}
-                          {/* prettier-ignore */}⚠ vượt trần · thêm được {fmtNum(cap)}
-                          {tong !== Number(l.qty)
-                            ? ` (các dòng mã này cộng ${fmtNum(tong)})`
-                            : ''}
-                        </CellHint>
-                      )
-                    })()}
-                    {(() => {
-                      // Quy đổi ĐÓNG GÓI MUA — đúng phép chia nhân viên vẫn
-                      // tự bấm trong Excel (13.596 con ÷ 500 → 28 bì).
-                      const packs =
-                        l.qty !== '' ? packCount(Number(l.qty), l.pack_size) : null
-                      if (packs == null) return null
-                      return (
-                        <CellHint
-                          title={`Đóng gói mua: 1 ${l.pack_unit} = ${fmtNum(l.pack_size ?? 0)} ${l.unit}`}
-                        >
-                          {' '}
-                          {/* prettier-ignore */}
-                          {Number.isInteger(packs) ? '=' : '≈'} {fmtNum(packs)}{' '}
-                          {l.pack_unit}
-                        </CellHint>
-                      )
-                    })()}
-                  </Td>
-                  <Td num tone={why?.includes('giá') ? 'warn' : undefined}>
-                    {editing ? (
-                      <>
-                        {haiCot ? (
+                        if (l.qty === '' || l.qty_demand === '') return null
+                        const dm = dmNhan(template, l)
+                        const need = suggestOrderQty(Number(l.qty_demand), Number(l.qty_on_hand) || 0, dm) // prettier-ignore
+                        const gap = underDemand(Number(l.qty), need)
+                        if (gap == null) return null
+                        // Bày PHÉP TÍNH: Đm chép nhầm từ đơn trước lộ ra ngay ở đây (22/10/2026).
+                        const ton = Number(l.qty_on_hand) || 0
+                        const phep = `${fmtNum(Number(l.qty_demand))}${dm != null ? ` × Đm ${fmtNum(dm)}` : ''}${ton > 0 ? ` − tồn ${fmtNum(ton)}` : ''}` // prettier-ignore
+                        return (
+                          <CellHint
+                            tone="warn"
+                            title={`Cần ${fmtNum(need ?? 0)} = ${phep}${dm != null ? ' (SL đơn hàng là số SP)' : ''}. Đặt ít hơn thì lệnh chưa đủ vật tư — chủ đích (giao đợt khác, hàng thay thế) thì cứ đặt, chỉ nhắc. Số này sai thì sửa SL đơn hàng / Đm/sp.`} // prettier-ignore
+                          >
+                            {' '}
+                            {/* prettier-ignore */}⚠ thiếu {fmtNum(gap)} so với cần {phep}
+                          </CellHint>
+                        )
+                      })()}
+                      {(() => {
+                        // So TỔNG các dòng cùng mã với trần — hai dòng mỗi dòng vừa trần
+                        // mà cộng lại vượt thì vẫn phải nhắc (07/10/2026).
+                        const cap = capLeft.get(l.material_id)
+                        const tong = qtyByMat.get(l.material_id) ?? 0
+                        if (cap == null || l.qty === '' || tong <= cap) return null
+                        return (
+                          <CellHint
+                            tone="warn"
+                            title="Trần tồn trừ tồn hiện có và lượng đã đặt chưa về. Vượt trần là chủ đích thì cứ đặt — chỉ nhắc, không chặn."
+                          >
+                            {' '}
+                            {/* prettier-ignore */}⚠ vượt trần · thêm được {fmtNum(cap)}
+                            {tong !== Number(l.qty)
+                              ? ` (các dòng mã này cộng ${fmtNum(tong)})`
+                              : ''}
+                          </CellHint>
+                        )
+                      })()}
+                      {(() => {
+                        // Quy đổi ĐÓNG GÓI MUA — đúng phép chia nhân viên vẫn
+                        // tự bấm trong Excel (13.596 con ÷ 500 → 28 bì).
+                        const packs =
+                          l.qty !== '' ? packCount(Number(l.qty), l.pack_size) : null
+                        if (packs == null) return null
+                        return (
+                          <CellHint
+                            title={`Đóng gói mua: 1 ${l.pack_unit} = ${fmtNum(l.pack_size ?? 0)} ${l.unit}`}
+                          >
+                            {' '}
+                            {/* prettier-ignore */}
+                            {Number.isInteger(packs) ? '=' : '≈'} {fmtNum(packs)}{' '}
+                            {l.pack_unit}
+                          </CellHint>
+                        )
+                      })()}
+                    </Td>
+                    <Td num tone={why?.includes('giá') ? 'warn' : undefined}>
+                      {adjusting && <span className="bdh-gia" />}
+                      {editing ? (
+                        <>
+                          {cu && cu.price !== l.price && (
+                            <Cu>
+                              {haiCot ? (
+                                <HaiGiaXem theo="dvt" l={cu} template={template} currency={header.currency} /> // prettier-ignore
+                              ) : (
+                                fmtNum(Number(cu.price) || 0)
+                              )}
+                            </Cu>
+                          )}
+                          {haiCot ? (
+                            <HaiGiaO
+                              label="Đơn giá"
+                              theo="dvt"
+                              l={l}
+                              template={template}
+                              currency={header.currency}
+                              onPatch={(part) => patch(i, part)}
+                            />
+                          ) : (
+                            <OSo
+                              label="Đơn giá"
+                              nghin={!laNgoaiTe(header)}
+                              value={numStr(l.price)}
+                              onCommit={(v) => patch(i, { price: toNum(v) })}
+                            />
+                          )}
+                          {(() => {
+                            // GIÁ LỆCH LẦN MUA TRƯỚC ≥ 5% (P3, 27/09/2026) — cùng ngưỡng màn duyệt
+                            // của Giám đốc đang tô. Chỉ nhắc: tăng giá có thể hợp lệ, nhưng người
+                            // mua phải thấy trước khi gửi, không phải Giám đốc thấy lúc duyệt.
+                            const d = priceDrift(l.price === '' ? null : Number(l.price), l.last_price) // prettier-ignore
+                            if (d == null) return null
+                            return (
+                              <CellHint
+                                tone="warn"
+                                title={`Giá mua lần trước ${fmtNum(l.last_price ?? 0)}`}
+                              >
+                                {d > 0 ? '▲' : '▼'} {Math.abs(d)}% so với lần trước
+                              </CellHint>
+                            )
+                          })()}
+                          {(() => {
+                            // Mẫu bao bì tính theo m²: máy dựng sẵn giá thùng
+                            // để người mua đối chiếu với giá NCC chào. Lệch xa
+                            // (lọt lòng ghi cm…) thì CẢNH BÁO, không mời bấm.
+                            const canh = cartonPriceWarn(template, l)
+                            if (canh) return <CellHint tone="warn" title={canh.why}>⚠ {canh.text}</CellHint> // prettier-ignore
+                            const goi = cartonPriceSuggest(template, l)
+                            if (goi == null || goi <= 0 || Number(l.price) === goi) return null // prettier-ignore
+                            return (
+                              <CellHint
+                                onClick={() => patch(i, { price: goi })}
+                                title="m²/thùng × đơn giá/m² + phí bản in — bấm để dùng"
+                              >
+                                dùng {fmtNum(goi)} ↩
+                              </CellHint>
+                            )
+                          })()}
+                        </>
+                      ) : l.price === '' ? (
+                        <span className="k-t-warn">—</span>
+                      ) : haiCot ? (
+                        <HaiGiaXem theo="dvt" l={l} template={template} currency={header.currency} /> // prettier-ignore
+                      ) : (
+                        Number(l.price).toLocaleString('vi-VN')
+                      )}
+                    </Td>
+                    {haiCot && (
+                      <Td num>
+                        {editing ? (
                           <HaiGiaO
-                            label="Đơn giá"
-                            theo="dvt"
+                            label={`Đơn giá /${haiCot.dv}`}
+                            theo="dv2"
                             l={l}
                             template={template}
                             currency={header.currency}
                             onPatch={(part) => patch(i, part)}
                           />
+                        ) : l.price === '' ? (
+                          <span className="k-t-warn">—</span>
                         ) : (
-                          <OSo
-                            label="Đơn giá"
-                            nghin={!laNgoaiTe(header)}
-                            value={numStr(l.price)}
-                            onCommit={(v) => patch(i, { price: toNum(v) })}
-                          />
+                          <HaiGiaXem theo="dv2" l={l} template={template} currency={header.currency} /> // prettier-ignore
                         )}
-                        {org && Number(org.unit_price ?? 0) !== Number(l.price || 0) && (
-                          <CellHint title="Đơn giá của bản đang chạy">
-                            từ {fmtNum(Number(org.unit_price ?? 0))}
-                          </CellHint>
-                        )}
-                        {(() => {
-                          // GIÁ LỆCH LẦN MUA TRƯỚC ≥ 5% (P3, 27/09/2026) — cùng ngưỡng màn duyệt
-                          // của Giám đốc đang tô. Chỉ nhắc: tăng giá có thể hợp lệ, nhưng người
-                          // mua phải thấy trước khi gửi, không phải Giám đốc thấy lúc duyệt.
-                          const d = priceDrift(l.price === '' ? null : Number(l.price), l.last_price) // prettier-ignore
-                          if (d == null) return null
-                          return (
-                            <CellHint
-                              tone="warn"
-                              title={`Giá mua lần trước ${fmtNum(l.last_price ?? 0)}`}
-                            >
-                              {d > 0 ? '▲' : '▼'} {Math.abs(d)}% so với lần trước
-                            </CellHint>
-                          )
-                        })()}
-                        {(() => {
-                          // Mẫu bao bì tính theo m²: máy dựng sẵn giá thùng
-                          // để người mua đối chiếu với giá NCC chào. Lệch xa
-                          // (lọt lòng ghi cm…) thì CẢNH BÁO, không mời bấm.
-                          const canh = cartonPriceWarn(template, l)
-                          if (canh) return <CellHint tone="warn" title={canh.why}>⚠ {canh.text}</CellHint> // prettier-ignore
-                          const goi = cartonPriceSuggest(template, l)
-                          if (goi == null || goi <= 0 || Number(l.price) === goi) return null // prettier-ignore
-                          return (
-                            <CellHint
-                              onClick={() => patch(i, { price: goi })}
-                              title="m²/thùng × đơn giá/m² + phí bản in — bấm để dùng"
-                            >
-                              dùng {fmtNum(goi)} ↩
-                            </CellHint>
-                          )
-                        })()}
-                      </>
-                    ) : l.price === '' ? (
-                      <span className="k-t-warn">—</span>
-                    ) : haiCot ? (
-                      <HaiGiaXem theo="dvt" l={l} template={template} currency={header.currency} /> // prettier-ignore
-                    ) : (
-                      Number(l.price).toLocaleString('vi-VN')
+                      </Td>
                     )}
-                  </Td>
-                  {haiCot && (
-                    <Td num>
-                      {editing ? (
-                        <HaiGiaO
-                          label={`Đơn giá /${haiCot.dv}`}
-                          theo="dv2"
-                          l={l}
-                          template={template}
-                          currency={header.currency}
-                          onPatch={(part) => patch(i, part)}
-                        />
-                      ) : l.price === '' ? (
-                        <span className="k-t-warn">—</span>
-                      ) : (
-                        <HaiGiaXem theo="dv2" l={l} template={template} currency={header.currency} /> // prettier-ignore
-                      )}
-                    </Td>
-                  )}
-                  <GiaVndTd h={header} l={l} />
-                  <Td num tone={quanTrong}>
-                    {l.price === '' ? (
-                      <span className="k-flag">chưa có giá</span>
-                    ) : (
-                      fmtMoney(
-                        roundMoney(lineAmount(template, l), header.currency),
-                        header.currency,
-                      )
-                    )}
-                  </Td>
-                  {d.nhieuLenh && <ChiaLenhTd d={d} l={l} i={i} />}
-                  <GhiChuTd d={d} l={l} i={i} />
-                  {adjusting && (
-                    <Td num>
-                      {l.po_line_id ? (
-                        fmtNum(got)
-                      ) : (
-                        <span className="text-[var(--ink-3)]">mới</span>
-                      )}
-                    </Td>
-                  )}
-                  {adjusting && (
-                    <Td num>
-                      {(() => {
-                        const c = adjRow.get(i)
-                        if (!c) return <span className="text-[var(--ink-3)]">—</span>
-                        const d = c.amount_after - c.amount_before
-                        return (
-                          <span
-                            title={
-                              c.kind === 'added'
-                                ? 'Dòng thêm mới'
-                                : `vì giá ${signed(c.by_price, header.currency)} · vì lượng ${signed(c.by_qty, header.currency)}${c.fields.length ? ` · đổi ${c.fields.join(', ')}` : ''}`
-                            }
+                    <GiaVndTd h={header} l={l} />
+                    <Td num tone={quanTrong}>
+                      {chg?.kind === 'changed' &&
+                        chg.amount_after !== chg.amount_before && (
+                          <s
+                            className="bdh-cu tien"
+                            title={`Chênh vì giá ${signed(chg.by_price, header.currency)}, vì lượng ${signed(chg.by_qty, header.currency)}`}
                           >
-                            {signed(d, header.currency)}
-                          </span>
+                            {fmtMoney(chg.amount_before, header.currency)}
+                          </s>
+                        )}
+                      {adjusting && <span className="bdh-tien" />}
+                      {l.price === '' ? (
+                        <span className="k-flag">chưa có giá</span>
+                      ) : (
+                        fmtMoney(
+                          roundMoney(lineAmount(template, l), header.currency),
+                          header.currency,
                         )
-                      })()}
+                      )}
                     </Td>
-                  )}
-                  {!editing && (
-                    <Td>
-                      <LineStatus kind={kind}>
-                        {
+                    {d.nhieuLenh && <ChiaLenhTd d={d} l={l} i={i} />}
+                    <GhiChuTd d={d} l={l} i={i} cu={cu} />
+                    {!editing && (
+                      <Td>
+                        <LineStatus kind={kind}>
                           {
-                            idle: 'Chưa nhận',
-                            part: 'Một phần',
-                            done: 'Đủ',
-                            short: 'Đóng thiếu',
-                          }[kind]
-                        }
-                      </LineStatus>
-                    </Td>
-                  )}
-                </GridRow>
+                            {
+                              idle: 'Chưa nhận',
+                              part: 'Một phần',
+                              done: 'Đủ',
+                              short: 'Đóng thiếu',
+                            }[kind]
+                          }
+                        </LineStatus>
+                      </Td>
+                    )}
+                  </GridRow>
+                </Fragment>
               )
             })}
+            <DongDaBo d={d} truoc={lines.length} coSp={coSp} coNhan={coNhan} />
           </GridBody>
           <GridFoot>
-            <Td colSpan={4 + gridFields.length + 1}>
+            <Td colSpan={4 + gridFields.length + (coSp ? 1 : 0) + (coNhan ? 1 : 0)}>
               Cộng {lines.length} dòng
               {editing && (haiCot || gridFields.some((f) => f.kind === 'calc')) && (
                 <i className="bdh-chu-thich">số nghiêng: máy tự tính, gõ đè được</i>
@@ -578,18 +599,12 @@ export function DongHang({ d }: { d: DonCtx }) {
             </Td>
             {d.nhieuLenh && <ChiaLenhFoot />}
             <Td />
-            {adjusting && <Td />}
-            {adjusting && (
-              <Td num>
-                {adjPlan ? signed(adjPlan.delta.subtotal, header.currency) : null}
-              </Td>
-            )}
             {!editing && <Td />}
           </GridFoot>
         </Grid>
       </div>
 
-      <ChiTietDong d={d} ton={ton} />
+      <ChiTietDong d={dO} ton={ton} />
     </>,
   )
 }
