@@ -26,7 +26,7 @@ import {
   type PastedPoLine,
   type PoPasteResult,
 } from '@/lib/po-paste'
-import { FREE_LINE_TEMPLATES, type PoTemplate } from '@/lib/po-template'
+import { FREE_LINE_TEMPLATES, PO_TEMPLATE_META, type PoTemplate } from '@/lib/po-template'
 import {
   HAI_GIA,
   lineAmount,
@@ -51,6 +51,7 @@ import { invalidateMaterialPickCache } from '@/components/supply/MaterialPicker'
 import type { MaterialTaxonomy } from '@/modules/dept/warehouse/taxonomy.service'
 import { KhaiMaMoi, NhomPick, TAX_RONG, TimMaKhac, taoMotMa } from './dan-excel-ma-moi'
 import { money } from './don-chung-tu.shared'
+import { Download } from 'lucide-react'
 import { TonTrongHopDan, useTonKhiMua, type DonDeDocTon } from './ton-vat-tu'
 
 /**
@@ -275,6 +276,21 @@ export function DanExcelSheet({
             rows={text.trim() ? 4 : 12}
             placeholder={'Tên hàng\tSố lượng\tĐơn giá\nThép hộp 40x40x1.2\t2000\t18000\nSơn tĩnh điện đen\t120\t80000'} // prettier-ignore
           />
+          {!text.trim() && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <a
+                href={`/api/dept/supply/pos/mau-dan?template=${template}&currency=${currency}`}
+                download
+                className="inline-flex h-8 items-center gap-1.5 rounded-[4px] border border-[var(--line)] bg-[var(--surface-card)] px-3 text-[13px] font-semibold text-[var(--ink)] hover:border-[var(--act)]"
+              >
+                <Download size={15} strokeWidth={1.8} aria-hidden />
+                Tải file mẫu
+              </a>
+              <span className="text-k-sm text-[var(--ink-2)]">
+                Cột theo mẫu đơn {PO_TEMPLATE_META[template].label}, có dòng ví dụ
+              </span>
+            </div>
+          )}
           {text.trim() ? (
             <CotTrenTo doc={doc} currency={currency} onDoi={doiVai} />
           ) : (
@@ -517,7 +533,7 @@ function CotTrenTo({
       <div className="text-k-sm mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[var(--ink-2)]">
         <span>
           Đọc được <b className="num">{doc.lines.length}</b> dòng hàng
-          {doc.skipped > 0 && <>, bỏ {doc.skipped} dòng tổng / trống</>}
+          {doc.skipped > 0 && <>, bỏ {doc.skipped} dòng tổng / trống / ví dụ</>}
         </span>
         {doc.total != null &&
           coTien &&

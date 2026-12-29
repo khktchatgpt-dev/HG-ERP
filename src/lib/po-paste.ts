@@ -173,7 +173,8 @@ function docTieuDe(raw: string): Nhan | null {
   if (/^ten (sp|san pham)$/.test(base)) return r('name', 1)
   if (/^(dien giai|mo ta|noi dung)( hang( hoa)?)?$|^ten$/.test(base)) return r('name', 2) // prettier-ignore
   if (/^(quy cach|kich thuoc( tinh( che)?)?|kt|size)$/.test(base)) return r('spec', base === 'quy cach' ? 0 : 1) // prettier-ignore
-  if (/^(vat lieu|chat lieu|material|loai go|loai vai)$/.test(base)) return r('grade')
+  if (/^(vat lieu|chat lieu|material|loai go|loai kinh|loai vai)$/.test(base))
+    return r('grade')
   if (/^(dvt|d\.v\.t|don vi( tinh)?|unit|dv)$/.test(base)) return r('unit')
   if (/^(sl|so luong) (dat( hang| mua)?|mua)$/.test(base)) return r('qty')
   if (/^(sl|so luong|s\.luong|qty|quantity)$/.test(base)) return r('qty', /\((kg|m2|m3)\)/.test(full) ? 2 : 1) // prettier-ignore
@@ -437,6 +438,8 @@ export function parsePoPaste(
     // đếm vào skipped để UI nói ra.
     if (
       !name ||
+      // Dòng ví dụ của file mẫu (`lib/mau-dan-excel`).
+      nod(name).startsWith('vi du:') ||
       parsePasteNumber(name) != null ||
       (quaTong && qty == null) ||
       lines.length >= maxLines
