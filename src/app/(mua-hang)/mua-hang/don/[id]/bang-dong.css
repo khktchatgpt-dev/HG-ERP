@@ -661,6 +661,31 @@
   letter-spacing: 0.03em;
   line-height: 15px;
 }
+.qdd h4 {
+  margin: 0;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.qdd h3 + p > b {
+  font-weight: 700;
+}
+.qdd-kien {
+  border-top: 1px solid var(--line);
+}
+.qdd-kien summary {
+  padding: 8px 12px;
+  color: #3a4252;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.qdd-kien summary > span {
+  margin-left: 8px;
+  color: var(--ink);
+  font-weight: 400;
+}
 .qdd p {
   margin: 0;
   padding: 6px 12px 8px;

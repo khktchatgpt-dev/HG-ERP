@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barLengthFromName, saveBlockReason } from './material-edit'
+import { barLengthFromName, doiDonViKho, saveBlockReason } from './material-edit'
 
 describe('barLengthFromName', () => {
   it('ca thật SAT1231: “…15.9x0.6x6m” → 6', () => {
@@ -36,5 +36,29 @@ describe('saveBlockReason', () => {
     expect(saveBlockReason({ ...ok, clearedUnconfirmed: ['kg/m', 'Dài cây (m)'] })).toBe(
       'đổi nhóm sẽ xoá kg/m, Dài cây (m) — xác nhận xoá',
     )
+  })
+})
+
+describe('doiDonViKho', () => {
+  it('có sổ kho → phải xác nhận, nói số cũ giữ nguyên', () => {
+    const r = doiDonViKho('Con', 'Kg', { stock: 6, po: 2 }, { quyDoi: false })
+    expect(r?.canXacNhan).toBe(true)
+    expect(r?.cau).toContain('6 dòng sổ kho và 2 dòng đơn mua')
+    expect(r?.cau).toContain('5 Con thành 5 Kg')
+  })
+  it('chỉ có đơn mua → nhắc, không chặn', () => {
+    expect(doiDonViKho('Con', 'Kg', { stock: 0, po: 1 }, { quyDoi: false })?.canXacNhan).toBe(false) // prettier-ignore
+  })
+  it('chưa đếm được → coi như có sổ, phải xác nhận', () => {
+    expect(doiDonViKho('Con', 'Kg', null, { quyDoi: false })?.canXacNhan).toBe(true)
+  })
+  it('chưa dùng ở đâu → im; có số quy đổi thì nhắc khai lại', () => {
+    expect(doiDonViKho('Con', 'Kg', { stock: 0, po: 0 }, { quyDoi: false })).toBeNull()
+    expect(doiDonViKho('Con', 'Kg', { stock: 0, po: 0 }, { quyDoi: true })?.cau).toContain('khai lại') // prettier-ignore
+  })
+  it('chưa xác nhận thì chưa lưu được', () => {
+    expect(
+      saveBlockReason({ name: 'LĐN', unit: 'Kg', unitUnconfirmed: false, unitChangeUnconfirmed: true, baremUnconfirmed: false, kgOffPct: null, clearedUnconfirmed: [] }), // prettier-ignore
+    ).toContain('đã có sổ kho')
   })
 })

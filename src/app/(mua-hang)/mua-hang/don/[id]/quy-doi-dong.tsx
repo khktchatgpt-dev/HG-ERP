@@ -69,8 +69,8 @@ export function QuyDoiDong({
           type="button"
           tabIndex={tabIndex}
           className={className}
-          aria-label={`Quy đổi và cách tính: ${l.code || l.name || `dòng ${i + 1}`}`}
-          title="Bấm để sửa quy đổi và cách tính của dòng"
+          aria-label={`Đơn vị và cách tính tiền: ${l.code || l.name || `dòng ${i + 1}`}`}
+          title="Bấm để xem đơn vị Kho dùng và sửa cách tính tiền của dòng"
         >
           {children}
         </button>
@@ -81,7 +81,7 @@ export function QuyDoiDong({
             align="start"
             sideOffset={4}
             collisionPadding={12}
-            aria-label="Quy đổi và cách tính"
+            aria-label="Đơn vị và cách tính tiền"
             className="qdd bdh"
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => {
@@ -158,11 +158,41 @@ function Khung({
       </div>
 
       <section>
-        <h3>Quy đổi 1 {dvt}</h3>
+        <h3>Kho ghi sổ theo</h3>
+        <p>
+          {l.is_free ? (
+            'Dòng tự do, không ghi sổ kho.'
+          ) : (
+            <>
+              <b>{dvt}</b>: nhập, xuất và tồn đều tính bằng {dvt}.
+            </>
+          )}
+        </p>
+      </section>
+
+      <section>
+        <h3>Tính tiền</h3>
+        <p>Chỉ để tính tiền đơn mua, không đổi số Kho nhập, xuất, tồn.</p>
         {bongKg ? (
           <p>Dòng này đặt thẳng theo kg nên không cần quy đổi.</p>
         ) : (
           <>
+            {dv !== '' && (
+              <CachTinh
+                l={l}
+                t={t}
+                currency={header.currency}
+                dvt={dvt}
+                dv={dv}
+                mot={mot}
+                onPatch={sua}
+              />
+            )}
+            <h4>
+              {laTuKhai(t)
+                ? 'Nếu báo giá theo đơn vị khác'
+                : `Số để đổi 1 ${dvt} ra ${dv}`}
+            </h4>
             <div className="qdd-luoi">
               {cot.map((f) => (
                 <label
@@ -229,38 +259,34 @@ function Khung({
             )}
           </>
         )}
+        {giaThung != null && giaThung > 0 && Number(l.price) !== giaThung && (
+          <div className="qdd-goi ke">
+            <button type="button" onClick={() => sua({ price: giaThung })}>
+              Dùng đơn giá theo m² + bản in: <b>{fmtSoVn(giaThung)}</b>
+            </button>
+          </div>
+        )}
+        <PhepTinh l={l} t={t} currency={header.currency} dvt={dvt} dv={dv} />
+        {goTay && (
+          <div className="qdd-goi ke">
+            <button type="button" onClick={() => sua({ qty2_manual: '' })}>
+              Tổng {dv} đang gõ tay, bấm để dùng số tự tính
+            </button>
+          </div>
+        )}
       </section>
 
-      {!bongKg && dv !== '' && (
-        <CachTinh
-          l={l}
-          t={t}
-          currency={header.currency}
-          dvt={dvt}
-          dv={dv}
-          mot={mot}
-          onPatch={sua}
-        />
-      )}
-      {giaThung != null && giaThung > 0 && Number(l.price) !== giaThung && (
-        <div className="qdd-goi ke">
-          <button type="button" onClick={() => sua({ price: giaThung })}>
-            Dùng đơn giá theo m² + bản in: <b>{fmtSoVn(giaThung)}</b>
-          </button>
-        </div>
-      )}
-      <PhepTinh l={l} t={t} currency={header.currency} dvt={dvt} dv={dv} />
-      {goTay && (
-        <div className="qdd-goi ke">
-          <button type="button" onClick={() => sua({ qty2_manual: '' })}>
-            Tổng {dv} đang gõ tay, bấm để dùng số tự tính
-          </button>
-        </div>
-      )}
-
       {!l.is_free && (
-        <section>
-          <h3>Đóng gói mua</h3>
+        <details className="qdd-kien">
+          <summary>
+            Mua theo kiện
+            <span>
+              {l.pack_size && l.pack_unit
+                ? `1 ${l.pack_unit} = ${fmtSoVn(l.pack_size)} ${dvt}`
+                : 'chưa khai'}
+            </span>
+          </summary>
+          <p>Chỉ để đếm số kiện khi đặt, không đổi tiền và không đổi số Kho.</p>
           <div className="qdd-luoi">
             <label>
               <span>1 kiện gọi là</span>
@@ -286,7 +312,7 @@ function Khung({
             </label>
           </div>
           <DemKien l={l} />
-        </section>
+        </details>
       )}
 
       {ma && (
@@ -340,13 +366,14 @@ function CachTinh({
     </button>
   )
   return (
-    <section>
-      <h3>Đơn giá đang gõ là giá của</h3>
-      <div className="qdd-theo" role="radiogroup" aria-label="Đơn giá là giá của">
+    <>
+      <h4>Nhà cung cấp báo giá theo</h4>
+      <div className="qdd-theo" role="radiogroup" aria-label="Nhà cung cấp báo giá theo">
         {nut('unit', dvt)}
         {nut('unit2', dv)}
       </div>
-    </section>
+      {mot == null && <p>Muốn chọn {dv} thì điền số quy đổi bên dưới trước.</p>}
+    </>
   )
 }
 
@@ -433,7 +460,7 @@ function LuuDanhMuc({
 
   return (
     <section>
-      <h3>Lưu cho lần đặt sau</h3>
+      <h3>Lưu cho đơn mua sau</h3>
       {loi ? (
         <p className="loi">{loi}</p>
       ) : !m ? (
@@ -480,7 +507,7 @@ function LuuDanhMuc({
             d.setEditMaterial(l.material_id)
           }}
         >
-          Sửa tên, nhóm, ĐVT…
+          Sửa tên, nhóm, đơn vị…
         </button>
       </div>
     </section>

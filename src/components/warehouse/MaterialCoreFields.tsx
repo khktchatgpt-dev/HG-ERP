@@ -317,7 +317,7 @@ export function MaterialCoreFields({
           />
         </Field>
         <Field
-          label="ĐVT đặt hàng"
+          label="Đơn vị ghi sổ kho"
           required
           hint={
             s.unitWarn && !s.unitConfirmed ? (
@@ -532,7 +532,7 @@ export function MaterialCoreFields({
           nhân viên phải tự chia 27,2 rồi làm tròn 28 bì ngay trong Excel. Khai
           một lần ở đây thì ô SL đặt của mọi đơn sau tự quy đổi + gợi ý tròn bao.
         */}
-        <Field label="Đóng gói khi mua" hint="Bỏ trống nếu mua lẻ theo ĐVT.">
+        <Field label="Mua theo kiện" hint="Bỏ trống nếu mua lẻ theo ĐVT.">
           {/* Nhãn bao gói đã dùng toàn danh mục — "bì" và "bịch" là hai nhãn
               cho cùng một thứ nếu để gõ trần. */}
           <SuggestInput
@@ -697,27 +697,14 @@ export function MaterialCoreFields({
 
       {pricingNote && (
         /*
-        HAI Ô GHI CHÚ, KHÔNG PHẢI HAI Ô TÍNH TIỀN.
-
-        Lời giải thích cũ hứa "dòng đặt sẽ có ô SL-tính-giá nhập tay". Không có.
-        Truy lại cả đường: `po-materials.repo` KHÔNG select hai cột này, `PoMaterial`
-        không mang chúng, `newLine()` không đọc chúng, và `deriveLine()` suy
-        `price_basis`/`qty2` HOÀN TOÀN từ mẫu đơn (kg/m × dài cây, kg/đơn-vị,
-        m²/thùng). Hai ô này chỉ hiện ở danh mục vật tư và bản xuất CSV.
-
-        Lời hứa sai còn nguy hơn ô trống: người khai tin là đơn sẽ tính theo kg
-        nên nhập GIÁ/KG vào ô Đơn giá của một dòng đang tính theo cái — tiền sai
-        mà không có gì cảnh báo. Nói đúng việc của ô, và cảnh báo khi nó chỏi với
-        mẫu đơn (thứ THẬT SỰ quyết định cách tính tiền).
-      */
-        <FormSection
-          title="Cách NCC báo giá"
-          hint="ghi chú tra cứu — không đổi cách tính tiền"
-        >
+         * Mẫu tự khai (sơn, hoá chất, phụ kiện…) điền cặp này vào dòng đơn mới và tính tiền
+         * theo nó (`dualPriceOf`, 0182); nhôm, sắt, gỗ, kính tính theo công thức của mẫu.
+         */
+        <FormSection title="Tính tiền khi mua" hint="không đổi số Kho nhập, xuất, tồn">
           <Field
-            label="Đơn vị tính giá"
+            label="Nhà cung cấp báo giá theo"
             span
-            hint="Ghi lại NCC chào giá theo đơn vị nào (vd đặt cây, chào giá theo kg). Chỉ hiện ở danh mục để tra cứu — cách tính tiền của đơn do MẪU ĐƠN chọn lúc soạn đơn quyết định."
+            hint="Bỏ trống nếu báo giá theo đúng đơn vị ghi sổ kho."
           >
             <input
               value={f.price_unit}
@@ -728,9 +715,9 @@ export function MaterialCoreFields({
             />
           </Field>
           <Field
-            label={`Hệ số quy đổi (1 ${f.unit || 'đơn vị'} ≈ ? ${f.price_unit || 'đv giá'})`}
+            label={`1 ${f.unit || 'đơn vị'} = ? ${f.price_unit || 'đơn vị báo giá'}`}
             span
-            hint="Số tra cứu khi đối chiếu báo giá NCC. Không tự điền vào đơn."
+            hint="Điền sẵn vào đơn sơn, hoá chất, phụ kiện. Đơn nhôm, sắt, gỗ, kính tính theo thông số của mẫu đơn."
           >
             <input
               value={f.unit2_factor}

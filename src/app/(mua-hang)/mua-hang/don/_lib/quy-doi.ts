@@ -170,7 +170,7 @@ export function lechDanhMuc(t: PoTemplate, l: Line, m: VatTuDm): MucDanhMuc[] {
   if (cungDvt && so(l.pack_size) && chu(l.pack_unit)) {
     const nhuCu = so(m.pack_size) === so(l.pack_size) && cung(m.pack_unit ?? '', l.pack_unit) // prettier-ignore
     if (!nhuCu)
-      out.push({ khoa: 'pack', nhan: 'Đóng gói', cu: so(m.pack_size) ? `1 ${m.pack_unit ?? ''} = ${fmtSoVn(Number(m.pack_size))} ${m.unit}` : null, moi: `1 ${l.pack_unit.trim()} = ${fmtSoVn(Number(l.pack_size))} ${l.unit}`, body: { pack_size: Number(l.pack_size), pack_unit: l.pack_unit.trim() }, chon: true }) // prettier-ignore
+      out.push({ khoa: 'pack', nhan: 'Mua theo kiện', cu: so(m.pack_size) ? `1 ${m.pack_unit ?? ''} = ${fmtSoVn(Number(m.pack_size))} ${m.unit}` : null, moi: `1 ${l.pack_unit.trim()} = ${fmtSoVn(Number(l.pack_size))} ${l.unit}`, body: { pack_size: Number(l.pack_size), pack_unit: l.pack_unit.trim() }, chon: true }) // prettier-ignore
   }
   const qc = l.spec.trim()
   if (qc && qc !== (m.spec ?? '').trim())

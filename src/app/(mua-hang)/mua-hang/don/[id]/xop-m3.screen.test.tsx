@@ -130,7 +130,7 @@ describe('đơn xốp — gõ quy cách 580x540x60, 250 tấm, 1.000.000đ/m³',
     // Giá/m³ 1.000.000 × 0,018792 m³/tấm = 18.792đ/tấm — chiều quy đổi theo tiền THẬT.
     expect(t).toContain('≈ 18.792 / Tấm')
     expect(t).not.toContain('(null)')
-    expect(t).toContain('Theo đơn vị quy đổi (m³)')
+    expect(t).toContain('Tổng m³ tính tiền')
   })
 
   it('gõ giá THEO TẤM vào Đơn giá → tiền SL × giá tấm, Đơn giá m³ bày số quy đổi', () => {

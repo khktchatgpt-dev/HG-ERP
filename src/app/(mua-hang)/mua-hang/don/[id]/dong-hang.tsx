@@ -438,7 +438,7 @@ export function DongHang({ d }: { d: DonCtx }) {
                         if (packs == null) return null
                         return (
                           <CellHint
-                            title={`Đóng gói mua: 1 ${l.pack_unit} = ${fmtNum(l.pack_size ?? 0)} ${l.unit}`}
+                            title={`Mua theo kiện: 1 ${l.pack_unit} = ${fmtNum(l.pack_size ?? 0)} ${l.unit}`}
                           >
                             {' '}
                             {/* prettier-ignore */}

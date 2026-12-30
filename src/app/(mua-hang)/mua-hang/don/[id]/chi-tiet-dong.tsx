@@ -77,7 +77,13 @@ export function ChiTietDong({ d, ton }: { d: DonCtx; ton: TonKhiMua | null }) {
         ))}
       </FieldGroup>
       <FieldGroup title="Số lượng &amp; giá">
-        <Field label="Quy đổi kho">
+        <Field
+          label={
+            lineQty2(template, cur) == null
+              ? 'Tổng quy đổi'
+              : `Tổng ${lineUnit2Label(template, cur)} ${lineBasis(template, cur) === 'unit2' ? 'tính tiền' : 'quy đổi'}`
+          }
+        >
           <span className="num">
             {(() => {
               const v = lineQty2(template, cur)
@@ -113,7 +119,7 @@ export function ChiTietDong({ d, ton }: { d: DonCtx; ton: TonKhiMua | null }) {
             </Field>
           </>
         )}
-        <Field label="Đóng gói mua">
+        <Field label="Mua theo kiện">
           {cur.pack_size ? (
             <span className="num">
               1 {cur.pack_unit} = {cur.pack_size} {cur.unit}
@@ -140,14 +146,14 @@ export function ChiTietDong({ d, ton }: { d: DonCtx; ton: TonKhiMua | null }) {
               }
               options={[
                 { value: 'mac-dinh', label: `Mặc định của mẫu ${meta.label.toLowerCase()}` }, // prettier-ignore
-                { value: 'unit', label: `Theo ĐVT mua (${cur.unit || 'đvt'})` },
-                { value: 'unit2', label: `Theo đơn vị quy đổi (${lineUnit2Label(template, cur)})` }, // prettier-ignore
+                { value: 'unit', label: `Theo ${cur.unit || 'ĐVT'}` },
+                { value: 'unit2', label: `Theo ${lineUnit2Label(template, cur)}` }, // prettier-ignore
               ]}
             />
           ) : cur.price_per === 'unit2' ? (
-            `đơn vị quy đổi (${lineUnit2Label(template, cur)})`
+            lineUnit2Label(template, cur)
           ) : cur.price_per === 'unit' ? (
-            'ĐVT mua'
+            cur.unit || 'ĐVT'
           ) : (
             'mặc định của mẫu'
           )}
@@ -189,7 +195,7 @@ export function ChiTietDong({ d, ton }: { d: DonCtx; ton: TonKhiMua | null }) {
           <Field label="Hồ sơ">
             <span className="flex flex-wrap gap-1">
               <QuyDoiDong d={d} l={cur} i={curIdx} className="bdh-nut">
-                Quy đổi và cách tính
+                Đơn vị và cách tính tiền
               </QuyDoiDong>
               <GridBtn
                 onClick={() => setEditMaterial(cur.material_id)}

@@ -22,7 +22,8 @@ import {
 } from '@/components/kit'
 import { api, apiErrorText } from '@/lib/api'
 import { fieldsClearedByPayload } from '@/lib/material-group-fields'
-import { barLengthFromName, saveBlockReason } from '@/lib/material-edit'
+import { barLengthFromName, doiDonViKho, saveBlockReason } from '@/lib/material-edit'
+import { normalizeUnit } from '@/lib/unit'
 import {
   coreFromMaterial,
   useMaterialCore,
@@ -34,6 +35,10 @@ import { supplierOption } from '@/lib/supplier-option'
 import { VatTuLichSu, type GiaMua, type ThayDoi } from './vat-tu-lich-su'
 import { DaiNgungDung, KhoiBoMa, NutBoMa, useMaHienDung, type BoMaCtx } from './bo-ma'
 import { DoiChieuGanGiong, MaMoiO, useMaMoi } from './them-vat-tu'
+
+/** Tên đơn vị để so và bày: danh mục có cả "m2" lẫn "m²", "kg" lẫn "Kg". */
+const tenDv = (u: string) =>
+  normalizeUnit(u.trim().replace(/^m2$/i, 'm²').replace(/^m3$/i, 'm³'))
 
 /** `m` = null là THÊM vật tư mới (05/10/2026, Bản 11 · V1) — cùng bộ ô, cùng luật. */
 type Nap = { m: Material | null; gia: GiaMua[] | null; doi: ThayDoi[] | null }
@@ -203,7 +208,6 @@ function Form({
 }) {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
-  const usage = useMaHienDung(m?.id ?? '', !!m && !!boMa?.canRetire)
   const [boMo, setBoMo] = useState(false)
   // Lần ngừng dùng gần nhất — đọc từ sổ vết đã nạp sẵn cho phần Lịch sử.
   const vetNgung = doi?.find((c) => c.field === 'is_active' && c.after_value === 'false')
@@ -216,6 +220,17 @@ function Form({
     : null
   const s = useMaterialCore({ active: true, initial: m ? coreFromMaterial(m) : { group_name: initialGroup ?? '' }, taxonomy: tax, excludeCode: m?.code }) // prettier-ignore
   const { f } = s
+  // ĐỔI ĐƠN VỊ GHI SỔ KHO (30/12/2026): sổ kho và đơn cũ chỉ lưu SỐ, đơn vị đọc từ mã —
+  // đổi là cả lịch sử đổi chữ mà số đứng yên. Đếm chỗ dùng chỉ khi thật sự đổi.
+  const dvCu = m?.unit ?? ''
+  const daDoiDv = !!m && f.unit.trim() !== '' && normalizeUnit(f.unit) !== normalizeUnit(dvCu) // prettier-ignore
+  const usage = useMaHienDung(m?.id ?? '', !!m && (!!boMa?.canRetire || daDoiDv))
+  const [doiDvOk, setDoiDvOk] = useState('')
+  const doiDv = daDoiDv
+    ? doiDonViKho(dvCu, f.unit, usage, {
+        quyDoi: [m.unit2_factor, m.kg_per_unit, m.pack_size].some((x) => Number(x) > 0),
+      })
+    : null
   const set = (k: keyof MaterialCore) => (v: string) => s.setF((p) => ({ ...p, [k]: v }))
   const [mua, setMua] = useState({
     price: m?.last_purchase_price == null ? '' : String(m.last_purchase_price),
@@ -246,6 +261,17 @@ function Form({
     () => [...new Set([...tax.units, m?.unit ?? ''].filter(Boolean))],
     [tax.units, m?.unit],
   )
+  const dvGia = useMemo(() => {
+    // Đơn vị đang lưu mà ngoài các nút quen vẫn phải hiện là đang chọn.
+    const san = ['', 'kg', 'm', 'm²', 'm³', 'Lít']
+    const cu = [m?.price_unit ?? '', f.price_unit].filter(
+      (u) => u && !san.some((x) => tenDv(x) === tenDv(u)),
+    )
+    return [...san, ...new Set(cu)]
+  }, [m?.price_unit, f.price_unit])
+  // Hàng cân (sắt, nhôm): kg đã khai ở Barem, đừng bày ô kg thứ hai cho cùng một số.
+  const kgODaCo =
+    (s.needsBarWeight || (s.needsWeight && s.sheetLike)) && tenDv(f.price_unit) === 'Kg'
   const subs =
     s.subs.includes(f.sub_group) || !f.sub_group ? s.subs : [f.sub_group, ...s.subs]
 
@@ -253,6 +279,7 @@ function Form({
     name: f.name,
     unit: f.unit,
     unitUnconfirmed: s.unitWarn != null && !s.unitConfirmed,
+    unitChangeUnconfirmed: !!doiDv?.canXacNhan && doiDvOk !== f.unit,
     baremUnconfirmed: s.baremBlocked && !s.baremConfirmed,
     kgOffPct: s.kgOff || null,
     clearedUnconfirmed: clearOkFor === clearKey ? [] : cleared.map((c) => c.label),
@@ -294,7 +321,9 @@ function Form({
           doiMa ? `Đã đổi mã ${m.code} → ${r.material.code}` : `Đã lưu ${m.code}`,
           doiMa
             ? 'Đơn, phiếu đã có tự hiện mã mới; định mức SP và BOM lệnh đã đổi theo.'
-            : 'Đơn mua soạn từ giờ dùng thông tin mới; đơn đã gửi không đổi.',
+            : daDoiDv
+              ? `Đơn cũ và phiếu kho giờ hiện ${f.unit}, số giữ nguyên.`
+              : 'Đơn mua soạn từ giờ dùng thông tin mới; đơn đã gửi không đổi.',
         )
       else
         toast.success(
@@ -315,7 +344,7 @@ function Form({
       title={m ? `Sửa vật tư ${m.code}` : 'Thêm vật tư'}
       subtitle={
         m
-          ? `${m.name} · ${m.group_name ?? 'chưa nhóm'} — đổi ở đây là đổi cho mọi đơn mua sau, đơn đã gửi không đổi.`
+          ? `${m.name} · ${m.group_name ?? 'chưa nhóm'} — đổi ở đây là đổi cho mọi đơn mua sau, đơn đã gửi giữ nguyên giá và quy cách.`
           : 'Mã mới dùng được ngay ở mọi đơn mua và phiếu kho. Kệ, ngưỡng tồn để Kho khai sau.'
       }
       stakes="nhe"
@@ -356,9 +385,9 @@ function Form({
         <Field label="Tên vật tư *">
           <TextInput value={f.name} onCommit={set('name')} label="Tên vật tư" />
         </Field>
-        <Field label="ĐVT đặt hàng *">
+        <Field label="Đơn vị ghi sổ kho *">
           <Pick
-            label="ĐVT đặt hàng"
+            label="Đơn vị ghi sổ kho"
             value={f.unit}
             onChange={set('unit')}
             // DÒNG TRỐNG khi chưa có ĐVT (22/10/2026, lỗi "đã chọn nhưng không tạo
@@ -369,11 +398,12 @@ function Form({
             options={[
               ...(f.unit && units.includes(f.unit)
                 ? []
-                : [{ value: f.unit, label: f.unit || '— chọn ĐVT —' }]),
+                : [{ value: f.unit, label: f.unit || '— chọn đơn vị —' }]),
               ...units.map((u) => ({ value: u, label: u })),
             ]}
           />{' '}
           {/* prettier-ignore */}
+          <Hint size="sm">Kho nhập, xuất, tồn và đơn mua đều dùng đơn vị này.</Hint>
         </Field>
         <Field label="Quy cách">
           <TextInput
@@ -485,6 +515,24 @@ function Form({
           </NoticeBar>
         </div>
       )}
+      {doiDv && (
+        <div className="mt-3">
+          <NoticeBar
+            tag="Đổi đơn vị"
+            tone={doiDv.canXacNhan ? 'stop' : undefined}
+            action={
+              doiDv.canXacNhan && doiDvOk !== f.unit
+                ? {
+                    label: `Tôi hiểu, đổi sang ${f.unit}`,
+                    onClick: () => setDoiDvOk(f.unit),
+                  }
+                : undefined
+            }
+          >
+            {doiDv.cau}
+          </NoticeBar>
+        </div>
+      )}
       {!m && s.similar.length > 0 && (
         <div className="mt-3">
           <DoiChieuGanGiong
@@ -590,7 +638,35 @@ function Form({
         </>
       )}
 
-      <div className="k-sec mt-4">Mua</div>
+      <div className="k-sec mt-4">Tính tiền khi mua</div>
+      <Hint size="sm">Chỉ để tính tiền đơn mua, không đổi số Kho nhập, xuất, tồn.</Hint>
+      <div className="my-2 flex flex-wrap items-center gap-2">
+        <span className="text-k-sm">Nhà cung cấp báo giá theo</span>
+        {dvGia.map((u) => (
+          <Chip
+            key={u || 'dvt'}
+            on={tenDv(f.price_unit) === tenDv(u)}
+            onClick={() => set('price_unit')(u)}
+          >
+            {u ? tenDv(u) : f.unit || 'đơn vị ghi sổ kho'}
+          </Chip>
+        ))}
+        {s.dual && kgODaCo && (
+          <Hint size="sm">Đổi ra kg theo số ở phần Barem bên trên.</Hint>
+        )}
+        {s.dual && !kgODaCo && (
+          <span className="flex items-center gap-2">
+            <span className="text-k-sm">1 {f.unit || 'đơn vị'} =</span>
+            <NumInput
+              value={f.unit2_factor}
+              onCommit={set('unit2_factor')}
+              aria-label="Số quy đổi để tính tiền"
+              align="left"
+            />
+            <span className="text-k-sm">{tenDv(f.price_unit)}</span>
+          </span>
+        )}
+      </div>
       <FieldGrid>
         <Field label={`Giá tham chiếu (₫/${f.price_unit || f.unit || 'ĐVT'})`}>
           <NumInput
@@ -621,30 +697,6 @@ function Form({
           {/* prettier-ignore */}
         </Field>
       </FieldGrid>
-      <div className="mt-1 flex flex-wrap items-center gap-2">
-        <Hint size="sm">Tính giá theo:</Hint>
-        {['', 'kg', 'm', 'm2'].map((u) => (
-          <Chip
-            key={u || 'dvt'}
-            on={f.price_unit === u}
-            onClick={() => set('price_unit')(u)}
-          >
-            {u || `${f.unit || 'ĐVT'} (ĐVT đặt)`}
-          </Chip>
-        ))}
-        {s.dual && (
-          <span className="flex items-center gap-2">
-            <Hint size="sm">1 {f.unit || 'ĐVT'} ≈</Hint>
-            <NumInput
-              value={f.unit2_factor}
-              onCommit={set('unit2_factor')}
-              aria-label="Hệ số quy đổi giá"
-              align="left"
-            />
-            <Hint size="sm">{f.price_unit}</Hint>
-          </span>
-        )}
-      </div>
       {lastBuy && (
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <Hint size="sm">
@@ -661,6 +713,29 @@ function Form({
           )}
         </div>
       )}
+
+      <div className="k-sec mt-4">Mua theo kiện</div>
+      <Hint size="sm">
+        Chỉ để đếm số kiện khi đặt, không đổi tiền và không đổi số Kho.
+      </Hint>
+      <FieldGrid>
+        <Field label="1 kiện gọi là">
+          <TextInput
+            value={f.pack_unit}
+            onCommit={set('pack_unit')}
+            label="Tên kiện"
+            placeholder="vd Bì"
+          />
+        </Field>
+        <Field label={`Mỗi kiện có (${f.unit || 'đơn vị'})`}>
+          <NumInput
+            value={f.pack_size}
+            onCommit={set('pack_size')}
+            aria-label="Số lượng mỗi kiện"
+            align="left"
+          />
+        </Field>
+      </FieldGrid>
 
       {m && (
         <div className="mt-3">
