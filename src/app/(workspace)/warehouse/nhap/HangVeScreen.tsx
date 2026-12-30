@@ -45,6 +45,7 @@ import {
 import { donHref } from '../don-hang/don-hang.shared'
 import { BaoSuCoSheet } from './bao-su-co'
 import { LichHangVe } from './lich-hang-ve'
+import { CachXem } from './cach-xem'
 import { NhomSapDat } from './sap-dat'
 import { DotCell } from './o-dot'
 import { DsDienThoai } from './ds-dien'
@@ -548,6 +549,7 @@ export function HangVeScreen({
         />
       )}
 
+      <CachXem dang="don" />
       <LichHangVe
         lich={lich}
         chon={henHL}

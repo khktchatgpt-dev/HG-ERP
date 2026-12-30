@@ -61,6 +61,9 @@ export type NplDongRaw = {
   line_kind: string | null
   mat_code: string | null
   mat_name: string | null
+  /** Quy cách + ghi chú của dòng (30/12/2026) — ô tìm sổ Đơn mua của Kho. */
+  quy_cach?: string | null
+  ghi_chu?: string | null
   mat_unit: string | null
   nhom: string | null
 }
@@ -158,7 +161,7 @@ export const nplTheoLenhRepo = {
         db()
           .from('supply_purchase_order_lines')
           .select(
-            'id, po_id, material_id, qty_ordered, line_unit, line_name, line_kind, mat:warehouse_materials(code, name, unit, group_name, sub_group)',
+            'id, po_id, material_id, qty_ordered, line_unit, line_name, line_kind, spec, dimension_text, note, mat:warehouse_materials(code, name, unit, group_name, sub_group)',
           )
           .in('po_id', ids)
           .order('id')
@@ -177,6 +180,8 @@ export const nplTheoLenhRepo = {
           mat_code: (mat?.code as string) ?? null,
           mat_name: (mat?.name as string) ?? null,
           mat_unit: (mat?.unit as string) ?? null,
+          quy_cach: ((r.spec as string) || (r.dimension_text as string)) ?? null,
+          ghi_chu: (r.note as string) || null,
           nhom: ((mat?.sub_group as string) || (mat?.group_name as string)) ?? null,
         })
       }

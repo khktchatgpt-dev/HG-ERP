@@ -41,6 +41,12 @@ export function searchTokens(input: string, max = 5): string[] {
     .slice(0, max)
 }
 
+/**
+ * Kích thước viết đủ kiểu ("1000*800", "1000 × 800", "1000x800") quy về một dạng
+ * "1000x800". Không làm thì ô tìm coi "*" là dấu cách, còn "×" và "x" là hai chữ.
+ */
+export const chuanCo = (s: string) => s.replace(/(\d)\s*[x×*]\s*(?=\d)/gi, '$1x')
+
 /** Từ khoá quá ngắn thì tìm gần đúng chỉ tổ ra nhiễu — "gh" khớp mọi thứ. */
 export const worthFuzzy = (input: string): boolean => normalizeSearch(input).length >= 3
 

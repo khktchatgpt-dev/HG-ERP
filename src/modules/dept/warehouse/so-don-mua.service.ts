@@ -88,6 +88,8 @@ export async function loadSoDonMua(today: string): Promise<SdmDon[]> {
         closed: s?.closed ?? false,
         khu_cho: s?.khu_cho ?? 0,
         nhom: d.nhom,
+        quy_cach: d.quy_cach ?? null,
+        ghi_chu: d.ghi_chu ?? null,
       }
     }),
     phieu: new Map(

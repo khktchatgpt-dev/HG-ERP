@@ -29,7 +29,7 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ poId: string }>
-  searchParams: Promise<{ lenh?: string; tab?: string }>
+  searchParams: Promise<{ lenh?: string; tab?: string; dong?: string; tu?: string }>
 }) {
   const [user, { poId }, sp] = await Promise.all([
     authService.requirePageUser(),
@@ -86,6 +86,8 @@ export default async function Page({
       phan={phan}
       lenhLink={lenh ? { id: lenh.id, code: lenh.code } : null}
       tab={tab}
+      tuMon={sp.tu === 'mon'}
+      dongTim={data.lines.some((l) => l.id === sp.dong) ? sp.dong! : null}
       today={today}
       canEdit={canEdit}
     />

@@ -14,6 +14,10 @@ export const donHangHref = (lsxId: string) => `${URL_DON_HANG}/${lsxId}`
 export const donHref = (poId: string, lsxId?: string | null) =>
   `/warehouse/don-mua/${poId}${lsxId ? `?lenh=${lsxId}` : ''}`
 
+/** Trang đơn, tô sáng một dòng hàng. `tuMon`: mở từ Nhận hàng › Theo mặt hàng. */
+export const donDongHref = (poId: string, lineId: string, tuMon = false) =>
+  `/warehouse/don-mua/${poId}?dong=${lineId}${tuMon ? '&tu=mon' : ''}`
+
 export const LA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Trạng thái lệnh (đơn hàng) — chữ ngắn cho cột "Sản xuất". */

@@ -3,6 +3,16 @@ import { theoLo } from '@/server/theo-lo'
 import { apKhuCho } from '@/modules/dept/supply/khu-cho.repo'
 import type { DotMo } from '@/lib/kho-hang-ve'
 
+export type DongVatTu = {
+  id: string
+  po_id: string
+  material_id: string
+  spec: string | null
+  dimension_text: string | null
+  note: string | null
+  mat: { code: string; name: string; unit: string | null }
+}
+
 /** Lỗi của `theoLo` mang tên việc — biết ngay truy vấn nào hỏng. */
 const nem =
   (viec: string) =>
@@ -96,6 +106,19 @@ export const hangVeRepo = {
     ).catch(nem('suCoMoTheoDon'))
     for (const r of rows) out.set(r.po_id, (out.get(r.po_id) ?? 0) + 1)
     return out
+  },
+
+  /** Dòng VẬT TƯ của các đơn, kèm quy cách + ghi chú — cách xem "Theo mặt hàng". */
+  async dongVatTu(poIds: string[]): Promise<DongVatTu[]> {
+    return theoLo<DongVatTu>(poIds, (lo) =>
+      db()
+        .from('supply_purchase_order_lines')
+        .select(
+          'id, po_id, material_id, spec, dimension_text, note, mat:warehouse_materials!inner(code, name, unit)',
+        )
+        .in('po_id', lo)
+        .order('id'),
+    ).catch(nem('dongVatTu'))
   },
 
   /** Phần CÒN CHỜ (`qty_open`, 0154) theo dòng đơn — chốt thiếu đếm là xong. */

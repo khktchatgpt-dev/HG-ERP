@@ -35,7 +35,7 @@ import {
   tinhChu,
 } from '@/lib/kho-so-don-mua'
 import { ApNhom, ApNut, DauTrang, KhoKhung, Rong, TabNgang, ThanhTT } from '../_erp/khung'
-import { donHref } from '../don-hang/don-hang.shared'
+import { donDongHref, donHref } from '../don-hang/don-hang.shared'
 import { lenhGon } from '../ton/ton-lenh.shared'
 
 /** Một đơn bày tối đa ngần này dòng vật tư khớp; còn nữa thì một dòng "+n". */
@@ -170,9 +170,9 @@ export function SoDonMuaScreen({
     s.set('ro', ro)
     return `/api/dept/warehouse/don-mua/excel?${s}`
   }
-  const mo = (id: string) => {
+  const mo = (id: string, dongId?: string) => {
     ghiDonMo(id)
-    router.push(donHref(id))
+    router.push(dongId ? donDongHref(id, dongId) : donHref(id))
   }
   const phim = (e: KeyboardEvent<HTMLTableRowElement>, id: string) => {
     if (e.key === 'Enter') {
@@ -227,8 +227,8 @@ export function SoDonMuaScreen({
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Mã đơn, NCC, lệnh, mã / tên vật tư, số phiếu NCC…"
-          aria-label="Tìm theo mã đơn, NCC, lệnh, mã hoặc tên vật tư, số phiếu giao NCC"
+          placeholder="Tên hàng, NCC, quy cách, mã đơn, lệnh…"
+          aria-label="Tìm theo mã đơn, NCC, lệnh, mã hoặc tên vật tư, quy cách, ghi chú, số phiếu giao NCC"
           style={{ width: 260 }}
         />
         <select
@@ -499,18 +499,26 @@ export function SoDonMuaScreen({
                         </td>
                       )}
                     </tr>
-                    {khop.slice(0, DONG_KHOP_TOI_DA).map((x, i) => (
+                    {khop.slice(0, DONG_KHOP_TOI_DA).map((x) => (
                       <tr
-                        key={i}
+                        key={x.id}
                         className="sdm-dong"
-                        onClick={() => mo(d.id)}
-                        title={`Dòng khớp “${q.trim()}” của ${d.code} — bấm để mở đơn`}
+                        onClick={() => mo(d.id, x.id)}
+                        title={[
+                          `${x.ma} ${x.ten}`,
+                          x.quy_cach,
+                          x.ghi_chu,
+                          `Bấm để mở ${d.code} ở đúng dòng này`,
+                        ]
+                          .filter(Boolean)
+                          .join('\n')}
                       >
                         <td aria-hidden className="kh-mut r">
                           ↳
                         </td>
                         <td colSpan={cot - 1}>
                           <mark>{x.ma}</mark> {x.ten}
+                          {x.quy_cach && ` · ${x.quy_cach}`}
                           <span className="kh-mut">
                             {' '}
                             · đặt {so(x.dat)} · đã về {so(x.ve)} {x.dvt}
@@ -533,8 +541,7 @@ export function SoDonMuaScreen({
                       <tr className="sdm-dong" onClick={() => mo(d.id)}>
                         <td aria-hidden />
                         <td colSpan={cot - 1} className="kh-mut">
-                          +{khop.length - DONG_KHOP_TOI_DA} dòng khớp nữa · mở đơn để xem
-                          đủ
+                          +{khop.length - DONG_KHOP_TOI_DA} dòng nữa · mở đơn để xem đủ
                         </td>
                       </tr>
                     )}

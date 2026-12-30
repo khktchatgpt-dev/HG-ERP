@@ -76,6 +76,7 @@ const fmt = (n: number) => n.toLocaleString('vi-VN')
 export function PhieuNhapScreen({
   noi,
   suaLai = null,
+  dongTim = null,
   po,
   dot,
   dots,
@@ -114,6 +115,8 @@ export function PhieuNhapScreen({
   canEdit: boolean
   company: PrintCompany
   tpl: DocTemplate
+  /** Món vừa chọn ở trang đơn (`?dong=`) — con trỏ đứng sẵn ở ô Lần này của nó. */
+  dongTim?: string | null
   /** Cửa vào: khu Kho hay khu Cung ứng (nhận thay Kho). */
   noi: NoiNhan
   /** SỬA PHIẾU NHẬP (02/10/2026): phiếu cũ đã đảo — form điền sẵn số của nó. */
@@ -177,9 +180,15 @@ export function PhieuNhapScreen({
   )
 
   /** Dòng nhận ít hơn phần còn chờ — chỉ để biết, đơn tiếp tục chờ NCC (Q6). */
-  const dongThieu = rows.filter((r) => r.editable && r.qty > 0 && r.qty < r.qty_open - 1e-9)
+  const dongThieu = rows.filter(
+    (r) => r.editable && r.qty > 0 && r.qty < r.qty_open - 1e-9,
+  )
   const dongDu = dongVuot.map((x) => ({ r: x.r, du: x.v.vuot }))
-  const duKey = dongDu.map((d) => ({ po_line_id: d.r.po_line_id, code: d.r.code, name: d.r.name }))
+  const duKey = dongDu.map((d) => ({
+    po_line_id: d.r.po_line_id,
+    code: d.r.code,
+    name: d.r.name,
+  }))
   const cauDoiChieu =
     dongDu.length > 0
       ? `${dongDu.length} dòng dư${dongThieu.length ? ` · ${dongThieu.length} dòng thiếu` : ''} — đối chiếu khi Ghi sổ`
@@ -499,6 +508,7 @@ export function PhieuNhapScreen({
           kgCan={kgCan}
           chon={ngan.chon}
           selId={ngan.sel?.id ?? null}
+          dongTim={dongTim}
         />
       </ThanCoNgan>
 

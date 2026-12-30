@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useMemo, useState, type KeyboardEvent } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
 import {
   GOP_TU,
@@ -30,14 +30,42 @@ export function DongHang({
   data,
   phan,
   beRong,
+  dongTim = null,
+  nhanHref = null,
 }: {
   data: HangCuaDonData
   phan: PhanLenh | null
   beRong: number
+  /** Dòng mở từ "Theo mặt hàng" — tô sáng + cuộn tới khi vào trang. */
+  dongTim?: string | null
+  /** Link phiếu nhập đứng sẵn ở món; null = đơn chưa nhận được. */
+  nhanHref?: ((lineId: string) => string) | null
 }) {
   const { po, lines, docs, free_lines, shipments } = data
   const [locDong, setLocDong] = useState<'cho' | 'du' | 'all'>('all')
   const [mo, setMo] = useState<ReadonlySet<string>>(new Set())
+
+  const luoiRef = useRef<HTMLDivElement>(null)
+  // Theo cả `beRong`: lần đo đầu có thể đổi lưới sang thẻ, phần tử cũ không còn.
+  useEffect(() => {
+    if (!dongTim) return
+    luoiRef.current
+      ?.querySelector<HTMLElement>(`[data-id="${dongTim}"]`)
+      ?.scrollIntoView({ block: 'center' })
+  }, [dongTim, beRong])
+  const nutNhan = (l: DongDon) =>
+    nhanHref && l.open > 0 && !l.closed_short ? (
+      <Link
+        href={nhanHref(l.id)}
+        className="kh-lnk dm-nhan"
+        aria-label={`Nhận ${l.name}`}
+        title="Mở phiếu nhập, con trỏ đứng sẵn ở món này"
+        onClick={(e) => e.stopPropagation()}
+      >
+        Nhận
+      </Link>
+    ) : null
+  const nhanTim = <span className="kh-tag dm-tim-nhan">món vừa tìm</span>
 
   const meta = useMemo(() => phieuHieuLuc(docs), [docs])
   const cot = useMemo(
@@ -141,12 +169,18 @@ export function DongHang({
         />
       ) : the ? (
         <div
+          ref={luoiRef}
           className="kh-grid dh-the"
           role="list"
           aria-label={`Dòng hàng của ${po.code}`}
         >
           {dongHien.map((l) => (
-            <div key={l.id} role="listitem" className="dh-the-o">
+            <div
+              key={l.id}
+              role="listitem"
+              data-id={l.id}
+              className={l.id === dongTim ? 'dh-the-o dm-tim' : 'dh-the-o'}
+            >
               <span className="t">
                 <b className="kh-ma">{l.code ?? '—'}</b>
                 {l.closed_short ? (
@@ -157,16 +191,19 @@ export function DongHang({
                   <span className="kh-num kh-ok">đủ</span>
                 )}
               </span>
-              <span>{l.name}</span>
+              <span>
+                {l.name} {l.id === dongTim && nhanTim}
+              </span>
               <span className="kh-mut kh-num">
                 đặt {so(l.ordered)} · đã nhận {so(l.received)} {l.unit}
                 {(l.khu_cho ?? 0) > 0 && ` · khu chờ ${so(l.khu_cho)}`}
               </span>
+              {nutNhan(l)}
             </div>
           ))}
         </div>
       ) : (
-        <div className="kh-grid">
+        <div className="kh-grid" ref={luoiRef}>
           <table className="kh-tb dm-tb" aria-label={`Dòng hàng của ${po.code}`}>
             <colgroup>
               <col style={{ width: W.ma }} />
@@ -237,7 +274,10 @@ export function DongHang({
                 return (
                   <Fragment key={l.id}>
                     <tr
-                      className={dang ? 'd on' : 'd'}
+                      data-id={l.id}
+                      className={['d', dang && 'on', l.id === dongTim && 'dm-tim']
+                        .filter(Boolean)
+                        .join(' ')}
                       tabIndex={0}
                       aria-expanded={dang}
                       onClick={() => lat(l.id)}
@@ -254,6 +294,7 @@ export function DongHang({
                           .filter(Boolean)
                           .join(String.fromCharCode(10))}
                       >
+                        {l.id === dongTim && nhanTim}
                         {l.name}
                         {(l.spec || l.line_note) && (
                           <span className="dh-phu">
@@ -326,7 +367,10 @@ export function DongHang({
                         {l.closed_short ? (
                           <span className="kh-tag">chốt thiếu</span>
                         ) : l.open > 0 ? (
-                          <span className="kh-warn">{so(l.open)}</span>
+                          <>
+                            <span className="kh-warn">{so(l.open)}</span>
+                            {nutNhan(l)}
+                          </>
                         ) : (
                           <span className="kh-empty">·</span>
                         )}

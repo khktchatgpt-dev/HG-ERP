@@ -31,13 +31,13 @@ afterEach(() => {
 
 type Props = Parameters<typeof PhieuNhapScreen>[0]
 
-function dung(goiY?: (r: DongNhan) => number) {
+function dung(goiY?: (r: DongNhan) => number, viTri?: number) {
   api.mockResolvedValue({ id: 'doc', code: 'PNK-TEST', po_status: 'partial' })
   const p = structuredClone(fixtures['PO-2026-0077']) as unknown as Props
   p.rows = p.rows.map((r) => ({ ...r, qty: 0, goi_y: goiY ? goiY(r) : r.qty_open }))
   render(
     <ToastProvider>
-      <PhieuNhapScreen {...p} />
+      <PhieuNhapScreen {...p} dongTim={viTri == null ? null : p.rows[viTri].po_line_id} />
     </ToastProvider>,
   )
 }
@@ -64,6 +64,13 @@ describe('phiếu nhập — Lần này để trống (K1)', () => {
     expect(gui()).toBeNull()
     // Câu chặn nhảy con trỏ về ô Lần này đầu tiên.
     expect(document.activeElement).toBe(o('NH-0513'))
+  })
+
+  it('mở từ một món ở trang đơn: con trỏ đứng sẵn ở ô của món đó, số vẫn trống', () => {
+    dung(undefined, 1)
+    const el = document.getElementById('lan-nay-1') as HTMLInputElement
+    expect(document.activeElement).toBe(el)
+    expect(el.value).toBe('')
   })
 
   it('"điền đủ" một dòng, gõ số thật dòng kia → chỉ gửi đúng hai số đó', async () => {

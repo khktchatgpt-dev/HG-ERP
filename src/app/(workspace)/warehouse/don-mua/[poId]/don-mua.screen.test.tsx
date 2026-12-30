@@ -99,6 +99,32 @@ describe('Kho · trang một đơn', () => {
     ).toBe('/warehouse/phieu/d99')
   })
 
+  it('mở từ Theo mặt hàng: tô đúng dòng vừa tìm, vẫn mở lịch sử được', () => {
+    dung({ dongTim: 'l4', tuMon: true })
+    const tr = screen.getByText('món vừa tìm').closest('tr')!
+    expect(tr.textContent).toContain('PKN0404')
+    expect([...tr.classList]).toEqual(['d', 'dm-tim'])
+    fireEvent.click(tr)
+    expect([...tr.classList]).toEqual(['d', 'on', 'dm-tim'])
+    expect(screen.getByRole('link', { name: 'Theo mặt hàng' }).getAttribute('href')).toBe(
+      '/warehouse/nhap/mat-hang',
+    )
+  })
+
+  it('Nhận một món: đúng đợt chở món đó, con trỏ đứng sẵn; dòng đã đủ không có nút', () => {
+    dung({ dongTim: 'l4' })
+    const u = '/warehouse/nhap/id-PO-2026-0100?dot=dot-2&dong=l4'
+    const link = (ten: string) => screen.getByRole('link', { name: ten }).getAttribute('href') // prettier-ignore
+    expect(link('Nhận Nút chân 30x60x10, nâu')).toBe(u)
+    expect(link('Nhận hàng')).toBe(u)
+    expect(screen.queryByRole('link', { name: 'Nhận Pat nhựa gắn sắt' })).toBeNull()
+  })
+
+  it('không có quyền ghi kho: không có nút Nhận ở dòng', () => {
+    dung({ canEdit: false })
+    expect(screen.queryByRole('link', { name: /^Nhận / })).toBeNull()
+  })
+
   it('tab Đợt giao: đợt 1 "đã nhập đủ trước hạn"; tab Phiếu: ngày theo giờ VN', () => {
     dung()
     tab(/^Đợt giao/)

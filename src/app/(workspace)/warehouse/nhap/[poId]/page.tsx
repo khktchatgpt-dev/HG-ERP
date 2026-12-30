@@ -24,7 +24,7 @@ export default async function Page({
 }: {
   params: Promise<{ poId: string }>
   /** `sua` = phiếu cũ đã đảo để LẬP LẠI — Sửa phiếu ở chi tiết phiếu Kho (12/10/2026). */
-  searchParams: Promise<{ dot?: string; sua?: string }>
+  searchParams: Promise<{ dot?: string; sua?: string; dong?: string }>
 }) {
   const user = await authService.requirePageUser()
   const [{ poId }, sp] = await Promise.all([params, searchParams])
@@ -52,5 +52,5 @@ export default async function Page({
     )
   }
 
-  return <PhieuNhapScreen {...r.props} />
+  return <PhieuNhapScreen {...r.props} dongTim={sp.dong ?? null} />
 }

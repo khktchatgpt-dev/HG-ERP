@@ -1,6 +1,6 @@
 import { ngayQua } from './npl-theo-lenh'
 import { tinhDon, type KdDong, type KdTinh } from './kho-don-theo-lenh'
-import { normalizeSearch, searchTokens } from './search-text'
+import { chuanCo, normalizeSearch, searchTokens } from './search-text'
 
 /**
  * KHO · SỔ ĐƠN MUA (B1, 07/12/2026 — bản vẽ
@@ -23,6 +23,8 @@ import { normalizeSearch, searchTokens } from './search-text'
  */
 
 export type SdmDong = {
+  /** Id dòng đơn — bấm dòng khớp thì trang đơn tô sáng đúng dòng này. */
+  id: string
   ma: string
   ten: string
   dvt: string
@@ -34,6 +36,8 @@ export type SdmDong = {
   /** Đang ở khu chờ (hỏng / sai chưa xử lý). */
   khu_cho: number
   nhom: string | null
+  quy_cach?: string | null
+  ghi_chu?: string | null
 }
 
 export type SdmDon = {
@@ -89,6 +93,8 @@ export type SdmVao = {
     closed: boolean
     khu_cho: number
     nhom: string | null
+    quy_cach?: string | null
+    ghi_chu?: string | null
   }[]
   /** Phiếu nhập còn hiệu lực (phiếu đã đảo đã bỏ) theo đơn. */
   phieu: Map<string, { date: string; so_ncc: string | null }[]>
@@ -154,6 +160,7 @@ export function buildSoDonMua(v: SdmVao): SdmDon[] {
         ),
       ],
       dong: raw.map((x, i) => ({
+        id: x.id,
         ma: x.ma,
         ten: x.ten,
         dvt: x.dvt,
@@ -162,6 +169,8 @@ export function buildSoDonMua(v: SdmVao): SdmDon[] {
         con: kd[i].thieu,
         khu_cho: x.khu_cho,
         nhom: x.nhom,
+        quy_cach: x.quy_cach ?? null,
+        ghi_chu: x.ghi_chu ?? null,
       })),
     })
   }
@@ -255,8 +264,13 @@ export const dangLoc = (l: SdmLoc) =>
  *      nằm ở trường của đơn VÀ đủ "nặng" — có chữ cái và dài ≥ 3, hoặc toàn số mà
  *      dài ≥ 4. Không thì "phi 6" ăn số 6 trong "PO-2026-…" rồi bày mọi dòng
  *      "phi 8"; "xốp D16 920" ăn số phiếu NCC "PG-920" rồi bày dòng D16 1500.
+ *
+ * 30/12/2026 (hàng về không có số đơn, chỉ biết tên hàng + NCC): dòng tính cả QUY
+ * CÁCH; không gì khớp mới xét tới GHI CHÚ (đầy số nên dễ trúng nhầm); chữ thuần hai
+ * ký tự cũng "nặng" — không thì "hà bắc xốp", "an khương túi" không ra gì.
  */
-const nangTu = (t: string) => (/[a-z]/.test(t) ? t.length >= 3 : t.length >= 4)
+const nangTu = (t: string) =>
+  /^[a-z]+$/.test(t) ? t.length >= 2 : /[a-z]/.test(t) ? t.length >= 3 : t.length >= 4
 /**
  * Từ khoá phải ĐỨNG ĐẦU một từ / một con số (đo 11/12: "phi 6" từng ra 23 đơn —
  * phi 16, 0.6 ly, "gra-phi-t", "Dol-phi-n"):
@@ -265,28 +279,66 @@ const nangTu = (t: string) => (/[a-z]/.test(t) ? t.length >= 3 : t.length >= 4)
  *   · bắt đầu bằng chữ số → trước nó không phải chữ số / dấu thập phân ("6" khớp
  *     "phi 6", "6m", "BL6x20", "SON0112" khi gõ "0112"; không khớp "16", "0.6").
  */
-function coTu(hay: string, t: string): boolean {
+export function coTu(hay: string, t: string): boolean {
   const truocCam = /^\d/.test(t) ? /[\d.,]/ : /[a-z]/
   for (let i = hay.indexOf(t); i >= 0; i = hay.indexOf(t, i + 1))
     if (i === 0 || !truocCam.test(hay[i - 1])) return true
   return false
 }
 export function timTrongDon(d: SdmDon, q: string): { khop: boolean; dong: SdmDong[] } {
-  const toks = searchTokens(q, 8)
+  const toks = searchTokens(chuanCo(q), 8)
   if (toks.length === 0) return { khop: true, dong: [] }
-  const chu = d.dong.map((x) => normalizeSearch(`${x.ma} ${x.ten}`))
+  const chu = d.dong.map((x) =>
+    normalizeSearch(chuanCo(`${x.ma} ${x.ten} ${x.quy_cach ?? ''}`)),
+  )
   const du = d.dong.filter((_, i) => toks.every((t) => coTu(chu[i], t)))
   if (du.length) return { khop: true, dong: du }
   const truong = normalizeSearch([d.code, d.ncc, ...d.lenh, ...d.so_ncc].join(' '))
-  if (toks.every((t) => coTu(truong, t))) return { khop: true, dong: [] }
+  if (toks.every((t) => coTu(truong, t)))
+    // Tên NCC có sẵn tên hàng ("Mút Xốp Hà Bắc" + "xốp"): vẫn bày các món đó.
+    return {
+      khop: true,
+      dong: d.dong.filter((_, i) =>
+        toks.some((t) => /^[a-z]{3,}$/.test(t) && coTu(chu[i], t)),
+      ),
+    }
   const tron = d.dong.filter((_, i) =>
     toks.every((t) => coTu(chu[i], t) || (nangTu(t) && coTu(truong, t))),
   )
-  return { khop: tron.length > 0, dong: tron }
+  if (tron.length) return { khop: true, dong: tron }
+  const nho = d.dong.filter((x, i) => {
+    if (!x.ghi_chu) return false
+    const ca = `${chu[i]} ${normalizeSearch(chuanCo(x.ghi_chu))}`
+    return toks.every((t) => coTu(ca, t) || (nangTu(t) && coTu(truong, t)))
+  })
+  return { khop: nho.length > 0, dong: nho }
 }
 
-/** Dòng của đơn khớp ô tìm — bày dưới đơn. Rỗng khi khớp ở trường của đơn. */
-export const dongKhop = (d: SdmDon, q: string): SdmDong[] => timTrongDon(d, q).dong
+/** Đơn đã duyệt, còn hàng chưa về. */
+const donConCho = (d: SdmDon) => d.tinh === 'chua_ve' || d.tinh === 'mot_phan'
+
+/**
+ * Dòng bày dưới đơn khi đang tìm, món còn chờ trước. Khớp theo TÊN NCC mà không trúng
+ * món nào thì bày các món đơn còn chờ — hàng về chỉ biết NCC vẫn dò ra được món. Khớp
+ * ở mã đơn / lệnh / số phiếu thì không bày.
+ */
+export function dongKhop(d: SdmDon, q: string): SdmDong[] {
+  const { khop, dong } = timTrongDon(d, q)
+  if (dong.length)
+    return [...dong].sort((a, b) => Number(b.con > EPS) - Number(a.con > EPS))
+  const toks = searchTokens(chuanCo(q), 8)
+  const ncc = normalizeSearch(d.ncc)
+  return khop && toks.length > 0 && donConCho(d) && toks.every((t) => coTu(ncc, t))
+    ? d.dong.filter((x) => x.con > EPS)
+    : []
+}
+
+/** Đơn còn chờ thứ đang tìm và nhận được — đứng trên khi tìm để nhập kho. */
+const conChoMon = (d: SdmDon, q: string) => {
+  if (!donConCho(d)) return false
+  const { dong } = timTrongDon(d, q)
+  return dong.length === 0 || dong.some((x) => x.con > EPS)
+}
 
 /** Lọc mọi trục TRỪ rổ — số trên tab đếm trên tập này. */
 export function locDon(ds: readonly SdmDon[], l: SdmLoc, today: string): SdmDon[] {
@@ -327,9 +379,12 @@ export function dsTrongRo(
   ro: SdmRo,
   today: string,
 ): SdmDon[] {
-  return locDon(ds, l, today)
+  const ra = locDon(ds, l, today)
     .filter((d) => trongRo(d, ro))
     .sort(xepDon)
+  if (!l.q.trim()) return ra
+  const cho = new Set(ra.filter((d) => conChoMon(d, l.q)))
+  return [...ra.filter((d) => cho.has(d)), ...ra.filter((d) => !cho.has(d))]
 }
 
 /** Khu chờ của đơn thành chữ: một dòng thì "120 kg", nhiều dòng thì "3 dòng". */

@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { isoToVn } from '@/lib/date-vn'
 import type { NhanDot } from '@/lib/kho-dot-giao'
 import {
@@ -51,6 +51,7 @@ export function LuoiNhan({
   kgCan,
   chon,
   selId,
+  dongTim = null,
 }: {
   rows: DongNhan[]
   /** Câu đơn vị theo dòng đơn: chặn (đơn đặt khác ĐVT kho) / nhắc hệ số lô lệch. */
@@ -69,11 +70,22 @@ export function LuoiNhan({
   /** Đứng ở dòng nào thì ngăn phải bày mã đó. */
   chon: (vt: MaDangChon, mở?: boolean) => void
   selId: string | null
+  /** Dòng đơn cần đặt con trỏ khi vào phiếu. */
+  dongTim?: string | null
 }) {
   const khung = useRef<HTMLDivElement>(null)
   const rong = useBeRong(khung)
   const gon = rong > 0 && rong < GON
   const hep = rong > 0 && rong < HEP
+  const dien = rong > 0 && rong < 600
+  const viTri = dongTim ? rows.findIndex((r) => r.po_line_id === dongTim) : -1
+  // Theo cả `dien`: lần đo đầu có thể đổi lưới sang khối, ô cũ không còn.
+  useEffect(() => {
+    if (viTri < 0) return
+    const o = document.getElementById(`lan-nay-${viTri}`)
+    o?.scrollIntoView({ block: 'center' })
+    o?.focus({ preventScroll: true })
+  }, [viTri, dien])
   const [moGhiChu, setMoGhiChu] = useState<Set<number>>(new Set())
   const lat = (i: number) =>
     setMoGhiChu((s) => {
@@ -148,7 +160,7 @@ export function LuoiNhan({
   /* ĐIỆN THOẠI (K5, khung < 600px): mỗi dòng hàng một khối — số đứng trên, ô Lần
      này to, ghi chú cả bề ngang. Cùng id ô (`lan-nay-i`, `ghi-chu-i`) để thanh chốt
      nhảy tới được. */
-  if (rong > 0 && rong < 600)
+  if (dien)
     return (
       <div ref={khung} className="kh-pl" aria-label="Dòng hàng nhận">
         {rows.map((r, i) => {

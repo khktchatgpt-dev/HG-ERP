@@ -358,6 +358,7 @@ describe('soDonMuaUrl', () => {
 
 describe('timTrongDon — khớp theo TỪNG DÒNG, không rải chữ khắp đơn', () => {
   const dong = (ma: string, ten: string) => ({
+    id: ma,
     ma,
     ten,
     dvt: 'Tấm',
@@ -465,5 +466,60 @@ describe('người phụ trách', () => {
     expect(lienHeChu({ ten: '', chuc: null, sdt: null })).toBe(
       'Chưa rõ người phụ trách · chưa có số điện thoại',
     )
+  })
+})
+
+describe('hàng về chỉ biết tên hàng + NCC (30/12/2026)', () => {
+  const d = (
+    id: string,
+    tinh: SdmDon['tinh'],
+    con: number,
+    p: Partial<SdmDon['dong'][number]> = {},
+  ) =>
+    // prettier-ignore
+    ({
+      id,
+      code: 'PO-2026-0' + id,
+      status: 'confirmed',
+      lenh: [],
+      ncc: 'Mút Xốp HÀ BẮC',
+      hen: null,
+      tinh,
+      tre: null,
+      dong_du: 0,
+      dong_tong: 1,
+      su_co: 0,
+      phieu: con ? 0 : 1,
+      phieu_cuoi: con ? null : '2026-12-01',
+      nguoi: '',
+      nguoi_chuc: null,
+      nguoi_sdt: null,
+      so_ncc: [],
+      dong: [
+        { id: 'l' + id, ma: 'XOP01', ten: 'Xốp D8', dvt: 'Tấm', dat: 10, ve: 10 - con, con, khu_cho: 0, nhom: null, quy_cach: '1000*800*50mm', ghi_chu: 'ghế Tilos', ...p }, // prettier-ignore
+      ],
+    }) satisfies SdmDon
+  it('tìm được theo quy cách, chữ NCC hai ký tự và ghi chú', () => {
+    const x = d('1', 'chua_ve', 10)
+    for (const q of ['ha bac xop 1000x800', '1000 * 800', 'xop tilos', 'ha bac tilos'])
+      expect(dongKhop(x, q).map((r) => r.id)).toEqual(['l1'])
+    expect(timTrongDon(x, 'xop halli').khop).toBe(false)
+  })
+  it('tìm theo NCC: bày món còn chờ; đơn đã đủ hoặc tìm theo mã đơn thì không', () => {
+    const x = d('1', 'chua_ve', 10)
+    expect(dongKhop(x, 'ha bac xop').map((r) => r.id)).toEqual(['l1'])
+    expect(dongKhop(x, 'ha bac').map((r) => r.id)).toEqual(['l1'])
+    const y = d('4', 'chua_ve', 10, { ten: 'Mút D8 xám' })
+    expect(dongKhop(y, 'ha bac xop').map((r) => r.id)).toEqual(['l4'])
+    expect(dongKhop(d('1', 'du', 0), 'ha bac')).toEqual([])
+    expect(dongKhop(x, 'PO-2026-01')).toEqual([])
+    const ds = [d('1', 'du', 0), d('3', 'chua_ve', 10)]
+    expect(dsTrongRo(ds, { ...LOC_TRONG, q: 'ha bac' }, 'all', TODAY)[0].id).toBe('3')
+  })
+  it('đang tìm: đơn còn chờ đúng món đứng trước đơn đã về đủ; đơn nháp không chen lên', () => {
+    const ds = [d('1', 'du', 0), d('2', 'chua_dat', 10), d('3', 'chua_ve', 10)]
+    const ids = (q: string) => dsTrongRo(ds, { ...LOC_TRONG, q }, 'all', TODAY).map((x) => x.id) // prettier-ignore
+    expect(ids('xop')).toEqual(['3', '1', '2'])
+    expect(ids('')).toEqual(['1', '3', '2'])
   })
 })

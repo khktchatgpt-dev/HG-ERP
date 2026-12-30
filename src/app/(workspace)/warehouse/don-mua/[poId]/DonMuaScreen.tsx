@@ -12,6 +12,7 @@ import { maGon } from '@/lib/kho-don-mua-trang'
 import { useBeRong } from '@/lib/use-be-rong'
 import { useLocalPref } from '@/lib/use-local-pref'
 import { KHOA_URL_SO, URL_SO_DON_MUA } from '@/lib/kho-so-don-mua'
+import { KHOA_URL_MON, URL_MON_CHO } from '@/lib/kho-mon-cho'
 import {
   ApNhom,
   ApNut,
@@ -52,6 +53,8 @@ export function DonMuaScreen({
   phan,
   lenhLink,
   tab: tabDau,
+  dongTim = null,
+  tuMon = false,
   today,
   canEdit,
 }: {
@@ -60,6 +63,10 @@ export function DonMuaScreen({
   /** Lệnh trên URL (kể cả khi đơn không thuộc lệnh đó) — cho đường dẫn quay lại. */
   lenhLink: { id: string; code: string } | null
   tab: DonTab
+  /** Dòng vừa bấm ở Nhận hàng › Theo mặt hàng (`?dong=`) — tô sáng, cuộn tới. */
+  dongTim?: string | null
+  /** Mở từ Nhận hàng › Theo mặt hàng — đường quay lại trỏ về đó. */
+  tuMon?: boolean
   today: string
   canEdit: boolean
 }) {
@@ -73,6 +80,11 @@ export function DonMuaScreen({
   // "Kho › Đơn mua" về đúng lượt tìm vừa xem (sổ ghi địa chỉ vào sessionStorage).
   const [soDaXem] = useLocalPref(KHOA_URL_SO, URL_SO_DON_MUA, 'session')
   const veSo = /^\/warehouse\/don-mua(\?|$)/.test(soDaXem) ? soDaXem : URL_SO_DON_MUA
+
+  const [monDaXem] = useLocalPref(KHOA_URL_MON, URL_MON_CHO, 'session')
+  const veMon = /^\/warehouse\/nhap\/mat-hang(\?|$)/.test(monDaXem)
+    ? monDaXem
+    : URL_MON_CHO
 
   const doiTab = (t: DonTab) => {
     setTab(t)
@@ -110,13 +122,29 @@ export function DonMuaScreen({
   const open = new Map(lines.map((l) => [l.id, l.open]))
   const xongDot = (s: (typeof shipments)[number]) =>
     s.lines.length > 0 && s.lines.every((l) => (open.get(l.po_line_id) ?? 1) <= 0)
-  const keTiep =
-    shipments
-      .filter((s) => s.status === 'planned' || s.status === 'arrived')
-      .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.seq - b.seq))
-      .find((s) => !xongDot(s)) ?? null
+  const dotMo = shipments
+    .filter((s) => s.status === 'planned' || s.status === 'arrived')
+    .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.seq - b.seq))
+    .filter((s) => !xongDot(s))
+  const keTiep = dotMo[0] ?? null
+  /**
+   * Phiếu nhập cho MỘT món: đợt sớm nhất còn mở có chở món đó (không có thì không
+   * theo đợt), con trỏ đặt sẵn ở ô "Lần này" của món.
+   */
+  const hrefNhan = (lineId: string | null) => {
+    const dot = lineId
+      ? dotMo.find((s) => s.lines.some((l) => l.po_line_id === lineId))
+      : keTiep
+    const s = new URLSearchParams()
+    if (dot) s.set('dot', dot.id)
+    if (lineId) s.set('dong', lineId)
+    return `/warehouse/nhap/${po.id}${s.size ? `?${s}` : ''}`
+  }
   const conCho = lines.filter((l) => l.open > 0 && !l.closed_short).length
   const done = lines.length - conCho
+  /** Món vừa tìm còn chờ thì nút Nhận hàng mở thẳng vào ô của nó. */
+  const dongTimCho =
+    lines.find((l) => l.id === dongTim && l.open > 0 && !l.closed_short)?.id ?? null
   const suCoMo = issues.filter((i) => i.status === 'mo').length
   const tre =
     po.expected_at && (tinh === 'mot_phan' || tinh === 'chua_ve')
@@ -179,6 +207,10 @@ export function DonMuaScreen({
               <Link href={`${URL_DON_HANG}?chon=${lenhLink.id}`}>Đơn mua theo lệnh</Link>{' '}
               › <Link href={donHangHref(lenhLink.id)}>{lenhLink.code}</Link>
             </>
+          ) : tuMon ? (
+            <>
+              Kho › Nhận hàng › <Link href={veMon}>Theo mặt hàng</Link>
+            </>
           ) : (
             <>
               Kho › <Link href={veSo}>Đơn mua</Link>
@@ -217,11 +249,7 @@ export function DonMuaScreen({
               <ApNut
                 primary
                 icon={<ArrowDownToLine size={15} aria-hidden />}
-                href={
-                  khoa
-                    ? undefined
-                    : `/warehouse/nhap/${po.id}${keTiep ? `?dot=${keTiep.id}` : ''}`
-                }
+                href={khoa ? undefined : hrefNhan(dongTimCho)}
                 why={khoa}
                 onWhy={setVuong}
               >
@@ -324,7 +352,13 @@ export function DonMuaScreen({
             }
           />
         ) : (
-          <DongHang data={data} phan={phan} beRong={beRong} />
+          <DongHang
+            data={data}
+            phan={phan}
+            beRong={beRong}
+            dongTim={dongTim}
+            nhanHref={khoa ? null : hrefNhan}
+          />
         ))}
       {tab === 'phieu' && (
         <PhieuKho data={data} today={today} onXemDong={() => doiTab('dong')} />

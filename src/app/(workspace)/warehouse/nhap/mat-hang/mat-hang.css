@@ -1,0 +1,14 @@
+/* Kho · Nhận hàng theo mặt hàng — phần riêng trên nền `_erp/kho.css`. */
+.kh.kh .kh-fb input[type='search'].mh-tim {
+  width: 340px;
+  max-width: 100%;
+}
+.kh.kh .mh-khoi {
+  display: block;
+}
+.kh.kh .mh-tre {
+  color: var(--kh-stop);
+}
+.kh.kh .kh-tb .mh-nhieu {
+  margin-right: 6px;
+}
