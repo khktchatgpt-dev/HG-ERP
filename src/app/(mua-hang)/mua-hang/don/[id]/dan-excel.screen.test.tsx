@@ -42,7 +42,7 @@ afterEach(() => {
   api.mockReset()
 })
 
-async function moHop() {
+async function moHop(chuaMa = 2) {
   const onConfirm = vi.fn<(x: { lines: Line[] }) => void>()
   render(
     <ToastProvider>
@@ -64,10 +64,48 @@ async function moHop() {
   const to = ['Tên hàng\tĐVT\tSL\tĐơn giá', 'Nệm Halli hồng\tCái\t6\t100', 'Nệm Halli tím\tcái\t2\t200', 'Nệm Sirdal\tcái\t3\t300'].join('\n') // prettier-ignore
   fireEvent.change(document.querySelector('textarea')!, { target: { value: to } })
   fireEvent.click(screen.getByRole('button', { name: 'Khớp mã 3 dòng' }))
-  await screen.findByText(/Tạo mã mới cho cả 2 dòng/)
+  await screen.findByText(new RegExp(`Tạo mã mới cho cả ${chuaMa} dòng`))
   return onConfirm
 }
 const nut = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+
+describe('danh sách nhóm vật tư', () => {
+  const luot = () => api.mock.calls.filter(([u]) => String(u).includes('taxonomy')).length
+  it('tải ngay khi mở hộp, bấm Khớp mã không tải lại', async () => {
+    const mo = moHop()
+    expect(luot()).toBe(1)
+    await mo
+    expect(luot()).toBe(1)
+  })
+  it('lượt tải sẵn bị hỏng thì tải lại lúc khớp mã', async () => {
+    const that = api.getMockImplementation()!
+    let hong = false
+    api.mockImplementation(async (url: string, o?: unknown) => {
+      if (url.includes('taxonomy') && !hong) {
+        hong = true
+        throw new ApiError(500, 'hỏng')
+      }
+      return that(url, o)
+    })
+    await moHop()
+    expect(luot()).toBe(2)
+    fireEvent.click(nut('Tạo mã mới cho cả 2 dòng chưa có mã'))
+    expect(nut('Tạo 2 mã mới')).toBeTruthy()
+  })
+})
+
+it('dòng có nhiều mã đúng cỡ: nhắc chọn, không bị kéo vào mở mã mới hàng loạt', async () => {
+  const that = api.getMockImplementation()!
+  api.mockImplementation(async (url: string, o?: unknown) => {
+    const r = await that(url, o)
+    if (url.includes('/match')) r.results[1].dungCo = 2
+    return r
+  })
+  await moHop(1)
+  expect(screen.getByText(/dòng có nhiều mã đúng cỡ, chọn một/)).toBeTruthy()
+  fireEvent.click(nut('Tạo mã mới cho cả 1 dòng chưa có mã'))
+  expect(nut('Tạo 1 mã mới')).toBeTruthy()
+})
 
 describe('tồn kho ngay trong hộp', () => {
   it('mã đã khớp hiện tồn, khả dụng, đang về và báo khi kho đủ', async () => {

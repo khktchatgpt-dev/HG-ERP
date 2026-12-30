@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Btn,
   Grid,
@@ -16,7 +16,7 @@ import {
   Th,
 } from '@/components/kit'
 import { api, apiErrorText } from '@/lib/api'
-import { sureKey } from '@/lib/material-key'
+import { traiCo } from '@/lib/khop-co'
 import type { PoMaterial } from '@/lib/po-material.types'
 import {
   PASTE_ROLE_LABEL,
@@ -59,7 +59,7 @@ import { TonTrongHopDan, useTonKhiMua, type DonDeDocTon } from './ton-vat-tu'
  * (2) khớp mã, soát, vào đơn. Không nuốt dòng nào im lặng, và tiền đọc được phải
  * đối chiếu với tổng ghi trên tờ (25/12/2026 — tờ Trung Nam từng bị đọc GIÁ thành SL).
  */
-type MatchResult = { match: PoMaterial | null; candidates: PoMaterial[]; confidence: 'code' | 'sure' | 'fuzzy' | null } // prettier-ignore
+type MatchResult = { match: PoMaterial | null; candidates: PoMaterial[]; confidence: 'code' | 'sure' | 'fuzzy' | null; dungCo?: number } // prettier-ignore
 type PasteRow = {
   pasted: PastedPoLine
   result: MatchResult
@@ -75,13 +75,15 @@ type Choice = 'skip' | 'free' | 'moi' | 'tim' | number
 /** Dòng đơn đã dựng xong — màn chỉ việc nối vào lưới. */
 export type PasteConfirm = { lines: Line[] }
 
-/** Cùng quy cách khi chỉ khác khoảng trắng / dấu nhân / đuôi mm. */
-const cungCo = (a: string, b: string) => {
-  const k = (s: string) => sureKey(s.replace(/[×*]/g, 'x')).replace(/mm$/, '')
-  return k(a) === k(b)
-}
+/** Có mã đúng tên đúng cỡ nhưng hơn một: người soạn chọn, đừng mở mã mới hàng loạt. */
+const phaiChon = (r: PasteRow) =>
+  r.choice === 'skip' && !r.result.match && !r.vuaTao && (r.result.dungCo ?? 0) > 1
+const chuaCoMa = (r: PasteRow) =>
+  r.choice === 'skip' && !r.result.match && !r.vuaTao && !phaiChon(r)
 const num = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 4 })
 const VAI = Object.entries(PASTE_ROLE_LABEL) as [PasteRole, string][]
+
+const taiNhom = () => api<MaterialTaxonomy>('/api/dept/warehouse/material-taxonomy').catch(() => null) // prettier-ignore
 
 export function DanExcelSheet({
   template,
@@ -107,6 +109,11 @@ export function DanExcelSheet({
   const [rows, setRows] = useState<PasteRow[] | null>(null)
   const [tax, setTax] = useState<MaterialTaxonomy>(TAX_RONG)
   const [daSoat, setDaSoat] = useState(false)
+  // Tải sẵn lúc mở hộp: lượt này có khi 6 giây, chờ tới lúc bấm "Khớp mã" mới tải là đứng hộp.
+  const nhomSan = useRef<ReturnType<typeof taiNhom> | null>(null)
+  useEffect(() => {
+    nhomSan.current ??= taiNhom()
+  }, [])
 
   const doc = useMemo(
     () => parsePoPaste(text, 100, { currency, giaQuyDoi: !!HAI_GIA[template], roles }),
@@ -134,9 +141,8 @@ export function DanExcelSheet({
     setErr(null)
     try {
       // Danh sách nhóm / ĐVT chỉ cần cho dòng phải mở mã: hỏng thì vẫn khớp mã được.
-      const taiNhom = api<MaterialTaxonomy>('/api/dept/warehouse/material-taxonomy').catch(() => TAX_RONG) // prettier-ignore
-      const { results } = await api<{ results: MatchResult[] }>('/api/dept/supply/po-materials/match', { method: 'POST', body: { items: doc.lines.map((l) => ({ name: l.name.slice(0, 200), code: l.code?.slice(0, 60), spec: l.spec?.slice(0, 200) })) } }) // prettier-ignore
-      const nhom = await taiNhom
+      const { results } = await api<{ results: MatchResult[] }>('/api/dept/supply/po-materials/match', { method: 'POST', body: { items: doc.lines.map((l) => ({ name: l.name.slice(0, 200), code: l.code?.slice(0, 60), spec: l.spec?.slice(0, 200), unit: l.unit?.slice(0, 60) })) } }) // prettier-ignore
+      const nhom = (await nhomSan.current) ?? (await taiNhom()) ?? TAX_RONG
       setTax(nhom)
       setDaSoat(false)
       setRows(
@@ -175,7 +181,8 @@ export function DanExcelSheet({
   const lech = dong.filter((l, i) => l && lechTien(template, l, rows![i].pasted, currency) != null).length // prettier-ignore
   const fuzzy = (rows ?? []).filter((r) => r.result.confidence === 'fuzzy' && r.choice !== 'skip').length // prettier-ignore
   const none = (rows ?? []).filter((r, i) => !dong[i] && r.choice !== 'moi').length
-  const chuaMa = (rows ?? []).filter((r) => r.choice === 'skip' && !r.result.match && !r.vuaTao).length // prettier-ignore
+  const chuaMa = (rows ?? []).filter(chuaCoMa).length
+  const canChon = (rows ?? []).filter(phaiChon).length
   const cho = (rows ?? []).filter((r) => r.choice === 'moi')
   const thieu = cho.filter((r) => thieuGi(r.moi).length > 0).length
   /** Dòng phải nhìn lại trước khi mở mã: đang có mã gần giống, hoặc ĐVT lạ. */
@@ -191,7 +198,7 @@ export function DanExcelSheet({
   }
   function khaiHet() {
     setDaSoat(false)
-    setRows((rs) => rs!.map((r) => (r.choice === 'skip' && !r.result.match && !r.vuaTao ? { ...r, choice: 'moi' } : r))) // prettier-ignore
+    setRows((rs) => rs!.map((r) => (chuaCoMa(r) ? { ...r, choice: 'moi' } : r)))
   }
 
   /** Tạo lần lượt — số mã cấp nối tiếp theo nhóm nên không gửi song song. */
@@ -314,6 +321,11 @@ export function DanExcelSheet({
                 <b className="num">{none}</b> dòng chưa có mã, sẽ không vào đơn
               </span>
             )}
+            {canChon > 0 && (
+              <span className="k-t-warn">
+                <b className="num">{canChon}</b> dòng có nhiều mã đúng cỡ, chọn một
+              </span>
+            )}
             {lech > 0 && (
               <span className="k-t-stop">
                 <b className="num">{lech}</b> dòng lệch tiền với tờ
@@ -394,13 +406,13 @@ export function DanExcelSheet({
               {rows.map((r, i) => {
                 const p = r.pasted
                 const l = dong[i]
-                const tone = r.result.confidence === 'fuzzy' ? 'warn' : r.result.confidence ? 'done' : 'neutral' // prettier-ignore
-                const label = r.result.confidence === 'code' ? 'theo mã' : r.result.confidence === 'sure' ? 'chắc' : r.result.confidence === 'fuzzy' ? 'đề cử' : 'không' // prettier-ignore
+                const tone = r.result.confidence === 'fuzzy' || phaiChon(r) ? 'warn' : r.result.confidence ? 'done' : 'neutral' // prettier-ignore
+                const label = r.result.confidence === 'code' ? 'theo mã' : r.result.confidence === 'sure' ? 'chắc' : r.result.confidence === 'fuzzy' ? 'đề cử' : phaiChon(r) ? 'chọn mã' : 'không' // prettier-ignore
                 const app = l ? lechTien(template, l, p, currency) : null
                 const khacDvt = !!l && !sameUnit(p.unit, l.unit)
                 const phu = [p.product ?? p.code, p.spec, p.grade].filter(Boolean)
                 const chon = typeof r.choice === 'number' ? r.result.candidates[r.choice] : null // prettier-ignore
-                const khacCo = !!chon?.spec && !!p.spec && !cungCo(chon.spec, p.spec)
+                const khacCo = !!chon && traiCo(p.spec, chon)
                 return (
                   <Fragment key={i}>
                     <GridRow>
@@ -478,7 +490,8 @@ export function DanExcelSheet({
                         )}
                         {khacCo && (
                           <span className="k-t-warn text-k-sm block">
-                            mã quy cách {chon!.spec}, tờ {p.spec}
+                            {chon!.spec ? `mã quy cách ${chon!.spec}` : 'mã chưa ghi cỡ'},
+                            tờ {p.spec}
                           </span>
                         )}
                       </Td>

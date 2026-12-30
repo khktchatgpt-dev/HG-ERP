@@ -13,6 +13,8 @@ const bodySchema = z.object({
         code: z.string().trim().max(60).optional().nullable(),
         /** Quy cách trên tờ — cùng tên khác quy cách là hai mặt hàng. */
         spec: z.string().trim().max(200).optional().nullable(),
+        /** ĐVT trên tờ — lệch với mã thì không coi là khớp chắc. */
+        unit: z.string().trim().max(60).optional().nullable(),
       }),
     )
     .min(1)

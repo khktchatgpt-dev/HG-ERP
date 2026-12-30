@@ -1,5 +1,7 @@
 import { db } from '@/server/db'
-import { normalizeSearch, searchTokens } from '@/lib/search-text'
+import { chuanCo, normalizeSearch, searchTokens } from '@/lib/search-text'
+import { deCu, maDungCo, mauTimCo, traiCo } from '@/lib/khop-co'
+import { sameUnit } from '@/lib/po-paste'
 import { matchScore, rankMaterials } from '@/lib/material-search-rank'
 import { namesAlike, sureKey, MIN_KEY_LEN } from '@/lib/material-key'
 import { gopDongCu, type DongCu } from '@/lib/nho-dong-cu'
@@ -142,7 +144,8 @@ async function hydrate(rows: Record<string, unknown>[]): Promise<PoMaterial[]> {
 const CODE_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._/-]{2,39}$/
 
 /** Khoá so quy cách: "435 x 420 x 50 mm" và "435x420x50" là một. */
-const coQuyCach = (s: string | null | undefined) => sureKey(s).replace(/mm$/, '')
+const coQuyCach = (s: string | null | undefined) =>
+  sureKey(chuanCo(s ?? '')).replace(/mm$/, '')
 
 /** Các bộ từ còn lại sau khi bỏ một, rồi bỏ hai từ. Luôn giữ ít nhất 2 từ và quá nửa tên. */
 export function boBotTu(toks: string[]): string[][][] {
@@ -261,17 +264,25 @@ export const poMaterialsRepo = {
    *   'code'  — sổ có mã và mã tồn tại: khớp thẳng, khỏi so tên.
    *   'sure'  — sureKey trùng (chỉ lệch dấu câu/khoảng trắng/viết tắt đã bung):
    *             nghĩa không đổi, tự chọn được.
-   *   'fuzzy' — namesAlike (Buri/Bori, đen/đem…): ĐỀ CỬ chứ không tự chọn —
-   *             UI bắt người soạn xác nhận, sai hàng là sai tiền.
+   *   'fuzzy' — ĐỀ CỬ, người soạn phải soát: đúng tên + đúng cỡ mà viết kiểu khác
+   *             (`khop-co`), namesAlike (Buri/Bori, đen/đem…), hoặc trùng tên nhưng tờ
+   *             có cỡ mà mã không có / khác đơn vị tính.
+   * `dungCo` = số mã hợp cả tên lẫn cỡ; từ 2 trở lên thì không tự chọn, chỉ xếp đầu.
    * Không bậc nào trúng → match null + ứng viên top đầu để chọn tay.
    */
   async matchMany(
-    items: { name: string; code?: string | null; spec?: string | null }[],
+    items: {
+      name: string
+      code?: string | null
+      spec?: string | null
+      unit?: string | null
+    }[],
   ): Promise<
     {
       match: PoMaterial | null
       candidates: PoMaterial[]
       confidence: 'code' | 'sure' | 'fuzzy' | null
+      dungCo?: number
     }[]
   > {
     // Mã khớp thẳng — một truy vấn cho cả bộ.
@@ -320,6 +331,7 @@ export const poMaterialsRepo = {
       match: PoMaterial | null
       candidates: PoMaterial[]
       confidence: 'code' | 'sure' | 'fuzzy' | null
+      dungCo?: number
     }[] = new Array(items.length)
     const CHUNK = 10
     for (let start = 0; start < items.length; start += CHUNK) {
@@ -335,7 +347,13 @@ export const poMaterialsRepo = {
             out[i] = { match: coded, candidates: [coded], confidence: 'code' }
             return
           }
-          const candidates = await this.search({ q: item.name, limit: 6 })
+          const [timTen, dungCo] = await Promise.all([
+            this.search({ q: item.name, limit: 6 }),
+            this.timTheoCo(item),
+          ])
+          // Mã đúng cỡ đứng đầu: tìm theo tên không biết cỡ nằm ở cột quy cách.
+          const dau = new Set(dungCo.map((c) => c.id))
+          const candidates = [...dungCo, ...timTen.filter((c) => !dau.has(c.id))].slice(0, 8) // prettier-ignore
           if (candidates.length === 0) {
             // Tên trên tờ không có nguyên trong danh mục: đưa mã GẦN GIỐNG để người
             // soạn thấy trước khi mở mã mới. Chỉ gợi ý — không tự nhận là khớp.
@@ -344,11 +362,12 @@ export const poMaterialsRepo = {
             out[i] = { match: alike ?? null, candidates: near, confidence: alike ? 'fuzzy' : null } // prettier-ignore
             return
           }
-          const key = sureKey(item.name)
+          const key = sureKey(chuanCo(item.name))
           const cungTen =
             key.length >= MIN_KEY_LEN
-              ? candidates.filter((c) => sureKey(c.name) === key)
+              ? candidates.filter((c) => sureKey(chuanCo(c.name)) === key)
               : []
+          const nhat = deCu(item, dungCo)
           if (cungTen.length > 0) {
             // Cùng tên khác quy cách là hai mặt hàng thật ("Thanh V" 50x50x300 và
             // 50x50x95). Tờ có quy cách thì chọn đúng cỡ; không cỡ nào trùng thì chỉ ĐỀ CỬ.
@@ -357,20 +376,51 @@ export const poMaterialsRepo = {
               ? cungTen.find((c) => coQuyCach(c.spec) === spec)
               : cungTen[0]
             const chuaKhai = cungTen.find((c) => !c.spec?.trim())
-            const chon = dung ?? chuaKhai
-            out[i] = { match: chon ?? cungTen[0], candidates, confidence: chon ? 'sure' : 'fuzzy' } // prettier-ignore
+            // Mã chưa khai cỡ mà tờ có cỡ: chưa chắc là món này, nhường mã đúng cỡ.
+            const nhuong = dungCo.length > 0 && !dungCo.some((c) => c.id === chuaKhai?.id)
+            const chon = dung ?? (nhuong ? undefined : chuaKhai)
+            const chac =
+              !!chon && sameUnit(item.unit, chon.unit) && (chon === dung || !traiCo(item.spec, chon)) // prettier-ignore
+            const match = chon ?? nhat ?? (dungCo.length ? null : cungTen[0])
+            out[i] = { match, candidates, confidence: chac ? 'sure' : match ? 'fuzzy' : null, dungCo: dungCo.length } // prettier-ignore
             return
           }
-          const fuzzy = candidates.find((c) => namesAlike(item.name, c.name))
+          const fuzzy =
+            nhat ??
+            (dungCo.length
+              ? null
+              : candidates.find(
+                  (c) => namesAlike(item.name, c.name) && !traiCo(item.spec, c),
+                ))
           out[i] = {
             match: fuzzy ?? null,
             candidates,
             confidence: fuzzy ? 'fuzzy' : null,
+            dungCo: dungCo.length,
           }
         }),
       )
     }
     return out
+  },
+
+  /** Mã hợp cả tên lẫn cỡ, cỡ ở tên hay ở cột quy cách đều được. Một truy vấn lọc sơ. */
+  async timTheoCo(item: {
+    name: string
+    spec?: string | null
+    unit?: string | null
+  }): Promise<PoMaterial[]> {
+    const mau = mauTimCo(item.name, item.spec)
+    if (mau.length === 0) return []
+    let q = db().from('warehouse_materials').select(COLS).eq('is_active', true)
+    for (const m of mau) q = q.ilike('search_text', m)
+    const { data } = await q.order('name').limit(300)
+    const rows = (data ?? []) as unknown as {
+      name: string
+      spec: string | null
+      unit: string | null
+    }[]
+    return hydrate(maDungCo(item, rows).slice(0, 6))
   },
 
   /**
