@@ -10,6 +10,8 @@ import { tinhTrangHd, type HdNgay } from './hop-dong'
 /** Phần của một dòng nhân viên mà các hàm dưới cần (khớp `NvDong` của Chấm công). */
 export type NvTom = {
   code: string
+  /** Mã trước khi đổi sang HG (0336) — tìm bằng mã cũ vẫn ra. */
+  maCu?: string | null
   hoTen: string
   boPhan: string | null
   chucDanh: string | null
@@ -70,7 +72,7 @@ export const TEN_THIEU: Record<MucThieu, string> = {
   to: 'Tổ',
   chuc_danh: 'Chức danh',
   ngay_vao: 'Ngày vào làm',
-  ma_may: 'Mã trên máy chấm công',
+  ma_may: 'ID trên máy chấm công',
   ngay_sinh: 'Ngày sinh · giới tính',
   cccd: 'CCCD · ngày cấp · nơi cấp',
   dia_chi: 'Địa chỉ thường trú',
@@ -223,9 +225,9 @@ export function nhanTinhTrang(n: NvTom, homNay: string): NhanTinhTrang {
 export function khopTimNv(n: NvTom, q: string): boolean {
   const k = khongDau(q)
   if (!k) return true
-  return khongDau(`${n.code} ${n.hoTen} ${n.boPhan ?? ''} ${n.chucDanh ?? ''}`).includes(
-    k,
-  )
+  return khongDau(
+    `${n.code} ${n.maCu ?? ''} ${n.hoTen} ${n.boPhan ?? ''} ${n.chucDanh ?? ''}`,
+  ).includes(k)
 }
 
 /** Chữ cái đầu cho ô ảnh: hai chữ đầu của tên cuối + họ ("Phan Đình Hậu" → "PH"). */

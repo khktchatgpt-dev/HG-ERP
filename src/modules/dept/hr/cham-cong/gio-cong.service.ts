@@ -169,20 +169,15 @@ export const gioCongService = {
           )
         : song
     // Mã máy chưa có hồ sơ: tính riêng, luôn từ lượt sống (không có trong bản chốt).
-    const nsChuaGhep = nhanSuChuaGhep(
-      du.dong,
-      [...du.nhanSu, ...du.daNghi].map((n) => n.ma),
-    )
+    const dongRieng = dongChuaGhep(du.dong)
+    const nsChuaGhep = nhanSuChuaGhep(dongRieng)
     const chuaGhep = nsChuaGhep.length
       ? tinhKyGioCong({
           ngayDoDang: ngayLay < homNay ? ngayLay : homNay,
           tu: k.tu,
           den: k.den,
           nhanSu: nsChuaGhep,
-          dong: dongChuaGhep(
-            du.dong,
-            nsChuaGhep.map((n) => n.ma),
-          ),
+          dong: dongRieng,
           dieuChinh: [],
           trua: {},
           cachTinh,
@@ -190,7 +185,6 @@ export const gioCongService = {
           thamSo: t,
         })
       : []
-    const maChuaGhep = new Set(nsChuaGhep.map((n) => n.ma))
     const dem = new Map<string, number>()
     for (const n of [...du.nhanSu, ...daNghi])
       dem.set(n.boPhan ?? CHUA_CO, (dem.get(n.boPhan ?? CHUA_CO) ?? 0) + 1)
@@ -226,13 +220,8 @@ export const gioCongService = {
       khongCham: du.khongCham,
       dieuChinh: du.dieuChinh.filter((d) => d.ngay >= k.tu && d.ngay <= k.den),
       luotMay: Object.fromEntries(
-        du.dong
-          .filter(
-            (r) =>
-              (r.daGhep || maChuaGhep.has(r.ma)) &&
-              r.ngay >= k.tu &&
-              r.ngay <= congNgay(k.den, 1),
-          )
+        [...du.dong, ...dongRieng]
+          .filter((r) => r.daGhep && r.ngay >= k.tu && r.ngay <= congNgay(k.den, 1))
           .map((r) => [
             `${r.ma}|${r.ngay}`,
             r.luot.map((l) => ({ gio: l.gio, may: l.may })),

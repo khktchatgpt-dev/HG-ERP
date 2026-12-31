@@ -58,6 +58,7 @@ export function TabThongTin({ d }: { d: HoSoCtx }) {
         <dl>
           <Hang ten="Mã nhân viên">
             <b className="num">{n.code}</b>
+            {n.maCu && <span className="mut num"> · mã cũ {n.maCu}</span>}
           </Hang>
           <Hang ten="Họ và tên" d={d} o="ten" sua={cv} bat>
             {n.hoTen}
@@ -116,7 +117,7 @@ export function TabThongTin({ d }: { d: HoSoCtx }) {
               'quẹt máy'
             )}
           </Hang>
-          <Hang ten="Mã trên máy">
+          <Hang ten="ID trên máy">
             <GhepMa d={d} />
           </Hang>
           <Hang ten="Tài khoản ERP">

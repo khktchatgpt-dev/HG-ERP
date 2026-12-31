@@ -27,7 +27,10 @@ export type DongMaChuaGhep = {
    * khi đó để trống ngày vào cho Nhân sự gõ, không điền một ngày sai.
    */
   coTruoc: boolean
-  /** Hồ sơ có MÃ NV trùng số máy — "Lập hồ sơ mới" sẽ bị từ chối, nên ghép vào người này. */
+  /**
+   * Hồ sơ có MÃ NV trùng số máy VÀ tên máy khớp. Chỉ trùng số thì không tính: ID máy mới
+   * (1–143) trùng mã cũ của người khác — ID 5 và mã cũ 5 là hai người (31/12/2026).
+   */
   trungMa: NguoiNgan | null
   /** Người đang làm có họ tên khớp đuôi với tên máy (tối đa 3). */
   goiY: NguoiNgan[]
@@ -70,7 +73,9 @@ export function maChuaGhep(
   return [...dem.entries()]
     .map(([k, x]) => {
       const u = chua.get(k)!
-      const tm = theoMa.get(boSo0(u.device_user_id))
+      const cungSo = theoMa.get(boSo0(u.device_user_id))
+      const tm =
+        cungSo && khopDuoiTen(cungSo.full_name, u.name_on_device) ? cungSo : undefined
       return {
         id: u.id,
         may: nhanMay(u.device_id),

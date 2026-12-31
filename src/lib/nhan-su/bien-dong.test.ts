@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { khoangTrongKy, maKccTiep, ngaySau, tinhTrangLam } from './bien-dong'
+import { khoangTrongKy, ngaySau, tinhTrangLam } from './bien-dong'
 
 const KY = ['2026-09-26', '2026-10-25'] as const
 
@@ -42,11 +42,7 @@ describe('tình trạng suy từ ngày', () => {
   })
 })
 
-describe('mã KCC tự cấp', () => {
-  it('lấy số lớn nhất + 1, đệm 3 chữ số', () => {
-    expect(maKccTiep(['105', 'KCC-007', 'KCC-011', 'kcc-003'])).toBe('KCC-012')
-    expect(maKccTiep(['1', '2'])).toBe('KCC-001')
-  })
+describe('ngày kế tiếp', () => {
   it('ngày kế tiếp qua tháng', () => {
     expect(ngaySau('2026-10-31')).toBe('2026-11-01')
   })

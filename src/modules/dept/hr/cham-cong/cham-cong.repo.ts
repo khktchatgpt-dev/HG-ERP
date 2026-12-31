@@ -24,7 +24,7 @@ async function docHet<T>(q: (from: number, to: number) => Trang<T>): Promise<T[]
 
 /** Cột đọc của hr_employees — một chỗ, để thêm cột không sót nơi nào. */
 const COT_NV =
-  'id, code, full_name, shift_id, active, team, note, attendance_exempt, hire_date, leave_date, leave_reason, job_title'
+  'id, code, full_name, shift_id, active, team, note, attendance_exempt, hire_date, leave_date, leave_reason, job_title, old_code'
 
 /**
  * Lật active=false cho người đã qua ngày làm cuối (0248) — trigger 0252 khoá tài khoản ERP
@@ -83,6 +83,8 @@ export type EmployeeRow = {
   leave_date: string | null
   leave_reason: string | null
   job_title: string | null
+  /** Mã trước khi đổi sang HG-YYNNN (0336); null = chưa đổi mã. */
+  old_code: string | null
 }
 
 export type ShiftRow = {
@@ -236,6 +238,20 @@ export const chamCongRepo = {
     patch: Pick<DeviceUserRow, 'employee_id' | 'needs_review'>,
   ): Promise<void> {
     must(await db().from('hr_device_users').update(patch).eq('id', id))
+  },
+
+  /** Ghép nhiều dòng (máy, ID) CHƯA có chủ vào một người; dòng đã có chủ không bị giành. */
+  async ganNguoiMoi(ids: string[], employeeId: string): Promise<number> {
+    if (!ids.length) return 0
+    const rows = must(
+      await db()
+        .from('hr_device_users')
+        .update({ employee_id: employeeId, needs_review: false })
+        .in('id', ids)
+        .is('employee_id', null)
+        .select('id'),
+    )
+    return rows.length
   },
 
   async deviceUsers(): Promise<DeviceUserRow[]> {

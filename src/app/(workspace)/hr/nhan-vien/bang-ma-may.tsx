@@ -116,7 +116,7 @@ export function BangMaMay({ d }: { d: DsCtx }) {
           <thead>
             <tr>
               <th>Máy</th>
-              <th>Mã</th>
+              <th>ID máy</th>
               <th>Tên trên máy</th>
               <th className="r">Lượt {NGAY_NHIN} ng.</th>
               <th>Quẹt cuối</th>
@@ -195,7 +195,7 @@ export function BangMaMay({ d }: { d: DsCtx }) {
                             khoa ? d.setBao({ ok: false, text: khoa }) : d.tuyenTu(m)
                           }
                         >
-                          Lập hồ sơ mới từ mã này
+                          Lập hồ sơ mới từ ID này
                         </button>
                       </>
                     )}

@@ -59,7 +59,7 @@ export function LuotQuetScreen({
         (!boPhan || (r.boPhan ?? '') === (boPhan === BO_PHAN_TRONG ? '' : boPhan)) &&
         (!soLuot || nhomLuot(r) === soLuot) &&
         (!chuaGhep || !r.daGhep) &&
-        (!q || khongDau(`${r.ma} ${r.ten}`).includes(q)),
+        (!q || khongDau(`${r.ma} ${r.idMay.join(' ')} ${r.ten}`).includes(q)),
     )
   }, [k.du.dong, tim, ngay, boPhan, soLuot, chuaGhep])
 
@@ -101,9 +101,9 @@ export function LuotQuetScreen({
         <SearchInput
           value={tim}
           onChange={setTim}
-          placeholder="Tìm mã hoặc tên"
+          placeholder="Tìm mã NV, ID máy, tên"
           width={220}
-          label="Tìm mã hoặc tên"
+          label="Tìm theo mã nhân viên, ID máy hoặc tên"
         />
         <Pick
           label="Ngày"
@@ -143,11 +143,11 @@ export function LuotQuetScreen({
         />
         <label className="text-k-sm flex items-center gap-2 text-[var(--ink-2)]">
           <Tick
-            label="Chỉ mã chưa ghép người"
+            label="Chỉ ID chưa ghép người"
             checked={chuaGhep}
             onChange={setChuaGhep}
           />
-          Chỉ mã chưa ghép người ({so(soChuaGhep)})
+          Chỉ ID chưa ghép người ({so(soChuaGhep)})
         </label>
         <span className="text-k-sm ml-auto text-[var(--ink-3)]">
           Bước này chỉ bày đúng những gì máy ghi — chưa tính công
@@ -202,15 +202,18 @@ function deY(r: DongLuot): { text: string; tone?: 'stop' | 'warn' }[] {
     out.push({ text: `bấm lặp ${r.soLuotTho - r.luot.length}` })
   if (new Set(r.luot.map((l) => l.may)).size > 1)
     out.push({ text: '2 máy', tone: 'warn' })
-  if (!r.daGhep) out.push({ text: 'mã chưa ghép người', tone: 'warn' })
+  if (!r.daGhep) out.push({ text: 'ID chưa ghép người', tone: 'warn' })
   return out
 }
 
 /**
  * Lưới lượt: KHÔNG cuộn ngang (chủ dự án 17/10/2026 "hạn chế scroll ngang"). Cột
- * cố định bề rộng (`table-fixed`), mã + họ tên chung một ô, bỏ cột Máy (máy đã ghi
+ * cố định bề rộng (`table-fixed`), bỏ cột Máy (máy đã ghi
  * cạnh từng lượt), "Các lượt" và "Để ý" được xuống dòng. Giờ bày HH:MM, giờ đủ giây
  * ở tooltip.
+ *
+ * Mã NV và ID máy là HAI cột (31/12/2026): máy mới đánh ID 1–143 trùng số với mã cũ của người
+ * khác. Người chưa ghép để trống Mã NV, tên hiện như máy ghi.
  */
 function BangLuot({
   dong,
@@ -237,8 +240,10 @@ function BangLuot({
       <table className="text-k-sm w-full table-fixed border-separate border-spacing-0">
         <colgroup>
           <col style={{ width: 76 }} />
-          <col style={{ width: '21%' }} />
-          <col style={{ width: '14%' }} />
+          <col style={{ width: 96 }} />
+          <col style={{ width: 66 }} />
+          <col style={{ width: '16%' }} />
+          <col style={{ width: '12%' }} />
           <col style={{ width: 62 }} />
           <col style={{ width: 62 }} />
           <col />
@@ -249,7 +254,11 @@ function BangLuot({
         <thead>
           <tr>
             <th className={h}>Ngày</th>
-            <th className={h}>Mã · Họ tên</th>
+            <th className={h}>Mã NV</th>
+            <th className={h} title="Số của người này trên máy chấm công">
+              ID máy
+            </th>
+            <th className={h}>Họ tên</th>
             <th className={h}>Bộ phận</th>
             <th className={h} title="Lượt quẹt đầu tiên trong ngày">
               Giờ vào
@@ -283,8 +292,20 @@ function BangLuot({
               >
                 {dm(x.ngay)} {THU[thu(x.ngay)]}
               </td>
-              <td className={cn(c, 'truncate')} title={`${x.ma} · ${x.ten}`}>
-                <span className="num mr-1.5 text-[var(--ink-3)]">{x.ma}</span>
+              <td
+                className={cn(c, 'num truncate', !x.daGhep && 'text-[var(--ink-3)]')}
+                style={{ textAlign: 'left' }}
+              >
+                {x.daGhep ? x.ma : '—'}
+              </td>
+              <td
+                className={cn(c, 'num truncate text-[var(--ink-2)]')}
+                style={{ textAlign: 'left' }}
+                title={x.idMay.join(', ')}
+              >
+                {x.idMay.join(', ')}
+              </td>
+              <td className={cn(c, 'truncate')} title={x.ten}>
                 {x.daGhep ? (
                   <button
                     type="button"
@@ -354,7 +375,7 @@ function BangLuot({
         <tfoot>
           <tr>
             <td
-              colSpan={9}
+              colSpan={11}
               className={cn(
                 c,
                 'sticky bottom-0 border-t border-[var(--line)] bg-[var(--surface-raised)] font-semibold',

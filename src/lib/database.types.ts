@@ -2477,6 +2477,7 @@ export type Database = {
           leave_date: string | null
           leave_reason: string | null
           note: string | null
+          old_code: string | null
           shift_id: string
           team: string | null
           team_id: string | null
@@ -2494,6 +2495,7 @@ export type Database = {
           leave_date?: string | null
           leave_reason?: string | null
           note?: string | null
+          old_code?: string | null
           shift_id: string
           team?: string | null
           team_id?: string | null
@@ -2511,6 +2513,7 @@ export type Database = {
           leave_date?: string | null
           leave_reason?: string | null
           note?: string | null
+          old_code?: string | null
           shift_id?: string
           team?: string | null
           team_id?: string | null

@@ -3,18 +3,20 @@
  * kiểm form, gói gửi lên, giữ gì cho người kế tiếp. Đo 02/11: 23 người vào từ 15/09 chỉ 2 người
  * có SĐT, 7 người có ngày sinh — hộp cũ hỏi 6 ô rồi bảo "điền trên hồ sơ" và không ai điền.
  *
- * Bắt buộc chỉ ba ô (Q4): họ tên, bộ phận, ngày vào (+ mã trên máy nếu quẹt máy). Ô cá nhân
+ * Bắt buộc bốn ô: mã nhân viên HG-YYNNN (31/12/2026), họ tên, bộ phận, ngày vào. ID trên máy
+ * chọn từ danh sách đã quẹt, không bắt buộc: người chưa quẹt lần nào thì ghép sau. Ô cá nhân
  * để trống vẫn lưu, hộp nói ô nào còn trống. Kiểm định dạng dùng chung `chuanO` / `docNgay`
  * với nạp Excel và Sửa trên bảng.
  */
-import { boSo0 } from '@/lib/cham-cong/ghep-ten'
+import { chuanMaHg, laMaHg, LOI_MA_HG } from './ma-nv'
 import { chuanO, docNgay, LOI_O } from './nap-ho-so'
 
 export type FormTuyen = {
   khongCham: boolean
+  /** Mã nhân viên HG-YYNNN, theo tờ Cấp MSNV của Nhân sự. */
   ma: string
-  /** Dòng `hr_device_users` khi chọn từ gợi ý mã đã quẹt — để ghép luôn. */
-  deviceUserId: string | null
+  /** Các dòng `hr_device_users` là người này (máy cũ + máy mới) — ghép luôn khi lưu. */
+  idMay: string[]
   ten: string
   boPhan: string
   chucVu: string
@@ -30,7 +32,7 @@ export type FormTuyen = {
 
 export type OTuyen = keyof FormTuyen
 export const TEN_O_TUYEN: Partial<Record<OTuyen, string>> = {
-  ma: 'Mã trên máy',
+  ma: 'Mã nhân viên',
   ten: 'Họ và tên',
   boPhan: 'Bộ phận',
   ngayVao: 'Ngày vào làm',
@@ -49,7 +51,7 @@ export function formTrong(p: {
   return {
     khongCham: p.khongCham ?? false,
     ma: '',
-    deviceUserId: null,
+    idMay: [],
     ten: '',
     boPhan: '',
     chucVu: '',
@@ -86,14 +88,11 @@ export function kiemTuyen(
   rieng: boolean,
 ): { chan: VanDe[]; trong: OTuyen[] } {
   const chan: VanDe[] = []
-  if (!f.khongCham) {
-    const m = f.ma.trim()
-    if (!m) chan.push({ o: 'ma', loi: 'Thiếu mã trên máy (hoặc chọn Không chấm công)' })
-    else if (!/^\d{1,9}$/.test(m))
-      chan.push({ o: 'ma', loi: 'Mã trên máy chỉ gồm chữ số' })
-    else if (maDaCo.some((c) => boSo0(c) === boSo0(m)))
-      chan.push({ o: 'ma', loi: `Mã ${m} đã có người — kiểm lại số trên máy` })
-  }
+  const m = chuanMaHg(f.ma)
+  if (!m) chan.push({ o: 'ma', loi: 'Thiếu mã nhân viên' })
+  else if (!laMaHg(m)) chan.push({ o: 'ma', loi: LOI_MA_HG })
+  else if (maDaCo.some((c) => chuanMaHg(c) === m))
+    chan.push({ o: 'ma', loi: `Mã ${m} đã có người — xem lại tờ Cấp MSNV` })
   if (f.ten.trim().length < 2) chan.push({ o: 'ten', loi: 'Thiếu họ và tên' })
   if (!f.boPhan.trim()) chan.push({ o: 'boPhan', loi: 'Thiếu bộ phận' })
   if (!f.ngayVao.trim()) chan.push({ o: 'ngayVao', loi: 'Thiếu ngày vào làm' })
@@ -125,8 +124,8 @@ export function goiTuyen(f: FormTuyen, rieng: boolean) {
     s.trim() ? chuanO(cot, s.trim()) : undefined
   return {
     khong_cham: f.khongCham,
-    ...(!f.khongCham && { code: v(f.ma) }),
-    ...(f.deviceUserId && !f.khongCham && { device_user_id: f.deviceUserId }),
+    code: chuanMaHg(f.ma),
+    ...(f.idMay.length > 0 && !f.khongCham && { device_user_ids: f.idMay }),
     full_name: v(f.ten),
     hire_date: docNgay(f.ngayVao)!,
     team: v(f.boPhan),

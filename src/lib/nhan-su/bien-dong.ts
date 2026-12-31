@@ -59,16 +59,6 @@ export function tinhTrangLam(e: DoanLam, homNay: string): TinhTrangLam {
   return 'dang_lam'
 }
 
-/** Mã cho người không quẹt máy (Q3): số tiếp theo của dãy KCC-NNN đang có. */
-export function maKccTiep(codes: string[]): string {
-  let max = 0
-  for (const c of codes) {
-    const m = /^KCC-(\d+)$/i.exec(c.trim())
-    if (m) max = Math.max(max, Number(m[1]))
-  }
-  return `KCC-${String(max + 1).padStart(3, '0')}`
-}
-
 /** 'YYYY-MM-DD' → 'dd/mm/yyyy'. */
 export const ngayVn = (d: string | null) =>
   d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—'

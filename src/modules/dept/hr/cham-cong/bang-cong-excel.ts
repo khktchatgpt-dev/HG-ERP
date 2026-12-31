@@ -475,7 +475,7 @@ function veTongHop(
       : 'Không còn ngày thiếu lượt chưa bổ sung.',
     ...(chuaGhep.length
       ? [
-          `Mã quẹt máy CHƯA CÓ HỒ SƠ nhân viên (tên như máy ghi, chưa vào bản chốt — ghép ở Mã trên máy & ca): ${chuaGhep.map((n) => `${n.ma} ${n.ten}`).join('; ')}`,
+          `ID quẹt máy CHƯA CÓ HỒ SƠ nhân viên (tên như máy ghi, chưa vào bản chốt — ghép ở Hồ sơ nhân viên, tab Mã máy chưa ghép): ${chuaGhep.map((n) => `${n.ma} ${n.ten}`).join('; ')}`,
         ]
       : []),
   ]

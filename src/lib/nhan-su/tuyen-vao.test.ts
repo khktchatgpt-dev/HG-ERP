@@ -4,7 +4,7 @@ import { choNguoiTiep, formTrong, goiTuyen, kiemTuyen, type FormTuyen } from './
 const f0 = formTrong({ ngayVao: '02/11/2026', caId: 'ca-ngay' })
 const du: FormTuyen = {
   ...f0,
-  ma: '7014',
+  ma: 'HG-26051',
   ten: 'Trần Thị Mỹ Duyên',
   boPhan: 'Tổ Hoàn Thiện Xưởng 2',
   chucVu: 'Công nhân hoàn thiện',
@@ -26,11 +26,18 @@ describe('kiểm hộp Tuyển vào', () => {
       'ngayVao',
     ])
   })
-  it('mã đã có người (kể cả viết 0 đầu) → chặn; Không chấm công thì không hỏi mã', () => {
-    expect(kiemTuyen({ ...du, ma: '015' }, ['15'], true).chan[0].loi).toContain(
-      'đã có người',
-    )
-    expect(kiemTuyen({ ...du, khongCham: true, ma: '' }, ['15'], true).chan).toEqual([])
+  it('mã HG đã có người (kể cả gõ thiếu gạch, chữ thường) → chặn', () => {
+    expect(
+      kiemTuyen({ ...du, ma: 'hg 26051' }, ['HG-26051'], true).chan[0].loi,
+    ).toContain('đã có người')
+  })
+  it('gõ ID máy vào ô mã nhân viên → chặn, nói dạng đúng', () => {
+    expect(kiemTuyen({ ...du, ma: '32' }, [], true).chan[0].loi).toContain('HG-26051')
+  })
+  it('Không chấm công vẫn phải có mã HG; quẹt máy mà chưa có ID thì vẫn lưu', () => {
+    const k = { ...du, khongCham: true, ma: '' }
+    expect(kiemTuyen(k, [], true).chan.map((x) => x.o)).toEqual(['ma'])
+    expect(kiemTuyen({ ...du, idMay: [] }, [], true).chan).toEqual([])
   })
   it('ô cá nhân trống → chỉ nói ra (lưu được); sai định dạng → chặn', () => {
     const k = kiemTuyen({ ...du, dienThoai: '', ngaySinh: '' }, [], true)
@@ -49,11 +56,14 @@ describe('kiểm hộp Tuyển vào', () => {
 
 describe('gói gửi lên', () => {
   it('chuẩn hoá ngày ISO, CCCD / SĐT chỉ chữ số; bỏ ô trống', () => {
-    const g = goiTuyen({ ...du, choO: '', deviceUserId: 'du-1' }, true)
+    const g = goiTuyen(
+      { ...du, choO: '', ma: 'hg26051', idMay: ['cu-7048', 'moi-32'] },
+      true,
+    )
     expect(g).toMatchObject({
       khong_cham: false,
-      code: '7014',
-      device_user_id: 'du-1',
+      code: 'HG-26051',
+      device_user_ids: ['cu-7048', 'moi-32'],
       hire_date: '2026-11-02',
       team: 'Tổ Hoàn Thiện Xưởng 2',
       ca_nhan: {
@@ -65,10 +75,10 @@ describe('gói gửi lên', () => {
     })
     expect(g.ca_nhan).not.toHaveProperty('current_address')
   })
-  it('Không chấm công: không gửi mã, không ghép mã máy; không quyền riêng: không gửi ca_nhan', () => {
-    const g = goiTuyen({ ...du, khongCham: true, deviceUserId: 'du-1' }, false)
-    expect(g).not.toHaveProperty('code')
-    expect(g).not.toHaveProperty('device_user_id')
+  it('Không chấm công: vẫn gửi mã HG, không ghép ID máy; không quyền riêng: không gửi ca_nhan', () => {
+    const g = goiTuyen({ ...du, khongCham: true, idMay: ['du-1'] }, false)
+    expect(g.code).toBe('HG-26051')
+    expect(g).not.toHaveProperty('device_user_ids')
     expect(g).not.toHaveProperty('ca_nhan')
   })
 })
@@ -86,7 +96,7 @@ describe('người kế tiếp trong lượt', () => {
       ma: '',
       cccd: '',
       ghiChu: '',
-      deviceUserId: null,
+      idMay: [],
     })
   })
 })

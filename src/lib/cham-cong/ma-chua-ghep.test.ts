@@ -67,6 +67,17 @@ describe('maChuaGhep', () => {
     expect(x.goiY).toEqual([])
   })
 
+  it('ID máy mới trùng số với mã cũ của người khác → không bảo ghép vào người đó', () => {
+    const x = maChuaGhep(
+      [du('m5', 'd1', '5', 'Le Thi Xuan Binh')],
+      [nv('lam', '5', 'Đỗ Văn Cũ'), nv('ph', '149', 'Lê Thị Xuân Bình')],
+      [l('d1', '5', '2026-12-28')],
+      may,
+    )[0]
+    expect(x.trungMa).toBeNull()
+    expect(x.goiY.map((g) => g.id)).toEqual(['ph'])
+  })
+
   it('gợi ý theo tên chỉ lấy người đang làm', () => {
     expect(r.find((y) => y.id === 'u2')!.goiY.map((g) => g.id)).toEqual(['nv-1'])
   })

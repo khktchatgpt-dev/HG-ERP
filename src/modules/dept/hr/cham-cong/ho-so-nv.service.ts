@@ -13,7 +13,6 @@ import { assertAction, canAction } from '@/modules/core/rbac/rbac.service'
 import { BadRequest, NotFound } from '@/server/http'
 import { todayVn } from '@/lib/date-vn'
 import { congNgay } from '@/lib/cham-cong/ky-gio-cong'
-import { boSo0 } from '@/lib/cham-cong/ghep-ten'
 import { maChuaGhep, type DongMaChuaGhep } from '@/lib/cham-cong/ma-chua-ghep'
 import { khoangKyService } from './khoang-ky.service'
 import { soSanhMa, tinhVang, VANG_TU, type VangNv } from '@/lib/nhan-su/ho-so'
@@ -373,23 +372,17 @@ export const hoSoNvService = {
 
   async maMoi(user: User, homNay: string): Promise<MaMoi[]> {
     await assertAction(user, 'hr.attendance.view')
-    const [devices, dus, emps, logs] = await Promise.all([
+    const [devices, dus, logs] = await Promise.all([
       chamCongRepo.devices(),
       chamCongRepo.deviceUsers(),
-      chamCongRepo.employees(),
       chamCongRepo.logsBetween(
         `${congNgay(homNay, -29)}T00:00:00+07:00`,
         `${congNgay(homNay, 1)}T00:00:00+07:00`,
       ),
     ])
-    const coMa = new Set(emps.map((e) => boSo0(e.code)))
     const khoa = (u: { device_id: string; device_user_id: string }) =>
       `${u.device_id}|${u.device_user_id}`
-    const tu = new Map(
-      dus
-        .filter((u) => !u.employee_id && !coMa.has(boSo0(u.device_user_id)))
-        .map((u) => [khoa(u), u]),
-    )
+    const tu = new Map(dus.filter((u) => !u.employee_id).map((u) => [khoa(u), u]))
     const dem = new Map<string, { dau: string; cuoi: string; luot: number }>()
     for (const l of logs) {
       const k = khoa(l)

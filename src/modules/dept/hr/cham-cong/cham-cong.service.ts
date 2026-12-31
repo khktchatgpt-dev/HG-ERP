@@ -272,7 +272,10 @@ export type LanLay = {
 export type DongLuot = {
   /** 'YYYY-MM-DD' */
   ngay: string
+  /** Mã nhân viên khi đã ghép; ID trên máy khi chưa (`daGhep` = false). */
   ma: string
+  /** Các ID trên máy đã quẹt trong ngày — khác mã nhân viên. */
+  idMay: string[]
   ten: string
   /** Bộ phận / tổ của nhân viên; null khi chưa ghép hoặc chưa khai. */
   boPhan: string | null
@@ -383,6 +386,8 @@ export type NvMa = {
 export type NvDong = {
   id: string
   code: string
+  /** Mã trước khi đổi sang HG (0336); null = chưa đổi. */
+  maCu: string | null
   hoTen: string
   boPhan: string | null
   shiftId: string
@@ -475,6 +480,7 @@ async function taiNhanVien(homNay: string, luot = true): Promise<NhanVienData> {
     return {
       id: e.id,
       code: e.code,
+      maCu: e.old_code,
       hoTen: e.full_name,
       boPhan: e.team,
       shiftId: e.shift_id,
@@ -818,6 +824,7 @@ export const chamCongService = {
         ten: string
         boPhan: string | null
         daGhep: boolean
+        idMay: Set<string>
         luot: LuotQuet[]
       }
     >()
@@ -838,8 +845,10 @@ export const chamCongService = {
         ten: emp?.full_name ?? du?.name_on_device ?? '',
         boPhan: emp?.team ?? null,
         daGhep: !!emp,
+        idMay: new Set<string>(),
         luot: [],
       }
+      g.idMay.add(l.device_user_id)
       g.luot.push({ may: nhan, gio: vn.slice(11) })
       nhom.set(key, g)
     }
@@ -850,6 +859,7 @@ export const chamCongService = {
         ten: g.ten,
         boPhan: g.boPhan,
         daGhep: g.daGhep,
+        idMay: [...g.idMay],
         luot: gopLap(g.luot).map((x) => ({ gio: x.gio, may: x.may, lap: x.lap })),
         soLuotTho: g.luot.length,
       }))

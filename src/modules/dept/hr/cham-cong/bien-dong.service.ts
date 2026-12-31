@@ -11,14 +11,8 @@ import type { User } from '@/modules/core/users/users.repo'
 import { assertAction, canAction } from '@/modules/core/rbac/rbac.service'
 import { BadRequest, Conflict, Forbidden, NotFound } from '@/server/http'
 import { todayVn } from '@/lib/date-vn'
-import { boSo0 } from '@/lib/cham-cong/ghep-ten'
-import {
-  maKccTiep,
-  ngaySau,
-  ngayVn,
-  TEN_LY_DO_NGHI,
-  type LyDoNghi,
-} from '@/lib/nhan-su/bien-dong'
+import { idCungNguoi } from '@/lib/cham-cong/id-cung-nguoi'
+import { ngaySau, ngayVn, TEN_LY_DO_NGHI, type LyDoNghi } from '@/lib/nhan-su/bien-dong'
 import { chamCongRepo, type EmployeeRow } from './cham-cong.repo'
 import { bienDongRepo, type BienDongDong } from './bien-dong.repo'
 import { kyCongRepo } from './ky-cong.repo'
@@ -46,15 +40,16 @@ async function nguoi(id: string): Promise<EmployeeRow> {
 }
 
 export type TuyenVao = {
-  /** Không chấm công → mã tự cấp KCC-NNN (Q3); ngược lại `code` là số trên máy. */
   khong_cham: boolean
-  code?: string
+  /** Mã nhân viên HG-YYNNN — không phải số trên máy. */
+  code: string
   full_name: string
   hire_date: string
   team: string | null
   shift_id: string
   job_title?: string | null
-  device_user_id?: string
+  /** Các dòng (máy, ID) là người này — máy cũ và máy mới có thể khác số. */
+  device_user_ids?: string[]
   note?: string | null
   /** Ô cá nhân hỏi lúc tuyển (B3) — tên cột của hr_employee_private. */
   ca_nhan?: {
@@ -87,14 +82,22 @@ export const bienDongService = {
       throw Forbidden('Chỉ Phòng Nhân sự nhập được thông tin cá nhân')
     await kiemKhoaKy([v.hire_date])
     const emps = await chamCongRepo.employees()
-    let code: string
-    if (v.khong_cham) code = maKccTiep(emps.map((e) => e.code))
-    else {
-      if (!v.code)
-        throw BadRequest('Nhập mã trên máy chấm công, hoặc chọn "Không chấm công"')
-      code = v.code
-      const trung = emps.find((e) => boSo0(e.code) === code)
-      if (trung) throw Conflict(`Mã ${code} đã là của ${trung.full_name}`)
+    const code = v.code
+    const trung = emps.find((e) => e.code === code)
+    if (trung) throw Conflict(`Mã ${code} đã là của ${trung.full_name}`)
+    // Kiểm ID TRƯỚC khi tạo hồ sơ: ID vừa bị người khác ghép mất thì chưa có gì phải dọn.
+    let idMay: string[] = []
+    if (!v.khong_cham && v.device_user_ids?.length) {
+      const dus = await chamCongRepo.deviceUsers()
+      for (const id of v.device_user_ids) {
+        const u = dus.find((x) => x.id === id)
+        if (!u) throw NotFound('ID trên máy không còn — tải lại trang')
+        if (u.employee_id)
+          throw Conflict(
+            `ID ${u.device_user_id} vừa được ghép vào người khác — tải lại trang`,
+          )
+      }
+      idMay = idCungNguoi(dus, v.device_user_ids)
     }
     const e = await chamCongRepo.addEmployee({
       code,
@@ -106,11 +109,7 @@ export const bienDongService = {
       hire_date: v.hire_date,
       job_title: v.job_title ?? null,
     })
-    if (v.device_user_id)
-      await chamCongRepo.updateDeviceUser(v.device_user_id, {
-        employee_id: e.id,
-        needs_review: false,
-      })
+    await chamCongRepo.ganNguoiMoi(idMay, e.id)
     await bienDongRepo.ghi({
       employeeId: e.id,
       loai: 'hire',

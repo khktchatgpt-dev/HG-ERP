@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { chuanMaHg, laMaHg, LOI_MA_HG } from '@/lib/nhan-su/ma-nv'
 import { LY_DO_NGHI } from '@/lib/nhan-su/bien-dong'
 import { LOAI_HD } from '@/lib/nhan-su/hop-dong'
 import { COT_SUA } from '@/lib/nhan-su/sua-bang'
@@ -65,50 +66,40 @@ const ghiChu = z
   .optional()
 
 /**
- * Tuyển vào (0248) — mã là số trên máy chấm công (bỏ số 0 đầu), hoặc tự cấp KCC-NNN khi
- * người này không chấm công (Q3).
+ * Tuyển vào (0248) — từ 31/12/2026 mã nhân viên dạng HG-YYNNN cho MỌI người (kể cả không
+ * chấm công), tách hẳn ID trên máy: ID gửi bằng `device_user_ids`.
  */
-export const nhanVienTuyenSchema = z
-  .object({
-    khong_cham: z.boolean(),
-    code: z
-      .string()
-      .trim()
-      .regex(/^\d{1,9}$/, 'Mã NV là số trên máy chấm công')
-      .transform((v) => v.replace(/^0+(?=\d)/, ''))
-      .optional(),
-    full_name: hoTen,
-    hire_date: ngay,
-    team: boPhan,
-    shift_id: uuid,
-    job_title: chucDanh.optional(),
-    /** Ghép luôn mã trên máy này (dòng `hr_device_users`) — khi tạo từ "mã chưa ghép". */
-    device_user_id: uuid.optional(),
-    note: ghiChu.optional(),
-    /**
-     * Thông tin cá nhân hỏi ngay lúc tuyển (B3, bản vẽ 02/11/2026 mục C). Bảng đã chuẩn hoá
-     * (ngày ISO, chỉ chữ số); cần quyền hr.employee.private.
-     */
-    ca_nhan: z
-      .object({
-        gender: z.enum(['male', 'female']).optional(),
-        birth_date: ngay.optional(),
-        national_id: z
-          .string()
-          .regex(/^(\d{9}|\d{12})$/, 'Số CCCD 12 chữ số (CMND 9 số)')
-          .optional(),
-        phone: z
-          .string()
-          .regex(/^0\d{9,10}$/, 'Số điện thoại VN 10 chữ số, bắt đầu bằng 0')
-          .optional(),
-        current_address: z.string().trim().min(1).max(300).optional(),
-      })
-      .optional(),
-  })
-  .refine((v) => v.khong_cham || !!v.code, {
-    message: 'Nhập mã trên máy chấm công, hoặc chọn "Không chấm công"',
-    path: ['code'],
-  })
+export const nhanVienTuyenSchema = z.object({
+  khong_cham: z.boolean(),
+  code: z.string().transform(chuanMaHg).refine(laMaHg, LOI_MA_HG),
+  full_name: hoTen,
+  hire_date: ngay,
+  team: boPhan,
+  shift_id: uuid,
+  job_title: chucDanh.optional(),
+  /** Ghép luôn các ID trên máy này (dòng `hr_device_users`): máy cũ + máy mới. */
+  device_user_ids: z.array(uuid).max(20).optional(),
+  note: ghiChu.optional(),
+  /**
+   * Thông tin cá nhân hỏi ngay lúc tuyển (B3, bản vẽ 02/11/2026 mục C). Bảng đã chuẩn hoá
+   * (ngày ISO, chỉ chữ số); cần quyền hr.employee.private.
+   */
+  ca_nhan: z
+    .object({
+      gender: z.enum(['male', 'female']).optional(),
+      birth_date: ngay.optional(),
+      national_id: z
+        .string()
+        .regex(/^(\d{9}|\d{12})$/, 'Số CCCD 12 chữ số (CMND 9 số)')
+        .optional(),
+      phone: z
+        .string()
+        .regex(/^0\d{9,10}$/, 'Số điện thoại VN 10 chữ số, bắt đầu bằng 0')
+        .optional(),
+      current_address: z.string().trim().min(1).max(300).optional(),
+    })
+    .optional(),
+})
 
 /** Một biến động trên hồ sơ một người (0248). */
 export const bienDongSchema = z.discriminatedUnion('viec', [

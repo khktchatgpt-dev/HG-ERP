@@ -41,6 +41,7 @@ async function main() {
 
   const nv = await bienDongService.tuyenVao(admin, {
     khong_cham: true,
+    code: 'KCC-021', // mã đã cấp lúc chạy 10/12; nay tuyenVao bắt buộc gửi mã
     full_name: TEN,
     hire_date: homNay,
     team: 'Phòng Nhân Sự',

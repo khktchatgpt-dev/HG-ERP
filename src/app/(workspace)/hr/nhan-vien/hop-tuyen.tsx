@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { X } from 'lucide-react'
 import { api, apiErrorText } from '@/lib/api'
-import { maKccTiep, ngayVn } from '@/lib/nhan-su/bien-dong'
+import { ngayVn } from '@/lib/nhan-su/bien-dong'
+import { gomIdMay, xepIdMay, type NhomId } from '@/lib/nhan-su/id-may-goi-y'
 import {
   choNguoiTiep,
   formTrong,
@@ -14,6 +15,7 @@ import {
   type FormTuyen,
   type OTuyen,
 } from '@/lib/nhan-su/tuyen-vao'
+import { chuanMaHg } from '@/lib/nhan-su/ma-nv'
 import type { MaMoi } from '@/modules/dept/hr/cham-cong/ho-so-nv.service'
 import { lop } from './luoi-ds'
 import type { DsCtx } from './useNhanVienDs'
@@ -24,7 +26,7 @@ type GoiY = { trangThai: 'dang' | 'xong' | 'loi'; ds: MaMoi[] }
 /**
  * TUYỂN VÀO (B3, bản vẽ 02/11/2026 mục C) — hỏi đủ ô của file DS CNV ngay lúc nhận người,
  * thay hộp cũ 6 ô + "điền trên hồ sơ" (23 người vào từ 15/09: 2 có SĐT, 7 có ngày sinh).
- * Bắt buộc ba ô (Q4); ô cá nhân trống vẫn lưu, hộp nói ra. "Lưu & thêm người nữa" giữ bộ phận,
+ * Bắt buộc bốn ô (mã HG, họ tên, bộ phận, ngày vào); ô cá nhân trống vẫn lưu, hộp nói ra. "Lưu & thêm người nữa" giữ bộ phận,
  * chức vụ, ngày vào, ca — 23/10 tuyển 7 người, 27/10 tuyển 6. Gợi ý mã đã quẹt máy mà chưa có
  * hồ sơ (vụ 27/10: người mới quẹt nhưng không có dòng trên Bảng công). Không kit (31/10/2026).
  */
@@ -32,7 +34,7 @@ export function HopTuyen({ d }: { d: DsCtx }) {
   const router = useRouter()
   const nv = d.h.nv
   const rieng = nv.rieng
-  // "Lập hồ sơ mới từ mã này" (tab Mã máy chưa ghép): điền sẵn mã, dòng máy, ngày quẹt đầu.
+  // "Lập hồ sơ mới từ ID này" (tab Mã máy chưa ghép): chọn sẵn ID, ngày quẹt đầu.
   const tu = d.tuyenTuMa
   const [f, setF] = useState<FormTuyen>(() => {
     const f0 = formTrong({ ngayVao: ngayVn(d.h.homNay), caId: nv.cas[0]?.id ?? '' })
@@ -40,12 +42,10 @@ export function HopTuyen({ d }: { d: DsCtx }) {
     // Quẹt từ đầu cửa sổ đếm = đã làm từ trước: để trống ngày vào, không điền ngày sai.
     return {
       ...f0,
-      ma: tu.ma,
-      deviceUserId: tu.id,
+      idMay: [tu.id],
       ngayVao: tu.coTruoc ? '' : ngayVn(tu.dau),
     }
   })
-  const [tenMay, setTenMay] = useState<string | null>(tu?.ten ?? null)
   const [busy, setBusy] = useState(false)
   const [thu, setThu] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
@@ -76,7 +76,14 @@ export function HopTuyen({ d }: { d: DsCtx }) {
       ),
     [nv.ds],
   )
-  const conGoiY = goiY.ds.filter((g) => !da.some((x) => x.code === g.ma))
+  // ID đã ghép cho người vừa tuyển trong lượt này thì thôi bày.
+  const [daDung, setDaDung] = useState<string[]>([])
+  const dsId = useMemo(
+    () => gomIdMay(goiY.ds).filter((g) => !g.ids.some((i) => daDung.includes(i))),
+    [goiY.ds, daDung],
+  )
+  const idChon = dsId.filter((g) => g.ids.some((i) => f.idMay.includes(i)))
+  const tenMay = idChon[0]?.ten ?? tu?.ten ?? null
   const dat =
     <K extends OTuyen>(o: K) =>
     (v: FormTuyen[K]) =>
@@ -98,17 +105,17 @@ export function HopTuyen({ d }: { d: DsCtx }) {
     document.getElementById(`tv-${o}`)?.focus()
   }
 
-  /** Gõ mã tay mà trùng đúng một mã gợi ý thì ghép luôn dòng máy đó. */
-  function datMa(ma: string) {
-    const trung = conGoiY.filter((g) => g.ma === ma.trim())
-    setF((x) => ({ ...x, ma, deviceUserId: trung.length === 1 ? trung[0].id : null }))
-    setTenMay(trung.length === 1 ? trung[0].ten : null)
-  }
-
-  function chonGoiY(g: MaMoi) {
-    setF((x) => ({ ...x, ma: g.ma, deviceUserId: g.id, ngayVao: ngayVn(g.dau) }))
-    setTenMay(g.ten)
-    document.getElementById('tv-ten')?.focus()
+  /** Chọn / bỏ một ID máy; ngày vào = lượt quẹt sớm nhất trong các ID đang chọn. */
+  function batId(g: NhomId) {
+    const on = idChon.includes(g)
+    const con = on ? idChon.filter((x) => x !== g) : [...idChon, g]
+    const dauTien = con.map((x) => x.dau).sort()[0]
+    setF((x) => ({
+      ...x,
+      idMay: con.flatMap((y) => y.ids),
+      // Mở từ tab với ID quẹt từ trước cửa sổ: ngày vào phải gõ, không suy từ lượt.
+      ngayVao: dauTien && !tu?.coTruoc ? ngayVn(dauTien) : x.ngayVao,
+    }))
   }
 
   async function luu(moHoSo: boolean) {
@@ -130,8 +137,8 @@ export function HopTuyen({ d }: { d: DsCtx }) {
         setLoi(
           `Đã tuyển ${f.ten.trim()} (mã ${r.code}) nhưng chưa lưu được thông tin cá nhân — điền ở hồ sơ người đó`,
         )
+      setDaDung((x) => [...x, ...f.idMay])
       setF(choNguoiTiep(f))
-      setTenMay(null)
       setThu(false)
       router.refresh()
       dau.current?.focus()
@@ -184,42 +191,45 @@ export function HopTuyen({ d }: { d: DsCtx }) {
                 <button
                   type="button"
                   aria-pressed={f.khongCham}
-                  onClick={() =>
-                    setF((x) => ({ ...x, khongCham: true, deviceUserId: null }))
-                  }
+                  onClick={() => setF((x) => ({ ...x, khongCham: true, idMay: [] }))}
                 >
                   Không chấm công
                 </button>
               </span>
             </Dong>
-            {f.khongCham ? (
-              <Dong ten="Mã nhân viên">
-                <span>
-                  tự cấp <b className="num">{maKccTiep(maDaCo)}</b>
-                </span>
-              </Dong>
-            ) : (
+            <Dong ten="Mã nhân viên" id="tv-ma" bat sai={sai('ma')}>
+              <input
+                ref={dau}
+                id="tv-ma"
+                className="m"
+                autoFocus
+                value={f.ma}
+                onChange={(e) => dat('ma')(e.target.value)}
+                onBlur={(e) => dat('ma')(chuanMaHg(e.target.value))}
+                placeholder="vd HG-26051, theo tờ Cấp MSNV"
+              />
+            </Dong>
+            {!f.khongCham && (
               <>
-                <Dong ten="Mã trên máy" id="tv-ma" bat sai={sai('ma')}>
-                  <input
-                    ref={dau}
-                    id="tv-ma"
-                    className="m"
-                    autoFocus
-                    inputMode="numeric"
-                    value={f.ma}
-                    onChange={(e) => datMa(e.target.value)}
-                    placeholder="số đã cài trên máy, vd 7014"
-                  />
+                <Dong ten="ID trên máy">
+                  <span className="mut">
+                    {idChon.length
+                      ? `đã chọn ${idChon.map((g) => g.ma).join(', ')}`
+                      : 'chưa chọn, ghép sau cũng được'}
+                  </span>
                 </Dong>
-                <GoiYMa goiY={goiY} ds={conGoiY} chon={chonGoiY} dang={f.deviceUserId} />
+                <ChonIdMay
+                  goiY={goiY}
+                  ds={dsId}
+                  chon={f.idMay}
+                  hoTen={f.ten}
+                  bat={batId}
+                />
               </>
             )}
             <Dong ten="Họ và tên" id="tv-ten" bat sai={sai('ten')}>
               <input
                 id="tv-ten"
-                ref={f.khongCham ? dau : undefined}
-                autoFocus={f.khongCham}
                 value={f.ten}
                 onChange={(e) => dat('ten')(e.target.value)}
                 placeholder={tenMay ? `trên máy: ${tenMay} — gõ họ tên có dấu` : ''}
@@ -415,48 +425,73 @@ function Dong({
   )
 }
 
-/** Gợi ý mã đã quẹt máy 30 ngày mà chưa có hồ sơ — bấm để điền mã + ngày vào = lượt đầu. */
-function GoiYMa({
+/**
+ * ID trên máy đã quẹt 30 ngày mà chưa thuộc hồ sơ nào — bấm để chọn / bỏ, chọn được nhiều (một
+ * người có số ở máy cũ và số khác ở máy mới). Ngày vào làm lấy lượt quẹt đầu của các ID đã chọn.
+ */
+function ChonIdMay({
   goiY,
   ds,
   chon,
-  dang,
+  hoTen,
+  bat,
 }: {
   goiY: GoiY
-  ds: MaMoi[]
-  chon: (g: MaMoi) => void
-  dang: string | null
+  ds: NhomId[]
+  chon: string[]
+  hoTen: string
+  bat: (g: NhomId) => void
 }) {
+  const [loc, setLoc] = useState('')
   if (goiY.trangThai === 'dang')
-    return <p className="goiy mut">Đang tìm mã đã quẹt máy mà chưa có hồ sơ…</p>
+    return <p className="goiy mut">Đang tìm ID đã quẹt máy mà chưa có hồ sơ…</p>
   if (goiY.trangThai === 'loi')
-    return <p className="goiy mut">Chưa tải được gợi ý mã — vẫn gõ mã tay được.</p>
+    return (
+      <p className="goiy mut">
+        Chưa tải được danh sách ID. Vẫn lưu được, ghép sau ở tab Mã máy chưa ghép.
+      </p>
+    )
   if (!ds.length)
     return (
       <p className="goiy mut">
-        Không có mã nào quẹt máy 30 ngày qua mà chưa có hồ sơ. Người chưa quẹt thì gõ số
-        đã cài trên máy.
+        Không có ID nào quẹt máy 30 ngày qua mà chưa có hồ sơ. Cứ lưu, người này quẹt lần
+        đầu xong thì ghép ở tab Mã máy chưa ghép.
       </p>
     )
+  const xep = xepIdMay(ds, chon, hoTen, loc)
+  const bay = xep.slice(0, 6)
   return (
     <div className="goiy">
-      <span className="mut">Đã quẹt máy, chưa có hồ sơ:</span>
-      {ds.slice(0, 6).map((g) => (
-        <button
-          key={g.id}
-          type="button"
-          aria-pressed={dang === g.id}
-          onClick={() => chon(g)}
-          title={`Máy ${g.may} · ${g.luot} lượt`}
-        >
-          <b className="num">{g.ma}</b> {g.ten ?? '(không tên)'}{' '}
-          <span className="mut num">
-            {ngayVn(g.dau).slice(0, 5)}–{ngayVn(g.cuoi).slice(0, 5)}
-          </span>
-        </button>
-      ))}
-      {ds.length > 6 && (
-        <span className="mut">+{ds.length - 6} mã nữa ở Chấm công › Mã trên máy</span>
+      <input
+        id="tv-id"
+        className="m"
+        type="search"
+        value={loc}
+        onChange={(e) => setLoc(e.target.value)}
+        placeholder="lọc theo ID hoặc tên trên máy"
+        aria-label="Lọc ID trên máy"
+      />
+      {bay.map((g) => {
+        const on = g.ids.some((i) => chon.includes(i))
+        return (
+          <button
+            key={g.ids[0]}
+            type="button"
+            aria-pressed={on}
+            onClick={() => bat(g)}
+            title={`Máy ${g.may.join(', ')} · ${ngayVn(g.dau)} – ${ngayVn(g.cuoi)} · ${g.luot} lượt`}
+          >
+            {on ? '✓ ' : ''}
+            <b className="num">{g.ma}</b> {g.ten || '(máy không ghi tên)'}{' '}
+            <span className="mut num">
+              {g.may.join(' ')} · từ {ngayVn(g.dau).slice(0, 5)}
+            </span>
+          </button>
+        )
+      })}
+      {xep.length === 0 && <span className="mut">Không ID nào khớp ô lọc</span>}
+      {xep.length > bay.length && (
+        <span className="mut">+{xep.length - bay.length} ID nữa, gõ để lọc</span>
       )}
     </div>
   )

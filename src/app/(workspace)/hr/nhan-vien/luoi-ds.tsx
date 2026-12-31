@@ -293,13 +293,13 @@ const CA: Cot = {
 }
 const MM: Cot = {
   k: 'mm',
-  ten: 'Mã trên máy',
+  ten: 'ID trên máy',
   w: 120,
   o: (n) =>
     n.khongChamCong ? (
       <span className="e">không chấm công</span>
     ) : (
-      so(n.ma.map((m) => m.ma).join(', '))
+      so([...new Set(n.ma.map((m) => m.ma))].join(', '))
     ),
 }
 const TK: Cot = {

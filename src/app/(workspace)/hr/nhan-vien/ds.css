@@ -769,6 +769,19 @@
   background: var(--ns-raised);
   font-size: 12px;
 }
+.ns.ns .ns-hop .goiy input {
+  width: 100%;
+  height: 24px;
+  margin-bottom: 3px;
+  padding: 0 6px;
+  border: 1px solid var(--ns-line);
+  background: var(--ns-card);
+  font: inherit;
+}
+.ns.ns .ns-hop .goiy input:focus-visible {
+  outline: 2px solid var(--ns-act);
+  outline-offset: -1px;
+}
 .ns.ns .ns-hop .goiy button {
   max-width: 100%;
   border: 0;

@@ -37,20 +37,16 @@ describe('tuyển vào (0248)', () => {
     team: 'Tổ Phôi',
     shift_id: '60d43a48-6c4f-4e6f-9469-33ff4a73e464',
   }
-  it('mã số trên máy, bỏ số 0 đầu', () => {
-    const v = nhanVienTuyenSchema.parse({ ...base, khong_cham: false, code: '0604' })
-    expect(v.code).toBe('604')
+  it('mã HG, gọn cách gõ; ID máy gửi riêng', () => {
+    const v = nhanVienTuyenSchema.parse({ ...base, khong_cham: false, code: 'hg 26051' })
+    expect(v.code).toBe('HG-26051')
   })
-  it('không chấm công thì không cần mã; quẹt máy mà thiếu mã thì chặn', () => {
-    expect(nhanVienTuyenSchema.safeParse({ ...base, khong_cham: true }).success).toBe(
-      true,
-    )
-    expect(nhanVienTuyenSchema.safeParse({ ...base, khong_cham: false }).success).toBe(
-      false,
-    )
-    expect(
-      nhanVienTuyenSchema.safeParse({ ...base, khong_cham: false, code: 'KCC-1' })
-        .success,
-    ).toBe(false)
+  it('mọi người đều phải có mã HG; số trên máy, mã KCC cũ thì chặn', () => {
+    const nhan = (code?: string, khong_cham = false) =>
+      nhanVienTuyenSchema.safeParse({ ...base, khong_cham, code }).success
+    expect(nhan('HG-26051', true)).toBe(true)
+    expect(nhan(undefined, true)).toBe(false)
+    expect(nhan('32')).toBe(false)
+    expect(nhan('KCC-023')).toBe(false)
   })
 })

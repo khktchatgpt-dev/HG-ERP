@@ -16,6 +16,7 @@ const nv = (p: Partial<EmployeeRow>): EmployeeRow => ({
   leave_date: null,
   leave_reason: null,
   job_title: 'NV Kho',
+  old_code: null,
   ...p,
 })
 const ds = [

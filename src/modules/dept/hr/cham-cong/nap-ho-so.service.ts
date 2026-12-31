@@ -113,6 +113,10 @@ async function nap(
   const boQua = rieng ? [] : doc.cot.filter((c) => COT_RIENG.includes(c))
   const cot = doc.cot.filter((c) => !boQua.includes(c))
   const theoMa = new Map(emps.map((e) => [boSo0(e.code), e]))
+  // File Nhân sự còn ghi mã cũ sau khi người đó đã đổi sang mã HG (0336).
+  const theoMaCu = new Map(
+    emps.flatMap((e) => (e.old_code ? [[boSo0(e.old_code), e] as const] : [])),
+  )
   const byId = new Map(emps.map((e) => [e.id, e]))
   const dsTen: NguoiKhop[] = emps
     .filter((e) => e.active)
@@ -128,7 +132,9 @@ async function nap(
 
   const dong = doc.dong.map((r) => {
     let khop: KhopNap = { kieu: 'khong' }
-    const e0 = r.ma ? theoMa.get(boSo0(r.ma.trim())) : undefined
+    const e0 = r.ma
+      ? (theoMa.get(boSo0(r.ma.trim())) ?? theoMaCu.get(boSo0(r.ma.trim())))
+      : undefined
     const cc = !r.ma && r.cccd ? chuanCccd(r.cccd) : undefined
     const eCc = cc ? theoCccd.get(cc) : undefined
     if (e0)
