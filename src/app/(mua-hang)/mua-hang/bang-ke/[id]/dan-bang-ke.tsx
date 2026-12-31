@@ -60,7 +60,14 @@ export function DanBangKe({ d }: { d: KeHoachCtx }) {
           '/api/dept/supply/po-materials/match',
           {
             method: 'POST',
-            body: { items: phan.map((l) => ({ name: l.name, code: l.code })) },
+            body: {
+              items: phan.map((l) => ({
+                name: l.name,
+                code: l.code,
+                spec: l.spec?.slice(0, 200),
+                unit: l.unit?.slice(0, 60),
+              })),
+            },
           },
         )
         results.forEach((r, j) => {
@@ -210,6 +217,11 @@ export function DanBangKe({ d }: { d: KeHoachCtx }) {
                           ) : null}
                           {x.dan.name}
                         </span>
+                        {x.dan.spec ? (
+                          <span className="block truncate text-[11.5px] text-[var(--ink-3)]">
+                            {x.dan.spec}
+                          </span>
+                        ) : null}
                       </td>
                       <td className={`${TD} ${NUM}`}>
                         {x.dan.qty == null ? (
