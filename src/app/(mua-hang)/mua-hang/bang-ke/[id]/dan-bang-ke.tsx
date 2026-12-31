@@ -13,6 +13,8 @@ type KetQuaKhop = {
   match: PoMaterial | null
   candidates: PoMaterial[]
   confidence: 'code' | 'sure' | 'fuzzy' | null
+  /** Số mã trong danh mục đúng cỡ ghi trên tờ. */
+  dungCo?: number
 }
 type DongDoc = {
   dan: PastedPoLine
@@ -20,7 +22,11 @@ type DongDoc = {
   /** Chỉ số ứng viên đã chọn, hoặc 'bo' = bỏ dòng này. */
   chon: number | 'bo'
   tin: KetQuaKhop['confidence']
+  /** Nhiều mã cùng đúng cỡ, máy không tự chọn: người dán phải chọn một. */
+  nhieuMa: boolean
 }
+
+const phaiChon = (x: DongDoc) => x.chon === 'bo' && x.nhieuMa
 
 const MAU_DAN = 'Tên vật tư\tSL\nNhôm hộp 20x40x1.0\t420\nVít dù 4x12, 7M\t27200'
 
@@ -78,6 +84,7 @@ export function DanBangKe({ d }: { d: KeHoachCtx }) {
             ungVien: ung,
             chon: idx >= 0 ? idx : 'bo',
             tin: r.confidence,
+            nhieuMa: !r.match && (r.dungCo ?? 0) > 1,
           })
         })
       }
@@ -106,7 +113,8 @@ export function DanBangKe({ d }: { d: KeHoachCtx }) {
     }
     return [...m.values()]
   }, [dong])
-  const thieuMa = (dong ?? []).filter((x) => x.chon === 'bo').length
+  const canChon = (dong ?? []).filter(phaiChon).length
+  const thieuMa = (dong ?? []).filter((x) => x.chon === 'bo').length - canChon
   const thieuSl = (dong ?? []).filter((x) => x.chon !== 'bo' && x.dan.qty == null).length
   const lechDvt = (dong ?? []).filter(
     (x) => x.chon !== 'bo' && !sameUnit(x.dan.unit, x.ungVien[x.chon].unit),
@@ -134,6 +142,12 @@ export function DanBangKe({ d }: { d: KeHoachCtx }) {
           <>
             <span className="mr-auto text-[12px] text-[var(--ink-2)]">
               {ghi.length} mã sẽ ghi
+              {canChon > 0 ? (
+                <b className="text-[var(--warn)]">
+                  {' '}
+                  · {canChon} dòng có nhiều mã đúng cỡ, chọn một
+                </b>
+              ) : null}
               {thieuMa > 0 ? ` · ${thieuMa} dòng chưa có mã (bỏ qua)` : ''}
               {thieuSl > 0 ? ` · ${thieuSl} dòng không đọc được SL (bỏ qua)` : ''}
               {lechDvt > 0 ? ` · ${lechDvt} dòng lệch ĐVT (bỏ qua)` : ''}
@@ -271,6 +285,14 @@ export function DanBangKe({ d }: { d: KeHoachCtx }) {
                               </option>
                             ))}
                           </select>
+                          {phaiChon(x) && (
+                            <Nhan
+                              tone="warn"
+                              title="Nhiều mã trong danh mục đúng cỡ này. Chọn một mã, không chọn thì dòng không được ghi"
+                            >
+                              chọn mã
+                            </Nhan>
+                          )}
                           {x.chon !== 'bo' &&
                             !sameUnit(x.dan.unit, x.ungVien[x.chon].unit) && (
                               <Nhan
@@ -283,6 +305,8 @@ export function DanBangKe({ d }: { d: KeHoachCtx }) {
                           {x.chon !== 'bo' &&
                             (x.tin === 'fuzzy' ? (
                               <Nhan tone="warn">khớp mờ</Nhan>
+                            ) : x.tin === null ? (
+                              <Nhan>tự chọn</Nhan>
                             ) : (
                               <Nhan tone="done">
                                 {x.tin === 'code' ? 'khớp mã' : 'khớp tên'}
